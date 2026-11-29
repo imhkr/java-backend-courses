@@ -1,0 +1,115 @@
+{
+  "title": "Monolith vs Microservices Quiz",
+  "questions": [
+    {
+      "q": "What does 'monolith' describe?",
+      "options": [
+        "A single unit of build and deployment",
+        "Badly structured code",
+        "An app written before 2010",
+        "An app without tests"
+      ],
+      "answer": 0,
+      "explanation": "The term describes the deployment unit. Internal structure can be clean or messy."
+    },
+    {
+      "q": "In the monolith CheckoutService, payments.charge() throws a RuntimeException. What happens to the stock reservation?",
+      "options": [
+        "It stays reserved until a nightly job cleans it",
+        "It is released by a compensating HTTP call",
+        "It depends on the inventory service's timeout",
+        "It is rolled back with the same @Transactional transaction"
+      ],
+      "answer": 3,
+      "explanation": "All work shares one local transaction, so the database rolls back the reservation."
+    },
+    {
+      "q": "In the microservice checkout, payments.charge() times out. What is the safest next step?",
+      "options": [
+        "Immediately release the stock and mark the order rejected",
+        "Retry the charge in a tight loop without any key",
+        "Treat the outcome as unknown: query payment status or retry with an idempotency key before compensating",
+        "Mark the order paid since timeouts usually mean success"
+      ],
+      "answer": 2,
+      "explanation": "A timeout does not mean failure. The charge may have succeeded, so confirm the outcome or retry idempotently before compensating."
+    },
+    {
+      "q": "Which situation favors staying with a (modular) monolith?",
+      "options": [
+        "Several teams block each other's releases daily",
+        "Two teams, domain boundaries still changing, no tracing or log platform yet",
+        "Payments must run in a separate PCI-scoped environment",
+        "Catalog traffic is 50x higher than checkout traffic"
+      ],
+      "answer": 1,
+      "explanation": "Small teams, unstable boundaries and no platform all make the costs of microservices hard to justify."
+    },
+    {
+      "q": "What does ApplicationModules.of(ShopflowApplication.class).verify() do in Spring Modulith?",
+      "options": [
+        "Starts each module as a separate service",
+        "Generates REST clients between modules",
+        "Splits the database by module",
+        "Fails if modules depend on each other's non-exposed types or have cycles"
+      ],
+      "answer": 3,
+      "explanation": "It checks module structure and fails the test on boundary violations."
+    },
+    {
+      "q": "What is the strangler fig approach?",
+      "options": [
+        "Route traffic through a layer in front of the monolith and move capabilities out one at a time",
+        "Rewrite the entire system, then switch over in one weekend",
+        "Freeze the monolith and build only new features as services forever",
+        "Split the database first, then the code"
+      ],
+      "answer": 0,
+      "explanation": "It replaces the old system piece by piece behind a routing layer such as a gateway."
+    },
+    {
+      "q": "In the gateway YAML, the catch-all route Path=/** is placed first. What happens?",
+      "options": [
+        "Nothing; routes are sorted by specificity automatically",
+        "All traffic, including /api/catalog/**, goes to the monolith",
+        "The gateway fails to start",
+        "Catalog requests are load balanced between both"
+      ],
+      "answer": 1,
+      "explanation": "Routes are evaluated in order, so the catch-all matches first and the catalog route is never reached."
+    },
+    {
+      "q": "Which capability was a poor first choice for extraction at ShopFlow?",
+      "options": [
+        "Notifications",
+        "Catalog",
+        "Checkout",
+        "Product images"
+      ],
+      "answer": 2,
+      "explanation": "Checkout depends on almost every other capability, so it was extracted last."
+    },
+    {
+      "q": "Why does publishing an in-process OrderPlaced event in a modular monolith help later extraction?",
+      "options": [
+        "Events are faster than method calls",
+        "Spring automatically turns events into Kafka messages",
+        "It removes the need for transactions",
+        "The listener is already decoupled, so only the transport has to change to a broker"
+      ],
+      "answer": 3,
+      "explanation": "The business code already communicates by events, so moving the listener into another service mainly changes the transport."
+    },
+    {
+      "q": "Which claim about scaling is most accurate?",
+      "options": [
+        "Microservices let you scale parts independently, which pays off mainly when load is uneven across features",
+        "Monoliths cannot scale horizontally",
+        "Microservices always cost less to run",
+        "Scaling is identical in both styles"
+      ],
+      "answer": 0,
+      "explanation": "Monoliths scale by running more copies. Independent scaling helps most when load is very uneven."
+    }
+  ]
+}

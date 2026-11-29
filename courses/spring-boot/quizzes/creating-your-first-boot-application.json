@@ -1,0 +1,115 @@
+{
+ "title": "Creating Your First Boot Application Quiz",
+ "questions": [
+  {
+   "q": "Why commit the Maven wrapper (mvnw and .mvn/) to the repository?",
+   "options": [
+    "It makes the JAR executable",
+    "It is required by Spring at runtime",
+    "Everyone and CI build with the same pinned Maven version without installing it",
+    "It replaces the pom.xml"
+   ],
+   "answer": 2,
+   "explanation": "The wrapper downloads a pinned Maven version for reproducible builds."
+  },
+  {
+   "q": "What does spring-boot-maven-plugin do during package?",
+   "options": [
+    "Repackages the JAR into an executable fat JAR with dependencies and a launcher",
+    "Generates controllers",
+    "Uploads the JAR to start.spring.io",
+    "Compiles YAML into Java"
+   ],
+   "answer": 0,
+   "explanation": "It builds the runnable JAR and provides spring-boot:run."
+  },
+  {
+   "q": "Your company mandates its own parent POM. How do you get Boot's dependency management?",
+   "options": [
+    "You cannot use Boot",
+    "Copy every version manually",
+    "Add spring-boot-starter-parent as a dependency",
+    "Import the spring-boot-dependencies BOM in dependencyManagement with scope import"
+   ],
+   "answer": 3,
+   "explanation": "BOM import gives the same version management without the parent."
+  },
+  {
+   "q": "Given tasks.max-open: 3 in YAML, which record binds it?",
+   "options": [
+    "record TaskProperties(int max_open)",
+    "@ConfigurationProperties(prefix=\"tasks\") record TaskProperties(int maxOpen)",
+    "@ConfigurationProperties(prefix=\"tasks.max\") record TaskProperties(int open)",
+    "record TaskProperties(@Value int maxOpen)"
+   ],
+   "answer": 1,
+   "explanation": "Relaxed binding maps kebab-case max-open to the maxOpen component."
+  },
+  {
+   "q": "POST /tasks with {\"title\":\"\"} hits a @Valid @RequestBody CreateTask(@NotBlank String title). What status is returned?",
+   "options": [
+    "201",
+    "409",
+    "500",
+    "400"
+   ],
+   "answer": 3,
+   "explanation": "Validation failure on the request body produces 400 Bad Request."
+  },
+  {
+   "q": "Which import is correct for @NotBlank in a Boot 4 app?",
+   "options": [
+    "jakarta.validation.constraints.NotBlank",
+    "javax.validation.constraints.NotBlank",
+    "org.springframework.validation.NotBlank",
+    "org.hibernate.NotBlank"
+   ],
+   "answer": 0,
+   "explanation": "Jakarta EE 11 uses the jakarta.* namespace."
+  },
+  {
+   "q": "You run java -jar app.jar --server.port=9090 while application.yml sets 8080. Which port is used?",
+   "options": [
+    "8080",
+    "Startup fails due to conflict",
+    "9090",
+    "A random port"
+   ],
+   "answer": 2,
+   "explanation": "Command-line arguments take precedence over application.yml."
+  },
+  {
+   "q": "What does the generated @SpringBootTest contextLoads test catch?",
+   "options": [
+    "Nothing; it is a placeholder",
+    "Bean creation failures, invalid validated properties, and conflicting beans",
+    "Only syntax errors",
+    "HTTP endpoint response bodies"
+   ],
+   "answer": 1,
+   "explanation": "Starting the full context surfaces wiring and configuration errors."
+  },
+  {
+   "q": "Why does TaskServiceTest not need Spring?",
+   "options": [
+    "Because constructor injection lets the test build the service with new and a record",
+    "Because @Service classes cannot be tested with Spring",
+    "Because JUnit auto-starts Spring",
+    "Because the service has no dependencies"
+   ],
+   "answer": 0,
+   "explanation": "Constructor-injected classes are plain Java objects."
+  },
+  {
+   "q": "Which test starter does a Boot 4 MVC project generated from start.spring.io typically include?",
+   "options": [
+    "spring-boot-starter-test-web",
+    "spring-boot-starter-junit",
+    "spring-boot-starter-mvc-tests",
+    "spring-boot-starter-webmvc-test"
+   ],
+   "answer": 3,
+   "explanation": "Boot 4 provides feature-specific test starters such as spring-boot-starter-webmvc-test."
+  }
+ ]
+}

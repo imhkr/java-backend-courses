@@ -1,0 +1,336 @@
+{
+ "slug": "jpa-hibernate",
+ "title": "JPA and Hibernate",
+ "description": "Master Jakarta Persistence and Hibernate ORM: mapping, relationships, the persistence context, fetching, transactions, and performance.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Introduction to ORM",
+   "lessons": [
+    {
+     "slug": "what-is-orm",
+     "title": "What is ORM?",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "jpa-vs-hibernate-vs-spring-data-jpa",
+     "title": "JPA vs Hibernate vs Spring Data JPA",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-object-relational-mismatch",
+     "title": "The Object-Relational Mismatch",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Getting Started",
+   "lessons": [
+    {
+     "slug": "setting-up-hibernate-with-spring-boot",
+     "title": "Setting Up Hibernate with Spring Boot",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "your-first-entity",
+     "title": "Your First Entity",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-entitymanager",
+     "title": "The EntityManager",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Entity Mapping",
+   "lessons": [
+    {
+     "slug": "identifiers-and-generation-strategies",
+     "title": "Identifiers and Generation Strategies",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "basic-types-and-column-mapping",
+     "title": "Basic Types and Column Mapping",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "enums-dates-and-converters",
+     "title": "Enums, Dates, and Converters",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "embeddables-and-value-objects",
+     "title": "Embeddables and Value Objects",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "records-and-immutable-data",
+     "title": "Records and Immutable Data",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "The Persistence Context",
+   "lessons": [
+    {
+     "slug": "entity-states-and-lifecycle",
+     "title": "Entity States and Lifecycle",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "dirty-checking-and-flushing",
+     "title": "Dirty Checking and Flushing",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "persist-merge-remove-and-detach",
+     "title": "persist, merge, remove, and detach",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-first-level-cache",
+     "title": "The First-Level Cache",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Relationships",
+   "lessons": [
+    {
+     "slug": "manytoone-and-onetomany",
+     "title": "@ManyToOne and @OneToMany",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "bidirectional-associations-and-owning-sides",
+     "title": "Bidirectional Associations and Owning Sides",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "onetoone-done-right",
+     "title": "@OneToOne Done Right",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "manytomany-and-join-entities",
+     "title": "@ManyToMany and Join Entities",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "cascades-and-orphan-removal",
+     "title": "Cascades and Orphan Removal",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Inheritance Mapping",
+   "lessons": [
+    {
+     "slug": "single-table-inheritance",
+     "title": "Single Table Inheritance",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "joined-and-table-per-class",
+     "title": "Joined and Table-per-Class",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "mappedsuperclass-and-auditing-fields",
+     "title": "@MappedSuperclass and Auditing Fields",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "title": "Querying",
+   "lessons": [
+    {
+     "slug": "jpql-fundamentals",
+     "title": "JPQL Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-criteria-api",
+     "title": "The Criteria API",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "native-sql-queries",
+     "title": "Native SQL Queries",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "projections-and-dtos",
+     "title": "Projections and DTOs",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "pagination-done-right",
+     "title": "Pagination Done Right",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "title": "Fetching and Performance",
+   "lessons": [
+    {
+     "slug": "lazy-vs-eager-loading",
+     "title": "Lazy vs Eager Loading",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-n-1-problem",
+     "title": "The N+1 Problem",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "fetch-joins-and-entity-graphs",
+     "title": "Fetch Joins and Entity Graphs",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "lazyinitializationexception-and-open-session-in-view",
+     "title": "LazyInitializationException and Open Session in View",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "batch-fetching-and-batch-inserts",
+     "title": "Batch Fetching and Batch Inserts",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "measuring-what-hibernate-does",
+     "title": "Measuring What Hibernate Does",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "title": "Transactions and Concurrency",
+   "lessons": [
+    {
+     "slug": "transactions-and-the-persistence-context",
+     "title": "Transactions and the Persistence Context",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "optimistic-locking-with-version",
+     "title": "Optimistic Locking with @Version",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "pessimistic-locking",
+     "title": "Pessimistic Locking",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "long-conversations-and-detached-entities",
+     "title": "Long Conversations and Detached Entities",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 10,
+   "title": "Caching",
+   "lessons": [
+    {
+     "slug": "the-second-level-cache",
+     "title": "The Second-Level Cache",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "the-query-cache",
+     "title": "The Query Cache",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "when-not-to-cache",
+     "title": "When Not to Cache",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 11,
+   "title": "Spring Data JPA",
+   "lessons": [
+    {
+     "slug": "repositories-in-depth",
+     "title": "Repositories in Depth",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "specifications-and-query-by-example",
+     "title": "Specifications and Query by Example",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "auditing-with-spring-data",
+     "title": "Auditing with Spring Data",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "common-spring-data-pitfalls",
+     "title": "Common Spring Data Pitfalls",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 12,
+   "title": "Production Patterns",
+   "lessons": [
+    {
+     "slug": "schema-management-in-production",
+     "title": "Schema Management in Production",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "multi-tenancy",
+     "title": "Multi-Tenancy",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "soft-deletes-and-filters",
+     "title": "Soft Deletes and Filters",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "testing-the-persistence-layer",
+     "title": "Testing the Persistence Layer",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

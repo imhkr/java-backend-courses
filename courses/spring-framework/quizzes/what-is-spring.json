@@ -1,0 +1,115 @@
+{
+  "title": "What is Spring? Quiz",
+  "questions": [
+    {
+      "q": "Which statement best describes Spring Framework?",
+      "options": [
+        "A Java application server that replaces Tomcat",
+        "A container that creates, wires and wraps your objects so your classes stay plain Java",
+        "A code generator that writes REST controllers",
+        "A build tool alternative to Maven"
+      ],
+      "answer": 1,
+      "explanation": "The framework's core is the IoC container plus DI and proxy-based behaviour; it is not a server or build tool."
+    },
+    {
+      "q": "How does Spring Boot relate to Spring Framework?",
+      "options": [
+        "Boot replaces the framework's container with its own",
+        "Boot is a separate programming model unrelated to the framework",
+        "Boot builds on the framework and adds auto-configuration, starters and embedded servers",
+        "Boot is only for reactive applications"
+      ],
+      "answer": 2,
+      "explanation": "Every Boot app is a Spring Framework app; Boot just writes much of the configuration for you."
+    },
+    {
+      "q": "In the AppConfig example, how does greetingService(TimeSource timeSource) receive its argument?",
+      "options": [
+        "Spring resolves the parameter to the timeSource bean and passes it in",
+        "You must call timeSource() manually inside the method",
+        "It receives null until @Autowired is added",
+        "Spring creates a new TimeSource via reflection each call"
+      ],
+      "answer": 0,
+      "explanation": "Spring injects @Bean method parameters by resolving matching beans from the context."
+    },
+    {
+      "q": "What does closing the AnnotationConfigApplicationContext (e.g. via try-with-resources) do?",
+      "options": [
+        "Deletes bean definitions from disk",
+        "Nothing; it is only for style",
+        "Restarts the context",
+        "Runs destroy callbacks and releases beans the container manages"
+      ],
+      "answer": 3,
+      "explanation": "Closing the context triggers lifecycle shutdown, including destroy methods."
+    },
+    {
+      "q": "Which minimal dependency lets you run the plain (non-Boot) example?",
+      "options": [
+        "spring-boot-starter-web",
+        "spring-context",
+        "spring-webmvc only",
+        "jakarta.ee-api"
+      ],
+      "answer": 1,
+      "explanation": "spring-context brings in core, beans, aop and expression, enough for AnnotationConfigApplicationContext."
+    },
+    {
+      "q": "What is the Java baseline for Spring Framework 7?",
+      "options": [
+        "Java 11, with Java 17 recommended",
+        "Java 21 required",
+        "Java 17 minimum, Java 25 recommended",
+        "Java 25 required"
+      ],
+      "answer": 2,
+      "explanation": "Framework 7 keeps the Java 17 baseline from version 6 and recommends the Java 25 LTS."
+    },
+    {
+      "q": "A tutorial uses import javax.persistence.Entity with Spring Boot 4. What happens?",
+      "options": [
+        "It compiles because Spring re-exports javax packages",
+        "It fails: Spring 6+ uses Jakarta EE, so the import must be jakarta.persistence",
+        "It works only on Java 25",
+        "It compiles but logs a warning"
+      ],
+      "answer": 1,
+      "explanation": "Jakarta EE 9 renamed javax.* enterprise packages to jakarta.*, and Spring 6+ requires them."
+    },
+    {
+      "q": "Which feature was added in Spring Framework 7?",
+      "options": [
+        "Built-in @Retryable and @ConcurrencyLimit in a resilience package",
+        "The first support for Java-based @Configuration",
+        "WebFlux reactive web stack",
+        "Migration to Jakarta EE 9"
+      ],
+      "answer": 0,
+      "explanation": "Java config arrived in 3.0, WebFlux in 5, Jakarta in 6. Core resilience annotations are new in 7."
+    },
+    {
+      "q": "Why can GreetingService be unit tested without Spring?",
+      "options": [
+        "Because Spring generates a test double automatically",
+        "Because it has no methods to test",
+        "Because it is a plain class taking its dependency through the constructor",
+        "Because @Configuration classes are ignored in tests"
+      ],
+      "answer": 2,
+      "explanation": "Constructor injection lets you call new GreetingService(fakeTimeSource) directly."
+    },
+    {
+      "q": "Which is a reasonable case for NOT using Spring?",
+      "options": [
+        "A service with many collaborating components and transactions",
+        "A web API with security and a database",
+        "An application needing externalized configuration per environment",
+        "A tiny single-purpose CLI script"
+      ],
+      "answer": 3,
+      "explanation": "The container pays off for larger, long-lived apps; a small script is often simpler as plain Java."
+    }
+  ]
+}

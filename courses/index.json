@@ -1,0 +1,30 @@
+[
+ {
+  "slug": "spring-framework",
+  "title": "Spring Framework",
+  "description": "The core of Spring: IoC, dependency injection, beans, AOP, events, and the abstractions everything else is built on.",
+  "lessons": 48,
+  "chapters": 11
+ },
+ {
+  "slug": "spring-boot",
+  "title": "Spring Boot",
+  "description": "Build production-grade Spring applications fast: auto-configuration, REST APIs, data, security, testing, observability, and deployment.",
+  "lessons": 57,
+  "chapters": 12
+ },
+ {
+  "slug": "jpa-hibernate",
+  "title": "JPA and Hibernate",
+  "description": "Master Jakarta Persistence and Hibernate ORM: mapping, relationships, the persistence context, fetching, transactions, and performance.",
+  "lessons": 49,
+  "chapters": 12
+ },
+ {
+  "slug": "spring-cloud-microservices",
+  "title": "Spring Cloud and Microservices",
+  "description": "Design and run Spring microservices: Eureka service discovery, gateways, config, resilience, messaging, tracing, and Kubernetes.",
+  "lessons": 46,
+  "chapters": 12
+ }
+]

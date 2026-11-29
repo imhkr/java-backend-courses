@@ -1,0 +1,115 @@
+{
+  "title": "The Spring Ecosystem Map Quiz",
+  "questions": [
+    {
+      "q": "What role does Spring Boot play in the ecosystem?",
+      "options": [
+        "It is the integration layer that auto-configures the framework and portfolio projects",
+        "It replaces Spring Framework's container",
+        "It is a database project",
+        "It is only a project generator website"
+      ],
+      "answer": 0,
+      "explanation": "Boot configures beans for the framework and other projects via starters and auto-configuration."
+    },
+    {
+      "q": "Which module contains ApplicationContext, component scanning and the Environment abstraction?",
+      "options": [
+        "spring-core",
+        "spring-context",
+        "spring-web",
+        "spring-tx"
+      ],
+      "answer": 1,
+      "explanation": "spring-context builds on core and beans to provide the full application context."
+    },
+    {
+      "q": "You need nightly imports of a 10-million-row CSV that can resume after a failure. Which project fits best?",
+      "options": [
+        "Spring Integration",
+        "Spring Session",
+        "Spring Batch",
+        "Spring Modulith"
+      ],
+      "answer": 2,
+      "explanation": "Batch stores job metadata so failed runs restart, and processes data in chunks."
+    },
+    {
+      "q": "Why should you usually omit versions on Spring dependencies in a Boot project?",
+      "options": [
+        "Maven forbids versions on starters",
+        "Versions are chosen at runtime",
+        "Spring jars have no versions",
+        "The Boot BOM pins a tested, compatible set of versions"
+      ],
+      "answer": 3,
+      "explanation": "The parent/BOM manages compatible versions of framework, Data, Jackson, Hibernate and more."
+    },
+    {
+      "q": "In Spring Framework 7, how do you enable @Retryable from org.springframework.resilience.annotation?",
+      "options": [
+        "@EnableRetry from Spring Retry",
+        "@EnableResilientMethods",
+        "@EnableAsync",
+        "It is always on without configuration"
+      ],
+      "answer": 1,
+      "explanation": "Framework 7's resilience annotations are activated with @EnableResilientMethods."
+    },
+    {
+      "q": "What does Spring Data generate for 'interface ProductRepository extends ListCrudRepository<Product, Long>'?",
+      "options": [
+        "An implementation of the repository at startup",
+        "A database schema",
+        "A REST controller",
+        "Nothing unless you write the class yourself"
+      ],
+      "answer": 0,
+      "explanation": "Spring Data creates a proxy implementation including CRUD and derived queries."
+    },
+    {
+      "q": "A team with one service and one database wants to add Config Server, Gateway and service discovery 'to be ready'. Best advice?",
+      "options": [
+        "Add them all now; they are free",
+        "Replace Boot with Spring Cloud",
+        "Wait until there are real distributed-system problems to solve",
+        "Use Spring Batch instead"
+      ],
+      "answer": 2,
+      "explanation": "Spring Cloud solves multi-service problems; adding it early adds complexity without benefit."
+    },
+    {
+      "q": "Which replaced Spring Cloud Sleuth for tracing in Boot 3 and later?",
+      "options": [
+        "Spring Cloud Netflix Hystrix",
+        "Spring Session",
+        "Spring Statemachine",
+        "Micrometer Tracing"
+      ],
+      "answer": 3,
+      "explanation": "Sleuth's functionality moved to Micrometer Tracing."
+    },
+    {
+      "q": "In the catalog example, an unauthenticated GET /products returns 401. Which bean causes this?",
+      "options": [
+        "The SecurityFilterChain requiring authentication for any request",
+        "ProductRepository",
+        "The @Retryable proxy",
+        "Actuator's health endpoint"
+      ],
+      "answer": 0,
+      "explanation": "anyRequest().authenticated() with httpBasic rejects requests without credentials."
+    },
+    {
+      "q": "What is the best one-line distinction between Spring Batch and Spring Integration?",
+      "options": [
+        "Batch is reactive, Integration is blocking",
+        "Batch handles finite restartable jobs; Integration handles continuous message flows between systems",
+        "They are the same project under two names",
+        "Integration is only for Kafka"
+      ],
+      "answer": 1,
+      "explanation": "Batch is job-oriented with metadata; Integration implements enterprise integration patterns for ongoing flows."
+    }
+  ]
+}

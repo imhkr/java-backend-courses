@@ -1,0 +1,115 @@
+{
+  "title": "What is ORM? Quiz",
+  "questions": [
+    {
+      "q": "What is the main job of an ORM?",
+      "options": [
+        "Replacing the relational database with an object store",
+        "Mapping classes to tables and generating SQL to keep objects and rows in sync",
+        "Generating REST endpoints from database tables",
+        "Caching HTTP responses for database-backed pages"
+      ],
+      "answer": 1,
+      "explanation": "An ORM maps classes to tables and object state to rows, and issues the SQL needed to synchronise them."
+    },
+    {
+      "q": "Inside a @Transactional method you load an entity with em.find, call a setter, and never call save or merge. What happens at commit?",
+      "options": [
+        "Nothing; the change is lost",
+        "An exception is thrown because save was not called",
+        "Hibernate detects the change by dirty checking and issues an UPDATE",
+        "The entity is deleted and reinserted"
+      ],
+      "answer": 2,
+      "explanation": "Managed entities are compared with their loaded snapshot at flush; changed state produces an UPDATE."
+    },
+    {
+      "q": "Which logging setting is the recommended way to see the SQL Hibernate sends?",
+      "options": [
+        "logging.level.org.hibernate.SQL: debug",
+        "spring.jpa.show-sql: true only",
+        "spring.datasource.trace: true",
+        "hibernate.print_sql: always"
+      ],
+      "answer": 0,
+      "explanation": "The org.hibernate.SQL logger routes through your logging framework; show-sql writes straight to stdout."
+    },
+    {
+      "q": "A page lists 100 orders and prints each order's customer name. The log shows 101 SELECT statements. What is this called?",
+      "options": [
+        "Cartesian product",
+        "Dirty read",
+        "Lost update",
+        "The N+1 select problem"
+      ],
+      "answer": 3,
+      "explanation": "One query loads the list, then one more query runs per row to load a lazy association."
+    },
+    {
+      "q": "Why is javax.sql.DataSource still used in a Jakarta EE 11 project?",
+      "options": [
+        "It is a mistake; it should be jakarta.sql.DataSource",
+        "It belongs to the JDK, not to Java EE, so it never moved to jakarta.*",
+        "Spring Boot 4 still ships Java EE 8",
+        "Only Hibernate requires it"
+      ],
+      "answer": 1,
+      "explanation": "javax.sql is part of the Java SE platform. Only former Java EE APIs moved to the jakarta namespace."
+    },
+    {
+      "q": "Within one persistence context, what does calling em.find(Customer.class, 1L) twice return?",
+      "options": [
+        "The same Java instance, with only one SELECT",
+        "Two different instances, two SELECTs",
+        "Two different instances, one SELECT",
+        "An exception for a duplicate load"
+      ],
+      "answer": 0,
+      "explanation": "The persistence context guarantees one instance per id and serves the second lookup from its first-level cache."
+    },
+    {
+      "q": "Which scenario is the weakest fit for JPA entities?",
+      "options": [
+        "CRUD on a rich domain model with relationships",
+        "Optimistic locking on concurrent edits",
+        "A nightly job transforming 20 million rows with window functions",
+        "Loading an aggregate root by id"
+      ],
+      "answer": 2,
+      "explanation": "Bulk, SQL-feature-heavy processing is better served by SQL-first tools such as JdbcClient, jOOQ or native queries."
+    },
+    {
+      "q": "By default, what does Hibernate's UPDATE for a dirty entity contain?",
+      "options": [
+        "Only the changed columns",
+        "All mapped columns of the entity",
+        "Only the primary key",
+        "A DELETE followed by an INSERT"
+      ],
+      "answer": 1,
+      "explanation": "Hibernate updates all mapped columns by default so the statement shape is stable; @DynamicUpdate changes this."
+    },
+    {
+      "q": "Which statement about schema management is correct for production?",
+      "options": [
+        "Let Hibernate generate and alter the schema on every startup",
+        "ORMs remove the need for indexes",
+        "Constraints should be dropped because the ORM validates data",
+        "Use versioned migrations such as Flyway or Liquibase"
+      ],
+      "answer": 3,
+      "explanation": "Schema generation is useful for tests and prototypes; production schemas belong in versioned migrations."
+    },
+    {
+      "q": "What does Spring's JdbcClient NOT provide compared with JPA?",
+      "options": [
+        "Automatic change tracking of loaded objects",
+        "Named parameter binding",
+        "Mapping rows into records",
+        "Resource cleanup and exception translation"
+      ],
+      "answer": 0,
+      "explanation": "JdbcClient removes JDBC ceremony but has no persistence context, so updates must be written explicitly."
+    }
+  ]
+}

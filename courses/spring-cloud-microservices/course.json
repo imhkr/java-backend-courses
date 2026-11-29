@@ -1,0 +1,321 @@
+{
+ "slug": "spring-cloud-microservices",
+ "title": "Spring Cloud and Microservices",
+ "description": "Design and run Spring microservices: Eureka service discovery, gateways, config, resilience, messaging, tracing, and Kubernetes.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Introduction to Microservices",
+   "lessons": [
+    {
+     "slug": "what-are-microservices",
+     "title": "What are Microservices?",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "monolith-vs-microservices",
+     "title": "Monolith vs Microservices",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-spring-cloud-toolbox",
+     "title": "The Spring Cloud Toolbox",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Designing Services",
+   "lessons": [
+    {
+     "slug": "finding-service-boundaries",
+     "title": "Finding Service Boundaries",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "database-per-service",
+     "title": "Database per Service",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "synchronous-vs-asynchronous-communication",
+     "title": "Synchronous vs Asynchronous Communication",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "api-contracts-between-services",
+     "title": "API Contracts Between Services",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Service Discovery with Eureka",
+   "lessons": [
+    {
+     "slug": "why-service-discovery",
+     "title": "Why Service Discovery?",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "running-a-eureka-server",
+     "title": "Running a Eureka Server",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "registering-eureka-clients",
+     "title": "Registering Eureka Clients",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "client-side-load-balancing",
+     "title": "Client-Side Load Balancing",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "eureka-in-production",
+     "title": "Eureka in Production",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "eureka-vs-kubernetes-dns-vs-consul",
+     "title": "Eureka vs Kubernetes DNS vs Consul",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Inter-Service Communication",
+   "lessons": [
+    {
+     "slug": "http-interfaces-with-load-balancing",
+     "title": "HTTP Interfaces with Load Balancing",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "openfeign",
+     "title": "OpenFeign",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "propagating-headers-and-context",
+     "title": "Propagating Headers and Context",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "API Gateway",
+   "lessons": [
+    {
+     "slug": "the-api-gateway-pattern",
+     "title": "The API Gateway Pattern",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "spring-cloud-gateway-routes",
+     "title": "Spring Cloud Gateway Routes",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "gateway-filters",
+     "title": "Gateway Filters",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "rate-limiting-at-the-edge",
+     "title": "Rate Limiting at the Edge",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "authentication-at-the-gateway",
+     "title": "Authentication at the Gateway",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Centralized Configuration",
+   "lessons": [
+    {
+     "slug": "spring-cloud-config-server",
+     "title": "Spring Cloud Config Server",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "refreshing-configuration-at-runtime",
+     "title": "Refreshing Configuration at Runtime",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "secrets-with-vault",
+     "title": "Secrets with Vault",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "title": "Resilience",
+   "lessons": [
+    {
+     "slug": "failure-in-distributed-systems",
+     "title": "Failure in Distributed Systems",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "circuit-breakers-with-resilience4j",
+     "title": "Circuit Breakers with Resilience4j",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "retries-timeouts-and-bulkheads",
+     "title": "Retries, Timeouts, and Bulkheads",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "designing-fallbacks",
+     "title": "Designing Fallbacks",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "title": "Event-Driven Microservices",
+   "lessons": [
+    {
+     "slug": "spring-cloud-stream",
+     "title": "Spring Cloud Stream",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-outbox-pattern",
+     "title": "The Outbox Pattern",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "sagas-and-distributed-transactions",
+     "title": "Sagas and Distributed Transactions",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "idempotent-consumers",
+     "title": "Idempotent Consumers",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "title": "Observability",
+   "lessons": [
+    {
+     "slug": "distributed-tracing-across-services",
+     "title": "Distributed Tracing Across Services",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "centralized-logging",
+     "title": "Centralized Logging",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "metrics-and-dashboards",
+     "title": "Metrics and Dashboards",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "debugging-a-distributed-failure",
+     "title": "Debugging a Distributed Failure",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 10,
+   "title": "Security",
+   "lessons": [
+    {
+     "slug": "oauth2-across-services",
+     "title": "OAuth2 Across Services",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "service-to-service-authentication",
+     "title": "Service-to-Service Authentication",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "securing-eureka-and-config-server",
+     "title": "Securing Eureka and Config Server",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 11,
+   "title": "Deployment",
+   "lessons": [
+    {
+     "slug": "containerizing-a-microservice-system",
+     "title": "Containerizing a Microservice System",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "spring-cloud-on-kubernetes",
+     "title": "Spring Cloud on Kubernetes",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "deployment-strategies-blue-green-and-canary",
+     "title": "Deployment Strategies: Blue-Green and Canary",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "testing-microservices",
+     "title": "Testing Microservices",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 12,
+   "title": "Capstone",
+   "lessons": [
+    {
+     "slug": "building-an-order-platform-architecture",
+     "title": "Building an Order Platform: Architecture",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "building-an-order-platform-implementation",
+     "title": "Building an Order Platform: Implementation",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "building-an-order-platform-production-readiness",
+     "title": "Building an Order Platform: Production Readiness",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

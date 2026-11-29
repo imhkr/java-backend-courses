@@ -1,0 +1,115 @@
+{
+ "title": "Spring vs Spring Boot Quiz",
+ "questions": [
+  {
+   "q": "What is the relationship between Spring Framework and Spring Boot?",
+   "options": [
+    "Boot is a layer on top of the Framework that configures it",
+    "They are competing frameworks",
+    "The Framework is built on Boot",
+    "Boot replaces Spring MVC with its own web layer"
+   ],
+   "answer": 0,
+   "explanation": "A Boot app is a Spring app; Boot adds defaults, packaging, and runtime conventions."
+  },
+  {
+   "q": "A developer adds @EnableWebMvc to a Boot app. Static resources and spring.jackson settings stop working. Why?",
+   "options": [
+    "@EnableWebMvc is deprecated in Framework 7",
+    "It disables Jackson entirely",
+    "It signals full manual control, so Boot's MVC auto-configuration backs off",
+    "It changes the server to Jetty"
+   ],
+   "answer": 2,
+   "explanation": "In Boot, implement WebMvcConfigurer without @EnableWebMvc to keep auto-configuration."
+  },
+  {
+   "q": "Which concern is identical in plain Spring and Boot apps?",
+   "options": [
+    "Dependency version management",
+    "Embedded server setup",
+    "Health endpoints",
+    "Business code such as controllers, services, and @Transactional"
+   ],
+   "answer": 3,
+   "explanation": "Migrating to Boot mostly deletes configuration code; domain code is unchanged."
+  },
+  {
+   "q": "You need snake_case JSON field names in a Boot app. What is the lowest-level override to try first?",
+   "options": [
+    "Define your own JsonMapper bean",
+    "Set spring.jackson.property-naming-strategy in application.yml",
+    "Exclude Jackson auto-configuration",
+    "Add @EnableWebMvc and register a converter"
+   ],
+   "answer": 1,
+   "explanation": "Prefer properties, then customizers, then your own bean."
+  },
+  {
+   "q": "After defining a custom JsonMapper bean, spring.jackson.* properties no longer apply. Why?",
+   "options": [
+    "The custom bean replaced Boot's auto-configured mapper, which was the bean those properties configured",
+    "Properties are only read at build time",
+    "Jackson 3 ignores YAML",
+    "Properties require a restart of Maven"
+   ],
+   "answer": 0,
+   "explanation": "Boot's mapper backs off via @ConditionalOnMissingBean, taking property binding with it."
+  },
+  {
+   "q": "What is the role of a JsonMapperBuilderCustomizer bean?",
+   "options": [
+    "It replaces Boot's mapper entirely",
+    "It disables JSON serialization",
+    "It registers a new HTTP endpoint",
+    "It adjusts the builder Boot uses while keeping other defaults"
+   ],
+   "answer": 3,
+   "explanation": "Customizers tweak Boot-built objects without giving up the rest of the defaults."
+  },
+  {
+   "q": "In a plain Spring app with embedded Tomcat and no extra code, what does a request with an unparseable path variable typically return?",
+   "options": [
+    "Boot-style JSON error body",
+    "An empty 200 response",
+    "Tomcat's default HTML error page",
+    "A redirect to /error.json"
+   ],
+   "answer": 2,
+   "explanation": "Boot's JSON error handling is auto-configured; plain Spring does not provide it by default."
+  },
+  {
+   "q": "You are writing a reusable library used by Boot and non-Boot apps. What should it depend on?",
+   "options": [
+    "spring-boot-starter-webmvc",
+    "The narrow Spring modules it needs, with optional separate auto-configuration",
+    "spring-boot-starter-parent",
+    "Every Boot starter, marked optional"
+   ],
+   "answer": 1,
+   "explanation": "Libraries should not force starters onto users; ship auto-configuration separately."
+  },
+  {
+   "q": "How do you turn off one specific auto-configuration in Boot?",
+   "options": [
+    "Delete it from the Boot JAR",
+    "Add @EnableWebMvc",
+    "It is not possible",
+    "Use @SpringBootApplication(exclude = ...) or spring.autoconfigure.exclude"
+   ],
+   "answer": 3,
+   "explanation": "Exclusion is a supported, documented mechanism."
+  },
+  {
+   "q": "Which claim about runtime performance is most accurate?",
+   "options": [
+    "Condition evaluation affects startup; the request path uses the same Framework code",
+    "Boot adds reflection to every request",
+    "Boot request handling is slower because of auto-configuration",
+    "Plain Spring uses a faster DispatcherServlet"
+   ],
+   "answer": 0,
+   "explanation": "Auto-configuration runs at startup; the request path is the Framework's."
+  }
+ ]
+}

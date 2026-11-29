@@ -1,0 +1,115 @@
+{
+  "title": "The Object-Relational Mismatch Quiz",
+  "questions": [
+    {
+      "q": "A Java model has Address as its own class but the table stores its fields as columns on customer. Which mismatch is this, and what JPA feature handles it?",
+      "options": [
+        "Identity; @Id",
+        "Granularity; @Embeddable",
+        "Inheritance; @Inheritance",
+        "Navigation; join fetch"
+      ],
+      "answer": 1,
+      "explanation": "More fine-grained types than tables is the granularity gap, bridged by embeddables."
+    },
+    {
+      "q": "You call member.getLoans().add(loan) but never set loan.member. What is written to loan.member_id?",
+      "options": [
+        "The member's id",
+        "Hibernate throws at compile time",
+        "NULL, because the inverse side is ignored for the foreign key",
+        "The loan's own id"
+      ],
+      "answer": 2,
+      "explanation": "Only the owning side (the @ManyToOne with @JoinColumn) controls the foreign key column."
+    },
+    {
+      "q": "In a bidirectional one-to-many, which side normally owns the relationship?",
+      "options": [
+        "The many side holding the foreign key",
+        "The one side with mappedBy",
+        "Both sides equally",
+        "Neither; a join table always owns it"
+      ],
+      "answer": 0,
+      "explanation": "The foreign key lives on the many-side table, so its @ManyToOne is the owning side; the other uses mappedBy."
+    },
+    {
+      "q": "What does this print? Two em.find(Customer.class, 7L) calls inside one transaction, then printing a == b.",
+      "options": [
+        "false",
+        "It depends on equals()",
+        "An exception",
+        "true"
+      ],
+      "answer": 3,
+      "explanation": "A persistence context returns one instance per primary key."
+    },
+    {
+      "q": "Why is basing hashCode on a generated @Id risky?",
+      "options": [
+        "The id is a String",
+        "The id is null before persist, so the hash changes and HashSet lookups break",
+        "Hibernate forbids overriding hashCode",
+        "Ids are random on each load"
+      ],
+      "answer": 1,
+      "explanation": "The hash code changes when the id is assigned, corrupting hash-based collections."
+    },
+    {
+      "q": "Which inheritance strategy needs nullable subclass columns but avoids joins?",
+      "options": [
+        "SINGLE_TABLE",
+        "JOINED",
+        "TABLE_PER_CLASS",
+        "MAPPED_SUPERCLASS only"
+      ],
+      "answer": 0,
+      "explanation": "All subclasses share one table with a discriminator, so subclass-only columns must allow NULL."
+    },
+    {
+      "q": "A polymorphic query over a TABLE_PER_CLASS hierarchy typically produces what SQL?",
+      "options": [
+        "A single table scan",
+        "A self-join",
+        "A UNION across subclass tables",
+        "A recursive CTE"
+      ],
+      "answer": 2,
+      "explanation": "With no shared table, the provider unions the concrete tables."
+    },
+    {
+      "q": "How is a plain many-to-many between Book and Author stored?",
+      "options": [
+        "An array column on book",
+        "A foreign key on author",
+        "Duplicate rows in book",
+        "A join table with two foreign keys"
+      ],
+      "answer": 3,
+      "explanation": "Relational schemas need a link table; it has no Java class unless the link carries data."
+    },
+    {
+      "q": "A loop over 50 members prints each loan's book title with lazy associations. Which fix loads the graph up front?",
+      "options": [
+        "Change the field to public",
+        "A JPQL query with join fetch m.loans and join fetch l.book",
+        "Call em.clear() before the loop",
+        "Add @Transient to loans"
+      ],
+      "answer": 1,
+      "explanation": "Fetch joins load the associations in one query, avoiding N+1 round trips."
+    },
+    {
+      "q": "Which enum mapping is safest against reordering constants?",
+      "options": [
+        "@Enumerated(EnumType.ORDINAL)",
+        "No annotation",
+        "@Enumerated(EnumType.STRING)",
+        "@Lob"
+      ],
+      "answer": 2,
+      "explanation": "ORDINAL is the default and stores positions, so reordering silently changes meaning; STRING stores names."
+    }
+  ]
+}

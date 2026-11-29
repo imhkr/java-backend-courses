@@ -1,0 +1,325 @@
+{
+ "slug": "spring-framework",
+ "title": "Spring Framework",
+ "description": "The core of Spring: IoC, dependency injection, beans, AOP, events, and the abstractions everything else is built on.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Introduction to Spring",
+   "lessons": [
+    {
+     "slug": "what-is-spring",
+     "title": "What is Spring?",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-problem-spring-solves",
+     "title": "The Problem Spring Solves",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-spring-ecosystem-map",
+     "title": "The Spring Ecosystem Map",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Inversion of Control",
+   "lessons": [
+    {
+     "slug": "inversion-of-control-explained",
+     "title": "Inversion of Control Explained",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "dependency-injection-fundamentals",
+     "title": "Dependency Injection Fundamentals",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-applicationcontext",
+     "title": "The ApplicationContext",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "your-first-spring-application",
+     "title": "Your First Spring Application",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Configuring Beans",
+   "lessons": [
+    {
+     "slug": "java-configuration-with-configuration",
+     "title": "Java Configuration with @Configuration",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "component-scanning-and-stereotypes",
+     "title": "Component Scanning and Stereotypes",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "constructor-vs-setter-vs-field-injection",
+     "title": "Constructor vs Setter vs Field Injection",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "resolving-ambiguity-with-qualifier-and-primary",
+     "title": "Resolving Ambiguity with @Qualifier and @Primary",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "conditional-beans-and-profiles",
+     "title": "Conditional Beans and Profiles",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Bean Lifecycle and Scopes",
+   "lessons": [
+    {
+     "slug": "bean-scopes",
+     "title": "Bean Scopes",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-bean-lifecycle",
+     "title": "The Bean Lifecycle",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "beanpostprocessor-and-beanfactorypostprocessor",
+     "title": "BeanPostProcessor and BeanFactoryPostProcessor",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "lazy-initialization-and-startup-order",
+     "title": "Lazy Initialization and Startup Order",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "circular-dependencies",
+     "title": "Circular Dependencies",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Environment and Properties",
+   "lessons": [
+    {
+     "slug": "the-environment-abstraction",
+     "title": "The Environment Abstraction",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "property-sources-and-value",
+     "title": "Property Sources and @Value",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "type-safe-configuration",
+     "title": "Type-Safe Configuration",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "resources-and-resource-loading",
+     "title": "Resources and Resource Loading",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Aspect-Oriented Programming",
+   "lessons": [
+    {
+     "slug": "what-is-aop",
+     "title": "What is AOP?",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "proxies-jdk-vs-cglib",
+     "title": "Proxies: JDK vs CGLIB",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "writing-aspects-with-aspect",
+     "title": "Writing Aspects with @Aspect",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "pointcut-expressions",
+     "title": "Pointcut Expressions",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-self-invocation-trap",
+     "title": "The Self-Invocation Trap",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "title": "Events and Infrastructure",
+   "lessons": [
+    {
+     "slug": "application-events",
+     "title": "Application Events",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "task-execution-and-scheduling",
+     "title": "Task Execution and Scheduling",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "caching-abstraction",
+     "title": "Caching Abstraction",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "spel-spring-expression-language",
+     "title": "SpEL: Spring Expression Language",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "validation-with-jakarta-bean-validation",
+     "title": "Validation with Jakarta Bean Validation",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "title": "Data Access Foundations",
+   "lessons": [
+    {
+     "slug": "jdbcclient-and-jdbctemplate",
+     "title": "JdbcClient and JdbcTemplate",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "declarative-transactions",
+     "title": "Declarative Transactions",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "transaction-propagation-and-isolation",
+     "title": "Transaction Propagation and Isolation",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "exception-translation",
+     "title": "Exception Translation",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "title": "Spring MVC Internals",
+   "lessons": [
+    {
+     "slug": "the-dispatcherservlet",
+     "title": "The DispatcherServlet",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "controllers-and-handler-mapping",
+     "title": "Controllers and Handler Mapping",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "request-binding-and-message-converters",
+     "title": "Request Binding and Message Converters",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "exception-handling-with-controlleradvice",
+     "title": "Exception Handling with @ControllerAdvice",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "filters-vs-interceptors",
+     "title": "Filters vs Interceptors",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 10,
+   "title": "Modern Spring",
+   "lessons": [
+    {
+     "slug": "http-clients-restclient-and-http-interfaces",
+     "title": "HTTP Clients: RestClient and HTTP Interfaces",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "resilience-with-retryable-and-concurrencylimit",
+     "title": "Resilience with @Retryable and @ConcurrencyLimit",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "null-safety-with-jspecify",
+     "title": "Null Safety with JSpecify",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "virtual-threads-in-spring",
+     "title": "Virtual Threads in Spring",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "aot-and-graalvm-native-images",
+     "title": "AOT and GraalVM Native Images",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 11,
+   "title": "Testing Spring Code",
+   "lessons": [
+    {
+     "slug": "the-spring-testcontext-framework",
+     "title": "The Spring TestContext Framework",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "context-caching-and-test-slices",
+     "title": "Context Caching and Test Slices",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "mocking-beans-with-mockitobean",
+     "title": "Mocking Beans with @MockitoBean",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

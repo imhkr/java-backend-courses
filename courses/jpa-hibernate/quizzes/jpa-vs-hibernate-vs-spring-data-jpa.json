@@ -1,0 +1,115 @@
+{
+  "title": "JPA vs Hibernate vs Spring Data JPA Quiz",
+  "questions": [
+    {
+      "q": "Which description is correct?",
+      "options": [
+        "Hibernate is a specification and JPA implements it",
+        "Jakarta Persistence is a specification, Hibernate implements it, Spring Data JPA builds repositories on top",
+        "Spring Data JPA is an ORM that replaces Hibernate",
+        "JPA and Hibernate are two names for the same jar"
+      ],
+      "answer": 1,
+      "explanation": "JPA defines the contract, Hibernate is the provider, and Spring Data JPA is a repository abstraction."
+    },
+    {
+      "q": "What happens if only jakarta.persistence-api is on the classpath and you call persist?",
+      "options": [
+        "It works using a built-in reference engine",
+        "It writes to an in-memory map",
+        "No persistence provider is found, so it fails",
+        "Spring Data supplies the implementation"
+      ],
+      "answer": 2,
+      "explanation": "The API jar contains interfaces and annotations; a provider such as Hibernate must be present."
+    },
+    {
+      "q": "Which Jakarta Persistence version ships with Jakarta EE 11 and is implemented by Hibernate ORM 7?",
+      "options": [
+        "2.2",
+        "3.0",
+        "3.1",
+        "3.2"
+      ],
+      "answer": 3,
+      "explanation": "Hibernate ORM 7 fully implements Jakarta Persistence 3.2, the Jakarta EE 11 version."
+    },
+    {
+      "q": "Which feature comes from Spring Data JPA rather than Hibernate?",
+      "options": [
+        "Parsing findByNameAndStatus into a query",
+        "Dirty checking at flush",
+        "Lazy-loading proxies",
+        "Dialect-specific pagination SQL"
+      ],
+      "answer": 0,
+      "explanation": "Method-name query derivation is a Spring Data feature; the others are provider behaviour."
+    },
+    {
+      "q": "How do you reach Hibernate's native Session from an injected EntityManager?",
+      "options": [
+        "new Session(em)",
+        "em.unwrap(Session.class)",
+        "(Session) em.getDelegate().clone()",
+        "SessionFactory.getCurrent()"
+      ],
+      "answer": 1,
+      "explanation": "unwrap is the standard JPA way to access the provider's native API."
+    },
+    {
+      "q": "Startup fails with PropertyReferenceException: No property 'priceCent' found. Which layer reports it?",
+      "options": [
+        "The JDBC driver",
+        "Hibernate's SQL generator",
+        "Spring Data parsing a derived query method name",
+        "The database"
+      ],
+      "answer": 2,
+      "explanation": "Spring Data validates property names in derived query methods at startup."
+    },
+    {
+      "q": "Which Jakarta Persistence 3.2 addition lets you run code in a transaction directly on the EntityManagerFactory?",
+      "options": [
+        "emf.beginTransaction()",
+        "emf.withSession()",
+        "emf.transactional(Runnable)",
+        "emf.runInTransaction(em -> ...)"
+      ],
+      "answer": 3,
+      "explanation": "3.2 added runInTransaction and callInTransaction on EntityManagerFactory."
+    },
+    {
+      "q": "Why is constructor-injecting EntityManager into a Spring singleton safe?",
+      "options": [
+        "Spring injects a shared proxy that routes to the transaction-bound persistence context",
+        "EntityManager is thread-safe by specification",
+        "Spring creates a new singleton per request",
+        "Hibernate locks the EntityManager per call"
+      ],
+      "answer": 0,
+      "explanation": "The injected EntityManager is a proxy; the real one is per transaction and not thread-safe."
+    },
+    {
+      "q": "Which annotation ties an entity to Hibernate rather than plain JPA?",
+      "options": [
+        "@Entity",
+        "@BatchSize",
+        "@ManyToOne",
+        "@Column"
+      ],
+      "answer": 1,
+      "explanation": "@BatchSize lives in org.hibernate.annotations; the others are jakarta.persistence."
+    },
+    {
+      "q": "In a @Transactional service method you load a product via a repository and change its price. What is true about calling products.save(product)?",
+      "options": [
+        "It is required or the change is lost",
+        "It always triggers an INSERT",
+        "It is unnecessary because the managed entity is flushed at commit",
+        "It detaches the entity"
+      ],
+      "answer": 2,
+      "explanation": "The entity is managed; dirty checking writes the change. save is redundant here."
+    }
+  ]
+}

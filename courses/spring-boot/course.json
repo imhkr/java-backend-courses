@@ -1,0 +1,376 @@
+{
+ "slug": "spring-boot",
+ "title": "Spring Boot",
+ "description": "Build production-grade Spring applications fast: auto-configuration, REST APIs, data, security, testing, observability, and deployment.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Introduction to Spring Boot",
+   "lessons": [
+    {
+     "slug": "what-is-spring-boot",
+     "title": "What is Spring Boot?",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "spring-vs-spring-boot",
+     "title": "Spring vs Spring Boot",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "creating-your-first-boot-application",
+     "title": "Creating Your First Boot Application",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "How Boot Works",
+   "lessons": [
+    {
+     "slug": "starters-and-dependency-management",
+     "title": "Starters and Dependency Management",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "auto-configuration-explained",
+     "title": "Auto-Configuration Explained",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "conditional-annotations-deep-dive",
+     "title": "Conditional Annotations Deep Dive",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-springapplication-startup-sequence",
+     "title": "The SpringApplication Startup Sequence",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "writing-your-own-starter",
+     "title": "Writing Your Own Starter",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Configuration",
+   "lessons": [
+    {
+     "slug": "application-yml-and-property-precedence",
+     "title": "application.yml and Property Precedence",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "configurationproperties",
+     "title": "@ConfigurationProperties",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "profiles-for-each-environment",
+     "title": "Profiles for Each Environment",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "externalized-config-and-secrets",
+     "title": "Externalized Config and Secrets",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "logging-configuration",
+     "title": "Logging Configuration",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Building REST APIs",
+   "lessons": [
+    {
+     "slug": "your-first-rest-controller",
+     "title": "Your First REST Controller",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "request-mapping-params-and-bodies",
+     "title": "Request Mapping, Params, and Bodies",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "validation-and-error-responses",
+     "title": "Validation and Error Responses",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "problemdetail-and-global-exception-handling",
+     "title": "ProblemDetail and Global Exception Handling",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "api-versioning",
+     "title": "API Versioning",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "pagination-sorting-and-filtering",
+     "title": "Pagination, Sorting, and Filtering",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "openapi-documentation",
+     "title": "OpenAPI Documentation",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Data with Spring Boot",
+   "lessons": [
+    {
+     "slug": "connecting-to-a-database",
+     "title": "Connecting to a Database",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "spring-data-jpa-repositories",
+     "title": "Spring Data JPA Repositories",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "derived-queries-and-query",
+     "title": "Derived Queries and @Query",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "database-migrations-with-flyway",
+     "title": "Database Migrations with Flyway",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "transactions-in-boot-applications",
+     "title": "Transactions in Boot Applications",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "connection-pooling-with-hikaricp",
+     "title": "Connection Pooling with HikariCP",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Calling Other Services",
+   "lessons": [
+    {
+     "slug": "restclient",
+     "title": "RestClient",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "declarative-http-interfaces",
+     "title": "Declarative HTTP Interfaces",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "timeouts-retries-and-fallbacks",
+     "title": "Timeouts, Retries, and Fallbacks",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "title": "Spring Security",
+   "lessons": [
+    {
+     "slug": "how-spring-security-works",
+     "title": "How Spring Security Works",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-securityfilterchain",
+     "title": "The SecurityFilterChain",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "authentication-with-users-and-passwords",
+     "title": "Authentication with Users and Passwords",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "jwt-and-oauth2-resource-server",
+     "title": "JWT and OAuth2 Resource Server",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "method-security",
+     "title": "Method Security",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "cors-and-csrf",
+     "title": "CORS and CSRF",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "title": "Async and Messaging",
+   "lessons": [
+    {
+     "slug": "async-and-virtual-threads",
+     "title": "@Async and Virtual Threads",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "scheduling-jobs",
+     "title": "Scheduling Jobs",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "messaging-with-kafka",
+     "title": "Messaging with Kafka",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "messaging-with-rabbitmq",
+     "title": "Messaging with RabbitMQ",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "title": "Caching and Performance",
+   "lessons": [
+    {
+     "slug": "caching-with-redis",
+     "title": "Caching with Redis",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "profiling-a-slow-endpoint",
+     "title": "Profiling a Slow Endpoint",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "startup-time-and-memory",
+     "title": "Startup Time and Memory",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 10,
+   "title": "Testing",
+   "lessons": [
+    {
+     "slug": "testing-strategy-for-boot-apps",
+     "title": "Testing Strategy for Boot Apps",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "webmvctest-and-mockmvctester",
+     "title": "@WebMvcTest and MockMvcTester",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "datajpatest",
+     "title": "@DataJpaTest",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "integration-tests-with-testcontainers",
+     "title": "Integration Tests with Testcontainers",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "contract-and-end-to-end-tests",
+     "title": "Contract and End-to-End Tests",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 11,
+   "title": "Observability",
+   "lessons": [
+    {
+     "slug": "spring-boot-actuator",
+     "title": "Spring Boot Actuator",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "metrics-with-micrometer",
+     "title": "Metrics with Micrometer",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "distributed-tracing",
+     "title": "Distributed Tracing",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "health-checks-and-probes",
+     "title": "Health Checks and Probes",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 12,
+   "title": "Production Deployment",
+   "lessons": [
+    {
+     "slug": "packaging-jars-and-layers",
+     "title": "Packaging: Jars and Layers",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "containerizing-with-buildpacks-and-docker",
+     "title": "Containerizing with Buildpacks and Docker",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "running-on-kubernetes",
+     "title": "Running on Kubernetes",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "graceful-shutdown",
+     "title": "Graceful Shutdown",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "graalvm-native-builds",
+     "title": "GraalVM Native Builds",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "production-checklist",
+     "title": "Production Checklist",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

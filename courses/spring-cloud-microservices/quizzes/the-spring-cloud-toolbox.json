@@ -1,0 +1,115 @@
+{
+  "title": "The Spring Cloud Toolbox Quiz",
+  "questions": [
+    {
+      "q": "Your project uses Spring Boot 4.1. Which Spring Cloud release train should you import?",
+      "options": [
+        "2025.0 (Northfields)",
+        "2025.1 (Oakwood)",
+        "2026.0 (Paddington)",
+        "Any; trains are Boot-independent"
+      ],
+      "answer": 1,
+      "explanation": "2025.1 supports Boot 4.0.x and 4.1.x. 2026.0 is built on Boot 4.2."
+    },
+    {
+      "q": "Which artifact gives you Spring Cloud Gateway on the servlet stack in 2025.1?",
+      "options": [
+        "spring-cloud-starter-gateway-mvc",
+        "spring-cloud-starter-zuul",
+        "spring-cloud-starter-gateway",
+        "spring-cloud-starter-gateway-server-webmvc"
+      ],
+      "answer": 3,
+      "explanation": "The old names were removed in 2025.1 in favor of the server-webmvc and server-webflux starters."
+    },
+    {
+      "q": "What is the current status of Spring Cloud OpenFeign?",
+      "options": [
+        "Still released but considered feature-complete; HTTP interface clients are preferred for new code",
+        "Removed in 2025.1",
+        "Replaced by Ribbon",
+        "Merged into Spring Cloud Gateway"
+      ],
+      "answer": 0,
+      "explanation": "It ships in 2025.1 and 2026.0, but the team points new code toward Spring HTTP interfaces."
+    },
+    {
+      "q": "Which Spring Cloud module was placed in maintenance-only mode in 2025.1?",
+      "options": [
+        "spring-cloud-circuitbreaker-resilience4j",
+        "spring-cloud-starter-loadbalancer",
+        "spring-cloud-circuitbreaker-spring-retry",
+        "spring-cloud-config-server"
+      ],
+      "answer": 2,
+      "explanation": "The Spring Retry circuit breaker implementation is maintenance-only. Resilience4j remains the main option."
+    },
+    {
+      "q": "A developer injects Boot's default RestClient.Builder (not the @LoadBalanced one) and calls http://inventory-service/api/stock/SKU-1. What happens?",
+      "options": [
+        "It fails with an unknown host error because no load-balancer interceptor is applied",
+        "Eureka resolves it anyway",
+        "It calls localhost",
+        "It throws at startup"
+      ],
+      "answer": 0,
+      "explanation": "Only the annotated builder gets the interceptor that resolves service IDs. The other one tries DNS."
+    },
+    {
+      "q": "What does the optional: prefix in spring.config.import: \"optional:configserver:...\" do?",
+      "options": [
+        "Makes config refresh optional",
+        "Disables Config Server in production",
+        "Loads config lazily on first access",
+        "Lets the app start even if Config Server is unreachable"
+      ],
+      "answer": 3,
+      "explanation": "Without the prefix, a missing config server fails startup, which is usually what you want in production."
+    },
+    {
+      "q": "With Spring Cloud Stream, what maps StreamBridge.send(\"orderPlaced-out-0\", event) to a Kafka topic?",
+      "options": [
+        "The @KafkaListener annotation",
+        "The record class name",
+        "The binding's destination property in configuration",
+        "A KafkaTemplate bean you must define"
+      ],
+      "answer": 2,
+      "explanation": "spring.cloud.stream.bindings.orderPlaced-out-0.destination sets the topic. The code stays broker-neutral."
+    },
+    {
+      "q": "Which of these is still a current part of Spring Cloud Netflix?",
+      "options": [
+        "Hystrix",
+        "Ribbon",
+        "Zuul 1",
+        "Eureka"
+      ],
+      "answer": 3,
+      "explanation": "Eureka is the only part of the Netflix stack still shipped."
+    },
+    {
+      "q": "In Spring Cloud 2026.0, what happened to Spring Cloud Bus?",
+      "options": [
+        "It was removed with no replacement",
+        "It became part of Spring Cloud Stream with the same artifact coordinates",
+        "It moved into Spring Cloud Config",
+        "It was renamed Spring Cloud Events"
+      ],
+      "answer": 1,
+      "explanation": "Bus is no longer a separate project. It now lives inside Spring Cloud Stream, and its artifact coordinates did not change."
+    },
+    {
+      "q": "ShopFlow moves to Kubernetes. Which Spring Cloud components are most likely to become unnecessary?",
+      "options": [
+        "Eureka and Config Server, replaced by Kubernetes Services and ConfigMaps/Secrets",
+        "Circuit Breaker and Stream",
+        "Gateway and Contract",
+        "LoadBalancer and Vault only"
+      ],
+      "answer": 0,
+      "explanation": "Kubernetes provides discovery and configuration itself. Resilience and messaging are still needed."
+    }
+  ]
+}

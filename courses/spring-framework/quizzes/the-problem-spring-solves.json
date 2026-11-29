@@ -1,0 +1,115 @@
+{
+  "title": "The Problem Spring Solves Quiz",
+  "questions": [
+    {
+      "q": "In the plain OrderService, what is the main problem with 'new SmtpEmailSender(...)' inside the class?",
+      "options": [
+        "It is slower than injection",
+        "It hard-wires a concrete dependency, so you cannot swap it for tests or other environments",
+        "SmtpEmailSender cannot be constructed with new",
+        "It causes a memory leak"
+      ],
+      "answer": 1,
+      "explanation": "Creating the collaborator internally couples the class to a concrete type and its configuration."
+    },
+    {
+      "q": "Which Spring feature replaces the manual commit/rollback block?",
+      "options": [
+        "@Transactional applied through a proxy",
+        "@Component scanning",
+        "@Value injection",
+        "ApplicationEvent publishing"
+      ],
+      "answer": 0,
+      "explanation": "A transaction proxy begins, commits, or rolls back around the annotated method."
+    },
+    {
+      "q": "In the Spring version, payments.charge throws IllegalStateException. What happens to the inserted order?",
+      "options": [
+        "It is committed because the insert already ran",
+        "It stays pending until restart",
+        "It is rolled back because a runtime exception left the @Transactional method",
+        "Spring retries the charge automatically"
+      ],
+      "answer": 2,
+      "explanation": "By default @Transactional rolls back on unchecked exceptions."
+    },
+    {
+      "q": "What is the bug in sending the confirmation email inside the @Transactional method?",
+      "options": [
+        "Emails cannot be sent from Spring beans",
+        "The email may be sent even though the commit later fails",
+        "EmailSender is not injectable",
+        "@Transactional disables network calls"
+      ],
+      "answer": 1,
+      "explanation": "Side effects outside the database are not rolled back; send after commit, e.g. with @TransactionalEventListener."
+    },
+    {
+      "q": "Where should a database password live in a Spring Boot app?",
+      "options": [
+        "Hard-coded in the repository class",
+        "In a static final constant",
+        "In a comment for reference",
+        "Supplied from the environment, e.g. password: ${DB_PASSWORD} in application.yml"
+      ],
+      "answer": 3,
+      "explanation": "Externalized configuration keeps secrets out of source and allows per-environment values."
+    },
+    {
+      "q": "What does JdbcClient remove compared to raw JDBC?",
+      "options": [
+        "The need for SQL",
+        "Manual connection/statement handling and checked SQLException noise",
+        "Transactions",
+        "The DataSource"
+      ],
+      "answer": 1,
+      "explanation": "JdbcClient manages resources and translates exceptions to Spring's DataAccessException hierarchy."
+    },
+    {
+      "q": "Why is the service-locator pattern considered worse than constructor injection?",
+      "options": [
+        "It hides a class's dependencies and couples code to the locator",
+        "It cannot return singletons",
+        "It requires XML",
+        "It only works with Spring Boot"
+      ],
+      "answer": 0,
+      "explanation": "With a locator, you must read the method bodies to know what a class needs."
+    },
+    {
+      "q": "A class has 12 constructor parameters. What does this most likely signal?",
+      "options": [
+        "Spring cannot inject more than 10 beans",
+        "You should switch to field injection",
+        "The class has too many responsibilities",
+        "You need @Lazy on each parameter"
+      ],
+      "answer": 2,
+      "explanation": "Spring will wire it, but a long list is a design smell constructor injection makes visible."
+    },
+    {
+      "q": "What does the container provide for the 'lifecycle with no owner' pain?",
+      "options": [
+        "Faster garbage collection",
+        "A single owner creating shared singletons and running init/destroy callbacks",
+        "Automatic thread pools for every bean",
+        "Compile-time object creation only"
+      ],
+      "answer": 1,
+      "explanation": "The IoC container manages creation, scope and shutdown of beans."
+    },
+    {
+      "q": "How does the OrderServiceTest avoid needing a database?",
+      "options": [
+        "It uses @SpringBootTest with H2",
+        "It mocks the JDK",
+        "It disables @Transactional globally",
+        "It passes fake implementations of the collaborators into the constructor"
+      ],
+      "answer": 3,
+      "explanation": "Because dependencies are injected, the test supplies lambdas and a stub repository directly."
+    }
+  ]
+}

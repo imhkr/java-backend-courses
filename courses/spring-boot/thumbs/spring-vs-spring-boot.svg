@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160"><rect width="280" height="160" fill="#0b0b0b"/>
+<g fill="none" stroke-width="1.2" font-family="monospace" font-size="10">
+<text x="70" y="22" fill="#0ea5e9" text-anchor="middle">spring</text><text x="210" y="22" fill="#10b981" text-anchor="middle">boot</text>
+<rect x="25" y="32" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="52" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="72" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="92" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="118" width="90" height="20" stroke="#22d3ee"/>
+<rect x="165" y="92" width="90" height="16" stroke="#10b981"/><rect x="165" y="118" width="90" height="20" stroke="#22d3ee"/>
+<text x="70" y="132" fill="#22d3ee" text-anchor="middle">app</text><text x="210" y="132" fill="#22d3ee" text-anchor="middle">app</text>
+<path d="M120 80 H160" stroke="#14b8a6" stroke-dasharray="4 3"/><path d="M154 76 L160 80 L154 84" stroke="#14b8a6"/></g></svg>

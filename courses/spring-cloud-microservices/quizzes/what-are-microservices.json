@@ -1,0 +1,115 @@
+{
+  "title": "What are Microservices? Quiz",
+  "questions": [
+    {
+      "q": "Which property is the most important test of whether a system is really built from microservices?",
+      "options": [
+        "Each service has fewer than 1,000 lines of code",
+        "Each service can be deployed without deploying the others",
+        "Each service runs in its own Docker container",
+        "Each service is written in a different language"
+      ],
+      "answer": 1,
+      "explanation": "Independent deployability is the defining test. Size, containers, and language choice are incidental."
+    },
+    {
+      "q": "ShopFlow's shipping-service needs order data. Which approach keeps services properly decoupled?",
+      "options": [
+        "Read the orders table directly with a read-only DB user",
+        "Share the order-service JPA entity jar",
+        "Consume OrderPlaced events or call the order-service API",
+        "Replicate the orders schema into shipping's database with triggers"
+      ],
+      "answer": 2,
+      "explanation": "Data is exposed only through the owning service's API or events. Shared tables or shared entity jars recreate coupling."
+    },
+    {
+      "q": "In OrderService.place(), what is fundamentally different about inventory.stockFor(sku) compared with a monolith method call?",
+      "options": [
+        "It is a network call that can be slow, fail, or time out",
+        "It runs in a separate thread pool",
+        "It cannot return a record type",
+        "It automatically joins the caller's database transaction"
+      ],
+      "answer": 0,
+      "explanation": "It is an HTTP request. It can fail or hang, and it does not take part in the caller's local transaction."
+    },
+    {
+      "q": "Which split is most likely a bad microservice boundary?",
+      "options": [
+        "order-service and payment-service",
+        "catalog-service and inventory-service",
+        "notification-service and shipping-service",
+        "customer-address-service and customer-email-service that always change together"
+      ],
+      "answer": 3,
+      "explanation": "Services that always change together are one capability split along data lines, which forces coordinated releases."
+    },
+    {
+      "q": "Why does spring.application.name matter more in a microservice system than in a single app?",
+      "options": [
+        "It sets the HTTP port",
+        "Discovery, config, tracing and logging tools use it as the service identity",
+        "It defines the root package for component scanning",
+        "It names the database schema"
+      ],
+      "answer": 1,
+      "explanation": "Eureka, Config Server, tracing, and log aggregation all identify a service by this name."
+    },
+    {
+      "q": "What does 'smart endpoints, simple pipes' mean?",
+      "options": [
+        "Business logic lives in services; the network and broker only move data and apply cross-cutting rules",
+        "Services should be small and the gateway should hold the business rules",
+        "Use HTTP only, never messaging",
+        "Every endpoint must validate every field of every request"
+      ],
+      "answer": 0,
+      "explanation": "Business decisions belong in services. Gateways and brokers handle transport and cross-cutting concerns such as authentication."
+    },
+    {
+      "q": "A team splits its monolith but keeps one shared database that every service reads and writes. What have they most likely built?",
+      "options": [
+        "A modular monolith",
+        "A service mesh",
+        "A distributed monolith",
+        "An event-sourced system"
+      ],
+      "answer": 2,
+      "explanation": "Shared schema forces coordinated changes and deploys, so they have the coupling of a monolith plus network costs."
+    },
+    {
+      "q": "Which statement about microservices and Kubernetes is correct?",
+      "options": [
+        "Microservices require Kubernetes",
+        "Kubernetes turns any app into microservices",
+        "Kubernetes removes the need for timeouts between services",
+        "They are independent: you can run a monolith on Kubernetes and microservices on VMs"
+      ],
+      "answer": 3,
+      "explanation": "Kubernetes is an operations platform. The architecture is a separate choice."
+    },
+    {
+      "q": "Logs from four services show a timeout during one checkout, but you cannot tell which customer it belongs to. What is missing?",
+      "options": [
+        "A larger thread pool",
+        "A correlation/trace ID propagated across services",
+        "Synchronous logging",
+        "A shared database for logs"
+      ],
+      "answer": 1,
+      "explanation": "Distributed tracing carries a trace ID through every hop so related log lines can be tied together."
+    },
+    {
+      "q": "Which is the strongest reason for a 40-developer, six-team organization to consider microservices?",
+      "options": [
+        "Microservices always use less memory",
+        "Microservices make code simpler overall",
+        "Teams block each other's releases in a single deployable",
+        "Microservices remove the need for integration tests"
+      ],
+      "answer": 2,
+      "explanation": "The main benefit is removing release and coordination coupling between teams. Total complexity usually goes up."
+    }
+  ]
+}
