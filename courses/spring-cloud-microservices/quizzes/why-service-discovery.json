@@ -1,0 +1,115 @@
+{
+ "title": "Why Service Discovery? Quiz",
+ "questions": [
+  {
+   "q": "What does service discovery let order-service do?",
+   "options": [
+    "Store each instance address in its configuration at deploy time",
+    "Find live instances of a service by its logical name at run time",
+    "Send every request through one shared proxy that stores the data",
+    "Restart failed instances of other services without any operator"
+   ],
+   "answer": 1,
+   "explanation": "Discovery resolves a name to the instances that exist at the moment you ask."
+  },
+  {
+   "q": "order-service has inventory.base-url set to one address. You start a second inventory instance. What happens?",
+   "options": [
+    "order-service detects the new instance and splits the requests",
+    "order-service fails at startup because two instances now exist",
+    "Spring rewrites the property to include both instance addresses",
+    "order-service keeps sending all requests to the configured address"
+   ],
+   "answer": 3,
+   "explanation": "A single property names a single destination. Nothing updates it."
+  },
+  {
+   "q": "Why does a registry use leases instead of permanent registrations?",
+   "options": [
+    "A crashed instance cannot deregister itself, so entries must expire",
+    "Leases encrypt the traffic between an instance and the registry",
+    "Leases guarantee that a caller never receives a stale address",
+    "A lease lets the registry choose which instance gets a request"
+   ],
+   "answer": 0,
+   "explanation": "Expiry unless renewed is how silent failures get cleaned up."
+  },
+  {
+   "q": "What is the cost of making the lease very short?",
+   "options": [
+    "Dead instances stay listed for much longer than they did before",
+    "Callers must restart in order to read any change in the registry",
+    "Healthy instances may be evicted after a brief pause or network hiccup",
+    "Instances can no longer deregister during a clean shutdown"
+   ],
+   "answer": 2,
+   "explanation": "Short leases react fast but tolerate less jitter."
+  },
+  {
+   "q": "In LeaseRegistry, what happens to an instance that stops calling heartbeat?",
+   "options": [
+    "lookup returns it until deregister is called for that instance",
+    "lookup filters it out once its expiry time is in the past",
+    "heartbeat is called for it automatically by the registry class",
+    "lookup throws an exception when it meets the expired instance"
+   ],
+   "answer": 1,
+   "explanation": "lookup keeps only entries whose expiry is after the current instant."
+  },
+  {
+   "q": "What defines client-side discovery?",
+   "options": [
+    "The caller gets the instance list and picks an instance itself",
+    "A load balancer receives the request and picks the instance",
+    "The registry forwards each request on to a healthy instance",
+    "The callee asks the caller which of its addresses it should use"
+   ],
+   "answer": 0,
+   "explanation": "In client-side discovery the choice is made inside the caller."
+  },
+  {
+   "q": "Which is an example of server-side discovery from the lesson?",
+   "options": [
+    "A caller reading the instance list from Eureka",
+    "A base-url property listing a single address",
+    "A heartbeat sent from an instance to a registry",
+    "A Kubernetes Service in front of the instances"
+   ],
+   "answer": 3,
+   "explanation": "The caller uses a stable name and the platform picks the instance."
+  },
+  {
+   "q": "In the request flow with a registry, which path does the actual inventory request take?",
+   "options": [
+    "From order-service into the registry and then on to inventory",
+    "From the registry to inventory on behalf of order-service",
+    "Directly from order-service to the chosen inventory instance",
+    "From inventory to the registry, which relays it to the caller"
+   ],
+   "answer": 2,
+   "explanation": "The registry hands out addresses and is not in the data path."
+  },
+  {
+   "q": "A registry is in place. Why does order-service still need timeouts?",
+   "options": [
+    "The list can briefly contain an instance that has already died",
+    "The registry rejects any call that is made without a timeout",
+    "Timeouts are how a caller sends its heartbeat to the registry",
+    "Without timeouts the registry cannot record new registrations"
+   ],
+   "answer": 0,
+   "explanation": "Leases and caches mean the list is always a little old."
+  },
+  {
+   "q": "Two services run on two machines that keep their names for years. What is the sensible choice?",
+   "options": [
+    "Add a registry, since every HTTP call between services needs one",
+    "Hardcode the IP addresses as constants inside the Java classes",
+    "Run one registry per service so that each can find the other",
+    "Use DNS names and a configuration property, without a registry"
+   ],
+   "answer": 3,
+   "explanation": "When addresses are stable, a registry is extra work with little gain."
+  }
+ ]
+}

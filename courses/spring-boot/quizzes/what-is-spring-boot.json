@@ -1,115 +1,115 @@
 {
- "title": "What is Spring Boot? Quiz",
- "questions": [
-  {
-   "q": "Which statement best describes Spring Boot?",
-   "options": [
-    "A replacement for the Spring Framework's IoC container",
-    "An opinionated layer on top of Spring that supplies defaults for dependencies, configuration, and runtime",
-    "A code generator that writes configuration classes into your project",
-    "An application server for deploying WAR files"
-   ],
-   "answer": 1,
-   "explanation": "Boot configures the Spring Framework; it does not replace it or generate source code."
-  },
-  {
-   "q": "Which three annotations does @SpringBootApplication combine?",
-   "options": [
-    "@Configuration, @EnableWebMvc, @ComponentScan",
-    "@SpringBootConfiguration, @EnableAutoConfiguration, @ComponentScan",
-    "@Component, @EnableAutoConfiguration, @Import",
-    "@SpringBootConfiguration, @EnableConfigurationProperties, @ComponentScan"
-   ],
-   "answer": 1,
-   "explanation": "It is a meta-annotation for @SpringBootConfiguration, @EnableAutoConfiguration, and @ComponentScan."
-  },
-  {
-   "q": "You define your own JsonMapper bean. What does Boot's Jackson auto-configuration do?",
-   "options": [
-    "Creates a second JsonMapper and fails startup",
-    "Replaces your bean with its own",
-    "Backs off because its bean is guarded by @ConditionalOnMissingBean",
-    "Merges both mappers"
-   ],
-   "answer": 2,
-   "explanation": "User configuration is processed first; auto-configured beans are typically conditional on the bean being missing."
-  },
-  {
-   "q": "In Boot 4, which starter replaces spring-boot-starter-web for Spring MVC applications?",
-   "options": [
-    "spring-boot-starter-mvc",
-    "spring-boot-starter-servlet",
-    "spring-boot-starter-web-core",
-    "spring-boot-starter-webmvc"
-   ],
-   "answer": 3,
-   "explanation": "Boot 4's modular starters use spring-boot-starter-webmvc; the old spring-boot-starter-web remains only as a deprecated alias."
-  },
-  {
-   "q": "Your main class is in com.example.app and a controller is in com.example.api. Every request returns 404. Why?",
-   "options": [
-    "Component scanning starts at the main class's package, so com.example.api is not scanned",
-    "The controller needs @EnableWebMvc",
-    "Controllers must be in the same file as the main class",
-    "Tomcat ignores packages outside the main package"
-   ],
-   "answer": 0,
-   "explanation": "@ComponentScan via @SpringBootApplication scans the annotated class's package and sub-packages only."
-  },
-  {
-   "q": "Which tool shows which auto-configurations matched or did not match and why?",
-   "options": [
-    "mvn dependency:tree",
-    "The condition evaluation report from --debug or /actuator/conditions",
-    "The /actuator/health endpoint",
-    "javap on the main class"
-   ],
-   "answer": 1,
-   "explanation": "Running with debug enabled prints positive and negative condition matches."
-  },
-  {
-   "q": "After a dependency upgrade, startup fails with 'Failed to configure a DataSource'. What is the most likely cause?",
-   "options": [
-    "The embedded server port is in use",
-    "Jackson 3 is incompatible with JDBC",
-    "A transitive dependency put JDBC classes on the classpath, triggering DataSource auto-configuration without a URL",
-    "@SpringBootApplication was removed"
-   ],
-   "answer": 2,
-   "explanation": "Auto-configuration reacts to the classpath; new JDBC classes make Boot try to create a DataSource."
-  },
-  {
-   "q": "What does Boot's dependency management provide?",
-   "options": [
-    "Pinned, tested versions for many libraries so you can omit <version>",
-    "Automatic download of the latest version of every library",
-    "Runtime class loading isolation",
-    "Shading of all dependencies into a single package"
-   ],
-   "answer": 0,
-   "explanation": "The parent POM / spring-boot-dependencies BOM pins compatible versions."
-  },
-  {
-   "q": "Which Actuator exposure is safest as a production default over HTTP?",
-   "options": [
-    "All endpoints with include: '*'",
-    "env and heapdump",
-    "health and info only, adding others deliberately behind auth",
-    "No endpoints, ever"
-   ],
-   "answer": 2,
-   "explanation": "Endpoints like env and heapdump can leak secrets; expose them only deliberately."
-  },
-  {
-   "q": "Which statement about Spring Boot is true?",
-   "options": [
-    "It only suits microservices",
-    "It guarantees sub-100ms startup on the JVM",
-    "It cannot run apps without a web layer",
-    "It can run batch jobs, CLI tools, and consumers without any web starter"
-   ],
-   "answer": 3,
-   "explanation": "Without a web starter, Boot runs as a plain process; it is not limited to HTTP microservices."
-  }
- ]
+  "title": "What is Spring Boot? Quiz",
+  "questions": [
+    {
+      "q": "Which statement best describes Spring Boot?",
+      "options": [
+        "A separate framework that replaces Spring's container and annotations",
+        "A layer on Spring that picks libraries, configures them and runs the app",
+        "A tool that generates your service and controller source files",
+        "An application server that hosts many deployed Spring applications"
+      ],
+      "answer": 1,
+      "explanation": "Boot builds on the Spring Framework and handles assembly, configuration and launching."
+    },
+    {
+      "q": "What does adding spring-boot-starter-webmvc give you?",
+      "options": [
+        "Spring MVC only, with the server installed separately",
+        "Spring MVC, a relational database and a connection pool",
+        "Spring MVC, an embedded Tomcat, Jackson and logging",
+        "Spring MVC, Actuator endpoints and a metrics dashboard"
+      ],
+      "answer": 2,
+      "explanation": "A starter pulls in a working set of dependencies; this one covers web, server, JSON and logging."
+    },
+    {
+      "q": "How does auto-configuration decide what to set up?",
+      "options": [
+        "It evaluates conditions, such as which classes, beans and properties exist",
+        "It reads a source file that the build generates from your controllers",
+        "It enables every integration and lets unused ones fail silently",
+        "It asks you to list each required bean in application.yml first"
+      ],
+      "answer": 0,
+      "explanation": "Each auto-configuration applies only when its conditions match at startup."
+    },
+    {
+      "q": "You define your own DataSource bean. What happens to Boot's default DataSource?",
+      "options": [
+        "Both are created and one is picked at random per query",
+        "Startup always fails because the type is declared twice",
+        "Your bean is ignored unless you exclude all auto-configuration",
+        "Boot's default backs off and your bean is used"
+      ],
+      "answer": 3,
+      "explanation": "Auto-configuration is written to back away when you provide the DataSource yourself."
+    },
+    {
+      "q": "You want the application on port 9090. What is the simplest change?",
+      "options": [
+        "Set the server.port property",
+        "Define a custom Tomcat bean in Java",
+        "Exclude the web server auto-configuration",
+        "Install Tomcat and edit its XML files"
+      ],
+      "answer": 0,
+      "explanation": "Changing a value is a property; replacing components is only needed for bigger changes."
+    },
+    {
+      "q": "A bean you expected was not created and you do not know why. What should you do first?",
+      "options": [
+        "Declare every auto-configured bean by hand",
+        "Start with --debug and read the conditions report",
+        "Downgrade Boot until the bean shows up again",
+        "Remove all starters and add the jars one by one"
+      ],
+      "answer": 1,
+      "explanation": "The report lists which auto-configurations matched, which did not, and the reasons."
+    },
+    {
+      "q": "QuoteController lives in com.example.quotes, the same package as the @SpringBootApplication class. Why is it found?",
+      "options": [
+        "Every class on the classpath is registered as a bean automatically",
+        "The embedded server searches the jar for classes ending in Controller",
+        "The annotation scans that package and its subpackages for components",
+        "The starter parent lists each controller class during the build"
+      ],
+      "answer": 2,
+      "explanation": "@SpringBootApplication includes component scanning from the main class's package downward."
+    },
+    {
+      "q": "In a Boot web application, what is the relationship between the application and Tomcat?",
+      "options": [
+        "Tomcat loads the application from a shared deployment folder",
+        "Tomcat runs as a system service that the application calls over HTTP",
+        "The application uses Tomcat only during tests, not in production",
+        "The application starts Tomcat as a library inside its own process"
+      ],
+      "answer": 3,
+      "explanation": "The server is embedded, so deploying means running a Java process."
+    },
+    {
+      "q": "A team wants a command-line batch job with no web endpoints. Is Spring Boot suitable?",
+      "options": [
+        "Yes, Boot can run applications that have no web server",
+        "No, Boot always requires an embedded web server",
+        "No, Boot is limited to services in a microservice system",
+        "Only if the job is packaged as a WAR for a container"
+      ],
+      "answer": 0,
+      "explanation": "Boot does not decide your architecture; non-web applications are valid."
+    },
+    {
+      "q": "Where do @Service and @RestController come from?",
+      "options": [
+        "Spring Boot's auto-configuration module",
+        "The Jakarta Servlet API used by Tomcat",
+        "The Spring Framework, which Boot builds on",
+        "The Maven plugin that builds the jar"
+      ],
+      "answer": 2,
+      "explanation": "The programming model is Spring's; Boot configures it."
+    }
+  ]
 }

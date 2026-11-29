@@ -1,115 +1,115 @@
 {
- "title": "Spring vs Spring Boot Quiz",
- "questions": [
-  {
-   "q": "What is the relationship between Spring Framework and Spring Boot?",
-   "options": [
-    "Boot is a layer on top of the Framework that configures it",
-    "They are competing frameworks",
-    "The Framework is built on Boot",
-    "Boot replaces Spring MVC with its own web layer"
-   ],
-   "answer": 0,
-   "explanation": "A Boot app is a Spring app; Boot adds defaults, packaging, and runtime conventions."
-  },
-  {
-   "q": "A developer adds @EnableWebMvc to a Boot app. Static resources and spring.jackson settings stop working. Why?",
-   "options": [
-    "@EnableWebMvc is deprecated in Framework 7",
-    "It disables Jackson entirely",
-    "It signals full manual control, so Boot's MVC auto-configuration backs off",
-    "It changes the server to Jetty"
-   ],
-   "answer": 2,
-   "explanation": "In Boot, implement WebMvcConfigurer without @EnableWebMvc to keep auto-configuration."
-  },
-  {
-   "q": "Which concern is identical in plain Spring and Boot apps?",
-   "options": [
-    "Dependency version management",
-    "Embedded server setup",
-    "Health endpoints",
-    "Business code such as controllers, services, and @Transactional"
-   ],
-   "answer": 3,
-   "explanation": "Migrating to Boot mostly deletes configuration code; domain code is unchanged."
-  },
-  {
-   "q": "You need snake_case JSON field names in a Boot app. What is the lowest-level override to try first?",
-   "options": [
-    "Define your own JsonMapper bean",
-    "Set spring.jackson.property-naming-strategy in application.yml",
-    "Exclude Jackson auto-configuration",
-    "Add @EnableWebMvc and register a converter"
-   ],
-   "answer": 1,
-   "explanation": "Prefer properties, then customizers, then your own bean."
-  },
-  {
-   "q": "After defining a custom JsonMapper bean, spring.jackson.* properties no longer apply. Why?",
-   "options": [
-    "The custom bean replaced Boot's auto-configured mapper, which was the bean those properties configured",
-    "Properties are only read at build time",
-    "Jackson 3 ignores YAML",
-    "Properties require a restart of Maven"
-   ],
-   "answer": 0,
-   "explanation": "Boot's mapper backs off via @ConditionalOnMissingBean, taking property binding with it."
-  },
-  {
-   "q": "What is the role of a JsonMapperBuilderCustomizer bean?",
-   "options": [
-    "It replaces Boot's mapper entirely",
-    "It disables JSON serialization",
-    "It registers a new HTTP endpoint",
-    "It adjusts the builder Boot uses while keeping other defaults"
-   ],
-   "answer": 3,
-   "explanation": "Customizers tweak Boot-built objects without giving up the rest of the defaults."
-  },
-  {
-   "q": "In a plain Spring app with embedded Tomcat and no extra code, what does a request with an unparseable path variable typically return?",
-   "options": [
-    "Boot-style JSON error body",
-    "An empty 200 response",
-    "Tomcat's default HTML error page",
-    "A redirect to /error.json"
-   ],
-   "answer": 2,
-   "explanation": "Boot's JSON error handling is auto-configured; plain Spring does not provide it by default."
-  },
-  {
-   "q": "You are writing a reusable library used by Boot and non-Boot apps. What should it depend on?",
-   "options": [
-    "spring-boot-starter-webmvc",
-    "The narrow Spring modules it needs, with optional separate auto-configuration",
-    "spring-boot-starter-parent",
-    "Every Boot starter, marked optional"
-   ],
-   "answer": 1,
-   "explanation": "Libraries should not force starters onto users; ship auto-configuration separately."
-  },
-  {
-   "q": "How do you turn off one specific auto-configuration in Boot?",
-   "options": [
-    "Delete it from the Boot JAR",
-    "Add @EnableWebMvc",
-    "It is not possible",
-    "Use @SpringBootApplication(exclude = ...) or spring.autoconfigure.exclude"
-   ],
-   "answer": 3,
-   "explanation": "Exclusion is a supported, documented mechanism."
-  },
-  {
-   "q": "Which claim about runtime performance is most accurate?",
-   "options": [
-    "Condition evaluation affects startup; the request path uses the same Framework code",
-    "Boot adds reflection to every request",
-    "Boot request handling is slower because of auto-configuration",
-    "Plain Spring uses a faster DispatcherServlet"
-   ],
-   "answer": 0,
-   "explanation": "Auto-configuration runs at startup; the request path is the Framework's."
-  }
- ]
+  "title": "Spring vs Spring Boot Quiz",
+  "questions": [
+    {
+      "q": "What changes in ProductController when the lesson moves the endpoint from plain Spring to Boot?",
+      "options": [
+        "Its mapping annotations are replaced with Boot ones",
+        "Its constructor injection must become field injection",
+        "Nothing; the class is copied over unchanged",
+        "It must extend a Boot base controller class"
+      ],
+      "answer": 2,
+      "explanation": "Both use the same programming model; only the setup around the code differs."
+    },
+    {
+      "q": "In the plain Spring build, the parameters compiler flag is removed. What goes wrong?",
+      "options": [
+        "Spring cannot match the sku argument to {sku} at request time",
+        "Maven can no longer package the project as a WAR file",
+        "Jackson can no longer find the servlet API at compile time",
+        "Component scanning skips every class that has a constructor"
+      ],
+      "answer": 0,
+      "explanation": "Without retained parameter names, an unnamed @PathVariable cannot be resolved."
+    },
+    {
+      "q": "Which two plain Spring classes does the single Boot main class replace?",
+      "options": [
+        "ProductService and ProductController",
+        "Product and ProductService",
+        "WebConfig and ProductController",
+        "WebConfig and InventoryInitializer"
+      ],
+      "answer": 3,
+      "explanation": "Auto-configuration and the embedded server make both setup classes unnecessary."
+    },
+    {
+      "q": "A developer adds @EnableWebMvc to a Boot application just to register one interceptor. What is the problem?",
+      "options": [
+        "The annotation does not compile in an application that uses Boot",
+        "Boot's MVC auto-configuration steps aside, losing its MVC defaults",
+        "Tomcat stops being embedded and a WAR deployment becomes required",
+        "Component scanning is disabled for every controller in the project"
+      ],
+      "answer": 1,
+      "explanation": "Implement WebMvcConfigurer without @EnableWebMvc to customize while keeping Boot's setup."
+    },
+    {
+      "q": "In a plain Spring application you add application.yml with settings. What happens?",
+      "options": [
+        "It is loaded automatically by the DispatcherServlet",
+        "Tomcat loads it and applies the values to Spring",
+        "Nothing reads it until you write code that does",
+        "The WAR plugin converts it into servlet settings"
+      ],
+      "answer": 2,
+      "explanation": "Automatic loading of application.yml is a Boot feature."
+    },
+    {
+      "q": "Your company mandates its own parent POM. How can you still get Boot's managed versions?",
+      "options": [
+        "Import the spring-boot-dependencies BOM",
+        "Declare spring-boot-starter-parent as a dependency",
+        "Copy the Boot jars into the WAR by hand",
+        "Add @SpringBootApplication to the build file"
+      ],
+      "answer": 0,
+      "explanation": "The BOM provides version management; you then handle the plugin settings yourself."
+    },
+    {
+      "q": "Tomcat needs a patch and you run twelve Boot services with executable jars. What follows?",
+      "options": [
+        "One shared Tomcat is patched and all services pick it up",
+        "Each service must be rebuilt and redeployed with the new version",
+        "Boot downloads the patch itself at the next startup",
+        "Only the services that set server.port need changes"
+      ],
+      "answer": 1,
+      "explanation": "Every application carries its own embedded server."
+    },
+    {
+      "q": "Which claim about the two approaches is correct?",
+      "options": [
+        "Boot handles requests faster because it skips the Spring container",
+        "Boot removes the need to understand Spring transactions",
+        "Boot prevents you from declaring your own configuration beans",
+        "Boot mainly saves setup and operations effort, not request time"
+      ],
+      "answer": 3,
+      "explanation": "Both run the same framework code once started."
+    },
+    {
+      "q": "Which reason can justify using plain Spring for a new piece of work?",
+      "options": [
+        "A REST API that needs JSON request and response bodies",
+        "A library that should not impose Boot on its users",
+        "A service that must read settings from application.yml",
+        "A team that wants health checks with little setup"
+      ],
+      "answer": 1,
+      "explanation": "Libraries are one of the narrower cases where plain Spring fits better."
+    },
+    {
+      "q": "You are migrating a Spring service to Boot. What should you have before deleting old configuration?",
+      "options": [
+        "A second Tomcat installation to host the executable jar",
+        "A copy of every auto-configuration class in your source",
+        "Tests around the HTTP responses to detect changed behavior",
+        "An @EnableWebMvc annotation on the new main class"
+      ],
+      "answer": 2,
+      "explanation": "Hand-written configuration may do undocumented things; tests reveal contract changes."
+    }
+  ]
 }

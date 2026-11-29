@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160"><rect width="280" height="160" fill="#0b0b0b"/>
-<g fill="none" stroke-width="1.2" font-family="monospace" font-size="10">
-<rect x="15" y="62" width="64" height="36" rx="4" stroke="#22d3ee"/><text x="47" y="84" fill="#22d3ee" text-anchor="middle">initializr</text>
-<rect x="108" y="62" width="64" height="36" rx="4" stroke="#0ea5e9"/><text x="140" y="84" fill="#0ea5e9" text-anchor="middle">pom.xml</text>
-<rect x="201" y="62" width="64" height="36" rx="4" stroke="#10b981"/><text x="233" y="84" fill="#10b981" text-anchor="middle">java -jar</text>
-<path d="M79 80 H108 M172 80 H201" stroke="#14b8a6" stroke-dasharray="3 3"/>
-<text x="233" y="120" fill="#14b8a6" text-anchor="middle" font-size="9">:8080 UP</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160" font-family="monospace">
+<rect width="280" height="160" fill="#0b0b0b"/>
+<text x="140" y="30" font-size="10" fill="#38bdf8" text-anchor="middle">first application</text>
+<rect x="10" y="62" width="68" height="34" rx="4" fill="#0369a1"/>
+<text x="44" y="83" font-size="10" fill="#ffffff" text-anchor="middle">generate</text>
+<path d="M84 74 L94 79 L84 84 Z" fill="#38bdf8"/>
+<rect x="106" y="62" width="68" height="34" rx="4" fill="#0ea5e9"/>
+<text x="140" y="83" font-size="10" fill="#0b0b0b" text-anchor="middle">code</text>
+<path d="M180 74 L190 79 L180 84 Z" fill="#38bdf8"/>
+<rect x="202" y="62" width="68" height="34" rx="4" fill="#38bdf8"/>
+<text x="236" y="83" font-size="10" fill="#0b0b0b" text-anchor="middle">run jar</text>
+<rect x="106" y="112" width="68" height="28" rx="6" fill="none" stroke="#0ea5e9" stroke-dasharray="4 3"/>
+<text x="140" y="130" font-size="10" fill="#38bdf8" text-anchor="middle">test</text>
+</svg>

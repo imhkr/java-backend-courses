@@ -1,294 +1,318 @@
 # Spring vs Spring Boot
 
-A team I worked with once spent two days chasing a JSON bug. Dates came out of one service as arrays of numbers, `[2026,11,25]`, and as ISO strings from another. Both services used Spring. Both used Jackson. The difference was a single line in a hand-written `WebMvcConfigurer` that one service had and the other did not.
+You inherit an inventory service built on the Spring Framework alone. It works, and it has worked for a long time.
 
-Nobody remembered adding it. It had been copied from a blog post years earlier, inside a 300-line configuration class that every new service inherited and nobody dared touch.
+Then you are asked to upgrade it. The build file pins a version for the web framework, another for the servlet API, another for the JSON library, and the server has its own version on a machine somebody else maintains. Each bump raises the same question: do these still work together?
 
-That is the real difference between Spring and Spring Boot. Both can build the same application. With plain Spring, every behavior exists because someone wrote configuration for it. With Boot, most behavior exists because a documented default was applied, and the code you write is only the part where you disagree.
+Now picture the same service on Spring Boot, where the build file names one platform version. The libraries follow from it and the server travels with the application. The upgrade is still work, because code and behavior can change, but you no longer solve the version puzzle yourself.
 
-This lesson puts the two side by side. You will build the same small service twice, compare what each version requires, and leave with a clear mental model of which layer owns which responsibility.
+The controller and the service classes look the same in both. If you only read the business code, you could not tell which project you were in.
 
-## Two layers, not two competitors
+**Spring is the framework that runs your application's objects and requests; Spring Boot is the layer that assembles, configures and launches that framework for you.**
 
-The question "Spring or Spring Boot?" is slightly malformed, because a Boot application is a Spring application. Boot sits on top of the Framework the way a well-configured IDE sits on top of a compiler.
+## Same Programming Model, Different Setup
 
-**Spring Boot adds defaults, packaging, and runtime conventions on top of the Spring Framework; it does not replace the Framework's container, web layer, or data access.**
+People often frame this as a choice between two frameworks. It is not. Every Spring Boot application is a Spring application. Boot depends on Spring Framework 7.1 or newer in its 4.2 line and adds no second container and no replacement annotations.
+
+The difference is in everything around your classes.
 
 ```mermaid
-flowchart BT
-    JVM[Java 25 JVM]
-    FW[Spring Framework 7: IoC container, MVC, transactions, AOP]
-    PROJ[Spring projects: Data, Security, Batch, Cloud]
-    BOOT[Spring Boot 4.1: starters, auto-config, embedded server, Actuator]
-    APP[Your application code]
-    JVM --> FW --> PROJ --> BOOT --> APP
+flowchart TD
+    A["Your controllers, services, repositories"] --> B["Spring Framework: container, MVC, transactions"]
+    C["Plain Spring: you write the setup"] --> B
+    D["Spring Boot: starters and auto-configuration"] --> B
+    B --> E["Servlet container such as Tomcat"]
 ```
 
-The diagram shows Boot as a thin layer above the Framework and the other Spring projects, so anything you learn about the container or MVC applies unchanged inside a Boot app.
+The diagram shows that both routes end at the same framework and the same kind of server; they differ only in who supplies the setup between your code and Spring.
 
-The Framework gives you mechanisms: `ApplicationContext`, `@Configuration`, `@Bean`, `DispatcherServlet`, `@Transactional`. Projects such as Spring Data and Spring Security build features on those mechanisms. Boot decides how to wire all of them together by default.
-
-## The same service in plain Spring
-
-Here is a minimal JSON endpoint built on Spring Framework 7 without Boot. To keep it runnable as a plain `main` method, it uses embedded Tomcat directly as a library.
-
-Dependencies you must choose and version yourself (Maven, abbreviated):
-
-```xml
-<dependencies>
-  <dependency>
-    <groupId>org.springframework</groupId>
-    <artifactId>spring-webmvc</artifactId>
-    <version>7.0.1</version>
-  </dependency>
-  <dependency>
-    <groupId>org.apache.tomcat.embed</groupId>
-    <artifactId>tomcat-embed-core</artifactId>
-    <version>11.0.14</version>
-  </dependency>
-  <dependency>
-    <groupId>tools.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>3.0.2</version>
-  </dependency>
-  <dependency>
-    <groupId>ch.qos.logback</groupId>
-    <artifactId>logback-classic</artifactId>
-    <version>1.5.21</version>
-  </dependency>
-</dependencies>
-```
-
-The versions above are illustrative early Spring Framework 7 era releases; check Maven Central for current ones. The point is that you own them, and you own checking that Tomcat 11's Servlet 6.1 API, Spring 7, and Jackson 3 agree.
-
-The web configuration:
+To make that concrete, you will build one endpoint twice. `GET /products/{sku}` returns a product or a 404. The shared code comes first, because it does not change.
 
 ```java
-package com.example.plain;
+package com.example.inventory;
 
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
-
-@Configuration
-@EnableWebMvc
-@ComponentScan("com.example.plain")
-public class WebConfig {
+public record Product(String sku, String name, int stock) {
 }
 ```
 
-The controller:
+```java
+package com.example.inventory;
+
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class ProductService {
+
+    private final Map<String, Product> products = Map.of(
+            "KB-1", new Product("KB-1", "Keyboard", 14),
+            "MS-2", new Product("MS-2", "Mouse", 0));
+
+    public Optional<Product> findBySku(String sku) {
+        return Optional.ofNullable(products.get(sku));
+    }
+}
+```
 
 ```java
-package com.example.plain;
+package com.example.inventory;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-public class OrderController {
+public class ProductController {
 
-    public record Order(long id, String status) {}
+    private final ProductService products;
 
-    @GetMapping("/orders/{id}")
-    public Order find(@PathVariable long id) {
-        return new Order(id, "SHIPPED");
+    public ProductController(ProductService products) {
+        this.products = products;
+    }
+
+    @GetMapping("/products/{sku}")
+    public ResponseEntity<Product> findOne(@PathVariable String sku) {
+        return ResponseEntity.of(products.findBySku(sku));
     }
 }
 ```
 
-The bootstrap, which creates the context, registers the `DispatcherServlet`, and starts the server:
+## Building It with Plain Spring
 
-```java
-package com.example.plain;
-
-import org.apache.catalina.Context;
-import org.apache.catalina.startup.Tomcat;
-import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
-import org.springframework.web.servlet.DispatcherServlet;
-
-import java.io.File;
-
-public class PlainSpringMain {
-
-    public static void main(String[] args) throws Exception {
-        var context = new AnnotationConfigWebApplicationContext();
-        context.register(WebConfig.class);
-
-        var tomcat = new Tomcat();
-        tomcat.setPort(8080);
-        tomcat.getConnector(); // force creation of the default connector
-
-        Context ctx = tomcat.addContext("", new File(".").getAbsolutePath());
-        var dispatcher = new DispatcherServlet(context);
-        Tomcat.addServlet(ctx, "dispatcher", dispatcher).setLoadOnStartup(1);
-        ctx.addServletMappingDecoded("/", "dispatcher");
-
-        tomcat.start();
-        tomcat.getServer().await();
-    }
-}
-```
-
-This works. `@EnableWebMvc` registers MVC infrastructure, and because Jackson 3 is on the classpath, the Framework adds a JSON message converter. But look at what is still missing compared with a Boot app: no externalized configuration (the port is hard-coded), no graceful shutdown, no health endpoint, no error JSON for unhandled exceptions beyond Tomcat's HTML page, no metrics, and no fat-JAR packaging. Each of those is more code you write and maintain.
-
-## The same service in Spring Boot
+Without Boot you declare what you need and pick each version.
 
 ```xml
-<parent>
-  <groupId>org.springframework.boot</groupId>
-  <artifactId>spring-boot-starter-parent</artifactId>
-  <version>4.1.0</version> <!-- use the latest 4.1.x -->
-</parent>
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>inventory</artifactId>
+    <version>1.0.0</version>
+    <packaging>war</packaging>
 
-<dependencies>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-webmvc</artifactId>
-  </dependency>
-</dependencies>
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <version>7.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>3.1.8</version>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.1.0</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>inventory</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.15.0</version>
+                <configuration>
+                    <parameters>true</parameters>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.5.1</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
 ```
 
+The `parameters` flag matters more than it looks. It keeps method parameter names in the compiled class, which is how Spring knows that `String sku` matches `{sku}`. Leave it out and the request fails at runtime.
+
+Next you tell Spring to turn on MVC and where to look for components.
+
 ```java
-package com.example.boot;
+package com.example.inventory;
+
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+@Configuration
+@EnableWebMvc
+@ComponentScan("com.example.inventory")
+public class WebConfig implements WebMvcConfigurer {
+}
+```
+
+Finally the servlet container needs to know about Spring. This class registers the `DispatcherServlet` when the container starts the application.
+
+```java
+package com.example.inventory;
+
+import org.springframework.web.servlet.support.AbstractAnnotationConfigDispatcherServletInitializer;
+
+public class InventoryInitializer extends AbstractAnnotationConfigDispatcherServletInitializer {
+
+    @Override
+    protected Class<?>[] getRootConfigClasses() {
+        return null;
+    }
+
+    @Override
+    protected Class<?>[] getServletConfigClasses() {
+        return new Class<?>[] { WebConfig.class };
+    }
+
+    @Override
+    protected String[] getServletMappings() {
+        return new String[] { "/" };
+    }
+}
+```
+
+There is no `main` method. You build a WAR with `mvn package`, copy `target/inventory.war` into the `webapps` folder of a Tomcat 11 installation that you set up separately, and call the endpoint under the `/inventory` context path. The server's port, thread pool and logging are configured in Tomcat's own files.
+
+None of this is difficult once. It adds up when you also need a database, security and health checks, each with its own beans, and when ten services each solve it slightly differently.
+
+## Building It with Spring Boot
+
+The same endpoint on Boot needs a different build file:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>inventory</artifactId>
+    <version>1.0.0</version>
+
+    <properties>
+        <java.version>25</java.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+```
+
+And one class replaces both `WebConfig` and `InventoryInitializer`:
+
+```java
+package com.example.inventory;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class OrderApplication {
+public class InventoryApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(OrderApplication.class, args);
+        SpringApplication.run(InventoryApplication.class, args);
     }
 }
 ```
 
-The `OrderController` is identical, apart from its package. The port moves to configuration:
-
-```yaml
-server:
-  port: 8080
-  shutdown: graceful
-```
-
-The dependency block has no versions. The bootstrap is one line. The `WebConfig` class is gone, because Boot's MVC auto-configuration does what `@EnableWebMvc` did, plus more: it registers static resource handling, a JSON error controller, and sensible message converters, and it lets you customize all of it by implementing `WebMvcConfigurer`.
+`Product`, `ProductService` and `ProductController` are copied over without a single edit. Run `mvn package`, then `java -jar target/inventory-1.0.0.jar`, and the endpoint answers at `/products/KB-1`:
 
 ```text
-$ curl -s localhost:8080/orders/42
-{"id":42,"status":"SHIPPED"}
-
-$ curl -s localhost:8080/orders/abc
-{"timestamp":"2026-11-25T10:02:11.091+00:00","status":400,"error":"Bad Request","path":"/orders/abc"}
+{"sku":"KB-1","name":"Keyboard","stock":14}
 ```
 
-The second response is Boot's default error handling producing JSON. In the plain Spring version, the same request returns Tomcat's HTML error page unless you write a handler.
+## What Actually Changed
 
-> **Warning:** Adding `@EnableWebMvc` to a Boot application switches off Boot's MVC auto-configuration, because Boot treats it as "you are taking full control". Teams paste it from plain-Spring tutorials and then wonder why static resources and their Jackson settings stopped working. In Boot, implement `WebMvcConfigurer` without `@EnableWebMvc`.
+| Concern | Plain Spring | Spring Boot |
+|---|---|---|
+| Library versions | You choose each one | Managed by the Boot version |
+| MVC setup | `@EnableWebMvc` and an initializer | Auto-configured |
+| Server | Installed and run separately | Embedded in the application |
+| Artifact | WAR deployed to a container | Executable jar |
+| Settings | You wire property sources | `application.yml` loaded automatically |
+| Health and metrics | You assemble them | Add the Actuator starter |
 
-## Side-by-side responsibilities
+### Versions and compiler settings
 
-Here is who owns each concern in each model.
+The parent POM does two quiet jobs. It manages dependency versions, so your entries have none. It also configures the build: your `java.version` property sets the compiler release, and the `parameters` flag you added by hand is already on.
 
-**Dependency versions**
-Plain Spring: you pin every library and test compatibility. Boot: the `spring-boot-dependencies` BOM pins them, and you override a single version through a property such as `<jackson-bom.version>` only when needed.
+If your organization requires its own parent POM, you can import the `spring-boot-dependencies` BOM for version management instead. You then take over the plugin settings the Boot parent would have supplied.
 
-**Bean wiring for infrastructure**
-Plain Spring: you declare the `DataSource`, `JsonMapper`, transaction manager, and so on. Boot: auto-configuration declares them conditionally, and your own bean of the same type replaces the default.
+### Configuration
 
-**Server and packaging**
-Plain Spring: a WAR deployed to an external server, or hand-written embedded server code as above. Boot: embedded Tomcat (or Jetty), plus an executable JAR built by `spring-boot-maven-plugin`.
+In plain Spring, an `application.yml` file is just a file. Nothing reads it until you write code that does. In Boot it is loaded at startup, and its values can be overridden from environment variables and command-line arguments without rebuilding.
 
-**Configuration**
-Plain Spring: `@PropertySource` and `Environment` exist, but you define the file layout and precedence. Boot: a fixed, documented precedence across `application.yml`, profile-specific files, environment variables, and command-line arguments, with type-safe binding through `@ConfigurationProperties`.
+Boot's MVC setup also differs from `@EnableWebMvc` in an important way. `@EnableWebMvc` says that you want to take control of MVC configuration. Add it to a Boot application and Boot's MVC auto-configuration steps aside, taking its MVC defaults with it. To customize MVC in Boot, implement `WebMvcConfigurer` and leave that annotation off.
 
-**Operations**
-Plain Spring: health checks and metrics are yours to build. Boot: Actuator provides health, info, metrics, and more, wired to Micrometer.
+### Who owns the server
 
-**Testing**
-Plain Spring: `spring-test` gives you `@ContextConfiguration` and MockMvc. Boot: adds `@SpringBootTest`, test slices such as `@WebMvcTest` and `@DataJpaTest`, and `@MockitoBean` for replacing beans with mocks.
+With a WAR, the server version and its settings live outside your repository. With an executable jar, they are part of it. A change to the port or the request thread limit goes through the same review as a code change, and the version you tested is the version you ship.
 
-**Your business code**
-Identical in both. Controllers, services, repositories, `@Transactional`, and constructor injection do not change.
+The cost is that every application carries its own server. Patching Tomcat means rebuilding and redeploying each service, not updating one shared installation.
 
-The last point is the one to remember. Moving from plain Spring to Boot mostly deletes configuration code. It rarely touches domain code.
+### Startup and failures
 
-> **Interview:** "Can you use Spring without Boot?" Yes. The Framework is fully usable alone, and some libraries and legacy app-server deployments do exactly that. Boot is a convenience layer that configures the Framework, not a requirement for it.
+A plain Spring web application starts when the container decides to start it, and errors land in the container's logs. A Boot application is a process you started. Its output is in front of you, and for a number of common mistakes, such as a busy port, Boot prints a short description with a suggested action instead of only a stack trace.
 
-## Overriding a default, the Boot way
+## What This Comparison Is NOT
 
-The value of Boot shows most clearly when a default does not fit. Suppose the team wants snake_case field names and wants request bodies with unknown properties rejected (Boot's mapper ignores them by default). In plain Spring, you would build the mapper and register a converter yourself. In Boot, you set properties:
+### Boot is not faster at handling requests
 
-```yaml
-spring:
-  jackson:
-    property-naming-strategy: SNAKE_CASE
-    deserialization:
-      fail-on-unknown-properties: true
-```
+Once running, both versions execute the same framework code on a similar server. Boot saves development and operations effort. Performance depends on your code, your data access and your settings.
 
-If properties are not enough, you add a customizer bean, which adjusts Boot's mapper instead of replacing it:
+### Boot does not remove the need to learn Spring
 
-```java
-package com.example.boot;
+When a transaction does not roll back or a bean cannot be injected, the explanation is in the Spring Framework. Boot configured the pieces; their rules are unchanged.
 
-import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import tools.jackson.databind.SerializationFeature;
+### Boot does not take away control
 
-@Configuration
-public class JsonConfig {
+Anything you did in `WebConfig` you can still do in a Boot application: declare beans, register interceptors, add converters. Auto-configuration supplies what you did not, and in many cases backs off when you provide your own version.
 
-    @Bean
-    JsonMapperBuilderCustomizer indentInDev() {
-        return builder -> builder.enable(SerializationFeature.INDENT_OUTPUT);
-    }
-}
-```
+### Boot is not limited to executable jars
 
-There are three escalating levels of control, and you should use the lowest one that works:
+Boot applications can still be packaged as WAR files for an external container. It takes extra setup, and it is mostly chosen because an organization already operates that kind of server.
 
-1. **Properties** in `application.yml`, which are documented, environment-specific, and need no code.
-2. **Customizer beans**, which tweak a Boot-built object and keep the rest of the defaults.
-3. **Your own bean of the same type**, which makes Boot's `@ConditionalOnMissingBean` default back off entirely. You then own every setting.
+## Choosing and Moving Between Them
 
-> **Tip:** Jumping straight to level 3 is the most common cause of "Boot stopped applying my properties". Once you define your own `JsonMapper`, the `spring.jackson.*` properties no longer affect it, because they configured the bean you just replaced.
+For a new application, start with Boot. The plain approach earns its place in narrower cases: you are writing a library that should not impose Boot on its users, you must fit into a platform that dictates the setup, or you want to learn what auto-configuration does for you by doing it once yourself.
 
-## Common misconceptions
+If you are moving an existing Spring service to Boot, do it in steps you can verify:
 
-**"Boot is slower because of all the magic"**
-Auto-configuration evaluates conditions at startup, which costs some milliseconds, but the runtime request path is the same Framework code in both models. Boot also precomputes and filters auto-configuration candidates at build time to keep the cost down. Startup differences in real apps come mostly from how many features you pull in.
+- Upgrade to a Spring and Java baseline that the target Boot version supports, including `jakarta.*` packages.
+- Switch dependency management to Boot and remove explicit versions it covers.
+- Add the main class and replace container-specific setup.
+- Delete hand-written configuration one area at a time, checking behavior after each.
 
-**"Boot apps are harder to debug"**
-They are harder to debug if you do not know where to look. The condition evaluation report (`--debug`), `/actuator/beans`, and `/actuator/configprops` show precisely which beans exist and why. Hand-written configuration has no such report.
+The last step is where surprises hide. A custom JSON converter or view setting may have been doing something nobody wrote down. Keep tests around the HTTP responses before you start, so you can tell a harmless cleanup from a changed contract.
 
-**"Plain Spring gives more control"**
-Boot gives you the same control. Any auto-configuration can be excluded with `@SpringBootApplication(exclude = ...)` or the `spring.autoconfigure.exclude` property, and any bean can be replaced. What plain Spring gives you is the obligation to exercise that control everywhere.
-
-**"Boot is just for microservices"**
-Boot is equally suited to a modular monolith, a scheduled batch job, or a Kafka consumer with no HTTP layer.
-
-## When plain Spring still makes sense
-
-There are a few legitimate cases for using the Framework without Boot.
-
-**Writing a reusable library**
-A library should depend on the specific Spring modules it uses, such as `spring-context` or `spring-web`, not on Boot starters. If you want Boot users to get automatic setup, ship a separate auto-configuration module, a pattern covered in the next chapter.
-
-**Mandated application servers**
-Some organizations deploy only WARs into a shared Jakarta EE server. Boot can produce a WAR, but you inherit the server's classpath and lose much of the embedded-server model. Plain Spring with explicit configuration can be simpler to reason about in that environment.
-
-**Teaching the container**
-Building one small app with plain `AnnotationConfigApplicationContext` is the fastest way to understand what Boot automates. It is worth doing once.
-
-For new applications outside these cases, choose Boot. The burden of proof sits with whoever wants to hand-write infrastructure configuration.
-
-> **Note:** A migration from plain Spring to Boot is usually incremental. Add the Boot parent and starters, add a `@SpringBootApplication` class that imports your existing `@Configuration` classes, then delete hand-written infrastructure beans one at a time as you confirm Boot's defaults match.
-
-## Summary
-
-Spring Framework provides the mechanisms: the container, MVC, transactions, AOP, and integration points. Spring Boot provides the decisions: which libraries at which versions, which infrastructure beans to create, how to package and run the app, and how to configure it per environment. The same controller, service, and repository code runs in both models. What changes is how much configuration code you own.
-
-In practice, the skill that matters is knowing the boundary. When behavior surprises you, ask whether it comes from the Framework (how MVC binds a parameter) or from Boot (which converters were registered by default), and reach for the lowest level of override that fixes it: a property, then a customizer, then your own bean. Avoid `@EnableWebMvc` inside Boot apps unless you truly want to own all of MVC. The next lesson builds a Boot application from start.spring.io and walks through every file it generates.
+In day-to-day work the line is simple to apply. Questions about how objects are wired, how requests are mapped or how transactions behave are Spring questions. Questions about which jar to add, which property to set or why something was configured at startup are Boot questions. Knowing which kind you have tells you which documentation to open. Next, you will create a Boot project from nothing and take it to a tested, runnable jar.

@@ -1,0 +1,115 @@
+{
+ "title": "Registering Eureka Clients Quiz",
+ "questions": [
+  {
+   "q": "What is needed for a Spring Boot application to register with Eureka?",
+   "options": [
+    "@EnableEurekaServer plus a list of every other service address",
+    "A hand-written heartbeat scheduler and a registration controller",
+    "A database table that the application shares with the server",
+    "The Eureka client starter, an application name and the server URL"
+   ],
+   "answer": 3,
+   "explanation": "The starter auto-configures registration. No annotation or custom code is needed."
+  },
+  {
+   "q": "Which property determines the name that other services use to look an instance up?",
+   "options": [
+    "eureka.client.service-url",
+    "spring.application.name",
+    "spring.profiles.active",
+    "server.servlet.context-path"
+   ],
+   "answer": 1,
+   "explanation": "The application name becomes the logical service name."
+  },
+  {
+   "q": "You start a second inventory instance with --server.port=8083. What does the dashboard show?",
+   "options": [
+    "Two applications, one named after each port number",
+    "Only the newest instance, replacing the first one",
+    "One INVENTORY-SERVICE application with two instances",
+    "An error, since the application name is already taken"
+   ],
+   "answer": 2,
+   "explanation": "Instances with the same name are grouped, and their IDs differ by port."
+  },
+  {
+   "q": "Two instances use server.port: 0 on one host and only one appears. What is the fix?",
+   "options": [
+    "Set eureka.instance.instance-id with a random.value suffix",
+    "Set eureka.client.fetch-registry to false on both instances",
+    "Give each instance a different spring.application.name value",
+    "Set the lease renewal interval to a lower number of seconds"
+   ],
+   "answer": 0,
+   "explanation": "The default ID uses the configured port 0, so the two collide."
+  },
+  {
+   "q": "What is wrong with calling discoveryClient.getInstances(\"inventory-service\").getFirst() directly?",
+   "options": [
+    "getInstances returns a single instance, not a list",
+    "Lookups must always use the upper case service name",
+    "It forces a call to the Eureka server on every request",
+    "An empty list makes it throw NoSuchElementException"
+   ],
+   "answer": 3,
+   "explanation": "The list can be empty at startup or during a failed deployment, so check it."
+  },
+  {
+   "q": "Lookups succeed between containers, but calls fail because the hostname cannot be resolved. What helps?",
+   "options": [
+    "eureka.client.register-with-eureka: false",
+    "eureka.client.healthcheck.enabled: true",
+    "eureka.instance.prefer-ip-address: true",
+    "eureka.server.enable-self-preservation: false"
+   ],
+   "answer": 2,
+   "explanation": "The instance then registers its IP address in place of the hostname."
+  },
+  {
+   "q": "The discovery server goes down while order-service is running. What can order-service do?",
+   "options": [
+    "Keep calling the addresses in its cached copy of the registry",
+    "Nothing, because each call first asks the server for an address",
+    "Discover new instances by broadcasting on the local network",
+    "Promote itself to be the registry for all the other services"
+   ],
+   "answer": 0,
+   "explanation": "The local copy survives an outage but receives no updates."
+  },
+  {
+   "q": "Actuator reports an instance as DOWN, yet Eureka still shows it UP. Why?",
+   "options": [
+    "Eureka reads health only after the instance has been restarted once",
+    "Health is not propagated unless eureka.client.healthcheck.enabled is true",
+    "The server polls Actuator once a day and has not reached it yet",
+    "A DOWN instance cannot send any change to the discovery server"
+   ],
+   "answer": 1,
+   "explanation": "By default only heartbeats decide the status."
+  },
+  {
+   "q": "What is the risk of enabling health propagation when every instance checks one shared database?",
+   "options": [
+    "The database receives a new registration for every heartbeat sent",
+    "Instances can no longer cancel their registration on shutdown",
+    "A database outage can remove all instances from discovery at once",
+    "The registry starts to store the rows of the shared database"
+   ],
+   "answer": 2,
+   "explanation": "Correlated health failures take every instance out together."
+  },
+  {
+   "q": "You kill an instance with kill -9. How does it leave the registry?",
+   "options": [
+    "No cancel is sent, so it depends on lease expiry and eviction",
+    "The JVM sends a cancel request before the process is destroyed",
+    "The caller removes it from the server after one failed request",
+    "The operating system notifies the server that the port closed"
+   ],
+   "answer": 0,
+   "explanation": "Only a clean shutdown cancels the registration."
+  }
+ ]
+}

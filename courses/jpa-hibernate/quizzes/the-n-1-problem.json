@@ -1,0 +1,115 @@
+{
+ "title": "The N+1 Problem Quiz",
+ "questions": [
+  {
+   "q": "A query returns 25 authors, then code reads each author's lazy posts collection. Without batch fetching, how many statements run?",
+   "options": [
+    "2",
+    "26",
+    "25",
+    "50"
+   ],
+   "answer": 1,
+   "explanation": "One query for the authors plus one per author for the posts."
+  },
+  {
+   "q": "You change Post.author to the default eager @ManyToOne and run `select p from Post p`. What can happen?",
+   "options": [
+    "Hibernate rewrites the JPQL into a single join automatically",
+    "Authors are skipped until the code calls getAuthor",
+    "Extra selects load the authors, even if the code never reads them",
+    "The query fails because eager fetching needs an entity graph"
+   ],
+   "answer": 2,
+   "explanation": "Eager means the author must be loaded, and a JPQL query does not turn the mapping into a join."
+  },
+  {
+   "q": "Why can a plain `join fetch a.posts` give a wrong author list?",
+   "options": [
+    "It is an inner join, so authors without posts are dropped",
+    "It returns each author once per post in the result list",
+    "It loads posts but leaves author names null",
+    "It ignores the order by clause of the query"
+   ],
+   "answer": 0,
+   "explanation": "Use left join fetch to keep authors with no posts. Duplicate parents are removed by Hibernate."
+  },
+  {
+   "q": "An entity has two List collections and a query fetch joins both. What does Hibernate do?",
+   "options": [
+    "Runs two separate selects on its own",
+    "Silently loads only the first collection",
+    "Merges both lists into one collection",
+    "Throws MultipleBagFetchException"
+   ],
+   "answer": 3,
+   "explanation": "Hibernate refuses to fetch two bags at once. Switching to Set hides the error but still multiplies rows."
+  },
+  {
+   "q": "With 120 authors and a batch size of 50, how many statements load all authors and then all their posts?",
+   "options": [
+    "2",
+    "4",
+    "50",
+    "121"
+   ],
+   "answer": 1,
+   "explanation": "One query for authors and three batches for posts: 50, 50 and 20."
+  },
+  {
+   "q": "A read-only screen shows only each author's name and post count. Which fix fits best?",
+   "options": [
+    "Make the posts collection eager",
+    "Fetch join the posts and call size()",
+    "Select into a DTO with a grouped count",
+    "Enable the second-level cache for Post"
+   ],
+   "answer": 2,
+   "explanation": "A projection fetches only the needed values and leaves nothing lazy to trigger."
+  },
+  {
+   "q": "On Hibernate 6, a collection fetch join is combined with setMaxResults(10). What happens by default?",
+   "options": [
+    "All matching rows are read and the list is cut in memory",
+    "The SQL limit returns ten post rows and truncates authors",
+    "An exception is thrown before the query is sent",
+    "The fetch join is ignored and posts stay lazy"
+   ],
+   "answer": 0,
+   "explanation": "Before 7.4 the limit was applied in the JVM, with warning HHH90003004."
+  },
+  {
+   "q": "What does Hibernate 7.4 add for that same query on PostgreSQL, when it is first translated?",
+   "options": [
+    "It is rejected unless a count query is supplied",
+    "It loads every row but streams them lazily",
+    "It switches to one select per author",
+    "The limit is applied inside the SQL and counts authors"
+   ],
+   "answer": 3,
+   "explanation": "Hibernate 7.4 pushes the limit into the SQL on databases that support limits in subqueries. Test it anyway: reusing the same JPQL unpaged and paged returned every row in 7.4.15 and 7.4.17 tests on H2."
+  },
+  {
+   "q": "A test seeds one author with five posts and asserts the statement count is at most 2. Why is it weak?",
+   "options": [
+    "Statistics cannot count the select statements it runs",
+    "With one parent, N+1 is only 2 statements and passes",
+    "Five posts are more than the default batch size allows",
+    "The count can only be read after the context restarts"
+   ],
+   "answer": 1,
+   "explanation": "Seed several parents so a per-parent query shows up in the count."
+  },
+  {
+   "q": "A page of entities touches several lazy collections and needs to stay paginated. Which approach fits without multiplying rows?",
+   "options": [
+    "Fetch join every collection in one query",
+    "Mark all the collections as eager",
+    "Page the plain entities and use batch fetching",
+    "Add distinct to the paginated query"
+   ],
+   "answer": 2,
+   "explanation": "The page query stays simple and each collection loads in batches."
+  }
+ ]
+}

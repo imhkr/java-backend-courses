@@ -1,0 +1,115 @@
+{
+ "title": "Running a Eureka Server Quiz",
+ "questions": [
+  {
+   "q": "The server starter is on the classpath but there is no dashboard and no /eureka endpoints. What is the likely omission?",
+   "options": [
+    "@EnableDiscoveryClient on the main class",
+    "A spring-boot-starter-data-jpa dependency",
+    "@EnableEurekaServer on a configuration class",
+    "A fetch-registry property set to true"
+   ],
+   "answer": 2,
+   "explanation": "The annotation activates the server. The starter alone does not."
+  },
+  {
+   "q": "Why set register-with-eureka to false on a single standalone server?",
+   "options": [
+    "There is no peer, and the server need not list itself",
+    "Other services are otherwise blocked from registering",
+    "The dashboard is only served when this flag is false",
+    "It makes the registry persist to disk between restarts"
+   ],
+   "answer": 0,
+   "explanation": "The client side of the server is for peer replication."
+  },
+  {
+   "q": "A client sets service-url.default-zone to a remote server but still tries localhost. Why?",
+   "options": [
+    "Remote URLs are only read from the system environment",
+    "The service URL is ignored unless fetch-registry is false",
+    "Port 8761 is fixed and any other address is discarded",
+    "The map key must be written defaultZone, in camel case"
+   ],
+   "answer": 3,
+   "explanation": "service-url is a map, and relaxed binding does not rename its keys."
+  },
+  {
+   "q": "What happens to registrations when a standalone server restarts?",
+   "options": [
+    "It reloads them from an embedded database on startup",
+    "It starts empty and fills again as clients re-register",
+    "Clients must be restarted before they can appear again",
+    "It restores them from the dashboard's browser storage"
+   ],
+   "answer": 1,
+   "explanation": "The registry is in memory. An unrecognised heartbeat leads to a new registration."
+  },
+  {
+   "q": "Which property controls how often a client sends a heartbeat, and where is it set?",
+   "options": [
+    "eureka.server.eviction-interval-timer-in-ms, in the server",
+    "eureka.client.registry-fetch-interval-seconds, in the server",
+    "eureka.instance.lease-renewal-interval-in-seconds, in the client",
+    "eureka.server.response-cache-update-interval-ms, in the client"
+   ],
+   "answer": 2,
+   "explanation": "eureka.instance.* values describe the registering instance. The default is 30 seconds."
+  },
+  {
+   "q": "Why can a newly registered instance take close to a minute to be seen by a caller?",
+   "options": [
+    "Registration is only accepted after ninety seconds of uptime",
+    "The eviction task must run before a new entry is made visible",
+    "The dashboard has to be opened to publish the new instance",
+    "The server response cache and the caller's fetch interval add up"
+   ],
+   "answer": 3,
+   "explanation": "Both the server cache and the client fetch default to 30 seconds."
+  },
+  {
+   "q": "What does self-preservation do when heartbeats fall below the threshold?",
+   "options": [
+    "It removes all instances and waits for them to return",
+    "It stops expiring leases, so listed instances are kept",
+    "It refuses new registrations until the count recovers",
+    "It restarts the server to clear out the stale entries"
+   ],
+   "answer": 1,
+   "explanation": "A mass loss of heartbeats suggests a network problem, so the server keeps the data."
+  },
+  {
+   "q": "You kill one of three instances on a standalone server with default settings. It stays listed and a red banner shows. Why?",
+   "options": [
+    "Heartbeats are not above the threshold, so nothing expires",
+    "The lease of a killed process is renewed by its host machine",
+    "Eviction is disabled by default on every Eureka server",
+    "The dashboard never updates until the server is restarted"
+   ],
+   "answer": 0,
+   "explanation": "With so few instances the protection stays active."
+  },
+  {
+   "q": "What is the effect of requests from order-service to inventory-service on the Eureka server?",
+   "options": [
+    "Each one is proxied through the server to a free instance",
+    "Each one renews the lease of the instance that answers",
+    "Each one is logged in the registry for later replay",
+    "None, because those requests do not pass through it"
+   ],
+   "answer": 3,
+   "explanation": "The server only provides addresses."
+  },
+  {
+   "q": "Where is enable-self-preservation: false appropriate according to the lesson?",
+   "options": [
+    "In every environment, to keep the list accurate",
+    "In a development profile used on a laptop",
+    "In each client's configuration, not the server's",
+    "In production, whenever the banner first appears"
+   ],
+   "answer": 1,
+   "explanation": "In production the protection should stay on unless you accept the risk knowingly."
+  }
+ ]
+}

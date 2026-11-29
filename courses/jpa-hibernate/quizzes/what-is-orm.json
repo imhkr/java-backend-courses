@@ -1,115 +1,15 @@
 {
-  "title": "What is ORM? Quiz",
-  "questions": [
-    {
-      "q": "What is the main job of an ORM?",
-      "options": [
-        "Replacing the relational database with an object store",
-        "Mapping classes to tables and generating SQL to keep objects and rows in sync",
-        "Generating REST endpoints from database tables",
-        "Caching HTTP responses for database-backed pages"
-      ],
-      "answer": 1,
-      "explanation": "An ORM maps classes to tables and object state to rows, and issues the SQL needed to synchronise them."
-    },
-    {
-      "q": "Inside a @Transactional method you load an entity with em.find, call a setter, and never call save or merge. What happens at commit?",
-      "options": [
-        "Nothing; the change is lost",
-        "An exception is thrown because save was not called",
-        "Hibernate detects the change by dirty checking and issues an UPDATE",
-        "The entity is deleted and reinserted"
-      ],
-      "answer": 2,
-      "explanation": "Managed entities are compared with their loaded snapshot at flush; changed state produces an UPDATE."
-    },
-    {
-      "q": "Which logging setting is the recommended way to see the SQL Hibernate sends?",
-      "options": [
-        "logging.level.org.hibernate.SQL: debug",
-        "spring.jpa.show-sql: true only",
-        "spring.datasource.trace: true",
-        "hibernate.print_sql: always"
-      ],
-      "answer": 0,
-      "explanation": "The org.hibernate.SQL logger routes through your logging framework; show-sql writes straight to stdout."
-    },
-    {
-      "q": "A page lists 100 orders and prints each order's customer name. The log shows 101 SELECT statements. What is this called?",
-      "options": [
-        "Cartesian product",
-        "Dirty read",
-        "Lost update",
-        "The N+1 select problem"
-      ],
-      "answer": 3,
-      "explanation": "One query loads the list, then one more query runs per row to load a lazy association."
-    },
-    {
-      "q": "Why is javax.sql.DataSource still used in a Jakarta EE 11 project?",
-      "options": [
-        "It is a mistake; it should be jakarta.sql.DataSource",
-        "It belongs to the JDK, not to Java EE, so it never moved to jakarta.*",
-        "Spring Boot 4 still ships Java EE 8",
-        "Only Hibernate requires it"
-      ],
-      "answer": 1,
-      "explanation": "javax.sql is part of the Java SE platform. Only former Java EE APIs moved to the jakarta namespace."
-    },
-    {
-      "q": "Within one persistence context, what does calling em.find(Customer.class, 1L) twice return?",
-      "options": [
-        "The same Java instance, with only one SELECT",
-        "Two different instances, two SELECTs",
-        "Two different instances, one SELECT",
-        "An exception for a duplicate load"
-      ],
-      "answer": 0,
-      "explanation": "The persistence context guarantees one instance per id and serves the second lookup from its first-level cache."
-    },
-    {
-      "q": "Which scenario is the weakest fit for JPA entities?",
-      "options": [
-        "CRUD on a rich domain model with relationships",
-        "Optimistic locking on concurrent edits",
-        "A nightly job transforming 20 million rows with window functions",
-        "Loading an aggregate root by id"
-      ],
-      "answer": 2,
-      "explanation": "Bulk, SQL-feature-heavy processing is better served by SQL-first tools such as JdbcClient, jOOQ or native queries."
-    },
-    {
-      "q": "By default, what does Hibernate's UPDATE for a dirty entity contain?",
-      "options": [
-        "Only the changed columns",
-        "All mapped columns of the entity",
-        "Only the primary key",
-        "A DELETE followed by an INSERT"
-      ],
-      "answer": 1,
-      "explanation": "Hibernate updates all mapped columns by default so the statement shape is stable; @DynamicUpdate changes this."
-    },
-    {
-      "q": "Which statement about schema management is correct for production?",
-      "options": [
-        "Let Hibernate generate and alter the schema on every startup",
-        "ORMs remove the need for indexes",
-        "Constraints should be dropped because the ORM validates data",
-        "Use versioned migrations such as Flyway or Liquibase"
-      ],
-      "answer": 3,
-      "explanation": "Schema generation is useful for tests and prototypes; production schemas belong in versioned migrations."
-    },
-    {
-      "q": "What does Spring's JdbcClient NOT provide compared with JPA?",
-      "options": [
-        "Automatic change tracking of loaded objects",
-        "Named parameter binding",
-        "Mapping rows into records",
-        "Resource cleanup and exception translation"
-      ],
-      "answer": 0,
-      "explanation": "JdbcClient removes JDBC ceremony but has no persistence context, so updates must be written explicitly."
-    }
-  ]
+ "title": "What is ORM? Quiz",
+ "questions": [
+  {"q": "What does an object-relational mapper do?", "options": ["Replaces the relational database with an object store", "Moves data between objects and rows using a declared mapping", "Converts SQL scripts into Java source files", "Caches every table in memory at application startup"], "answer": 1, "explanation": "You declare how classes map to tables and the library translates between the two."},
+  {"q": "In the usual mapping, what does one entity object correspond to?", "options": ["A table", "A column", "A row", "A foreign key"], "answer": 2, "explanation": "The class maps to a table and each instance to a row."},
+  {"q": "What is the relationship between Jakarta Persistence and Hibernate ORM?", "options": ["Jakarta Persistence is a specification and Hibernate implements it", "Hibernate is a specification and Jakarta Persistence implements it", "They are two competing JDBC drivers", "Hibernate is only a testing tool for Jakarta Persistence"], "answer": 0, "explanation": "Jakarta Persistence defines interfaces and rules; Hibernate does the actual work."},
+  {"q": "Where does Hibernate sit relative to JDBC?", "options": ["It replaces JDBC with its own database network protocol", "It sits below the JDBC driver, next to the database", "It bypasses JDBC for writes and uses it only for reads", "It sits on top of JDBC and sends SQL through the driver"], "answer": 3, "explanation": "Everything Hibernate does ends up as SQL sent through the JDBC driver."},
+  {"q": "A @Transactional method loads a Customer with find and calls changeEmail on it, with no save call. What happens?", "options": ["Nothing is written, because no save or update method was ever called", "Hibernate detects the change and issues an update, usually at commit", "The setter itself sends an update to the database the moment it is called", "An exception is thrown at commit because the change was never saved"], "answer": 1, "explanation": "The loaded entity is tracked by the persistence context, and dirty checking writes the change."},
+  {"q": "What is the persistence context?", "options": ["The XML file that lists the database URL and credentials", "The pool of open JDBC connections shared by all requests", "The set of entities Hibernate tracks during a unit of work", "The database schema that Hibernate generates at startup"], "answer": 2, "explanation": "It is the tracked set that makes dirty checking possible."},
+  {"q": "Which task is usually a poor fit for loading and modifying entities one by one?", "options": ["Changing a status on a very large number of rows", "Editing one customer's email address from a form", "Adding a single line to one existing customer order", "Registering one new customer who filled in a form"], "answer": 0, "explanation": "A single SQL or JPQL bulk statement is clearer and does far less work."},
+  {"q": "What does the JPA mapping need that this class lacks?\n`@Entity class Tag { private String label; protected Tag() {} }`", "options": ["A public setter for label", "An @Column annotation on label", "A static factory method", "A primary key marked with @Id"], "answer": 3, "explanation": "An entity needs an identifier. Plain fields become columns without annotations."},
+  {"q": "A team enforces unique emails only with a check in Java code. Why is that risky?", "options": ["Hibernate silently removes Java checks declared in entity classes", "Other writers can bypass it, so the rule belongs in the schema too", "ORM libraries do not allow unique constraints to exist in the database", "The Java check only runs while SQL logging is set to the debug level"], "answer": 1, "explanation": "The database is the shared source of truth and other programs can change it without going through your code."},
+  {"q": "After a bulk SQL statement changes rows in the middle of a transaction, what can happen?", "options": ["Hibernate refreshes every loaded entity automatically", "The persistence context is written to disk", "Already loaded entities can still hold the old values", "The database rejects all later queries"], "answer": 2, "explanation": "Direct row changes do not update objects already in the persistence context."}
+ ]
 }

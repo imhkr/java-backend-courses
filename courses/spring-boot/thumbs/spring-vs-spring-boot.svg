@@ -1,7 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160"><rect width="280" height="160" fill="#0b0b0b"/>
-<g fill="none" stroke-width="1.2" font-family="monospace" font-size="10">
-<text x="70" y="22" fill="#0ea5e9" text-anchor="middle">spring</text><text x="210" y="22" fill="#10b981" text-anchor="middle">boot</text>
-<rect x="25" y="32" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="52" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="72" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="92" width="90" height="16" stroke="#0ea5e9"/><rect x="25" y="118" width="90" height="20" stroke="#22d3ee"/>
-<rect x="165" y="92" width="90" height="16" stroke="#10b981"/><rect x="165" y="118" width="90" height="20" stroke="#22d3ee"/>
-<text x="70" y="132" fill="#22d3ee" text-anchor="middle">app</text><text x="210" y="132" fill="#22d3ee" text-anchor="middle">app</text>
-<path d="M120 80 H160" stroke="#14b8a6" stroke-dasharray="4 3"/><path d="M154 76 L160 80 L154 84" stroke="#14b8a6"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160" font-family="monospace">
+<rect width="280" height="160" fill="#0b0b0b"/>
+<text x="70" y="20" font-size="10" fill="#38bdf8" text-anchor="middle">Spring</text>
+<text x="210" y="20" font-size="10" fill="#38bdf8" text-anchor="middle">Spring Boot</text>
+<rect x="12" y="28" width="116" height="84" rx="6" fill="none" stroke="#0ea5e9" stroke-dasharray="4 3"/>
+<rect x="152" y="28" width="116" height="84" rx="6" fill="none" stroke="#0ea5e9" stroke-dasharray="4 3"/>
+<rect x="22" y="36" width="96" height="20" rx="4" fill="#0369a1"/>
+<text x="70" y="50" font-size="10" fill="#ffffff" text-anchor="middle">config</text>
+<rect x="22" y="60" width="96" height="20" rx="4" fill="#0369a1"/>
+<text x="70" y="74" font-size="10" fill="#ffffff" text-anchor="middle">initializer</text>
+<rect x="22" y="84" width="96" height="20" rx="4" fill="#0369a1"/>
+<text x="70" y="98" font-size="10" fill="#ffffff" text-anchor="middle">server setup</text>
+<rect x="162" y="60" width="96" height="20" rx="4" fill="#0ea5e9"/>
+<text x="210" y="74" font-size="10" fill="#0b0b0b" text-anchor="middle">main class</text>
+<rect x="12" y="124" width="256" height="24" rx="4" fill="#38bdf8"/>
+<text x="140" y="140" font-size="10" fill="#0b0b0b" text-anchor="middle">same Spring Framework</text>
+</svg>

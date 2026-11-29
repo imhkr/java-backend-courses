@@ -1,439 +1,155 @@
 # Creating Your First Boot Application
 
-The first Boot project most developers create is a throwaway. They click through start.spring.io, accept every default, open the ZIP, see a "Hello World" response, and move on. Six months later they are maintaining a service whose skeleton they never read.
+You have an empty folder and a request from your team: a small task board API, something people can call by this afternoon.
 
-That skeleton contains a surprising number of decisions. Which Java version the build targets. Which plugin turns your code into a runnable JAR. Where tests look for configuration. Why there is a `mvnw` script you never asked for.
+Setting up by hand means writing a build file from memory, creating the source tree, adding a main class and hoping the test setup is right. A single typo in an artifact id sends you searching before you have written any behavior.
 
-This lesson builds a small but real service, a task tracker API, from the generator to a running JAR. Along the way it explains every generated file, adds a controller, a service, configuration, and a test, and shows the commands you will use daily. By the end you should be able to recreate the project from memory, which is the real test of understanding it.
+With a generated project, you fill in a form, download an archive and run one command. The application starts, a test passes, and your first change is already about tasks rather than setup.
 
-## Generating the project
+This lesson walks that path end to end: generate, read what you got, add a feature, test it, run it, package it, and fix the mistakes you are likely to hit.
 
-**start.spring.io (the Spring Initializr) is a web service that generates a ready-to-build Boot project skeleton from a few choices: build tool, language, Boot version, Java version, coordinates, and dependencies.**
+**A new Spring Boot application is a build file, a main class and a configuration file, and Spring Initializr creates all three so you can start with working code.**
 
-Choose these options:
+## Generating the Project
 
-**Project:** Maven. Gradle works equally well; this course uses Maven for examples.
+You need a JDK and nothing else installed to get going. Boot 4.2 requires Java 17 or newer; this course uses Java 25. Check yours first:
 
-**Language:** Java.
-
-**Spring Boot:** the latest 4.1.x release. Avoid SNAPSHOT and milestone versions for anything you plan to keep.
-
-**Group / Artifact:** `com.example` and `tasks`. The package name becomes `com.example.tasks`.
-
-**Packaging:** Jar. War is only for deployment into an external servlet container.
-
-**Java:** 25.
-
-**Dependencies:** Spring Web (which adds `spring-boot-starter-webmvc`), Validation, and Actuator.
-
-Click Generate and unzip. The same generator is available inside IntelliJ IDEA (New Project, Spring Boot), VS Code (Spring Initializr extension), and from the command line:
-
-```text
-$ curl -s https://start.spring.io/starter.zip \
-    -d type=maven-project -d language=java \
-    -d javaVersion=25 -d groupId=com.example -d artifactId=tasks \
-    -d dependencies=web,validation,actuator -o tasks.zip
-$ unzip -q tasks.zip -d tasks && cd tasks
+```bash
+java -version
 ```
 
-Omitting `bootVersion` gives you the current default release.
+Spring Initializr is a web tool at `start.spring.io`. Most IDEs offer the same options in their new-project dialog. Choose these values:
 
-> **Tip:** Keep the `curl` command in your team's wiki. It documents exactly how a service was bootstrapped and makes new services consistent without a shared template repository that rots.
+| Field | Value |
+|---|---|
+| Project | Maven |
+| Language | Java |
+| Spring Boot | 4.2.0 |
+| Group / Artifact | `com.example` / `taskboard` |
+| Package name | `com.example.taskboard` |
+| Packaging | Jar |
+| Java | 25 |
+| Configuration | YAML |
+| Dependencies | Spring Web |
 
-## What you get
+Look closely at the Project, Java and Configuration fields, because their preselected values are Gradle, 17 and Properties. Pick the newest release of the 4.2 line if a later patch is offered, and avoid entries marked SNAPSHOT.
+
+If you prefer the terminal, the same service accepts a plain HTTP request:
+
+```bash
+curl https://start.spring.io/starter.zip \
+  -d type=maven-project \
+  -d javaVersion=25 \
+  -d configurationFileFormat=yaml \
+  -d dependencies=web \
+  -d artifactId=taskboard \
+  -d name=taskboard \
+  -d packageName=com.example.taskboard \
+  -d baseDir=taskboard \
+  -o taskboard.zip
+unzip taskboard.zip
+cd taskboard
+```
+
+The `type` parameter matters here: without it the service generates a Gradle project.
+
+```mermaid
+flowchart LR
+    A["Choose options"] --> B["Download and unzip"]
+    B --> C["Open in IDE"]
+    C --> D["Run and test"]
+    D --> E["Package a jar"]
+```
+
+The diagram is the whole journey of this lesson, and only the first two steps happen once per project.
+
+## Reading What You Got
+
+The parts that matter look like this:
 
 ```text
-tasks/
-├── .mvn/wrapper/maven-wrapper.properties
+taskboard/
 ├── mvnw
 ├── mvnw.cmd
 ├── pom.xml
 └── src/
     ├── main/
-    │   ├── java/com/example/tasks/TasksApplication.java
+    │   ├── java/com/example/taskboard/TaskboardApplication.java
     │   └── resources/
-    │       ├── application.properties
-    │       ├── static/
-    │       └── templates/
     └── test/
-        └── java/com/example/tasks/TasksApplicationTests.java
+        └── java/com/example/taskboard/TaskboardApplicationTests.java
 ```
 
-**Maven wrapper (`mvnw`, `.mvn/`)**
-A script that downloads a pinned Maven version on first use. Everyone, including CI, builds with the same Maven without installing it. Commit these files.
+`mvnw` and `mvnw.cmd` are the Maven Wrapper scripts for Unix-like systems and Windows. They download and use the Maven version the project asks for, so you and your CI server build the same way without a separate Maven install.
 
-**`pom.xml`**
-The build definition: parent, Java version, starters, and the Boot plugin. Explained in the next section.
+The `resources` folder holds your configuration file, along with `static` and `templates` folders that a JSON API can ignore.
 
-**`TasksApplication.java`**
-The entry point, annotated with `@SpringBootApplication`. Its package is the root of component scanning.
+### The build file
 
-**`application.properties`**
-Configuration. Rename it to `application.yml`; Boot reads both formats, and this course uses YAML.
-
-**`static/` and `templates/`**
-For static web assets and server-side templates. A pure JSON API can delete them.
-
-**`TasksApplicationTests.java`**
-A single test that starts the whole application context. It looks trivial but catches a large class of wiring errors.
-
-## Reading the pom.xml
-
-Here is the generated build file, trimmed of name and description:
+Trimmed of empty metadata elements, `pom.xml` looks like this:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-  <modelVersion>4.0.0</modelVersion>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
 
-  <parent>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.0</version> <!-- whatever 4.1.x the generator picked -->
-    <relativePath/>
-  </parent>
-
-  <groupId>com.example</groupId>
-  <artifactId>tasks</artifactId>
-  <version>0.0.1-SNAPSHOT</version>
-
-  <properties>
-    <java.version>25</java.version>
-  </properties>
-
-  <dependencies>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-webmvc</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-validation</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-actuator</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-webmvc-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
-
-  <build>
-    <plugins>
-      <plugin>
+    <parent>
         <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-maven-plugin</artifactId>
-      </plugin>
-    </plugins>
-  </build>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>taskboard</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>taskboard</name>
+
+    <properties>
+        <java.version>25</java.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>
 ```
 
-Four things in this file do most of the work.
+Choosing "Spring Web" gave you two starters. In Boot 4, many technologies come with a matching test starter. `spring-boot-starter-webmvc-test` brings the web testing support plus JUnit, AssertJ and Mockito, and `test` scope keeps all of it out of the application you ship. Older tutorials use `spring-boot-starter-web`, which is deprecated in favor of `spring-boot-starter-webmvc`.
 
-The **parent** inherits dependency management for hundreds of libraries, sensible plugin configuration, UTF-8 encoding, and resource filtering. It is why no dependency below has a `<version>`.
+The `spring-boot-maven-plugin` is what lets you run the application from Maven and build an executable jar.
 
-The **`java.version` property** sets the compiler release level. Change it here, not in a separately configured compiler plugin.
+### The main class and its test
 
-The **starters** each bring a coherent capability. `spring-boot-starter-webmvc` brings Spring MVC, embedded Tomcat, and Jackson 3. Boot 4 splits test support by feature too, so the generator adds a matching test starter for each feature starter, such as `spring-boot-starter-webmvc-test`, which brings JUnit Jupiter, AssertJ, Mockito, Spring's test support, and the `@WebMvcTest` slice. (The generator also adds `-test` companions for validation and actuator; they are omitted above for brevity.)
+`TaskboardApplication` is a class annotated with `@SpringBootApplication` whose `main` method calls `SpringApplication.run`. Keep it in `com.example.taskboard`, above your other classes, because component scanning starts from its package.
 
-The **`spring-boot-maven-plugin`** repackages the normal JAR into an executable "fat" JAR containing your classes, every dependency, and a launcher. It also provides `spring-boot:run`.
-
-> **Note:** If your company has its own parent POM, you cannot also inherit from `spring-boot-starter-parent`. Import the `spring-boot-dependencies` BOM in `<dependencyManagement>` with `<scope>import</scope>` instead, and configure the Boot plugin explicitly.
-
-## How a request flows through the app
-
-Before adding code, here is what you are building.
-
-```mermaid
-sequenceDiagram
-    participant C as curl
-    participant T as Embedded Tomcat
-    participant D as DispatcherServlet
-    participant TC as TaskController
-    participant TS as TaskService
-    C->>T: POST /tasks {"title":"Write docs"}
-    T->>D: HTTP request
-    D->>TC: bind JSON to CreateTask, validate
-    TC->>TS: create(title)
-    TS-->>TC: Task record
-    TC-->>D: 201 Created + Task
-    D-->>C: JSON response
-```
-
-The sequence shows that your code only appears in the last two hops; Tomcat, the dispatcher, JSON binding, and validation are all configured by Boot.
-
-## Writing the service
-
-Start with the entry point exactly as generated:
+The generated test is short:
 
 ```java
-package com.example.tasks;
-
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-
-@SpringBootApplication
-public class TasksApplication {
-
-    public static void main(String[] args) {
-        SpringApplication.run(TasksApplication.class, args);
-    }
-}
-```
-
-The domain model and request type are records. Validation annotations come from Jakarta Bean Validation, so the imports are `jakarta.validation.*`.
-
-```java
-package com.example.tasks;
-
-import java.time.Instant;
-
-public record Task(long id, String title, boolean done, Instant createdAt) {
-
-    Task markDone() {
-        return new Task(id, title, true, createdAt);
-    }
-}
-```
-
-```java
-package com.example.tasks;
-
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
-
-public record CreateTask(@NotBlank @Size(max = 120) String title) {}
-```
-
-Settings belong in a typed properties record rather than scattered `@Value` strings:
-
-```java
-package com.example.tasks;
-
-import jakarta.validation.constraints.Positive;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
-
-@Validated
-@ConfigurationProperties(prefix = "tasks")
-public record TaskProperties(@Positive int maxOpen) {}
-```
-
-The service keeps tasks in memory. A later chapter replaces this with Spring Data.
-
-```java
-package com.example.tasks;
-
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.stereotype.Service;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-
-@Service
-@EnableConfigurationProperties(TaskProperties.class)
-public class TaskService {
-
-    private final Map<Long, Task> tasks = new ConcurrentHashMap<>();
-    private final AtomicLong ids = new AtomicLong();
-    private final TaskProperties properties;
-
-    public TaskService(TaskProperties properties) {
-        this.properties = properties;
-    }
-
-    public Task create(String title) {
-        long open = tasks.values().stream().filter(t -> !t.done()).count();
-        if (open >= properties.maxOpen()) {
-            throw new IllegalStateException("Too many open tasks: " + open);
-        }
-        var task = new Task(ids.incrementAndGet(), title, false, Instant.now());
-        tasks.put(task.id(), task);
-        return task;
-    }
-
-    public List<Task> findAll() {
-        return List.copyOf(tasks.values());
-    }
-
-    public Optional<Task> complete(long id) {
-        return Optional.ofNullable(tasks.computeIfPresent(id, (k, t) -> t.markDone()));
-    }
-}
-```
-
-The controller translates HTTP into service calls:
-
-```java
-package com.example.tasks;
-
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
-
-@RestController
-@RequestMapping("/tasks")
-public class TaskController {
-
-    private final TaskService service;
-
-    public TaskController(TaskService service) {
-        this.service = service;
-    }
-
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Task create(@Valid @RequestBody CreateTask request) {
-        return service.create(request.title());
-    }
-
-    @GetMapping
-    public List<Task> all() {
-        return service.findAll();
-    }
-
-    @PutMapping("/{id}/done")
-    public ResponseEntity<Task> complete(@PathVariable long id) {
-        return ResponseEntity.of(service.complete(id));
-    }
-
-    @ExceptionHandler(IllegalStateException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public String tooMany(IllegalStateException ex) {
-        return ex.getMessage();
-    }
-}
-```
-
-Replace `application.properties` with `src/main/resources/application.yml`:
-
-```yaml
-spring:
-  application:
-    name: tasks
-server:
-  port: 8080
-  shutdown: graceful
-tasks:
-  max-open: 3
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-```
-
-Note the relaxed binding: `max-open` in YAML binds to the `maxOpen` record component.
-
-## Running it
-
-During development, run from the project directory:
-
-```text
-$ ./mvnw spring-boot:run
-...
- :: Spring Boot ::                (v4.1.0)
-INFO  com.example.tasks.TasksApplication : Starting TasksApplication using Java 25
-INFO  o.s.boot.tomcat.TomcatWebServer    : Tomcat started on port 8080 (http) with context path '/'
-INFO  com.example.tasks.TasksApplication : Started TasksApplication in 1.21 seconds
-```
-
-Exercise the API:
-
-```text
-$ curl -s -X POST localhost:8080/tasks -H 'Content-Type: application/json' -d '{"title":"Write docs"}'
-{"id":1,"title":"Write docs","done":false,"createdAt":"2026-11-25T11:20:41.337Z"}
-
-$ curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/tasks \
-    -H 'Content-Type: application/json' -d '{"title":""}'
-400
-
-$ curl -s -X PUT localhost:8080/tasks/1/done
-{"id":1,"title":"Write docs","done":true,"createdAt":"2026-11-25T11:20:41.337Z"}
-
-$ curl -s localhost:8080/actuator/health
-{"groups":["liveness","readiness"],"status":"UP"}
-```
-
-Boot 4 enables the liveness and readiness probe groups by default, which is why they appear in the health response.
-
-For anything beyond your laptop, build the executable JAR and run it with plain Java:
-
-```text
-$ ./mvnw clean package
-$ java -jar target/tasks-0.0.1-SNAPSHOT.jar --tasks.max-open=10 --server.port=9090
-```
-
-The command-line arguments override `application.yml`, which is how the same artifact runs in every environment with different settings.
-
-> **Warning:** Running the app from your IDE's "Run main" button and running `java -jar` are not identical. The IDE uses its own classpath and may include test or provided dependencies. Run the packaged JAR at least once before you ship, ideally in CI.
-
-## Testing it
-
-The generated context test is worth keeping. Add a focused unit test for the service, which needs no Spring at all:
-
-```java
-package com.example.tasks;
-
-import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-class TaskServiceTest {
-
-    @Test
-    void rejectsTasksBeyondTheOpenLimit() {
-        var service = new TaskService(new TaskProperties(2));
-        service.create("a");
-        service.create("b");
-
-        assertThatThrownBy(() -> service.create("c"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Too many open tasks");
-    }
-
-    @Test
-    void completingFreesASlot() {
-        var service = new TaskService(new TaskProperties(1));
-        var first = service.create("a");
-
-        assertThat(service.complete(first.id())).get().extracting(Task::done).isEqualTo(true);
-        assertThat(service.create("b").title()).isEqualTo("b");
-    }
-}
-```
-
-```java
-package com.example.tasks;
+package com.example.taskboard;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class TasksApplicationTests {
+class TaskboardApplicationTests {
 
     @Test
     void contextLoads() {
@@ -441,32 +157,218 @@ class TasksApplicationTests {
 }
 ```
 
-```text
-$ ./mvnw test
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
-[INFO] BUILD SUCCESS
+An empty test body looks pointless, but `@SpringBootTest` starts the whole application context. The test fails if any bean cannot be created or configuration is broken.
+
+### The first run
+
+Before changing anything, prove the starting point works:
+
+```bash
+./mvnw spring-boot:run
 ```
 
-The `contextLoads` test fails if a bean cannot be created, a property fails validation (try `max-open: 0`), or two beans conflict. It is cheap insurance.
+On Windows use `mvnw.cmd spring-boot:run`. The first build takes longer because dependencies are downloaded. You should see the Spring banner, log lines, and near the end a line saying that `TaskboardApplication` started, with the time it took. The process stays running; stop it with `Ctrl+C`.
 
-> **Interview:** "Why does constructor injection make testing easier?" Because the class is an ordinary Java object. `TaskServiceTest` builds `TaskService` with `new` and a record, with no Spring context, reflection, or mocks, and it runs in milliseconds.
+## Adding Your First Feature
 
-## Mistakes to avoid on day one
+The task board needs to list tasks and add one. Start with the data. Records fit well here because a task is a value with a few fields.
 
-**Putting the main class in a sub-package**
-If `TasksApplication` lives in `com.example.tasks.app`, the controller in `com.example.tasks` is never scanned and every request returns 404. Keep the main class at the root package.
+```java
+package com.example.taskboard;
 
-**Using `@Value` for structured settings**
-`@Value("${tasks.max-open}")` works but has no validation, no type safety for groups of settings, and no IDE metadata. Prefer `@ConfigurationProperties` records.
+public record Task(long id, String title, boolean done) {
+}
+```
 
-**Committing secrets to `application.yml`**
-Put credentials in environment variables or a secret store and reference them, for example `password: ${DB_PASSWORD}`.
+The service owns the tasks. They live in memory for now, so they disappear on restart.
 
-**Adding starters you do not use**
-Each one adds auto-configuration, startup time, and dependencies to patch. Start small; the generator makes adding starters later trivial.
+```java
+package com.example.taskboard;
 
-## Summary
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 
-A Boot project from start.spring.io is small but deliberate: a wrapper for reproducible builds, a parent POM for version management, modular starters such as `spring-boot-starter-webmvc` with matching test starters, the Boot Maven plugin for executable JARs, and a root-package main class that anchors component scanning. Each file exists for a reason, and you should be able to explain all of them.
+import org.springframework.stereotype.Service;
 
-On top of that skeleton you added a typical service shape: records for data, a validated `@ConfigurationProperties` record for settings, a constructor-injected service, a controller, YAML configuration, and two kinds of tests. You ran it with `spring-boot:run` during development and as `java -jar` with command-line overrides for deployment. The next chapter opens up the machinery behind all of this, starting with how starters and dependency management actually resolve versions.
+@Service
+public class TaskService {
+
+    private final List<Task> tasks = new CopyOnWriteArrayList<>();
+    private final AtomicLong ids = new AtomicLong();
+
+    public TaskService() {
+        add("Read the startup log");
+    }
+
+    public List<Task> findAll() {
+        return List.copyOf(tasks);
+    }
+
+    public Task add(String title) {
+        Task task = new Task(ids.incrementAndGet(), title, false);
+        tasks.add(task);
+        return task;
+    }
+}
+```
+
+The thread-safe types are deliberate. Spring creates one `TaskService` and shares it between all requests, so its fields can be used by several threads at once.
+
+Now expose it over HTTP:
+
+```java
+package com.example.taskboard;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/tasks")
+public class TaskController {
+
+    private final TaskService tasks;
+
+    public TaskController(TaskService tasks) {
+        this.tasks = tasks;
+    }
+
+    @GetMapping
+    public List<Task> list() {
+        return tasks.findAll();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Task create(@RequestBody NewTask request) {
+        return tasks.add(request.title());
+    }
+
+    public record NewTask(String title) {
+    }
+}
+```
+
+This accepts a missing or blank title. Input validation has its own lesson later; for now, notice that the request type `NewTask` is separate from `Task`, so a caller cannot choose the id.
+
+Give the application a name in `src/main/resources`. This course calls the file `application.yml`; if the generated file ends in `.yaml`, either extension works.
+
+```yaml
+spring:
+  application:
+    name: taskboard
+server:
+  port: 8080
+```
+
+## Running, Testing and Packaging
+
+Start the application again and call it from a second terminal:
+
+```bash
+curl http://localhost:8080/tasks
+
+curl -X POST http://localhost:8080/tasks \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Write a test"}'
+```
+
+The first call returns:
+
+```text
+[{"id":1,"title":"Read the startup log","done":false}]
+```
+
+Java code changes need a restart to take effect. Your IDE's run button on `main` works as well as the Maven goal, and it makes debugging easier.
+
+### A test that checks behavior
+
+Manual calls are fine once. A test checks the same thing on every build. `MockMvcTester` sends requests through Spring MVC without opening a network port.
+
+```java
+package com.example.taskboard;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class TaskControllerTests {
+
+    @Test
+    void listsTheStarterTask(@Autowired MockMvcTester mvc) {
+        assertThat(mvc.get().uri("/tasks"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$[0].title")
+                .isEqualTo("Read the startup log");
+    }
+}
+```
+
+Run it with the rest of the tests:
+
+```bash
+./mvnw test
+```
+
+### An executable jar
+
+When the tests pass, build the artifact you would deploy:
+
+```bash
+./mvnw package
+java -jar target/taskboard-0.0.1-SNAPSHOT.jar
+```
+
+The Boot plugin repackages the ordinary jar so that it contains your classes, the dependency jars and the code needed to launch them. The smaller original is kept beside it with a `.jar.original` suffix. You can pass settings at launch without rebuilding:
+
+```bash
+java -jar target/taskboard-0.0.1-SNAPSHOT.jar --server.port=9090
+```
+
+## When It Does Not Start
+
+Read the log from the first error downward. These are common first-day problems.
+
+### The port is already in use
+
+Boot reports `Web server failed to start. Port 8080 was already in use.` Usually an earlier run is still alive. Stop it, or choose another port. With the Maven goal, pass the argument like this:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=9090
+```
+
+### Your endpoint returns 404
+
+The application starts, but `/tasks` is not found. Check the controller's package. A class in `com.example.web` is not under `com.example.taskboard`, so scanning never sees it. Also check that the class has `@RestController` and that the path is spelled as you call it.
+
+### A database error you did not expect
+
+If you add a data starter before configuring a database, startup can fail with a message beginning `Failed to configure a DataSource`. Boot found database support on the classpath and tried to set it up. Either provide the connection settings or remove the dependency until you need it.
+
+### The build rejects your Java version
+
+A compiler message about an unsupported release means Maven is running on an older JDK than `java.version` asks for. Run `./mvnw -version` to see which JDK Maven uses, which may differ from the one your IDE uses, and set `JAVA_HOME` accordingly.
+
+## Putting It All Together
+
+Your working loop is now short. Change the code, run the tests, start the application, call the endpoint. When you are ready to hand it to someone else, package the jar.
+
+Commit the wrapper scripts and the `.mvn` folder along with the source, and leave `target` out of version control. A teammate can then clone the repository and run `./mvnw spring-boot:run` with only a JDK installed.
+
+When you need a new capability, add its starter to `pom.xml` and its test starter where there is one, then run the tests before writing any code against it. A failure at that point is easy to trace to the dependency you added. Initializr can also preview a `pom.xml` for a different selection, which is a convenient way to look up the right artifact ids.
+
+Resist reorganizing the project on day one. A flat package with a controller, a service and a record is easy to read. Split it by feature, such as `tasks` and `users`, when a second feature arrives. The next chapter opens up the pieces you have just used without looking inside, beginning with what a starter really contains.

@@ -1,115 +1,115 @@
 {
- "title": "Creating Your First Boot Application Quiz",
- "questions": [
-  {
-   "q": "Why commit the Maven wrapper (mvnw and .mvn/) to the repository?",
-   "options": [
-    "It makes the JAR executable",
-    "It is required by Spring at runtime",
-    "Everyone and CI build with the same pinned Maven version without installing it",
-    "It replaces the pom.xml"
-   ],
-   "answer": 2,
-   "explanation": "The wrapper downloads a pinned Maven version for reproducible builds."
-  },
-  {
-   "q": "What does spring-boot-maven-plugin do during package?",
-   "options": [
-    "Repackages the JAR into an executable fat JAR with dependencies and a launcher",
-    "Generates controllers",
-    "Uploads the JAR to start.spring.io",
-    "Compiles YAML into Java"
-   ],
-   "answer": 0,
-   "explanation": "It builds the runnable JAR and provides spring-boot:run."
-  },
-  {
-   "q": "Your company mandates its own parent POM. How do you get Boot's dependency management?",
-   "options": [
-    "You cannot use Boot",
-    "Copy every version manually",
-    "Add spring-boot-starter-parent as a dependency",
-    "Import the spring-boot-dependencies BOM in dependencyManagement with scope import"
-   ],
-   "answer": 3,
-   "explanation": "BOM import gives the same version management without the parent."
-  },
-  {
-   "q": "Given tasks.max-open: 3 in YAML, which record binds it?",
-   "options": [
-    "record TaskProperties(int max_open)",
-    "@ConfigurationProperties(prefix=\"tasks\") record TaskProperties(int maxOpen)",
-    "@ConfigurationProperties(prefix=\"tasks.max\") record TaskProperties(int open)",
-    "record TaskProperties(@Value int maxOpen)"
-   ],
-   "answer": 1,
-   "explanation": "Relaxed binding maps kebab-case max-open to the maxOpen component."
-  },
-  {
-   "q": "POST /tasks with {\"title\":\"\"} hits a @Valid @RequestBody CreateTask(@NotBlank String title). What status is returned?",
-   "options": [
-    "201",
-    "409",
-    "500",
-    "400"
-   ],
-   "answer": 3,
-   "explanation": "Validation failure on the request body produces 400 Bad Request."
-  },
-  {
-   "q": "Which import is correct for @NotBlank in a Boot 4 app?",
-   "options": [
-    "jakarta.validation.constraints.NotBlank",
-    "javax.validation.constraints.NotBlank",
-    "org.springframework.validation.NotBlank",
-    "org.hibernate.NotBlank"
-   ],
-   "answer": 0,
-   "explanation": "Jakarta EE 11 uses the jakarta.* namespace."
-  },
-  {
-   "q": "You run java -jar app.jar --server.port=9090 while application.yml sets 8080. Which port is used?",
-   "options": [
-    "8080",
-    "Startup fails due to conflict",
-    "9090",
-    "A random port"
-   ],
-   "answer": 2,
-   "explanation": "Command-line arguments take precedence over application.yml."
-  },
-  {
-   "q": "What does the generated @SpringBootTest contextLoads test catch?",
-   "options": [
-    "Nothing; it is a placeholder",
-    "Bean creation failures, invalid validated properties, and conflicting beans",
-    "Only syntax errors",
-    "HTTP endpoint response bodies"
-   ],
-   "answer": 1,
-   "explanation": "Starting the full context surfaces wiring and configuration errors."
-  },
-  {
-   "q": "Why does TaskServiceTest not need Spring?",
-   "options": [
-    "Because constructor injection lets the test build the service with new and a record",
-    "Because @Service classes cannot be tested with Spring",
-    "Because JUnit auto-starts Spring",
-    "Because the service has no dependencies"
-   ],
-   "answer": 0,
-   "explanation": "Constructor-injected classes are plain Java objects."
-  },
-  {
-   "q": "Which test starter does a Boot 4 MVC project generated from start.spring.io typically include?",
-   "options": [
-    "spring-boot-starter-test-web",
-    "spring-boot-starter-junit",
-    "spring-boot-starter-mvc-tests",
-    "spring-boot-starter-webmvc-test"
-   ],
-   "answer": 3,
-   "explanation": "Boot 4 provides feature-specific test starters such as spring-boot-starter-webmvc-test."
-  }
- ]
+  "title": "Creating Your First Boot Application Quiz",
+  "questions": [
+    {
+      "q": "You set the artifact name, add Spring Web and leave every other Initializr field as preselected. How does the project differ from the lesson's?",
+      "options": [
+        "It uses Maven, Java 21 and a YAML configuration file",
+        "It uses Gradle, Kotlin sources and WAR packaging",
+        "It uses Maven, Java 17 and a snapshot version of Boot",
+        "It uses Gradle, Java 17 and a properties configuration file"
+      ],
+      "answer": 3,
+      "explanation": "The preselected values are Gradle, Java 17 and Properties; the lesson uses Maven, 25 and YAML."
+    },
+    {
+      "q": "You call start.spring.io/starter.zip with curl and omit the type parameter. What do you get?",
+      "options": [
+        "A Gradle project",
+        "A Maven project",
+        "Only a pom.xml file",
+        "A WAR-packaged Maven project"
+      ],
+      "answer": 0,
+      "explanation": "The default project type is Gradle, so Maven needs type=maven-project."
+    },
+    {
+      "q": "What is the purpose of the mvnw script?",
+      "options": [
+        "Install a JDK that matches the java.version property",
+        "Build with the project's Maven version without a separate install",
+        "Start Tomcat without compiling the application first",
+        "Convert the Maven build into an equivalent Gradle build"
+      ],
+      "answer": 1,
+      "explanation": "The Maven Wrapper downloads and uses the Maven version the project asks for."
+    },
+    {
+      "q": "Why does the empty contextLoads test still have value?",
+      "options": [
+        "It checks that every endpoint returns status 200",
+        "It verifies that the jar was repackaged correctly",
+        "It fails if the application context cannot start",
+        "It confirms that port 8080 is free on the machine"
+      ],
+      "answer": 2,
+      "explanation": "@SpringBootTest starts the context, exposing broken beans or configuration."
+    },
+    {
+      "q": "Why is spring-boot-starter-webmvc-test declared with test scope?",
+      "options": [
+        "So testing libraries are not shipped with the application",
+        "So it runs before the main code is compiled",
+        "So its version can differ from the parent's version",
+        "So Tomcat is disabled while the application runs"
+      ],
+      "answer": 0,
+      "explanation": "Test-scoped dependencies are available to tests only."
+    },
+    {
+      "q": "Why does TaskService use CopyOnWriteArrayList and AtomicLong?",
+      "options": [
+        "Spring creates a new service instance for every request",
+        "One service instance is shared by concurrent requests",
+        "Jackson can only serialize thread-safe collections",
+        "Records cannot be stored in an ordinary list"
+      ],
+      "answer": 1,
+      "explanation": "The single shared bean's state can be accessed by several threads."
+    },
+    {
+      "q": "The app starts, but GET /tasks returns 404. TaskController is in com.example.web and the main class is in com.example.taskboard. What is wrong?",
+      "options": [
+        "A controller class must be declared in the main class file",
+        "The server.port property must list each controller package",
+        "MockMvcTester has to be enabled before routes are registered",
+        "The controller is outside the package tree that is scanned"
+      ],
+      "answer": 3,
+      "explanation": "Component scanning starts at the main class's package and covers its subpackages."
+    },
+    {
+      "q": "How do you pass a different port when using the Maven run goal?",
+      "options": [
+        "-Dspring-boot.run.server.port.value=9090",
+        "-Dmaven.server.arguments=--server.port=9090",
+        "-Dspring-boot.run.arguments=--server.port=9090",
+        "-Dspring-boot.run.profiles=server.port=9090"
+      ],
+      "answer": 2,
+      "explanation": "spring-boot.run.arguments forwards application arguments."
+    },
+    {
+      "q": "What does the Spring Boot Maven plugin do to the jar during package?",
+      "options": [
+        "Repackages it with dependencies and launch code so java -jar works",
+        "Converts it into a WAR that an external server must load",
+        "Removes the dependency jars to keep the artifact small",
+        "Compiles it to a native binary that needs no Java runtime"
+      ],
+      "answer": 0,
+      "explanation": "The executable jar contains your classes, dependencies and a launcher."
+    },
+    {
+      "q": "After adding a data starter, startup fails with 'Failed to configure a DataSource'. What is the best explanation?",
+      "options": [
+        "The test starter replaced the real database driver at runtime",
+        "The main class must be moved below the repository package",
+        "Boot found database support but lacks usable connection settings",
+        "The embedded Tomcat cannot run alongside a connection pool"
+      ],
+      "answer": 2,
+      "explanation": "Provide connection settings or remove the dependency until needed."
+    }
+  ]
 }

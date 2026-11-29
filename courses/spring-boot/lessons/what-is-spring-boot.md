@@ -1,272 +1,271 @@
 # What is Spring Boot?
 
-A few years before Spring Boot existed, starting a new Java web service took most of a day before you wrote a line of business logic. You picked a servlet container, downloaded it, and wrote an XML deployment descriptor. Then you chose versions of Spring, Jackson, Hibernate, a logging bridge, and a connection pool, hoping they agreed with each other.
+A teammate asks to run your shipping quote service on their laptop before lunch. You send them the wiki page.
 
-The application itself was usually small. The ceremony around it was not. A typical team kept a "starter project" in a shared drive, copied it for each new service, and spent the next sprint discovering which of its forty dependencies were out of date.
+The old version of that page is long. Install a servlet container, at the right version. Build a WAR file, copy it into the container's folder, set two environment variables, edit one XML file, restart, and read the logs to see whether it worked.
 
-When something broke at startup, the stack trace pointed into a bean definition file three levels of imports away. Nobody on the team had written that file. They had inherited it.
+The new version of that page has two lines: build the project, then run `java -jar quotes.jar`. The web server and the libraries are inside the jar. The defaults are sensible enough that the service starts without a single line of server setup.
 
-Spring Boot was built to remove that ceremony. It keeps the Spring Framework you already know, makes the common decisions for you, and gets out of the way the moment you want to make a different decision. This lesson explains what that means concretely, how the pieces fit together in Boot 4.1, and where the boundaries of "Boot magic" really are.
+Your business code did not change between those two pages. The quote calculation is the same Java. What changed is who does the assembly work around it.
 
-## The problem Boot solves
+**Spring Boot is a layer on top of the Spring Framework that chooses compatible libraries, configures them from what it finds on your classpath, and packages the result as an application you can run on its own.**
 
-The Spring Framework is a toolkit. It gives you a dependency injection container, a web layer, transaction management, data access helpers, and integration with dozens of libraries. What it does not give you, by design, is opinions about how to assemble those parts.
+## The Work Around Your Code
 
-That freedom has a cost. Every application has to answer the same questions:
+Spring Framework gives you the programming model: a container that creates your objects and wires them together, plus modules for web requests, data access, transactions and more. It is deliberately flexible. It does not assume which web server you use, which JSON library you want, or how your logs should look.
 
-**Which libraries, at which versions?**
-Spring Framework 7, Jackson 3, Hibernate ORM 7, Tomcat, Micrometer, and a logging stack all have to be compatible with each other. Getting one version wrong produces `NoSuchMethodError` at runtime, not a compile error.
+That flexibility has a cost. Before your first endpoint answers, someone has to make a pile of decisions:
 
-**Which beans need to exist?**
-A web application needs a `DispatcherServlet`, message converters, an error handler, a JSON mapper, and a server. A data application needs a `DataSource`, a transaction manager, and an `EntityManagerFactory`. These are the same in 90% of projects.
+- Which libraries do you need, and which versions work together?
+- Which beans must exist so that HTTP requests, JSON and logging work?
+- What server runs the application, and how does your code get into it?
+- Where do settings such as ports and URLs come from?
+- How does an operator know the process is healthy?
 
-**How is the app packaged and run?**
-Historically, you built a WAR and deployed it into an application server that operations owned. Your code and the server's classpath could conflict in ways you could not reproduce locally.
+Most services answer these questions the same way. A web API wants Spring MVC, an embedded server, JSON conversion and console logging. Writing that setup by hand in every project adds no value and creates small differences that bite you later.
 
-**How is it configured per environment?**
-Database URLs, ports, credentials, and feature flags differ between a laptop, staging, and production. Each team invented its own scheme.
+Spring Boot takes the common answers and makes them the default. This is what people mean when they call it "opinionated". It has an opinion about how a typical application should be set up, and it applies that opinion until you say otherwise.
 
-None of these questions is hard. Answering all of them, for every service, consistently, is what wears teams down.
+## The Four Things Boot Gives You
 
-## The core idea
+### Starters
 
-**Spring Boot is an opinionated layer on top of the Spring Framework that supplies sensible defaults for dependencies, configuration, and runtime, so a working production-ready application needs almost no setup code.**
+A starter is a dependency that pulls in a working set of other dependencies. You add `spring-boot-starter-webmvc` and you get Spring MVC, an embedded Tomcat, Jackson for JSON, and logging with Logback.
 
-The word "opinionated" matters. Boot does not hide Spring or replace it. Every bean Boot creates is an ordinary Spring bean. Every default can be overridden by a property, by defining your own bean, or by excluding an auto-configuration entirely. Boot's rule is simple: if you have not made a decision, it makes a reasonable one; if you have, it backs off.
+You do not list versions on those entries. Boot publishes a tested set of versions, and your build inherits it. For Spring Boot 4.2 that set includes Spring Framework 7.1, Tomcat 11 and Jackson 3.
 
-> **Note:** Spring Boot 4.0 shipped in November 2025 on top of Spring Framework 7, and 4.1 followed in June 2026. Boot 4 still requires Java 17 as a minimum, but this course uses Java 25, the current LTS, throughout.
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-webmvc</artifactId>
+</dependency>
+```
 
-## The four pillars
+### Auto-configuration
 
-Boot is a set of cooperating features rather than one mechanism. Four of them do most of the work.
+Auto-configuration is code inside Boot that runs at startup and registers beans on your behalf. Each piece has conditions. If Spring MVC is on the classpath and this is a servlet application, set up the `DispatcherServlet`. If Jackson is present, configure a JSON mapper. If a database connection pool and a connection URL are present, create a `DataSource`.
 
-**Starters**
-A starter is a dependency that pulls in a curated, tested set of libraries for one capability. Add `spring-boot-starter-webmvc` and you get Spring MVC, an embedded Tomcat, and Jackson 3 at versions known to work together. Bean Validation is a separate starter, `spring-boot-starter-validation`. In Boot 4 the starters became modular: `spring-boot-starter-webmvc` replaces the old `spring-boot-starter-web` (which remains only as a deprecated alias), and each feature has a matching test starter such as `spring-boot-starter-webmvc-test`.
+Nothing is generated on disk. These are ordinary Spring configuration classes that ship in Boot's jars and are evaluated each time the application starts.
 
-**Dependency management**
-The Boot parent POM (or the `spring-boot-dependencies` BOM) pins the versions of hundreds of libraries. You write `<artifactId>postgresql</artifactId>` with no version, and Boot supplies one it has tested. Upgrading Boot upgrades the whole set coherently.
+### An embedded server
 
-**Auto-configuration**
-At startup, Boot inspects the classpath, existing beans, and configuration properties, then registers beans for whatever it finds. If Jackson is on the classpath and you have not defined a `JsonMapper`, Boot creates one. If an H2 or PostgreSQL driver is present and a URL is configured, Boot creates a `DataSource`. Each of these decisions is a conditional `@Configuration` class you can inspect.
+In a Boot web application the server is a library your program starts, not a separate product you install. Your `main` method launches the application, the application launches Tomcat, and Tomcat listens on port 8080.
 
-**Embedded server and executable JARs**
-Boot packages the application, its dependencies, and a servlet container into one runnable JAR. You start it with `java -jar`. The server is a library inside your app, not a platform your app lives inside.
+This turns deployment into running a Java process. The same jar runs on your laptop, in a CI job and in a container.
 
-Two more features round out the picture: externalized configuration (properties from `application.yml`, environment variables, and command-line arguments in a defined precedence order) and Actuator (health, metrics, and info endpoints for operating the app). Later chapters cover each in depth.
+### Production features
 
-## How the pieces fit at startup
+Running software needs more than request handling. Boot gives you externalized configuration, so one build can run in several environments. It gives you consistent logging. With the optional Actuator starter, it adds endpoints for health, metrics and other operational data.
+
+Here is how these pieces fit together when the application starts.
 
 ```mermaid
 flowchart TD
-    A[java -jar app.jar] --> B[main calls SpringApplication.run]
-    B --> C[Load configuration: yml, env vars, args]
-    C --> D[Scan your @Component classes]
-    D --> E[Evaluate auto-configuration conditions]
-    E -->|class present, bean missing| F[Register default beans]
-    E -->|you defined the bean| G[Skip Boot's default]
-    F --> H[Start embedded Tomcat]
-    G --> H
-    H --> I[Application ready on port 8080]
+    A["main method"] --> B["SpringApplication.run"]
+    B --> C["Load configuration and properties"]
+    C --> D["Find your components"]
+    D --> E["Apply auto-configuration where conditions match"]
+    E --> F["Start embedded Tomcat"]
+    F --> G["Application ready for requests"]
 ```
 
-The diagram shows the order that matters most: your own beans are registered before auto-configuration runs, which is why a bean you define wins over Boot's default.
+The diagram shows the order in broad strokes: your settings and your classes come into play first, Boot fills the gaps around them, and the server opens once everything is wired. Later lessons look at each step closely.
 
-The ordering is the single most useful fact about Boot. Auto-configuration classes are processed after user configuration, and most of them are guarded by `@ConditionalOnMissingBean`. That guard is how "Boot backs off" is implemented. There is no special override API, only ordinary bean definitions and conditions.
+## A Complete Application
 
-## A complete Boot application
+Here is a whole service that returns a shipping quote. Besides the starter above, it needs a build file; the third lesson of this chapter shows how one is set up. The Java is complete.
 
-Here is a full, runnable web service. It is the whole program, apart from the build file, which the third lesson in this chapter walks through.
+The entry point:
 
 ```java
-package com.example.greeting;
+package com.example.quotes;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class GreetingApplication {
+public class QuotesApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(GreetingApplication.class, args);
+        SpringApplication.run(QuotesApplication.class, args);
     }
 }
 ```
 
-```java
-package com.example.greeting;
-
-import java.time.Instant;
-
-public record Greeting(String message, Instant at) {}
-```
+The business logic, with no knowledge of HTTP:
 
 ```java
-package com.example.greeting;
+package com.example.quotes;
+
+import java.math.BigDecimal;
 
 import org.springframework.stereotype.Service;
 
-import java.time.Clock;
-import java.time.Instant;
-
 @Service
-public class GreetingService {
+public class QuoteService {
 
-    private final Clock clock;
+    private static final BigDecimal BASE_FEE = new BigDecimal("4.00");
+    private static final BigDecimal PER_KILOGRAM = new BigDecimal("1.50");
 
-    public GreetingService(Clock clock) {
-        this.clock = clock;
-    }
-
-    public Greeting greet(String name) {
-        return new Greeting("Hello, " + name, Instant.now(clock));
+    public Quote quoteFor(int kilograms) {
+        BigDecimal price = BASE_FEE.add(PER_KILOGRAM.multiply(BigDecimal.valueOf(kilograms)));
+        return new Quote(kilograms, price);
     }
 }
 ```
 
+The data it returns, and the controller that exposes it:
+
 ```java
-package com.example.greeting;
+package com.example.quotes;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import java.math.BigDecimal;
 
-import java.time.Clock;
-
-@Configuration
-public class ClockConfig {
-
-    @Bean
-    Clock clock() {
-        return Clock.systemUTC();
-    }
+public record Quote(int kilograms, BigDecimal price) {
 }
 ```
 
 ```java
-package com.example.greeting;
+package com.example.quotes;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-public class GreetingController {
+public class QuoteController {
 
-    private final GreetingService service;
+    private final QuoteService quotes;
 
-    public GreetingController(GreetingService service) {
-        this.service = service;
+    public QuoteController(QuoteService quotes) {
+        this.quotes = quotes;
     }
 
-    @GetMapping("/greet")
-    public Greeting greet(@RequestParam(defaultValue = "world") String name) {
-        return service.greet(name);
+    @GetMapping("/quotes")
+    public Quote quote(@RequestParam int kilograms) {
+        return quotes.quoteFor(kilograms);
     }
 }
 ```
 
+And the configuration, in `src/main/resources/application.yml`:
+
 ```yaml
-# src/main/resources/application.yml
 spring:
   application:
-    name: greeting
+    name: quotes
 server:
   port: 8080
 ```
 
-Run it and call the endpoint:
+Request `GET /quotes?kilograms=2` and you get:
 
 ```text
-$ curl -s "localhost:8080/greet?name=Ada"
-{"message":"Hello, Ada","at":"2026-11-25T09:14:03.512Z"}
+{"kilograms":2,"price":7.00}
 ```
 
-Count what you did not write: no servlet registration, no JSON converter setup, no Tomcat configuration, no `web.xml`, no component scan declaration. `@SpringBootApplication` is a shortcut for three annotations: `@SpringBootConfiguration` (a `@Configuration` marker), `@EnableAutoConfiguration` (turn on the conditional defaults), and `@ComponentScan` (scan this package and below). The record is serialized by the `JsonMapper` that Boot configured because Jackson came in with the web starter.
+Notice what is missing. You did not create a server, register a servlet, or write code to turn the `Quote` record into JSON.
 
-Notice also what you did write. The `Clock` bean is yours, because Boot has no opinion about time sources. Constructor injection is plain Java. The controller and service are testable without starting Spring at all, because they are ordinary classes with constructor parameters.
+`@SpringBootApplication` does three jobs. It marks the class as a Boot configuration class, it turns on auto-configuration, and it scans the class's package and subpackages for components such as `QuoteService` and `QuoteController`. That last part is why the main class sits at the top of your package tree.
 
-> **Tip:** Injecting a `Clock` instead of calling `Instant.now()` directly costs one small config class and makes every time-dependent test deterministic. Pass `Clock.fixed(...)` in tests.
+## Defaults You Can Override
 
-## Seeing what Boot decided
+A default you cannot change is a limitation. Boot's defaults are meant to be replaced one at a time, and you have a ladder of options.
 
-Boot's defaults are not hidden. You can ask it to explain every decision. Start the app with the `--debug` flag, or set it in YAML:
+| What you want | What you do |
+|---|---|
+| Change a value | Set a property such as `server.port` |
+| Replace a component | Define your own bean of that type |
+| Switch a feature off | Exclude its auto-configuration class |
+| Understand a decision | Start with `--debug` |
+
+### Properties first
+
+Most adjustments are one property. Port, log levels, response compression and connection pool size are all settings, not code.
 
 ```yaml
-debug: true
+server:
+  port: 9090
+  compression:
+    enabled: true
+logging:
+  level:
+    com.example.quotes: debug
+spring:
+  threads:
+    virtual:
+      enabled: true
 ```
 
-At startup Boot prints a condition evaluation report. An abridged excerpt looks like this (exact class names and condition wording vary between releases):
+The last setting asks Boot to use virtual threads where it manages threads for you, such as for handling web requests.
 
-```text
-============================
-CONDITIONS EVALUATION REPORT
-============================
+### Your bean wins
 
-Positive matches:
------------------
-   JacksonAutoConfiguration matched:
-      - @ConditionalOnClass found required class 'tools.jackson.databind.json.JsonMapper'
+Much of auto-configuration is written to back off when you have already done the job. The documented example is the `DataSource`: define your own and Boot does not create its default one.
 
-Negative matches:
------------------
-   SpringApplicationAdminJmxAutoConfiguration:
-      Did not match:
-         - @ConditionalOnBooleanProperty (spring.application.admin.enabled=true) did not find property 'spring.application.admin.enabled'
+This version assumes the project also has `spring-boot-starter-jdbc` and a PostgreSQL driver:
+
+```java
+package com.example.quotes;
+
+import javax.sql.DataSource;
+
+import org.springframework.boot.jdbc.DataSourceBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+public class DatabaseConfig {
+
+    @Bean
+    DataSource dataSource() {
+        return DataSourceBuilder.create()
+                .url("jdbc:postgresql://localhost:5432/quotes")
+                .username("quotes")
+                .password(System.getenv("QUOTES_DB_PASSWORD"))
+                .build();
+    }
+}
 ```
 
-In Boot 4 each technology's auto-configuration lives in its own module, so a module that is not on the classpath (JDBC, for example, when you only added the web starter) does not appear in the report at all. A negative match means the auto-configuration class was present and its conditions failed.
+`javax.sql.DataSource` is part of the JDK itself, which is why this `javax` import is correct even though web and persistence APIs now live under `jakarta`.
 
-Treat this report as the first debugging tool for any "why does this bean exist?" or "why is my bean missing?" question. With Actuator on the classpath, the same information is available at the `/actuator/conditions` endpoint, which helps when you cannot restart a running instance with new flags.
+In real projects you would usually set `spring.datasource.url` and friends instead. Write the bean only when properties cannot express what you need.
 
-> **Note:** Jackson 3 moved its packages from `com.fasterxml.jackson` to `tools.jackson` (annotations stay in `com.fasterxml.jackson.annotation`). If you see `com.fasterxml.jackson.databind` imports in a Boot 4 codebase, the code is still on Jackson 2, either through the deprecated `spring-boot-jackson2` module or a library that needs it.
+### Ask Boot what it did
 
-## Pitfalls and production concerns
+When something is configured that you did not expect, or is missing when you did, do not guess. Start the application with `--debug`:
 
-Boot removes setup work. It does not remove the need to understand what was set up. The problems teams hit in production almost always come from treating defaults as invisible.
+```bash
+java -jar target/quotes-0.0.1-SNAPSHOT.jar --debug
+```
 
-**Defaults are tuned for getting started, not for your load**
-Tomcat's thread pool, the HikariCP connection pool size, and HTTP timeouts all have defaults. They are reasonable for a demo and often wrong for a service handling 2,000 requests per second against a database with a 100-connection limit. Review pool sizes and timeouts before the first production deploy.
+Boot prints a conditions report that lists which auto-configurations matched, which did not, and why. It is the fastest way to turn "magic" back into plain if-statements.
 
-**Classpath changes change behavior**
-Because auto-configuration reacts to the classpath, adding a dependency can add beans. A transitive dependency that drags in a JDBC driver can make Boot try to create a `DataSource` and fail startup with "Failed to configure a DataSource". Run `mvn dependency:tree` when startup behavior changes after a dependency bump.
+## What Spring Boot Is NOT
 
-**The main class location matters**
-Component scanning starts at the package of the `@SpringBootApplication` class. Put it in `com.example.greeting` and a controller in `com.example.api` will never be found. Keep the main class in the root package of your code.
+### It is not a replacement for Spring
 
-**Starter sprawl**
-Adding starters "just in case" increases startup time, memory, and attack surface. Each starter should correspond to a capability you use.
+Your `@Service`, `@RestController` and `@Bean` annotations come from the Spring Framework. Boot sits on top and configures it. When you learn how dependency injection or transactions behave, you are learning Spring, and that knowledge applies directly.
 
-> **Warning:** Do not expose all Actuator endpoints over HTTP in production. Endpoints such as `env`, `heapdump`, and `configprops` can reveal secrets and internal state. Expose `health` and `info` by default and add others deliberately behind authentication.
+### It is not a code generator
 
-## What Spring Boot is not
+Boot does not write source files for you or rewrite your classes. There are project generators that create a starting skeleton, but that is a one-time convenience. Auto-configuration is runtime behavior you can inspect and override.
 
-It helps to rule out a few common misunderstandings.
+### It is not an application server
 
-**Not a separate framework**
-Boot does not have its own DI container, web layer, or ORM. Controllers, transactions, and repositories are Spring Framework and Spring Data features. Boot configures them. If you learn Boot without learning Spring's container, you will be stuck the first time a default does not fit.
+An application server hosts many applications that are deployed into it. A Boot application flips that around: the application owns its server. Each service has its own process, its own port and its own server version.
 
-**Not code generation**
-Boot does not write source files into your project. start.spring.io generates a skeleton once, but at runtime everything is ordinary bean registration driven by conditions.
+### It is not only for microservices
 
-**Not only for microservices**
-Boot is a good fit for a single modular monolith, a batch job, a CLI tool, or a message consumer with no web layer at all. Remove the web starter and Boot runs your app as a plain process that exits when work is done.
+Small services benefit from fast setup, so the two are often mentioned together. A large single application with dozens of modules is equally valid. So are batch jobs and command-line tools with no web server at all. Boot does not decide your architecture.
 
-**Not a guarantee of fast startup**
-A Boot app on the JVM typically starts in one to a few seconds, depending on how much it auto-configures. If you need near-instant startup for scale-to-zero workloads, you will look at GraalVM native images or class data sharing, which later chapters cover.
+## Where Boot Fits in Your Day
 
-> **Interview:** "What does `@SpringBootApplication` do?" A strong answer names the three annotations it combines, explains that auto-configuration runs after your own configuration and uses conditions such as `@ConditionalOnMissingBean` to back off, and mentions that component scanning starts at the annotated class's package.
+In a typical week you touch Boot in a few predictable places. You add a starter when you need a new capability, such as validation or a database. You set properties when a default does not suit an environment. You read the startup log or the conditions report when behavior surprises you.
 
-### When Boot might not be the right tool
+The rest of your time goes to the code that makes your service worth running: the quote rules, the order workflow, the data model. That is the intent.
 
-Boot is the default choice for new Spring applications, and you should need a concrete reason to avoid it. A few such reasons exist.
+There is also a habit worth building early. Before writing a configuration class, check whether a property already does the job. Hand-written configuration that duplicates a default tends to drift: it switches off auto-configuration you did not know you were relying on, and nobody notices until an upgrade.
 
-If you are deploying into an existing Jakarta EE application server that the organization mandates, you can still build a Boot WAR, but you lose the embedded-server model and inherit the server's classpath. Sometimes plain Spring Framework with explicit configuration is simpler there.
-
-If you are writing a library, do not depend on Boot starters. Libraries should depend on the narrowest Spring modules they need, and optionally ship their own auto-configuration module for Boot users. Chapter 2 shows how to write one.
-
-If your service is a tiny function with millisecond cold-start requirements, a JVM Boot app may be heavier than you want, though native images close much of that gap.
-
-## Summary
-
-Spring Boot is the Spring Framework with the assembly work done for you. Starters and dependency management give you a compatible set of libraries. Auto-configuration registers the beans almost every application needs, conditionally, and steps aside when you define your own. The embedded server and executable JAR turn deployment into `java -jar`. In Boot 4.1 these ideas are the same as before, with modular starters such as `spring-boot-starter-webmvc`, Jackson 3, and Framework 7 underneath.
-
-The habit that separates effective Boot developers from frustrated ones is treating defaults as visible decisions. Read the condition evaluation report, know which starter brought which library, and review the defaults that affect production load. The next lesson compares plain Spring and Spring Boot side by side, so you can see exactly which work Boot takes over and which work stays yours.
+A good way to approach any new capability is in this order. Add the starter, run the application, see what the default gives you, then change only what you have a reason to change. Spring Boot 4.2 runs on Java 17 or newer, and this course uses Java 25. The next lesson puts Spring and Spring Boot side by side, so you can see exactly which work moved from your hands to Boot's.
