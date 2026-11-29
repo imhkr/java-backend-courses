@@ -1,0 +1,115 @@
+{
+ "title": "Starters and Dependency Management Quiz",
+ "questions": [
+  {
+   "q": "Which statement best describes a Spring Boot starter?",
+   "options": [
+    "It is a version catalogue that pins every managed library to one exact release across the whole project",
+    "It is a runtime component that evaluates classpath conditions and creates Spring beans during application startup",
+    "It is a dependency that groups libraries for a capability, bringing them in transitively through the build tool",
+    "It is a replacement resolver that overrides Maven or Gradle conflict rules with its own selection logic"
+   ],
+   "answer": 2,
+   "explanation": "A starter is a convenient dependency entry point, typically a small POM that depends on other artifacts. It does not create beans, pin versions, or replace the build tool's resolution."
+  },
+  {
+   "q": "What is the role of the Spring Boot Bill of Materials (spring-boot-dependencies)?",
+   "options": [
+    "It supplies managed versions for dependencies that a project declares without a version, but does not add them itself",
+    "It creates the embedded web server and configures its port, thread pool, and logging defaults at startup",
+    "It lists the libraries used for web, data, and test capabilities and adds them to the classpath automatically",
+    "It scans the source tree for annotations and generates the dependency declarations that the project needs"
+   ],
+   "answer": 0,
+   "explanation": "The BOM provides version information for managed dependencies. A dependency is only added when the project declares a starter or library, so the BOM alone does not put anything on the classpath."
+  },
+  {
+   "q": "A Maven project inherits from spring-boot-starter-parent and declares the following with no version tag:\n\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-webmvc</artifactId>\n</dependency>\n\nWhat determines the version that is used?",
+   "options": [
+    "The build fails at resolution because every dependency must carry an explicit version tag in the declaration",
+    "The build tool picks the newest published release on Maven Central at the time of each build run",
+    "The version is taken from the most recent release of the starter that matches the Java version in the properties",
+    "Boot's dependency management supplies the version through the inherited parent, so the declaration needs no explicit version"
+   ],
+   "answer": 3,
+   "explanation": "When the Boot parent or an imported BOM is in effect, managed artifacts declared without a version receive the managed version. The build does not fetch the newest release automatically, and it does not fail for lacking a version."
+  },
+  {
+   "q": "A developer adds the test starter to a Maven POM like this:\n\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-webmvc-test</artifactId>\n</dependency>\n\nWhat is the problem with this declaration?",
+   "options": [
+    "The starter name is invalid for a Boot 4.2 project, so Maven cannot find the artifact during resolution at all",
+    "The declaration lacks the test scope, so test libraries end up on the runtime classpath where they are not needed",
+    "The dependency needs an explicit version because the test starter is never managed by the Boot dependency management",
+    "The declaration will cause a conflict with the web starter because both starters bring in the same embedded server"
+   ],
+   "answer": 1,
+   "explanation": "Test dependencies should use the test scope. Without it, the test starter's libraries are available on the runtime classpath, which is the pitfall the lesson warns about. The starter name is valid and the version is managed."
+  },
+  {
+   "q": "An organisation requires every Maven project to inherit from its own corporate parent POM, so the project cannot inherit from spring-boot-starter-parent. Which approach keeps Boot's managed versions available?",
+   "options": [
+    "Import spring-boot-dependencies in dependencyManagement with type pom and scope import",
+    "Copy every managed version number from the Boot BOM into the project's properties section manually",
+    "Declare spring-boot-starter-parent as a regular dependency in the dependencies section with a test scope",
+    "Remove the corporate parent and inherit from spring-boot-starter-parent, then move the corporate settings to a profile"
+   ],
+   "answer": 0,
+   "explanation": "Importing the BOM in dependencyManagement supplies managed versions without changing the parent hierarchy. The lesson notes that this does not provide all of the parent's plugin configuration, but versions remain managed."
+  },
+  {
+   "q": "A Spring Boot 4.2 application needs Spring MVC for a web API. A tutorial written for an earlier Boot version uses spring-boot-starter-web. Which dependency should the project declare?",
+   "options": [
+    "spring-boot-starter-mvc-core, because the older name was split into a separate core starter in Boot 4.2",
+    "spring-boot-starter-web, because the name is unchanged across every Boot generation and always works",
+    "spring-boot-starter-webmvc, because Boot 4.2 uses this name for Spring MVC applications",
+    "spring-boot-starter-rest, because Boot 4.2 renamed the web starter to focus on REST-style endpoints"
+   ],
+   "answer": 2,
+   "explanation": "For a Boot 4.2 MVC application, the lesson directs use of spring-boot-starter-webmvc and advises against copying the older starter name from tutorials for earlier versions."
+  },
+  {
+   "q": "A developer adds spring-boot-starter-data-jpa to a project and expects the application to connect to a database automatically. Which statement is correct?",
+   "options": [
+    "The starter bundles an embedded database driver, so the application connects to an in-memory database by default",
+    "The starter provides Spring Data JPA and Hibernate, but a database connection and a matching driver must still be configured",
+    "The starter's transitive dependencies include a connection pool that opens a database on the first request received",
+    "The starter is a test-only artifact, so it has no effect on the application's runtime database behaviour at all"
+   ],
+   "answer": 1,
+   "explanation": "Adding the JPA starter brings in Spring Data JPA and Hibernate ORM, but it does not provide a database. The lesson states that a connection and driver must be configured as appropriate."
+  },
+  {
+   "q": "A developer overrides a starter's managed version by adding an explicit version tag to fix a single warning. What is the main risk the lesson highlights?",
+   "options": [
+    "The explicit version is automatically downgraded to the oldest release that Boot has ever published for that artifact",
+    "The build tool ignores the explicit version and always reverts to the managed default, so the override has no effect",
+    "Maven refuses to build any project that declares an explicit version on a starter, regardless of the version chosen",
+    "The explicit version bypasses the managed default, and a fix for one issue may introduce a different incompatibility"
+   ],
+   "answer": 3,
+   "explanation": "An explicit version overrides the managed default. The lesson advises adding one only with a specific reason and a compatibility check, because a version that fixes one problem can create another."
+  },
+  {
+   "q": "A team wants to find out which library brought a particular logging bridge into the build. Which action is the most useful first step?",
+   "options": [
+    "Delete the logging bridge from the POM and rebuild, then wait for the next release of the starter to fix it",
+    "Run mvn dependency:tree to see direct and transitive dependencies and the path that introduced the artifact",
+    "Add a second logging implementation so that the application logs keep working whichever bridge is present",
+    "Check the application's main class for logging annotations, because those annotations import the bridge automatically"
+   ],
+   "answer": 1,
+   "explanation": "The lesson recommends mvn dependency:tree to answer questions such as which library brought in a logging bridge. Removing or adding libraries before inspecting the graph treats the symptom rather than the cause."
+  },
+  {
+   "q": "Two libraries in a project depend on different versions of the same transitive library. What does the lesson say about the version the build uses?",
+   "options": [
+    "The build fails immediately, because transitive libraries cannot have two different versions in the same project",
+    "The build always selects the highest version number, which is guaranteed to be compatible with both libraries",
+    "Maven or Gradle resolves the conflict using its own rules, and the chosen version may not be one either library was tested with",
+    "Boot's dependency management always chooses the version that the starter's authors tested, regardless of other declarations"
+   ],
+   "answer": 2,
+   "explanation": "Build tools resolve transitive dependency conflicts with their own rules. The selected version might not match what either library's authors tested, which is why the resolved tree matters."
+  }
+ ]
+}

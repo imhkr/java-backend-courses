@@ -35,8 +35,8 @@ input.search{width:100%;background:#0f0f0f;border:1px solid var(--line);color:va
 .card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);transition:border-color .15s}
 .card:hover{border-color:#3a3a3a}.card.done{border-color:#166534}
 .card .thumb{height:140px;display:grid;place-items:center;background:#070707;border-bottom:1px solid var(--line);position:relative}
-.card .thumb img{width:100%;height:100%;object-fit:contain}
-.card .thumb .num{position:absolute;top:8px;left:10px;font:11px ui-monospace,monospace;color:var(--muted)}
+.card .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.card .thumb .num{position:absolute;z-index:1;top:8px;left:10px;font:11px ui-monospace,monospace;color:var(--muted)}
 .card .t{padding:12px;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:flex-end}
 .pill{font-size:11px;border-radius:99px;padding:2px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .pill.soon{opacity:.6}
@@ -100,3 +100,12 @@ mark.hl{color:inherit;border-radius:3px;cursor:pointer;padding:1px 0}
 #chatQuote button{float:right;background:none;border:0;color:var(--muted);cursor:pointer}
 #chatForm{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
 #chatForm textarea{flex:1;resize:none;background:#0a0a0a;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+
+article .hero{display:block;width:100%;max-height:340px;border:1px solid var(--line);border-radius:12px;margin:12px 0 24px}
+.btn:disabled{opacity:.4;cursor:default}
+.interview details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:var(--panel)}
+.interview summary{cursor:pointer}.interview .a{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+.mermaid svg{max-width:100%;height:auto}
+.layout{grid-template-columns:290px minmax(0,1fr)}
+article table{display:block;overflow-x:auto}article :not(pre)>code{overflow-wrap:anywhere}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.side{max-height:40vh;overflow:auto}.main{padding:16px}.start{flex-direction:column}}

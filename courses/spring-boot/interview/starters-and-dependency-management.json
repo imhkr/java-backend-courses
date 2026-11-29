@@ -1,0 +1,58 @@
+{
+ "questions": [
+  {
+   "q": "What is a Spring Boot starter, and what does `spring-boot-starter-webmvc` give an application?",
+   "level": "Junior",
+   "answer": "A starter is a dependency that groups libraries commonly needed for a capability. Declaring it lets the build tool resolve those libraries transitively. For an MVC application on Boot 4.2, I’d add `spring-boot-starter-webmvc`. It brings in Spring MVC and the dependencies for a servlet-based web application, including an embedded server and JSON support. The starter adds dependencies; Boot’s auto-configuration can then configure beans based on the classpath and application settings. The MVC starter is named `spring-boot-starter-webmvc`, not `spring-boot-starter-web`. I can inspect the resolved dependencies with `mvn dependency:tree`.",
+   "followUp": "If the starter only adds jars, what actually makes the `DispatcherServlet` appear?"
+  },
+  {
+   "q": "Why can you leave the version off a dependency that Boot manages, and what does the BOM actually do?",
+   "level": "Junior",
+   "answer": "Boot publishes a Bill of Materials, `spring-boot-dependencies`, which specifies managed dependency versions. If I inherit from `spring-boot-starter-parent` or import that BOM into Maven’s `dependencyManagement`, Maven can use those versions when I declare a managed dependency without specifying its version. The BOM manages versions; it does not add dependencies or configure Maven plugins. I still need to declare the starter or library I want. So a starter says which dependencies I need, and the BOM supplies versions for dependencies it manages. If a version is unexpected, I’d check the BOM, any explicit version or dependency-management override, and the resolved dependency tree.",
+   "followUp": "When would you import the BOM instead of inheriting from the Boot parent?"
+  },
+  {
+   "q": "A teammate copied a Spring Boot tutorial and the build fails with missing classes. What should you check first?",
+   "level": "Mid",
+   "answer": "I’d first check that the tutorial’s dependencies and code match the Boot version in the project. In Boot 4.2, the MVC starter is `spring-boot-starter-webmvc`, and the test starters include `spring-boot-starter-webmvc-test` and `spring-boot-starter-data-jpa-test`. I’d verify that the declared artifacts exist for the configured repositories and that the project’s Boot version and Java version are compatible with the code. Then I’d run `mvn dependency:tree` to check what was actually resolved. That helps distinguish a missing dependency from a version or classpath mismatch.",
+   "followUp": "How would you quickly confirm which starters a project actually resolved, without reading every POM?"
+  },
+  {
+   "q": "After upgrading one library, the build succeeds but the app fails at startup with a `NoSuchMethodError`. How do you troubleshoot it?",
+   "level": "Mid",
+   "answer": "A `NoSuchMethodError` often indicates a binary incompatibility: code is calling a method that is absent from the class loaded at runtime. I’d identify the class and library involved, then inspect the resolved dependency tree. For example, `mvn dependency:tree -Dincludes=groupId:artifactId -Dverbose` can show the paths bringing in that artifact and versions omitted during conflict resolution. I’d also check explicit dependency versions and `dependencyManagement` overrides that may replace Boot’s managed version. If another dependency brings in an incompatible version, I’d align versions or exclude the unwanted transitive dependency, then test the application. I wouldn’t add another dependency without understanding which version is actually being loaded.",
+   "followUp": "How would you stop this class of problem from coming back after the next upgrade?"
+  },
+  {
+   "q": "A developer added `spring-boot-starter-data-jpa` and the application now fails at startup complaining about a missing DataSource. What's the likely cause?",
+   "level": "Mid",
+   "answer": "The JPA starter provides Spring Data JPA and Hibernate, but it does not provide or configure an application database in every case. Boot needs a usable `DataSource`: that may come from configured connection properties and a JDBC driver, or from an embedded database dependency when one is available. I’d check the startup message, active profile, database properties, and resolved JDBC driver dependencies. The starter may be correct; the application may simply lack database configuration or a suitable driver.",
+   "followUp": "If you need JPA only in one environment, how would you structure the dependencies?"
+  },
+  {
+   "q": "Why is `<scope>test</scope>` important for test starters, and what breaks if you forget it?",
+   "level": "Mid",
+   "answer": "Test starters such as `spring-boot-starter-webmvc-test` and `spring-boot-starter-data-jpa-test` provide testing libraries and utilities. In Maven, `<scope>test</scope>` makes them available for test compilation and execution, but not for the main application’s runtime classpath. Without that scope, they normally use the default compile scope, so their dependencies can be available to production code and may be included in the packaged application. Keeping them test-scoped avoids that unnecessary runtime exposure and helps keep test dependencies separate from application dependencies.",
+   "followUp": "Would the test scope prevent a test-only library from being packaged into the final jar?"
+  },
+  {
+   "q": "In a multi-module enterprise build, should you inherit from `spring-boot-starter-parent` or import the `spring-boot-dependencies` BOM? What do you give up with each?",
+   "level": "Senior",
+   "answer": "It depends on the organization’s Maven setup. Inheriting from `spring-boot-starter-parent` is convenient when the project can use it as its parent; it provides Boot’s dependency management and parent-provided Maven defaults. Maven allows only one direct parent, so a project that must inherit from a corporate parent generally cannot also inherit from the Boot parent. In that case, it can import `spring-boot-dependencies` in `dependencyManagement` using `type` `pom` and `scope` `import`. Importing the BOM provides dependency version management, but not the Boot parent’s plugin configuration. I’d keep the Boot version and any required plugin configuration centralized, for example in the root POM, so modules use a consistent setup.",
+   "followUp": "How would you keep the Boot version consistent across several modules and services?"
+  },
+  {
+   "q": "When is it acceptable to override a Boot-managed version, and how do you govern overrides across a team?",
+   "level": "Senior",
+   "answer": "I’d override a Boot-managed version only for a specific reason, such as addressing a security issue or a verified compatibility problem, and after checking the effects on related dependencies. I’d put deliberate overrides in a central `dependencyManagement` section rather than scattering explicit versions across modules. Maven Enforcer’s dependency-convergence rule can help catch graphs that contain different versions of the same dependency, though it does not prove that a chosen version is compatible. I’d document each override’s reason and review it when upgrading Boot, removing it when it is no longer needed.",
+   "followUp": "How would you detect that a pinned version is no longer needed after a Boot upgrade?"
+  },
+  {
+   "q": "You're asked to approve a third-party starter for the team. How do you evaluate it, and how does it differ from a Boot starter?",
+   "level": "Senior",
+   "answer": "I’d assess the artifact rather than assume its name guarantees quality. I’d check its publisher, license, maintenance history, documentation, and compatibility claims. Then I’d inspect its resolved dependencies for unexpected or conflicting libraries, and review any auto-configuration it provides, including its conditions, properties, and defaults. A Spring Boot starter is a dependency grouping; it may be accompanied by auto-configuration, but the starter name alone does not establish what behavior it adds. A third-party starter is maintained outside the Boot project, so I’d verify its behavior and compatibility with our Boot version in a representative build and test.",
+   "followUp": "What would make you reject a third-party starter even if it works in a quick test?"
+  }
+ ]
+}

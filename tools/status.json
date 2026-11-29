@@ -1,0 +1,65 @@
+{
+ "spring-cloud-microservices/registering-eureka-clients": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "spring-cloud-microservices/running-a-eureka-server": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "spring-cloud-microservices/why-service-discovery": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "spring-framework/inversion-of-control-explained": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "jpa-hibernate/the-n-1-problem": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "jpa-hibernate/what-is-orm": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "spring-boot/creating-your-first-boot-application": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "spring-boot/what-is-spring-boot": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "spring-boot/spring-vs-spring-boot": {
+  "trusted": true,
+  "notes": [
+   "compiled and run by hand 2026-11-29"
+  ]
+ },
+ "spring-boot/starters-and-dependency-management": {
+  "state": "ok",
+  "problems": [],
+  "notes": [
+   "writer th:claude-haiku-5.5",
+   "review1 co:gpt-6-luna"
+  ],
+  "at": "2026-11-29T08:13:11.090Z"
+ }
+}

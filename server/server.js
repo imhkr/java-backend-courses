@@ -89,7 +89,7 @@ app.post('/api/chat', async (req, res) => {
   const lessonMd = await lessonText(course, lesson);
   const system = [
     'You are a patient senior Java and Spring engineer tutoring a student on a course site.',
-    'Target versions: Java 25, Spring Boot 4.1, Spring Framework 7, Hibernate 7, Jakarta EE 11, Spring Cloud 2025.1.',
+    'Target versions: Java 25, Spring Boot 4.2, Spring Framework 7.1, Hibernate 7.4, Jakarta EE 11, Spring Cloud 2026.0.',
     'Answer the question directly and briefly. Use short code examples in fenced ```java blocks when they help.',
     'Ground answers in the lesson below when relevant. If the question is unrelated to software, politely steer back.',
     'Never invent APIs; if unsure, say so.',

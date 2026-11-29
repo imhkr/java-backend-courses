@@ -1,6 +1,14 @@
 const app = document.getElementById('app');
 const cache = {};
-mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });
+mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: {
+  darkMode: true, background: '#0d0d0d', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '14px',
+  primaryColor: '#0ea5e9', primaryTextColor: '#04121c', primaryBorderColor: '#38bdf8', lineColor: '#38bdf8',
+  secondaryColor: '#38bdf8', tertiaryColor: '#0b1620', tertiaryTextColor: '#d4d4d4', textColor: '#d4d4d4',
+  clusterBkg: '#0b1620', clusterBorder: '#38bdf8', actorBkg: '#0ea5e9', actorTextColor: '#04121c',
+  signalColor: '#38bdf8', signalTextColor: '#d4d4d4', noteBkgColor: '#0369a1', noteTextColor: '#ffffff', edgeLabelBackground: '#0d0d0d' } });
+// Lesson, quiz and chat text is model or author written: never let raw HTML or javascript: links through.
+marked.use({ renderer: { html: ({ text }) => text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) },
+  walkTokens: t => { if ((t.type === 'link' || t.type === 'image') && /^\s*(javascript|data|vbscript):/i.test(t.href)) t.href = '#'; } });
 
 const getJSON = async (p) => cache[p] ??= fetch(p).then(r => (r.ok ? r.json() : null));
 const getText = (p) => fetch(p).then(r => (r.ok ? r.text() : null));
@@ -12,14 +20,10 @@ const getDone = (c) => new Set(JSON.parse(localStorage.getItem(doneKey(c)) || '[
 const setDone = (c, slug) => { const s = getDone(c); s.add(slug); localStorage.setItem(doneKey(c), JSON.stringify([...s])); };
 const ui = { view: localStorage.getItem('view') || 'grid', chapter: 'all', diff: 'all', q: '' };
 
-// Which lessons have content: checked once per lesson with a HEAD request.
+// courses/<course>/written.json (made by docs/validate.py) lists the lessons that have content.
 const available = {};
-async function hasLesson(c, slug) {
-  const k = `${c}/${slug}`;
-  if (k in available) return available[k];
-  if (slug === 'course-roadmap') return (available[k] = true);
-  const r = await fetch(`courses/${c}/lessons/${slug}.md`, { method: 'HEAD' }).catch(() => null);
-  return (available[k] = !!(r && r.ok));
+async function loadWritten(c) {
+  for (const slug of ['course-roadmap', ...((await getJSON(`courses/${c}/written.json`)) || [])]) available[`${c}/${slug}`] = true;
 }
 
 const allLessons = (course) => course.chapters.flatMap(ch => ch.lessons.map(l => ({ ...l, chapter: ch })));
@@ -32,7 +36,7 @@ async function route() {
   const course = await getJSON(`courses/${parts[0]}/course.json`);
   if (!course) return (app.innerHTML = '<div class="home"><h1>Course not found</h1></div>');
   const lesson = parts[1] || 'course-roadmap';
-  await Promise.all(allLessons(course).map(x => hasLesson(course.slug, x.slug)));
+  await loadWritten(course.slug);
   if (lesson === 'course-roadmap') return roadmap(course);
   return lessonPage(course, lesson);
 }
@@ -129,13 +133,18 @@ async function lessonPage(course, slug) {
   const i = list.findIndex(x => x.slug === slug);
   if (i < 0) return (location.hash = `#/${course.slug}`);
   const l = list[i], prev = list[i - 1], next = list[i + 1];
-  const md = await getText(`courses/${course.slug}/lessons/${slug}.md`);
+  const md = available[`${course.slug}/${slug}`] ? await getText(`courses/${course.slug}/lessons/${slug}.md`) : null;
   const quiz = md ? await getJSON(`courses/${course.slug}/quizzes/${slug}.json`) : null;
 
   const html = md ? marked.parse(md) : `<h1>${esc(l.title)}</h1><p class="soonbox">This lesson is not written yet.</p>`;
+  const interview = md ? await getJSON(`courses/${course.slug}/interview/${slug}.json`) : null;
+  const mins = md ? Math.max(1, Math.round(md.split(/\s+/).length / 220)) : 0;
+  const head = `$&<p><span class="pill">${mins} min read</span></p><img class="hero" src="courses/${course.slug}/thumbs/${slug}.svg" alt="" onerror="this.remove()">`;
+  const shown = md ? html.replace(/<\/h1>/, head) : html;
   app.innerHTML = `<div class="layout">${sidebar(course, slug)}<main class="main"><article>
     <div style="color:var(--muted);font-size:13px">${pad(l.chapter.number)}. ${esc(l.chapter.title)} &middot; ${l.difficulty}</div>
-    <div id="lessonBody">${html}</div>
+    <div id="lessonBody">${shown}</div>
+    ${interview ? interviewSection(interview) : ''}
     ${quiz ? `<section class="quiz" id="quiz"><h2>${esc(quiz.title)}</h2><p class="exp">${quiz.questions.length} questions</p></section>` : ''}
     <div class="pager">
       ${prev ? `<a class="btn ghost" href="#/${course.slug}/${prev.slug}">&larr; ${esc(prev.title)}</a>` : '<span></span>'}
@@ -158,27 +167,29 @@ async function lessonPage(course, slug) {
   if (md) Features.onLesson(course.slug, slug, l.title);
 }
 
+function interviewSection(data) {
+  return `<section class="interview"><h2>Interview Questions</h2><p class="exp">Answer out loud first, then open the model answer.</p>
+    ${data.questions.map((q, i) => `<details class="q"><summary><b>Q${i + 1}.</b> ${marked.parseInline(q.q)} <span class="pill">${esc(q.level || '')}</span></summary>
+      <div class="a">${marked.parse(q.answer)}${q.followUp ? `<p class="exp"><b>Likely follow-up:</b> ${marked.parseInline(q.followUp)}</p>` : ''}</div></details>`).join('')}</section>`;
+}
+
 function renderQuiz(quiz) {
   const root = document.getElementById('quiz');
-  let score = 0, answered = 0;
-  const out = document.createElement('p'); out.className = 'exp';
-  quiz.questions.forEach((q, qi) => {
-    const box = document.createElement('div'); box.className = 'q';
-    box.innerHTML = `<p>${qi + 1}. ${marked.parseInline(q.q)}</p>`;
-    q.options.forEach((o, oi) => {
-      const b = document.createElement('button'); b.className = 'opt'; b.innerHTML = marked.parseInline(o);
-      b.onclick = () => {
-        if (box.dataset.done) return; box.dataset.done = 1; answered++;
-        if (oi === q.answer) score++; else b.classList.add('wrong');
-        box.querySelectorAll('.opt')[q.answer].classList.add('right');
-        const e = document.createElement('p'); e.className = 'exp'; e.innerHTML = marked.parseInline(q.explanation); box.append(e);
-        out.textContent = `Score: ${score} / ${answered}`;
-      };
-      box.append(b);
-    });
-    root.append(box);
-  });
-  root.append(out);
+  const picked = [];
+  const box = document.createElement('div'); box.className = 'q'; root.append(box);
+  const n = quiz.questions.length;
+  const show = (i) => {
+    const q = quiz.questions[i], done = picked[i] !== undefined;
+    const score = picked.filter((p, k) => p !== undefined && p === quiz.questions[k].answer).length;
+    box.innerHTML = `<p class="exp">${i + 1} / ${n} &middot; Score ${score}</p><p>${marked.parseInline(q.q)}</p>
+      ${q.options.map((o, k) => `<button class="opt ${done && k === q.answer ? 'right' : done && k === picked[i] ? 'wrong' : ''}" data-k="${k}"><b>${'ABCD'[k]}</b> ${marked.parseInline(o)}</button>`).join('')}
+      ${done ? `<p class="exp">${marked.parseInline(q.explanation)}</p>` : ''}
+      <div class="pager"><button class="btn ghost" data-go="${i - 1}" ${i ? '' : 'disabled'}>Previous</button>
+      <button class="btn" data-go="${i + 1}" ${i < n - 1 ? '' : 'disabled'}>Next</button></div>`;
+    box.querySelectorAll('.opt').forEach(el => (el.onclick = () => { if (!done) { picked[i] = +el.dataset.k; show(i); } }));
+    box.querySelectorAll('[data-go]').forEach(el => (el.onclick = () => show(+el.dataset.go)));
+  };
+  show(0);
 }
 
 window.addEventListener('hashchange', route);
