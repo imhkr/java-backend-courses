@@ -4,7 +4,7 @@
 //
 //   node --env-file=server/.env tools/generate.mjs [--only course/slug,..] [--limit N] [--concurrency 3]
 //        [--writer provider:model] [--self-test]
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, cpSync, readdirSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, cpSync, readdirSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -33,6 +33,8 @@ const route = (spec) => {
 const ROLES = {
   writer: [args.writer, 'th:claude-haiku-5.5', 'co:gemini-3-8-flash', 'th:deepseek-v4.1-flash-1017', 'co:gpt-6-luna'].filter(Boolean),
   reviewer: ['co:gpt-6-luna', 'th:gpt-6-luna', 'co:gemini-3-8-flash', 'th:deepseek-v4.1-flash-1017'],
+  auditor: ['co:deepseek-v4-1-flash-1017', 'th:deepseek-v4.1-flash-1017', 'co:gemini-3-8-flash', 'th:mimo-v2.5-pro'],
+  corrector: ['co:gpt-6-luna', 'th:gpt-6-luna', 'th:claude-haiku-5.5'],
   solver: ['co:gemini-3-8-flash', 'co:deepseek-v4-1-flash-1017', 'th:deepseek-v4.1-flash-1017', 'co:gpt-6-luna'],
 };
 const dead = new Set();
@@ -376,7 +378,101 @@ async function main() {
   console.log(`done ${done}, failed ${failed}, usage ${JSON.stringify(usage)}`);
 }
 
+// ---------------------------------------------------------------- audit (runs after generation)
+// Replaces a quote only when it occurs exactly once, so a vague finding can never rewrite the wrong place.
+export function applyEdits(text, edits) {
+  let out = text, applied = 0;
+  for (const e of edits) {
+    if (typeof e.quote !== 'string' || typeof e.replacement !== 'string' || e.quote.length < 8 || out.split(e.quote).length !== 2) continue;
+    out = out.replace(e.quote, () => e.replacement); applied++;
+  }
+  return { out, applied };
+}
+
+async function audit(course, lesson) {
+  const base = `courses/${course.slug}`, key = `${course.slug}/${lesson.slug}`;
+  const paths = { md: `${base}/lessons/${lesson.slug}.md`, quiz: `${base}/quizzes/${lesson.slug}.json`, iv: `${base}/interview/${lesson.slug}.json` };
+  const trusted = status[key]?.trusted;
+  let md = read(paths.md);
+  const quiz = readJSON(paths.quiz), interview = readJSON(paths.iv);
+  const before = await allProblems(md, lesson.title);
+
+  const answers = interview.questions.map((q, i) => `Q${i + 1}. ${q.q}\n${q.answer}`).join('\n\n');
+  const found = await llmJSON('auditor', `You audit finished course material for factual and code errors: wrong APIs, annotations, artifact ids, defaults, behaviour claims, output, or contradictions. Report only errors you are certain of. Style is not an error. An empty list is a good answer. Answer with JSON only.\n${FACTS}`,
+    `${context(course, lesson)}\n\nLESSON:\n${md}\n\nINTERVIEW ANSWERS:\n${answers}\n\nJSON: {"findings":[{"target":"lesson|interview","quote":"exact text copied from above, long enough to be unique","problem":"what is wrong","replacement":"corrected text for the quote"}]}`,
+    x => Array.isArray(x.findings));
+
+  let edits = [];
+  if (found.findings.length) {
+    const judged = await llmJSON('corrector', `You are the corrector. Another model reported errors. Many reports are wrong, so check each one yourself and keep only real errors. Fix the replacement text if needed; keep each "quote" exactly as given. Answer with JSON only.\n${FACTS}`,
+      `${context(course, lesson)}\n\nLESSON:\n${md}\n\nINTERVIEW ANSWERS:\n${answers}\n\nREPORTS:\n${JSON.stringify(found.findings)}\n\nJSON: {"edits":[{"target":"lesson|interview","quote":"","problem":"","replacement":""}]}`,
+      x => Array.isArray(x.edits));
+    const asked = new Set(found.findings.map(f => f.quote));
+    edits = judged.edits.filter(e => asked.has(e.quote)); // the corrector may reject, not invent
+  }
+
+  let lessonFixed = 0;
+  if (!trusted) {
+    const r = applyEdits(md, edits.filter(e => e.target === 'lesson'));
+    if (r.applied && (await allProblems(r.out, lesson.title)).length <= before.length) { md = r.out; lessonFixed = r.applied; }
+  }
+  let ivFixed = 0;
+  for (const q of interview.questions) { const r = applyEdits(q.answer, edits.filter(e => e.target === 'interview')); q.answer = r.out; ivFixed += r.applied; }
+  let left = await allProblems(md, lesson.title);
+  if (left.length && !trusted) {
+    const r = await writeLesson(course, lesson, md);
+    if (r.problems.length < left.length) { md = r.md; left = r.problems; }
+  }
+
+  // Quiz: a key is replaced only when two other models agree it is wrong.
+  const solve = async (role, qs) => (await llmJSON(role, 'Solve each question yourself. Answer with JSON only.',
+    `LESSON:\n${md}\n\nQUESTIONS:\n${qs.map((q, i) => `${i}. ${q.q}\n${q.options.map((o, k) => `  ${k}) ${o}`).join('\n')}`).join('\n')}\n\nFor each give the single correct option index, or -1 if none or several are correct.\nJSON: {"answers":[..${qs.length} integers..]}`,
+    x => Array.isArray(x.answers) && x.answers.length === qs.length)).answers;
+  const first = await solve('auditor', quiz.questions);
+  let suspect = quiz.questions.filter((q, i) => first[i] !== q.answer);
+  if (suspect.length) { const second = await solve('corrector', suspect); suspect = suspect.filter((q, i) => second[i] !== q.answer); }
+  let questions = quiz.questions;
+  if (suspect.length) {
+    const fresh = (await quizFor(lesson, md, key)).questions.filter(f => !quiz.questions.some(q => q.q === f.q));
+    questions = balance(quiz.questions.map(q => (suspect.includes(q) && fresh.length ? fresh.shift() : q)));
+  }
+
+  const result = { reported: found.findings.length, confirmed: edits.length, lessonFixed, interviewFixed: ivFixed, quizReplaced: suspect.length, left };
+  if (args.dry) return { ...result, edits };
+  write(paths.md, md);
+  write(paths.iv, JSON.stringify(interview, null, 1) + '\n');
+  if (suspect.length) write(paths.quiz, JSON.stringify({ ...quiz, questions }, null, 1) + '\n');
+  status[key] = { ...status[key], audit: result, state: left.length ? 'needs-fix' : 'ok' };
+  saveStatus();
+  const notes = [...edits.map(e => `- ${e.target}: ${e.problem}${e.target === 'lesson' && trusted ? ' (hand-run lesson, NOT changed)' : ''}`), ...left.map(l => `- still failing: ${l}`)];
+  if (notes.length || suspect.length) appendFileSync(path.join(ROOT, 'tools/audit-report.md'), `\n## ${key}\n${notes.join('\n')}${suspect.length ? `\n- quiz: replaced ${suspect.length} question(s)` : ''}\n`);
+  return result;
+}
+
+async function auditAll() {
+  const only = typeof args.only === 'string' ? new Set(args.only.split(',')) : null;
+  const todo = courses().flatMap(c => c.chapters.filter(ch => ch.number).flatMap(ch => ch.lessons.map(l => [c, { ...l, chapter: ch }])))
+    .filter(([c, l]) => { const k = `${c.slug}/${l.slug}`; return has(`courses/${c.slug}/interview/${l.slug}.json`) && (only ? only.has(k) : !status[k]?.audit); });
+  const total = todo.length; let done = 0, stop = false;
+  console.log(`${total} lessons to audit`);
+  await Promise.all(Array.from({ length: Number(args.concurrency) || 3 }, async () => {
+    while (todo.length && !stop) {
+      const [c, l] = todo.shift(), key = `${c.slug}/${l.slug}`;
+      try {
+        const r = await audit(c, l);
+        console.log(`audited ${key} [${++done}/${total}] reported ${r.reported}, confirmed ${r.confirmed}, fixed ${r.lessonFixed}+${r.interviewFixed}, quiz ${r.quizReplaced}${r.left.length ? `, still failing ${r.left.length}` : ''}`);
+        if (args.dry) console.log(JSON.stringify(r.edits, null, 1));
+      } catch (e) {
+        console.log(`FAIL ${key}: ${e.message.slice(0, 220)}`);
+        if (e instanceof OutOfQuota) stop = true;
+      }
+    }
+  }));
+  console.log(`audit done ${done}/${total}, usage ${JSON.stringify(usage)}`);
+}
+
 function selfTest() {
+  assert.deepEqual(applyEdits('alpha beta beta gamma-long', [{ quote: 'alpha beta', replacement: '$& x' }, { quote: 'beta', replacement: 'z' }]), { out: '$& x beta gamma-long', applied: 1 });
   const b = balance(Array.from({ length: 10 }, () => ({ q: 'q', options: ['right', 'b', 'c', 'd'], answer: 0, explanation: 'e' })));
   assert(b.every(q => q.options[q.answer] === 'right'));
   assert.deepEqual([0, 1, 2, 3].map(a => b.filter(q => q.answer === a).length), [2, 3, 3, 2]);
@@ -386,4 +482,4 @@ function selfTest() {
   console.log('self-test ok');
 }
 
-if (args['self-test']) selfTest(); else await main();
+if (args['self-test']) selfTest(); else if (args.audit) await auditAll(); else await main();

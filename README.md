@@ -18,7 +18,15 @@ node --env-file=server/.env tools/generate.mjs --concurrency 4
 
 Per lesson: learner brief, writer model, format checks and a real `javac` compile (JDK 25 and Maven
 needed), reviewer model, 10 MCQs kept only if a second model solves them the same way, 8 interview
-questions. `tools/coverage.json` lists points a lesson must cover (taken as topics from the owner's class notes, in our own
+questions. Audit pass (run after generation): an auditor model reports errors, a separate corrector confirms them
+before any edit, and quiz keys are replaced only when two models disagree with them. Findings go to
+`tools/audit-report.md`.
+
+```bash
+node --env-file=server/.env tools/generate.mjs --audit --concurrency 4
+```
+
+`tools/coverage.json` lists points a lesson must cover (taken as topics from the owner's class notes, in our own
 words; the notes are not in the repo). Editing a list rebuilds that lesson.
 
 It skips finished lessons, so rerun it after a quota stop. `tools/status.json` records the
