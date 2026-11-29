@@ -26,7 +26,9 @@ const allLessons = (course) => course.chapters.flatMap(ch => ch.lessons.map(l =>
 
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  Features.leave();
   if (!parts.length) return home();
+  if (parts[0] === 'highlights') return Features.highlightsPage(app, await getJSON('courses/index.json'));
   const course = await getJSON(`courses/${parts[0]}/course.json`);
   if (!course) return (app.innerHTML = '<div class="home"><h1>Course not found</h1></div>');
   const lesson = parts[1] || 'course-roadmap';
@@ -133,7 +135,7 @@ async function lessonPage(course, slug) {
   const html = md ? marked.parse(md) : `<h1>${esc(l.title)}</h1><p class="soonbox">This lesson is not written yet.</p>`;
   app.innerHTML = `<div class="layout">${sidebar(course, slug)}<main class="main"><article>
     <div style="color:var(--muted);font-size:13px">${pad(l.chapter.number)}. ${esc(l.chapter.title)} &middot; ${l.difficulty}</div>
-    ${html}
+    <div id="lessonBody">${html}</div>
     ${quiz ? `<section class="quiz" id="quiz"><h2>${esc(quiz.title)}</h2><p class="exp">${quiz.questions.length} questions</p></section>` : ''}
     <div class="pager">
       ${prev ? `<a class="btn ghost" href="#/${course.slug}/${prev.slug}">&larr; ${esc(prev.title)}</a>` : '<span></span>'}
@@ -153,6 +155,7 @@ async function lessonPage(course, slug) {
   const btn = document.getElementById('markDone');
   if (btn) btn.onclick = () => { setDone(course.slug, slug); lessonPage(course, slug); };
   if (quiz) renderQuiz(quiz);
+  if (md) Features.onLesson(course.slug, slug, l.title);
 }
 
 function renderQuiz(quiz) {
