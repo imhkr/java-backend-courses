@@ -109,3 +109,5 @@ article .hero{display:block;width:100%;max-height:340px;border:1px solid var(--l
 .layout{grid-template-columns:290px minmax(0,1fr)}
 article table{display:block;overflow-x:auto}article :not(pre)>code{overflow-wrap:anywhere}
 @media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.side{max-height:40vh;overflow:auto}.main{padding:16px}.start{flex-direction:column}}
+.mermaid .node .nodeLabel,.mermaid .node text,.mermaid .node tspan,.mermaid text.actor>tspan{color:#04121c!important;fill:#04121c!important;font-weight:600}
+.mermaid p{color:inherit!important;margin:0}

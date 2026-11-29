@@ -1,0 +1,115 @@
+{
+ "title": "Setting Up Hibernate with Spring Boot Quiz",
+ "questions": [
+  {
+   "q": "Which statement correctly distinguishes JPA, Hibernate, and Spring Data JPA?",
+   "options": [
+    "Spring Data JPA is the persistence API, Hibernate is the database driver, and JPA is the repository layer that Boot generates automatically.",
+    "Hibernate is the persistence API, JPA is the provider that implements it, and Spring Data JPA is the connection pool used by Boot.",
+    "JPA is the persistence API, Hibernate implements that API as a provider, and Spring Data JPA adds repository abstractions on top of JPA.",
+    "JPA, Hibernate, and Spring Data JPA are all interchangeable names for the same provider, and each one can replace the others freely."
+   ],
+   "answer": 2,
+   "explanation": "JPA defines the persistence API, Hibernate implements it, and Spring Data JPA provides repository abstractions. Hibernate can be used without Spring Data repositories."
+  },
+  {
+   "q": "In the @DataJpaTest example, why does the test call flush() and then clear() before calling find()?",
+   "options": [
+    "flush() sends pending changes to the database, and clear() detaches managed instances so find() reads from the database instead of the context.",
+    "flush() creates the schema for the Product table, and clear() resets the auto-increment counter so that the generated id is predictable.",
+    "flush() commits the test transaction permanently, and clear() deletes the row so that find() must return null for the test to pass.",
+    "flush() validates the entity mappings against the schema, and clear() closes the EntityManager so that find() opens a new one."
+   ],
+   "answer": 0,
+   "explanation": "Flushing writes pending changes to the database, and clearing the persistence context ensures the subsequent find performs a real database read rather than returning the same managed instance."
+  },
+  {
+   "q": "A developer places the application class in com.example.inventory.app and the entities in com.example.inventory.model. On startup, persistence fails because the Product entity is not managed. What is the best fix?",
+   "options": [
+    "Rename the Product class to match the app package, since Boot scans for entities by matching class names against the application class name.",
+    "Set spring.jpa.hibernate.ddl-auto to create so that Hibernate discovers unmapped classes and generates the missing table at startup.",
+    "Add the @Entity annotation to the application class, which causes Boot to scan the model package for other entity classes automatically.",
+    "Move the application class to com.example.inventory, or add @EntityScan with the model package, so the scan includes the entity package."
+   ],
+   "answer": 3,
+   "explanation": "Default entity discovery starts from the package of the @SpringBootApplication class. Moving that class to a common parent or declaring the entity package with @EntityScan fixes the scan."
+  },
+  {
+   "q": "Which approach best reflects the lesson's guidance for managing schema changes in a deployed production database?",
+   "options": [
+    "Set ddl-auto to update so Hibernate adjusts the schema to match each new mapping during every deployment without further review.",
+    "Use a migration tool such as Flyway or Liquibase for versioned changes, and set Hibernate's DDL behaviour to validate or none.",
+    "Set ddl-auto to create-drop in production so that each deployment starts from a clean schema matching the current entities.",
+    "Rely on entity annotations as the complete history of schema changes, and keep ddl-auto set to create so the database stays current."
+   ],
+   "answer": 1,
+   "explanation": "Production schema changes need a versioned migration process. Hibernate's automatic DDL should be validated or disabled rather than used to mutate deployed schemas."
+  },
+  {
+   "q": "A team copies the local application.yml into production unchanged. It sets ddl-auto to create-drop and enables TRACE logging for org.hibernate.orm.jdbc.bind. Which problem does this configuration present?",
+   "options": [
+    "The create-drop setting can drop production tables at shutdown, and bind logging may expose sensitive values, so both settings are unsafe here.",
+    "The bind logging cannot run in production because TRACE is valid only for H2, so the application will fail to start on the production database.",
+    "The format_sql property will slow queries significantly, so the only issue is performance and the schema setting is harmless in production.",
+    "The H2 in-memory URL prevents Hibernate from connecting to the production database, so the schema and logging settings do not matter."
+   ],
+   "answer": 0,
+   "explanation": "create-drop is designed for disposable databases and can remove schema objects at shutdown. Bind logging may reveal sensitive data, so it needs assessment before production use."
+  },
+  {
+   "q": "Why does the lesson's web application guidance recommend setting spring.jpa.open-in-view to false?",
+   "options": [
+    "It stops Hibernate from creating a persistence context, which makes all entity objects detached and forces every query to run in the controller.",
+    "It disables transaction management, so @Transactional annotations have no effect and each repository call commits immediately.",
+    "It keeps the persistence context from spanning request processing, which encourages loading required data inside the service transaction.",
+    "It prevents lazy loading from being used anywhere, so every relationship must be mapped as eager to avoid errors during requests."
+   ],
+   "answer": 2,
+   "explanation": "Open Session in View keeps the persistence context open through the request, which can hide where queries occur. Disabling it encourages loading the needed data within the service boundary."
+  },
+  {
+   "q": "A JPA slice test using @DataJpaTest persists a Product and then finishes. What is the normal outcome for that data?",
+   "options": [
+    "The row remains in the database, so later tests may see it unless they delete it manually before running.",
+    "The test transaction is normally rolled back afterward, so the persisted data is not kept after the test completes.",
+    "The row is committed and visible to other test classes, but the schema is dropped after the test context closes.",
+    "The row is written to a production database because the slice test uses the same datasource as the running application."
+   ],
+   "answer": 1,
+   "explanation": "@DataJpaTest runs each test in a transaction that is normally rolled back, so the persisted data does not remain afterward."
+  },
+  {
+   "q": "Why does the lesson advise against setting a Hibernate SQL dialect without a specific reason?",
+   "options": [
+    "The dialect controls only the logging format of SQL statements, so setting it changes nothing about the queries sent to the database.",
+    "Setting a dialect disables the connection pool, so the application falls back to opening a new physical connection for each query.",
+    "Hibernate requires the dialect to be set to the JDBC driver class name, so omitting it always causes startup failure.",
+    "Hibernate can usually determine the dialect from the database connection, so an explicit setting risks conflicting with the actual database."
+   ],
+   "answer": 3,
+   "explanation": "Hibernate usually detects the appropriate dialect from the connection, so setting one manually is generally unnecessary unless there is a specific need."
+  },
+  {
+   "q": "Which statement about connection pool settings is consistent with the lesson?",
+   "options": [
+    "Boot's pool defaults are a capacity plan for any workload, so changing them is needed only when the application adds more entities.",
+    "Connection limits should reflect database capacity and concurrency, and pool usage and wait time should be monitored before changes.",
+    "A larger pool automatically improves throughput, so increasing the maximum pool size is the first step when requests slow down.",
+    "Connection pools are unnecessary when Hibernate is used, because the persistence context keeps one connection open per entity."
+   ],
+   "answer": 1,
+   "explanation": "Pool defaults are not a capacity plan. Limits should match database capacity and concurrency, and monitoring usage and wait time should inform any change."
+  },
+  {
+   "q": "Which entity mapping choice for a product price best follows the lesson's example?",
+   "options": [
+    "Map the price as a double so that arithmetic is fast, and rely on the database to round values to two decimal places automatically.",
+    "Map the price as a float with no precision specified, because the entity only needs approximate values for display purposes.",
+    "Map the price as BigDecimal with explicit precision and scale, rather than a floating-point type, to keep monetary values exact.",
+    "Map the price as a String so that the currency symbol can be stored alongside the numeric value without a separate column."
+   ],
+   "answer": 2,
+   "explanation": "The lesson uses BigDecimal rather than a floating-point type for price, with explicit precision and scale in the column mapping."
+  }
+ ]
+}

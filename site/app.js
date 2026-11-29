@@ -2,7 +2,7 @@ const app = document.getElementById('app');
 const cache = {};
 mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: {
   darkMode: true, background: '#0d0d0d', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '14px',
-  primaryColor: '#0ea5e9', primaryTextColor: '#04121c', primaryBorderColor: '#38bdf8', lineColor: '#38bdf8',
+  primaryColor: '#38bdf8', primaryTextColor: '#04121c', nodeTextColor: '#04121c', primaryBorderColor: '#38bdf8', lineColor: '#38bdf8',
   secondaryColor: '#38bdf8', tertiaryColor: '#0b1620', tertiaryTextColor: '#d4d4d4', textColor: '#d4d4d4',
   clusterBkg: '#0b1620', clusterBorder: '#38bdf8', actorBkg: '#0ea5e9', actorTextColor: '#04121c',
   signalColor: '#38bdf8', signalTextColor: '#d4d4d4', noteBkgColor: '#0369a1', noteTextColor: '#ffffff', edgeLabelBackground: '#0d0d0d' } });

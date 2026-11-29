@@ -1,115 +1,115 @@
 {
-  "title": "What is Spring? Quiz",
-  "questions": [
-    {
-      "q": "Which statement best describes Spring Framework?",
-      "options": [
-        "A Java application server that replaces Tomcat",
-        "A container that creates, wires and wraps your objects so your classes stay plain Java",
-        "A code generator that writes REST controllers",
-        "A build tool alternative to Maven"
-      ],
-      "answer": 1,
-      "explanation": "The framework's core is the IoC container plus DI and proxy-based behaviour; it is not a server or build tool."
-    },
-    {
-      "q": "How does Spring Boot relate to Spring Framework?",
-      "options": [
-        "Boot replaces the framework's container with its own",
-        "Boot is a separate programming model unrelated to the framework",
-        "Boot builds on the framework and adds auto-configuration, starters and embedded servers",
-        "Boot is only for reactive applications"
-      ],
-      "answer": 2,
-      "explanation": "Every Boot app is a Spring Framework app; Boot just writes much of the configuration for you."
-    },
-    {
-      "q": "In the AppConfig example, how does greetingService(TimeSource timeSource) receive its argument?",
-      "options": [
-        "Spring resolves the parameter to the timeSource bean and passes it in",
-        "You must call timeSource() manually inside the method",
-        "It receives null until @Autowired is added",
-        "Spring creates a new TimeSource via reflection each call"
-      ],
-      "answer": 0,
-      "explanation": "Spring injects @Bean method parameters by resolving matching beans from the context."
-    },
-    {
-      "q": "What does closing the AnnotationConfigApplicationContext (e.g. via try-with-resources) do?",
-      "options": [
-        "Deletes bean definitions from disk",
-        "Nothing; it is only for style",
-        "Restarts the context",
-        "Runs destroy callbacks and releases beans the container manages"
-      ],
-      "answer": 3,
-      "explanation": "Closing the context triggers lifecycle shutdown, including destroy methods."
-    },
-    {
-      "q": "Which minimal dependency lets you run the plain (non-Boot) example?",
-      "options": [
-        "spring-boot-starter-web",
-        "spring-context",
-        "spring-webmvc only",
-        "jakarta.ee-api"
-      ],
-      "answer": 1,
-      "explanation": "spring-context brings in core, beans, aop and expression, enough for AnnotationConfigApplicationContext."
-    },
-    {
-      "q": "What is the Java baseline for Spring Framework 7?",
-      "options": [
-        "Java 11, with Java 17 recommended",
-        "Java 21 required",
-        "Java 17 minimum, Java 25 recommended",
-        "Java 25 required"
-      ],
-      "answer": 2,
-      "explanation": "Framework 7 keeps the Java 17 baseline from version 6 and recommends the Java 25 LTS."
-    },
-    {
-      "q": "A tutorial uses import javax.persistence.Entity with Spring Boot 4. What happens?",
-      "options": [
-        "It compiles because Spring re-exports javax packages",
-        "It fails: Spring 6+ uses Jakarta EE, so the import must be jakarta.persistence",
-        "It works only on Java 25",
-        "It compiles but logs a warning"
-      ],
-      "answer": 1,
-      "explanation": "Jakarta EE 9 renamed javax.* enterprise packages to jakarta.*, and Spring 6+ requires them."
-    },
-    {
-      "q": "Which feature was added in Spring Framework 7?",
-      "options": [
-        "Built-in @Retryable and @ConcurrencyLimit in a resilience package",
-        "The first support for Java-based @Configuration",
-        "WebFlux reactive web stack",
-        "Migration to Jakarta EE 9"
-      ],
-      "answer": 0,
-      "explanation": "Java config arrived in 3.0, WebFlux in 5, Jakarta in 6. Core resilience annotations are new in 7."
-    },
-    {
-      "q": "Why can GreetingService be unit tested without Spring?",
-      "options": [
-        "Because Spring generates a test double automatically",
-        "Because it has no methods to test",
-        "Because it is a plain class taking its dependency through the constructor",
-        "Because @Configuration classes are ignored in tests"
-      ],
-      "answer": 2,
-      "explanation": "Constructor injection lets you call new GreetingService(fakeTimeSource) directly."
-    },
-    {
-      "q": "Which is a reasonable case for NOT using Spring?",
-      "options": [
-        "A service with many collaborating components and transactions",
-        "A web API with security and a database",
-        "An application needing externalized configuration per environment",
-        "A tiny single-purpose CLI script"
-      ],
-      "answer": 3,
-      "explanation": "The container pays off for larger, long-lived apps; a small script is often simpler as plain Java."
-    }
-  ]
+ "title": "What is Spring? Quiz",
+ "questions": [
+  {
+   "q": "What is the primary role of the Spring Framework's core container?",
+   "options": [
+    "It compiles Java source code into bytecode during deployment to the server.",
+    "It replaces the JVM's garbage collector with a framework-managed heap for objects.",
+    "It creates and connects application objects, supplying the dependencies they declare.",
+    "It provides a graphical editor for designing relational database schemas visually."
+   ],
+   "answer": 2,
+   "explanation": "The lesson defines Spring Framework as a set of libraries centred on a container that creates and connects application objects and provides common infrastructure around them. Compilation, memory management, and schema design are outside its role."
+  },
+  {
+   "q": "In Spring terminology, what is a bean?",
+   "options": [
+    "An object whose creation and management are handled by the Spring container.",
+    "A dependency bundle that configures Spring Boot's auto-configuration for a feature.",
+    "A named set of environment-specific configuration values loaded at application startup.",
+    "A rule that determines how long a particular instance of a class is reused."
+   ],
+   "answer": 0,
+   "explanation": "The lesson states that an object managed by the container is called a bean. Starters, profiles, and scopes are related Spring concepts but are not the definition of a bean."
+  },
+  {
+   "q": "Which statement correctly describes the relationship between Spring Framework and Spring Boot?",
+   "options": [
+    "Boot replaces the container with its own object registry, so Framework is no longer needed.",
+    "Boot is an unrelated project that shares no code or concepts with Spring Framework.",
+    "Boot is mandatory for any use of Spring beans, and Framework cannot run without it.",
+    "Boot builds on Spring Framework, adding auto-configuration, starters, and convenient startup."
+   ],
+   "answer": 3,
+   "explanation": "The lesson explains that Boot builds on Spring Framework and reduces setup work through auto-configuration and starter dependencies. It does not replace the container, and Framework can be used without Boot."
+  },
+  {
+   "q": "How should Spring Security, Spring Data, and Spring Cloud be classified?",
+   "options": [
+    "They are core modules of the container that every Spring Framework application loads.",
+    "They are separate projects in the wider Spring portfolio that integrate with the framework.",
+    "They are alternative names for Spring Boot's starter dependencies in the build file.",
+    "They are parts of Spring Framework's web layer that replace Spring MVC when needed."
+   ],
+   "answer": 1,
+   "explanation": "The lesson describes these as separate projects in the Spring portfolio, not as parts of Spring Framework itself. They often work with Framework and Boot but have their own responsibilities."
+  },
+  {
+   "q": "A GreetingService is built from a TimeSource whose now() returns LocalTime.of(9, 0). What does service.greet(\"Ada\") return?",
+   "options": [
+    "\"Good morning, Ada!\"",
+    "\"Good afternoon, Ada!\"",
+    "\"Good evening, Ada!\"",
+    "\"Good day, Ada!\""
+   ],
+   "answer": 0,
+   "explanation": "The hour is 9, which is less than 12, so the part is \"morning\". The method concatenates this into \"Good morning, Ada!\"."
+  },
+  {
+   "q": "Using the same GreetingService logic, what does greet(\"Lin\") return when the TimeSource returns LocalTime.of(18, 0)?",
+   "options": [
+    "\"Good morning, Lin!\"",
+    "\"Good afternoon, Lin!\"",
+    "\"Good evening, Lin!\"",
+    "\"Good day, Lin!\""
+   ],
+   "answer": 2,
+   "explanation": "The condition hour < 18 is false when the hour is 18, so the conditional falls through to \"evening\". The output is \"Good evening, Lin!\"."
+  },
+  {
+   "q": "A developer believes a class must implement a special Spring interface before the container can manage it as a bean. Which correction is accurate?",
+   "options": [
+    "The class must extend a Spring base class so the container can intercept its constructor.",
+    "The class needs no special type; configuration tells Spring which objects to manage as beans.",
+    "The class must be listed in a Boot starter so auto-configuration can discover it at runtime.",
+    "The class must be annotated with a Spring stereotype that registers it as a managed type."
+   ],
+   "answer": 1,
+   "explanation": "The lesson says a component does not need to be a special kind of Java object to become a bean. Configuration determines which objects the container manages."
+  },
+  {
+   "q": "An order system has a PaymentGateway and an OrderService, and both must share one connection pool. Which design best fits the container model?",
+   "options": [
+    "Have each class create its own pool in its constructor so they remain independent of each other.",
+    "Store the pool in a static field that both classes read directly without any configuration.",
+    "Make each class open a new pool on every method call to avoid shared state problems.",
+    "Declare the pool as a bean and have both components receive it through their constructors."
+   ],
+   "answer": 3,
+   "explanation": "Declaring the shared resource once as a bean and injecting it lets the container give one resource to every component that needs it. This centralises construction, which is the problem the container is meant to solve."
+  },
+  {
+   "q": "A team wants to unit test GreetingService with a fixed time and without starting any Spring context. What is the most suitable approach?",
+   "options": [
+    "Change GreetingService to call LocalTime.now() directly so the test can control the system clock.",
+    "Construct GreetingService directly in the test, passing a TimeSource lambda that returns a fixed time.",
+    "Start the full Spring Boot application in the test and override the clock with a system property.",
+    "Use reflection to replace the private timeSource field after the service has been created."
+   ],
+   "answer": 1,
+   "explanation": "The constructor makes the dependency explicit, so a test can create the service with an ordinary Java lambda. The lesson notes this works without starting a Spring context."
+  },
+  {
+   "q": "A context is refreshed from a configuration that has no lazy beans. In a Spring context, the same bean is requested twice with getBean. What is the result of comparing the two references with ==?",
+   "options": [
+    "false, because each getBean call creates a new instance of the singleton bean.",
+    "false, because the container always returns a copy of the bean for each request.",
+    "true, because the default singleton scope gives one instance per application context.",
+    "It throws an exception because singleton beans cannot be requested more than once."
+   ],
+   "answer": 2,
+   "explanation": "The lesson describes the default singleton bean as one instance per application context. Repeated requests therefore return the same object reference."
+  }
+ ]
 }

@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What does spring-boot-starter-data-jpa give you, and what does it leave out?",
+   "level": "Junior",
+   "answer": "The starter brings in Spring Data JPA, the Jakarta Persistence API, Hibernate as the JPA provider, and the JDBC infrastructure Boot uses to configure a DataSource and an EntityManagerFactory. It does not include a database server, and it generally does not include a vendor-specific JDBC driver. Add the driver for your database, such as PostgreSQL or H2, and configure the datasource URL and credentials. HikariCP is included as the default connection pool unless another supported pool is selected.\n\nIf datasource auto-configuration fails at startup, check that a suitable driver or embedded database is available and that the datasource properties are correct. JPA is the specification, Hibernate implements it, and Spring Data JPA adds repository abstractions. Hibernate can be used without Spring Data repositories; this starter includes both for convenience.",
+   "followUp": "If you removed the JDBC driver but kept the starter, what would you expect to see at startup?"
+  },
+  {
+   "q": "Where does Spring Boot look for @Entity classes by default, and what do you do when entities live somewhere else?",
+   "level": "Junior",
+   "answer": "By default, Boot scans for entities in the package of the class annotated with @SpringBootApplication and its subpackages. That is why I put the application class in a root package above the application's components and entities. If the application class is in com.example.demo.app while entities are in the sibling package com.example.demo.domain, those entities are outside the default scan and may not be registered as managed types.\n\nIf the entity package is intentionally separate, configure @EntityScan from org.springframework.boot.persistence.autoconfigure with explicit base packages. If these are application-owned packages, moving the application class to a suitable common root is often simpler; remember that this also affects the default component scan.",
+   "followUp": "Why might you prefer moving the application class over adding @EntityScan?"
+  },
+  {
+   "q": "What does spring.jpa.hibernate.ddl-auto control, and which value would you refuse to use in production?",
+   "level": "Mid",
+   "answer": "It controls Hibernate's schema-management action at startup. Common values are create, create-drop, update, validate, and none. Create creates the schema, while create-drop also drops it when the application stops; these are unsuitable for a production database with data to preserve. Update attempts to bring the schema in line with the mappings, but it is not a versioned migration system and is not reliable for changes such as renames or data transformations.\n\nIn production I would not use create or create-drop. I would manage schema changes with Flyway or Liquibase and set ddl-auto explicitly to validate or none. Validate checks the schema against the mappings at startup; none disables Hibernate schema management. Boot's default depends on the database and configuration, so I would not rely on it implicitly.",
+   "followUp": "How would you combine validate with Flyway in a deployment pipeline?"
+  },
+  {
+   "q": "What does a @DataJpaTest verify, and why does the test call flush and then clear before find?",
+   "level": "Mid",
+   "answer": "A @DataJpaTest loads a JPA-focused test slice, including the relevant repositories and persistence configuration. It can catch mapping, repository, and persistence-context problems against the test database. By default, the test runs in a transaction that is rolled back afterward. Boot commonly replaces the datasource with an embedded database when one is available; the actual database used depends on the test configuration.\n\nFlush sends pending changes to the database, so database-side errors such as constraint violations can surface during the test. Clear empties the persistence context. Without clearing it, find may return the already-managed entity without reading it again from the database. After flush and clear, find must load the entity again through the persistence layer.",
+   "followUp": "What changes if you need this test to run against a real PostgreSQL instance instead of H2?"
+  },
+  {
+   "q": "After a refactor moved classes into a new package, the app starts on your laptop but CI fails saying an entity is not a managed type. How do you troubleshoot it?",
+   "level": "Mid",
+   "answer": "I would first identify the entity named in the exception and check its package against the package of the @SpringBootApplication class. By default, entity scanning covers that package and its subpackages. If the entity is outside that tree, I would either move the application class to an appropriate common root or configure @EntityScan with the required package.\n\nThen I would compare the laptop and CI runtime configurations: confirm the entity's module is on the runtime classpath, check for profile-specific or conditional configuration that changes scanning, and run a clean build and context-loading test in CI. A focused @DataJpaTest that loads a repository for the entity can provide an early regression check.",
+   "followUp": "How would you write a regression test that catches a missing entity before it reaches CI?"
+  },
+  {
+   "q": "A production schema was dropped after a deploy because someone copied the local profile with ddl-auto set to create-drop. What do you do now, and how do you prevent it?",
+   "level": "Senior",
+   "answer": "First, I would stop any instances or jobs that may still be running with the unsafe configuration, and verify the effective configuration of every deployed instance. I would preserve relevant logs and database evidence, then recover using a backup or point-in-time restore. Recreating the schema does not recover its data.\n\nFor prevention, I would set production configuration explicitly, reject create and create-drop when the production profile is active, and manage schema changes with Flyway or Liquibase. I would also use a production application database account that lacks DDL privileges, with a separate, controlled account for migrations. Finally, I would test the packaged configuration and effective properties in the deployment pipeline before rollout.",
+   "followUp": "What would you check in the deployment pipeline to block this configuration before it runs?"
+  },
+  {
+   "q": "Why would you set spring.jpa.open-in-view to false, and what changes in your service design when you do?",
+   "level": "Senior",
+   "answer": "Open Session in View keeps the persistence context open through the web request, so lazy associations can be loaded during view rendering or JSON serialization, outside the service method's transaction. This can hide where database queries occur and make N+1 queries easier to introduce. With it disabled, accessing an uninitialized lazy association after the persistence context has closed can fail with a lazy-initialization exception.\n\nThe service layer should load the data the response needs within its transaction and map it to a DTO before returning it. A fetch join or entity graph can be appropriate, but collection fetch joins need care with pagination. In Hibernate 7.4, a paged collection fetch join can silently return all rows if the same JPQL query ran unpaged first. Paging root IDs first and then fetching the associations, or using batch fetching, avoids that issue.",
+   "followUp": "How would you find the places in an existing codebase that depend on lazy loading during serialization?"
+  },
+  {
+   "q": "Under load, requests hang and then time out, but CPU and database utilization look normal. How do you diagnose a connection pool problem in a Boot and Hibernate application?",
+   "level": "Senior",
+   "answer": "Those symptoms are consistent with threads waiting for database connections, but I would verify that rather than assume it. I would inspect HikariCP metrics, if exposed, including active and pending connections and connection-acquisition time. I would also take a thread dump and look for threads waiting to borrow a connection, then investigate what is holding the active connections. Long transactions, especially ones that make external HTTP calls while holding a database connection, are one possible cause.\n\nI would check for N+1 queries and other unexpectedly high query counts, review transaction durations, and compare the total configured pool capacity across all application instances with the database's connection limit. Leak detection can help identify connections held longer than expected, but it can also report legitimate long-held connections and should be configured with that in mind. The usual remedy is to shorten transactions and move remote calls outside them; increasing the pool can simply shift the bottleneck to the database.",
+   "followUp": "How would you set leakDetectionThreshold, and what overhead does it add in production?"
+  }
+ ]
+}

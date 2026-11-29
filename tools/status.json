@@ -45,7 +45,10 @@
   "trusted": true,
   "notes": [
    "compiled and run by hand 2026-11-29"
-  ]
+  ],
+  "state": "ok",
+  "problems": [],
+  "at": "2026-11-29T08:14:34.904Z"
  },
  "spring-boot/spring-vs-spring-boot": {
   "trusted": true,
@@ -61,5 +64,23 @@
    "review1 co:gpt-6-luna"
   ],
   "at": "2026-11-29T08:13:11.090Z"
+ },
+ "spring-framework/what-is-spring": {
+  "state": "ok",
+  "problems": [],
+  "notes": [
+   "review1 co:gpt-6-luna"
+  ],
+  "at": "2026-11-29T08:15:30.610Z"
+ },
+ "jpa-hibernate/setting-up-hibernate-with-spring-boot": {
+  "state": "ok",
+  "problems": [],
+  "notes": [
+   "writer co:gemini-3-8-flash",
+   "review1 co:gpt-6-luna",
+   "review2 co:gpt-6-luna"
+  ],
+  "at": "2026-11-29T08:18:24.638Z"
  }
 }

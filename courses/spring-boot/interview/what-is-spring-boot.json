@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "In your own words, what is Spring Boot, and how is it different from the Spring Framework?",
+   "level": "Junior",
+   "answer": "Spring Framework provides the core programming model and modules for things such as dependency injection, web applications, data access, and transactions. Spring Boot builds on the Framework and makes it easier to assemble and run an application by providing opinionated defaults, dependency management, starters, and auto-configuration. Those defaults can be customized or replaced. With an embedded server, an application can be packaged and run as an executable jar. Boot also integrates features such as externalized configuration and, when included and configured, Actuator health endpoints. Boot does not replace Spring: annotations such as `@Service` and `@RestController` are part of the Spring programming model.",
+   "followUp": "Can you use the Spring Framework without Spring Boot, and what would you have to configure yourself?"
+  },
+  {
+   "q": "What does @SpringBootApplication actually do?",
+   "level": "Junior",
+   "answer": "`@SpringBootApplication` combines `@SpringBootConfiguration`, `@EnableAutoConfiguration`, and `@ComponentScan`. The first marks the class as a source of bean definitions, the second enables Boot's auto-configuration, and the third scans from the package containing the annotated class through its subpackages by default. As a result, placing the application class in a suitable root package is a useful convention. A component in a sibling package will not be found by that default scan unless scanning is configured to include it.",
+   "followUp": "What would you do if you needed to scan a package that sits outside the main class's package?"
+  },
+  {
+   "q": "What is a starter, and why don't you put version numbers on the dependency entries?",
+   "level": "Junior",
+   "answer": "A starter is a dependency descriptor that brings in a set of dependencies for a particular kind of application or feature. For example, `spring-boot-starter-webmvc` is the Spring MVC web starter in Boot 4. If your build imports Spring Boot's dependency management, usually through the Boot parent POM or its BOM, you can omit versions for dependencies managed by Boot. Boot provides aligned dependency versions, though you can override them when needed and should verify the resulting dependency set. The web starter is named `spring-boot-starter-webmvc`; older tutorials may refer to `spring-boot-starter-web`.",
+   "followUp": "How would you override one library version that a starter brings in, and how would you confirm the change took effect?"
+  },
+  {
+   "q": "How does auto-configuration decide whether to create a bean, and what happens if you define the same bean yourself?",
+   "level": "Mid",
+   "answer": "Boot auto-configuration uses configuration classes and conditions to decide whether to contribute bean definitions. For example, `@ConditionalOnClass` checks whether a class is available, `@ConditionalOnProperty` checks a property, and `@ConditionalOnMissingBean` can make a default back off when a matching bean definition is already present. A user-defined `DataSource` commonly causes Boot's default `DataSource` auto-configuration to back off. Auto-configuration is applied in an order that lets these conditions take user configuration into account; the conditions do not mean that every custom bean will replace every Boot bean. You can use the condition evaluation report, enabled with `--debug`, to investigate why an auto-configuration matched or did not match.",
+   "followUp": "Why does Boot process auto-configuration after your own configuration rather than before it?"
+  },
+  {
+   "q": "A teammate says a new endpoint returns 404. The controller has `@RestController`, it compiles, and the mapping looks right. What do you check?",
+   "level": "Mid",
+   "answer": "I would first check whether the controller is included in component scanning. By default, scanning starts from the package containing the `@SpringBootApplication` class and proceeds into its subpackages. I would then check whether Spring registered the expected mapping. If Actuator is available and its mappings endpoint is enabled and accessible, that endpoint can help; otherwise, suitable mapping logs or a debugger can show registered handlers. I would compare the request path and HTTP method with the mapping, including any context path or other configured path prefix. I would also check security rules: a security layer can sometimes deliberately return 404, so the status alone does not prove that no handler matched. Possible fixes include moving the application class to an appropriate root package or configuring component scanning explicitly.",
+   "followUp": "Without reading the source code, how would you list every request mapping the running application has registered?"
+  },
+  {
+   "q": "Locally the service listens on port 9090 and reads the database URL from application.yml. In the container it listens on 8080 and ignores that URL. Why?",
+   "level": "Mid",
+   "answer": "I would check which configuration sources are active in the container. Environment variables and command-line arguments can override values in `application.yml`; for example, `SERVER_PORT` maps to `server.port`, and `SPRING_DATASOURCE_URL` maps to `spring.datasource.url`. I would also check active profiles and any profile-specific files, mounted configuration, and container or orchestrator settings. A host port mapping can differ from the port on which the application listens inside the container, so I would distinguish those as well. If Actuator is available and the `env` endpoint is enabled and accessible, it can show property values and their sources; sensitive values may be masked. I would set the intended values explicitly and keep credentials out of committed configuration.",
+   "followUp": "Where would you keep a database password for this service, and why?"
+  },
+  {
+   "q": "You are upgrading a service to Spring Boot 4.2. What is most likely to break, and how do you find it before production does?",
+   "level": "Senior",
+   "answer": "I would check for changes in dependency coordinates, framework APIs, and package names. In Boot 4, the MVC starter is `spring-boot-starter-webmvc`, with `spring-boot-starter-webmvc-test` for MVC testing; the JPA test starter is `spring-boot-starter-data-jpa-test`. Jakarta EE APIs use `jakarta.*`, although unrelated JDK packages such as `javax.sql` remain unchanged. Jackson 3 uses `tools.jackson.*` packages, while Jackson annotations remain under `com.fasterxml.jackson.annotation`. For tests, use `@MockitoBean` from `org.springframework.test.context.bean.override.mockito` rather than `@MockBean`. For Spring Security, configure a `SecurityFilterChain` bean with `authorizeHttpRequests`; `WebSecurityConfigurerAdapter` is not available. I would upgrade on a branch, review migration guidance and dependency changes, compile, run unit and integration tests in CI, and exercise important API and security behavior before deployment.",
+   "followUp": "How do you protect existing endpoint behavior during the upgrade, so a passing build actually means the API did not change?"
+  },
+  {
+   "q": "How would you run a Spring Boot service in production, and what would you change from the embedded server defaults?",
+   "level": "Senior",
+   "answer": "I would package the application as an executable jar and run it in a container on a JDK supported by the Boot version. I would treat server settings as workload-specific rather than assuming the defaults need changing. For a rolling deployment, I would consider graceful shutdown with `server.shutdown=graceful` and set an appropriate `spring.lifecycle.timeout-per-shutdown-phase` value. I would tune settings such as `server.tomcat.threads.max` using measurements and load tests. I would consider `spring.threads.virtual.enabled=true` only after checking workload behavior, library compatibility, and resource bottlenecks. If Actuator is included, I would configure suitable liveness and readiness health checks for the deployment platform and expose only the endpoints needed. I would also configure explicit timeouts for outbound clients, such as `RestClient`, and monitor the service under production-like load.",
+   "followUp": "When would you decide not to enable virtual threads, even if the service handles a lot of concurrent requests?"
+  }
+ ]
+}

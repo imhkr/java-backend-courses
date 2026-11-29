@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is Spring Framework, in your own words?",
+   "level": "Junior",
+   "answer": "Spring Framework is a set of Java libraries built around a container. You declare components and their dependencies, and the container creates and connects the objects. That is the inversion-of-control idea: instead of an `OrderService` building its own `PaymentGateway`, it declares that it needs one, and Spring supplies it.\n\nBeyond the container, Spring provides infrastructure such as transaction management, data-access integration, aspect-oriented support, and web frameworks like Spring MVC and WebFlux. This lets construction and wiring be handled separately from business logic, and makes dependencies visible—for example, through constructor parameters. Many Spring-managed classes can also be instantiated directly in unit tests by supplying their dependencies. You can use Spring Framework without Spring Boot, although Boot is commonly used to reduce application setup and configuration.",
+   "followUp": "Can you use Spring Framework without Spring Boot, and what would you give up?"
+  },
+  {
+   "q": "What is the difference between Spring Framework and Spring Boot?",
+   "level": "Junior",
+   "answer": "Spring Framework provides the foundation: the container, dependency injection, and modules for transactions, data access, and web applications. Spring Boot builds on Spring Framework. It provides starter dependencies, auto-configuration based on the classpath and configuration, and convenient application startup. For example, including `spring-boot-starter-webmvc` typically brings in the components needed to run an MVC application with an embedded server.\n\nBoot does not replace the Spring container. Its auto-configuration applies conditional defaults that you can override or exclude. When investigating a missing bean, check both your application configuration and which Boot auto-configurations matched or did not match; the condition evaluation report can help explain that.",
+   "followUp": "What does auto-configuration actually do, and how would you turn one piece of it off?"
+  },
+  {
+   "q": "What is a bean, and what happens when a Spring application context starts?",
+   "level": "Junior",
+   "answer": "A bean is an object registered with and managed by the Spring container. Configuration—such as `@Bean` methods, component scanning, or another supported mechanism—provides bean definitions that describe how Spring should create objects.\n\nDuring context startup, Spring processes configuration and creates the non-lazy singleton beans needed for the context, resolving their dependencies as it goes. Other beans may be created later when needed. A singleton bean is one instance per application context; prototype-scoped beans are created according to prototype scope instead. When the context closes, Spring invokes applicable destruction callbacks for managed beans. Calling `new` by itself does not register an object as a Spring bean.",
+   "followUp": "What is the difference between singleton and prototype scope?"
+  },
+  {
+   "q": "Why do many teams prefer constructor injection over field injection with `@Autowired`?",
+   "level": "Mid",
+   "answer": "Constructor injection makes a class's required collaborators explicit. The constructor lists them, and fields can be `final`, so the object is fully initialized when constructed. Field injection hides those requirements and makes it harder to create the class in a test without a Spring context or reflection.\n\nWith constructor injection, a unit test can instantiate the class directly and pass in fakes or mocks. A constructor with many parameters can also be a useful signal that a class may have too many responsibilities. In Spring 7, a class with a single constructor does not need `@Autowired`. Constructor injection is a good default for required dependencies; optional dependencies and configuration values should be modeled explicitly rather than hidden in fields.",
+   "followUp": "How does Spring handle a circular dependency when the beans use constructor injection?"
+  },
+  {
+   "q": "The application fails at startup with 'required a bean of type X that could not be found'. How do you troubleshoot it?",
+   "level": "Mid",
+   "answer": "I start with the exception chain and identify the specific missing type and the bean that requires it. Then I check whether a bean of that type is defined. If it is a component, I check whether component scanning includes its package. If it is provided by a `@Bean` method, I check whether the configuration class is loaded and whether the method's conditions are met.\n\nFor a Spring Boot application, I check the condition evaluation report, which can be enabled with `--debug`, to see why an auto-configuration did or did not match. I also check for missing dependencies or configuration properties. If the error is instead `NoUniqueBeanDefinitionException`, multiple candidates exist; I can disambiguate with `@Primary`, `@Qualifier`, or—in supported cases—dependency parameter-name matching.",
+   "followUp": "How do you resolve a case where two beans of the same type are both valid candidates?"
+  },
+  {
+   "q": "After upgrading to Spring Framework 7.1 and Spring Boot 4.2, the build fails with many `javax` imports. How do you approach the migration?",
+   "level": "Mid",
+   "answer": "Spring Framework 7 uses Jakarta EE 11 APIs, so affected Jakarta EE imports must use `jakarta.*` packages. I first identify which `javax` imports refer to Jakarta EE APIs—for example, Servlet, Persistence, or Validation—and update those in our code. I do not blindly replace every `javax` import, because some `javax` packages are part of Java SE and remain valid.\n\nThen I check third-party dependencies for compatibility with the Jakarta APIs used by the application. A library that exposes an older `javax` EE API type may not interoperate with code expecting the corresponding `jakarta` type. I look for a compatible library release or another supported migration option, and record unresolved compatibility issues. Finally, I compile and run the test suite, including startup and integration tests, to catch problems that compilation alone may not reveal.",
+   "followUp": "If one library still uses `javax` and you cannot replace it yet, what options do you have?"
+  },
+  {
+   "q": "A method annotated with `@Transactional` appears to run without a transaction when another method in the same class calls it. Why does that happen, and how do you fix it?",
+   "level": "Senior",
+   "answer": "In the usual proxy-based Spring transaction configuration, the transaction interceptor runs when a call goes through the Spring proxy. A call such as `this.saveOrder(order)` from inside the same object goes directly to the target object and bypasses that proxy, so the annotation on the called method is not applied through the proxy.\n\nA common fix is to move the transactional operation to another Spring bean and call that bean through its proxy. If the operation belongs in the same class, `TransactionTemplate` is another way to apply transaction boundaries explicitly. I avoid self-injection as a first choice because it can obscure the design. I verify the transaction behavior with a test that checks the expected commit or rollback. By default, Spring's declarative transaction rules roll back on unchecked exceptions and errors, not on every exception; rollback rules can be configured. A private method is not intercepted by the usual proxy-based approach either.",
+   "followUp": "Would the same self-invocation problem affect a private method annotated with `@Transactional`? Why?"
+  },
+  {
+   "q": "In production, users occasionally see another user's data in responses, and the problem is hard to reproduce. How would you investigate it?",
+   "level": "Senior",
+   "answer": "Shared mutable state is one possibility I would investigate, but I would not assume it is the only cause. Spring singleton beans are shared across requests. If a singleton stores request-specific data in an instance field and reads or writes it during request handling, concurrent requests can interfere with each other. Fields that reference mutable objects can cause the same issue even when the field itself is `final`.\n\nI would inspect request-handling code, singleton services, caches, and other shared components for request-specific state or unsafe access. The fix is usually to keep per-request data in method parameters and local variables, or to make shared state safe and correctly scoped. A request-scoped bean can be appropriate when the data genuinely belongs to one request, but its use adds lifecycle and proxy considerations; an explicit context object passed to the relevant methods may be simpler. I would add tests that exercise concurrent requests and verify that responses do not contain another request's data.",
+   "followUp": "When is a request-scoped bean the right choice, and what are its trade-offs?"
+  }
+ ]
+}

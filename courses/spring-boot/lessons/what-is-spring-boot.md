@@ -168,6 +168,22 @@ Notice what is missing. You did not create a server, register a servlet, or writ
 
 `@SpringBootApplication` does three jobs. It marks the class as a Boot configuration class, it turns on auto-configuration, and it scans the class's package and subpackages for components such as `QuoteService` and `QuoteController`. That last part is why the main class sits at the top of your package tree.
 
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Controller as QuoteController
+    participant Service as QuoteService
+    participant Boot as Embedded Tomcat and Jackson
+    Client->>Boot: GET /quotes?kilograms=2
+    Boot->>Controller: quote(2)
+    Controller->>Service: quoteFor(2)
+    Service-->>Controller: Quote(2, 7.00)
+    Controller-->>Boot: Quote object
+    Boot-->>Client: {"kilograms":2,"price":7.00}
+```
+
+This sequence shows how a single request moves from the client through Boot's embedded server to your controller and service, and back out as JSON without any manual conversion code.
+
 ## Defaults You Can Override
 
 A default you cannot change is a limitation. Boot's defaults are meant to be replaced one at a time, and you have a ladder of options.
@@ -241,6 +257,19 @@ java -jar target/quotes-0.0.1-SNAPSHOT.jar --debug
 ```
 
 Boot prints a conditions report that lists which auto-configurations matched, which did not, and why. It is the fastest way to turn "magic" back into plain if-statements.
+
+```mermaid
+stateDiagram-v2
+    [*] --> CheckConditions
+    CheckConditions --> DefaultBean: no user bean defined
+    CheckConditions --> BackOff: user bean found
+    DefaultBean --> Active
+    BackOff --> Inactive
+    Active --> [*]
+    Inactive --> [*]
+```
+
+This state diagram shows that auto-configuration checks for your own bean first, so a bean you define takes the place of Boot's default and the default backs off.
 
 ## What Spring Boot Is NOT
 
