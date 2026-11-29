@@ -69,16 +69,33 @@ A single microservice is an ordinary Spring Boot application. There is nothing s
 
 Here is a trimmed `order-service`. It owns orders and nothing else. To check stock, it calls `inventory-service` through a declared HTTP interface rather than reading inventory tables.
 
+Each public record lives in its own file in `com.example.orders`:
+
 ```java
+// OrderLine.java
 package com.example.orders;
 
 import java.math.BigDecimal;
+
+public record OrderLine(String sku, int quantity, BigDecimal unitPrice) {}
+```
+
+```java
+// PlaceOrderRequest.java
+package com.example.orders;
+
 import java.util.List;
 import java.util.UUID;
 
-public record OrderLine(String sku, int quantity, BigDecimal unitPrice) {}
-
 public record PlaceOrderRequest(UUID customerId, List<OrderLine> lines) {}
+```
+
+```java
+// Order.java
+package com.example.orders;
+
+import java.util.List;
+import java.util.UUID;
 
 public record Order(UUID id, UUID customerId, List<OrderLine> lines, String status) {}
 ```
@@ -134,7 +151,7 @@ public class OrderService {
 }
 ```
 
-`OrderRepository` and `OutOfStockException` are ordinary classes in the same package. The interesting line is the call to `inventory.stockFor`. In a monolith it would be a method call that always returns in microseconds. Here it is an HTTP request that can take two seconds, return a 503, or hang until a timeout fires. Later chapters wire this interface up with service discovery, load balancing, and a circuit breaker.
+`OrderRepository` (a small persistence interface with a `save(Order)` method) and `OutOfStockException` live in the same package. The interesting line is the call to `inventory.stockFor`. In a monolith it would be a method call that always returns in microseconds. Here it is an HTTP request that can take two seconds, return a 503, or hang until a timeout fires. Later chapters wire this interface up with service discovery, load balancing, and a circuit breaker.
 
 Each service also has its own configuration and its own port in local development:
 

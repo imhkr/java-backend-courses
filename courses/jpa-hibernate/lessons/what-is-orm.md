@@ -53,7 +53,21 @@ CREATE TABLE customer (
 );
 ```
 
+The row type is a record in its own file:
+
 ```java
+// Customer.java
+package com.example.jdbc;
+
+import java.time.Instant;
+
+public record Customer(Long id, String name, String email, Instant createdAt) {}
+```
+
+The repository sits next to it in the same package:
+
+```java
+// JdbcCustomerRepository.java
 package com.example.jdbc;
 
 import java.sql.Connection;
@@ -65,8 +79,6 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
 import javax.sql.DataSource;
-
-public record Customer(Long id, String name, String email, Instant createdAt) {}
 
 class JdbcCustomerRepository {
 

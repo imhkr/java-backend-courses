@@ -34,14 +34,14 @@ None of these questions is hard. Answering all of them, for every service, consi
 
 The word "opinionated" matters. Boot does not hide Spring or replace it. Every bean Boot creates is an ordinary Spring bean. Every default can be overridden by a property, by defining your own bean, or by excluding an auto-configuration entirely. Boot's rule is simple: if you have not made a decision, it makes a reasonable one; if you have, it backs off.
 
-> **Note:** Spring Boot 4.0 shipped in November 2025 on top of Spring Framework 7, and 4.1 followed in 2026. Boot 4 still requires Java 17 as a minimum, but this course uses Java 25, the current LTS, throughout.
+> **Note:** Spring Boot 4.0 shipped in November 2025 on top of Spring Framework 7, and 4.1 followed in June 2026. Boot 4 still requires Java 17 as a minimum, but this course uses Java 25, the current LTS, throughout.
 
 ## The four pillars
 
 Boot is a set of cooperating features rather than one mechanism. Four of them do most of the work.
 
 **Starters**
-A starter is a dependency that pulls in a curated, tested set of libraries for one capability. Add `spring-boot-starter-webmvc` and you get Spring MVC, an embedded Tomcat, Jackson 3, and validation support at versions known to work together. In Boot 4 the starters became modular: the old catch-all `spring-boot-starter-web` was renamed to `spring-boot-starter-webmvc`, and each feature has a matching test starter such as `spring-boot-starter-webmvc-test`.
+A starter is a dependency that pulls in a curated, tested set of libraries for one capability. Add `spring-boot-starter-webmvc` and you get Spring MVC, an embedded Tomcat, and Jackson 3 at versions known to work together. Bean Validation is a separate starter, `spring-boot-starter-validation`. In Boot 4 the starters became modular: `spring-boot-starter-webmvc` replaces the old `spring-boot-starter-web` (which remains only as a deprecated alias), and each feature has a matching test starter such as `spring-boot-starter-webmvc-test`.
 
 **Dependency management**
 The Boot parent POM (or the `spring-boot-dependencies` BOM) pins the versions of hundreds of libraries. You write `<artifactId>postgresql</artifactId>` with no version, and Boot supplies one it has tested. Upgrading Boot upgrades the whole set coherently.
@@ -194,7 +194,7 @@ Boot's defaults are not hidden. You can ask it to explain every decision. Start 
 debug: true
 ```
 
-At startup Boot prints a condition evaluation report:
+At startup Boot prints a condition evaluation report. An abridged excerpt looks like this (exact class names and condition wording vary between releases):
 
 ```text
 ============================
@@ -208,14 +208,16 @@ Positive matches:
 
 Negative matches:
 -----------------
-   DataSourceAutoConfiguration:
+   SpringApplicationAdminJmxAutoConfiguration:
       Did not match:
-         - @ConditionalOnClass did not find required class 'org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType'
+         - @ConditionalOnBooleanProperty (spring.application.admin.enabled=true) did not find property 'spring.application.admin.enabled'
 ```
+
+In Boot 4 each technology's auto-configuration lives in its own module, so a module that is not on the classpath (JDBC, for example, when you only added the web starter) does not appear in the report at all. A negative match means the auto-configuration class was present and its conditions failed.
 
 Treat this report as the first debugging tool for any "why does this bean exist?" or "why is my bean missing?" question. With Actuator on the classpath, the same information is available at the `/actuator/conditions` endpoint, which helps when you cannot restart a running instance with new flags.
 
-> **Note:** Jackson 3 moved its packages from `com.fasterxml.jackson` to `tools.jackson` (annotations stay in `com.fasterxml.jackson.annotation`). If you see old imports in a Boot 4 codebase, they come from Jackson 2 compatibility support, not the default.
+> **Note:** Jackson 3 moved its packages from `com.fasterxml.jackson` to `tools.jackson` (annotations stay in `com.fasterxml.jackson.annotation`). If you see `com.fasterxml.jackson.databind` imports in a Boot 4 codebase, the code is still on Jackson 2, either through the deprecated `spring-boot-jackson2` module or a library that needs it.
 
 ## Pitfalls and production concerns
 
@@ -253,7 +255,7 @@ A Boot app on the JVM typically starts in one to a few seconds, depending on how
 
 > **Interview:** "What does `@SpringBootApplication` do?" A strong answer names the three annotations it combines, explains that auto-configuration runs after your own configuration and uses conditions such as `@ConditionalOnMissingBean` to back off, and mentions that component scanning starts at the annotated class's package.
 
-## When Boot might not be the right tool
+### When Boot might not be the right tool
 
 Boot is the default choice for new Spring applications, and you should need a concrete reason to avoid it. A few such reasons exist.
 

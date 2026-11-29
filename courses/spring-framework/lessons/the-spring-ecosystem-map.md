@@ -66,7 +66,7 @@ Messaging abstractions, JMS support, and WebSocket/STOMP.
 **spring-test**
 The TestContext framework, `MockMvc`, `@MockitoBean`, and test-scoped context caching.
 
-> **Note:** Spring Framework 7 also ships a `org.springframework.resilience` package with `@Retryable` and `@ConcurrencyLimit`, enabled with `@EnableResilientMethods`. Simple retry no longer requires the separate Spring Retry project.
+> **Note:** Spring Framework 7 also ships an `org.springframework.resilience` package with `@Retryable` and `@ConcurrencyLimit`, enabled by putting `@EnableResilientMethods` on a configuration class. `maxRetries` counts retries after the first call, so `maxRetries = 3` means up to four invocations. Simple retry no longer requires the separate Spring Retry project.
 
 ## Spring Boot as the glue
 
@@ -84,7 +84,7 @@ Here is a minimal Boot 4 web app's `pom.xml` dependency section:
 <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.0</version>
+    <version>4.1.0</version> <!-- use the latest 4.1.x -->
 </parent>
 
 <properties>
@@ -115,10 +115,10 @@ The parent POM imports a bill of materials (BOM) that pins compatible versions o
 Grouped by the job each project does.
 
 **Spring Security**
-Authentication and authorization for servlet and reactive apps: form login, HTTP Basic, OAuth2 login, JWT resource servers, method security with `@PreAuthorize`. Configured through a `SecurityFilterChain` bean. Spring Authorization Server, for building your own OAuth2 provider, is now developed as part of Spring Security 7.
+Authentication and authorization for servlet and reactive apps: form login, HTTP Basic, OAuth2 login, JWT resource servers, method security with `@PreAuthorize`. Configured through a `SecurityFilterChain` bean. Spring Authorization Server, for building your own OAuth2 provider, became part of Spring Security in 7.0; Boot 4 exposes it as `spring-boot-starter-security-oauth2-authorization-server`.
 
 **Spring Data**
-Repository abstractions over many stores: JPA, JDBC, MongoDB, Redis, Cassandra, Elasticsearch, Neo4j, R2DBC and more. You declare an interface, and Spring Data generates the implementation, including queries derived from method names. Released as a yearly-named train (2025.1, 2026.0 and so on).
+Repository abstractions over many stores: JPA, JDBC, MongoDB, Redis, Cassandra, Elasticsearch, Neo4j, R2DBC and more. You declare an interface, and Spring Data generates the implementation, including queries derived from method names. Released as a calendar-versioned train (2025.1, 2026.0 and so on) whose version Boot manages for you.
 
 **Spring Cloud**
 Patterns for distributed systems: Spring Cloud Gateway (API gateway), Config (central configuration), OpenFeign (declarative HTTP clients), Circuit Breaker (Resilience4j integration), Stream (messaging with Kafka or RabbitMQ binders), Kubernetes integration. Released as trains such as 2025.1 "Oakwood", each tied to a Boot generation.

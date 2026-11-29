@@ -91,7 +91,7 @@ Here is the generated build file, trimmed of name and description:
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.0</version>
+    <version>4.1.0</version> <!-- whatever 4.1.x the generator picked -->
     <relativePath/>
   </parent>
 
@@ -141,7 +141,7 @@ The **parent** inherits dependency management for hundreds of libraries, sensibl
 
 The **`java.version` property** sets the compiler release level. Change it here, not in a separately configured compiler plugin.
 
-The **starters** each bring a coherent capability. `spring-boot-starter-webmvc` brings Spring MVC, embedded Tomcat, and Jackson 3. Boot 4 splits test support by feature too, so the generator adds a matching test starter such as `spring-boot-starter-webmvc-test`, which includes JUnit Jupiter, AssertJ, Mockito, and Spring's test support.
+The **starters** each bring a coherent capability. `spring-boot-starter-webmvc` brings Spring MVC, embedded Tomcat, and Jackson 3. Boot 4 splits test support by feature too, so the generator adds a matching test starter for each feature starter, such as `spring-boot-starter-webmvc-test`, which brings JUnit Jupiter, AssertJ, Mockito, Spring's test support, and the `@WebMvcTest` slice. (The generator also adds `-test` companions for validation and actuator; they are omitted above for brevity.)
 
 The **`spring-boot-maven-plugin`** repackages the normal JAR into an executable "fat" JAR containing your classes, every dependency, and a launcher. It also provides `spring-boot:run`.
 
@@ -355,9 +355,9 @@ During development, run from the project directory:
 $ ./mvnw spring-boot:run
 ...
  :: Spring Boot ::                (v4.1.0)
-INFO  c.e.tasks.TasksApplication : Starting TasksApplication using Java 25
-INFO  o.s.b.tomcat.TomcatWebServer : Tomcat started on port 8080 (http) with context path '/'
-INFO  c.e.tasks.TasksApplication : Started TasksApplication in 1.21 seconds
+INFO  com.example.tasks.TasksApplication : Starting TasksApplication using Java 25
+INFO  o.s.boot.tomcat.TomcatWebServer    : Tomcat started on port 8080 (http) with context path '/'
+INFO  com.example.tasks.TasksApplication : Started TasksApplication in 1.21 seconds
 ```
 
 Exercise the API:
@@ -374,8 +374,10 @@ $ curl -s -X PUT localhost:8080/tasks/1/done
 {"id":1,"title":"Write docs","done":true,"createdAt":"2026-11-25T11:20:41.337Z"}
 
 $ curl -s localhost:8080/actuator/health
-{"status":"UP"}
+{"groups":["liveness","readiness"],"status":"UP"}
 ```
+
+Boot 4 enables the liveness and readiness probe groups by default, which is why they appear in the health response.
 
 For anything beyond your laptop, build the executable JAR and run it with plain Java:
 

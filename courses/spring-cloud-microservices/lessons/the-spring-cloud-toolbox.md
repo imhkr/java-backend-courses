@@ -89,7 +89,8 @@ Here is the Maven setup every ShopFlow service shares:
 
 <properties>
     <java.version>25</java.version>
-    <spring-cloud.version>2025.1.1</spring-cloud.version>
+    <!-- use the latest 2025.1.x service release -->
+    <spring-cloud.version>2025.1.0</spring-cloud.version>
 </properties>
 
 <dependencyManagement>
@@ -107,7 +108,7 @@ Here is the Maven setup every ShopFlow service shares:
 
 After that, Spring Cloud starters are declared without versions, just like Boot starters.
 
-> **Note:** Use the latest service release of the train (2025.1.x) rather than 2025.1.0. Service releases carry bug and CVE fixes; the 2026.0.0 release notes alone list fixes for Gateway, Config Server, Eureka, and Kubernetes vulnerabilities, and fixes like these are usually backported to supported trains.
+> **Note:** Use the latest service release of the train (2025.1.x) rather than 2025.1.0. Service releases carry bug and CVE fixes. The 2026.0.0 release notes list CVE fixes for Gateway, Config Server, Eureka, and Kubernetes; check the 2025.1.x service release notes to see which of those apply to your train.
 
 ## The projects, one by one
 
@@ -136,7 +137,7 @@ Binds plain `java.util.function` beans to Kafka or RabbitMQ topics through binde
 Implements `DiscoveryClient` on top of Kubernetes Services and loads ConfigMaps and Secrets as property sources. On Kubernetes it often replaces both Eureka and Config Server. Chapter 11.
 
 **Spring Cloud OpenFeign**
-Declarative HTTP clients from annotated interfaces. Still released in every train (5.0 in 2025.1, 5.1 in 2026.0), but the Spring Cloud team has said it considers the project feature-complete and directs new code toward Spring's own HTTP interface clients. Chapter 4 covers both so you can maintain existing Feign code.
+Declarative HTTP clients from annotated interfaces. Still released in every train (5.0 in 2025.1, 5.1 in 2026.0), but the Spring Cloud team describes it as feature-complete: it gets bug and security fixes, not new features. The team points new code toward Spring's own HTTP interface clients. Chapter 4 covers both so you can maintain existing Feign code.
 
 **Spring Cloud Contract**
 Consumer-driven contract tests that generate stubs for `WireMock`, letting the order team test against the payment API without running payment-service. Chapter 11.
@@ -316,7 +317,7 @@ Still present in Spring Framework, but Boot 4 code should use `RestClient` or HT
 In maintenance-only mode since 2025.1. Prefer Resilience4j, or the new Framework 7 resilience module for simple cases.
 
 **Reactive Kafka binder**
-Removed from Spring Cloud Stream because Reactor Kafka was discontinued. Use the regular Kafka binder.
+The `spring-cloud-stream-binder-kafka-reactive` artifact was removed in 2025.1 because Reactor Kafka was discontinued. Use the regular Kafka binder.
 
 **`bootstrap.yml`**
 Config loading moved to `spring.config.import` several trains ago. Bootstrap context only returns if you add a legacy starter, and new projects should not.
@@ -331,7 +332,7 @@ On Kubernetes, Services and DNS already provide discovery and basic load balanci
 
 A modular monolith needs none of it. Adding Eureka to a single application only adds a process to keep running.
 
-> **Interview:** "How does `@LoadBalanced` work?" The short answer: it marks a `RestClient.Builder` or `WebClient.Builder` so Spring Cloud adds an interceptor. The interceptor treats the URL host as a service ID, asks the `ReactiveLoadBalancer` for that service to choose an instance from the `DiscoveryClient`, and rewrites the request to that instance's host and port.
+> **Interview:** "How does `@LoadBalanced` work?" The short answer: it marks a `RestClient.Builder` or `WebClient.Builder` so Spring Cloud adds an interceptor. The interceptor treats the URL host as a service ID, asks the load balancer for that service ID to choose one instance from the list the `DiscoveryClient` supplies, and rewrites the request to that instance's host and port.
 
 ## Summary
 

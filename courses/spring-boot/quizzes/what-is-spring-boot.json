@@ -43,7 +43,7 @@
     "spring-boot-starter-webmvc"
    ],
    "answer": 3,
-   "explanation": "Boot 4's modular starters renamed the MVC starter to spring-boot-starter-webmvc."
+   "explanation": "Boot 4's modular starters use spring-boot-starter-webmvc; the old spring-boot-starter-web remains only as a deprecated alias."
   },
   {
    "q": "Your main class is in com.example.app and a controller is in com.example.api. Every request returns 404. Why?",

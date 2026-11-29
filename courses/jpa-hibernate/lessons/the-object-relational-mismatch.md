@@ -159,7 +159,10 @@ A foreign key has no direction in the sense that matters for queries. `loan.book
 
 This is why JPA has the idea of an **owning side**. Exactly one side of a bidirectional association controls the foreign key column. The other side is marked with `mappedBy` and is read-only from the database's point of view.
 
+Both classes are package-private, so they can share one source file. In a real project, give each entity its own file.
+
 ```java
+// Member.java (also contains Loan)
 package com.example.library;
 
 import jakarta.persistence.Entity;
@@ -247,6 +250,7 @@ An `item` table for shared columns and one table per subclass joined by primary 
 One full table per concrete subclass, no shared table. Simple per-type reads, but a query over `Item` needs a `union` across all subclass tables.
 
 ```java
+// Item.java (also contains Book and Dvd, all package-private)
 package com.example.library;
 
 import jakarta.persistence.DiscriminatorColumn;
@@ -286,7 +290,7 @@ A polymorphic JPQL query `select i from Item i where i.title like :t` becomes:
 ```text
 select i1_0.id, i1_0.kind, i1_0.title, i1_0.isbn, i1_0.runtime_minutes
 from item i1_0
-where i1_0.title like ? escape ''
+where i1_0.title like ?
 ```
 
 Hibernate reads `kind` and instantiates the right subclass for each row. Switch to `JOINED` and the same JPQL produces left joins to `book` and `dvd`. Your Java code does not change, but the query plan does.

@@ -66,7 +66,7 @@ Here is a tiny but complete Spring Framework application with no Spring Boot. It
 <dependency>
     <groupId>org.springframework</groupId>
     <artifactId>spring-context</artifactId>
-    <version>7.0.1</version>
+    <version>7.0.1</version> <!-- any current 7.0.x -->
 </dependency>
 ```
 
@@ -186,12 +186,12 @@ public class IntroApplication {
 }
 ```
 
-`@SpringBootApplication` turns on component scanning, auto-configuration and configuration properties. `SpringApplication.run` still creates an `ApplicationContext`; it just chooses the right implementation, loads `application.yml`, sets up logging, and runs any `CommandLineRunner` beans. The container underneath is the same one you created by hand above.
+`@SpringBootApplication` marks the class as configuration and turns on component scanning and auto-configuration, so `AppConfig` in the same package is picked up without being registered by hand. `SpringApplication.run` still creates an `ApplicationContext`; it just chooses the right implementation, loads `application.yml`, sets up logging, and runs any `CommandLineRunner` beans. The container underneath is the same one you created by hand above.
 
 ```yaml
 spring:
   main:
-    banner-mode: off
+    banner-mode: "off"   # quoted, or YAML reads it as boolean false
 logging:
   level:
     org.springframework: info
@@ -210,7 +210,7 @@ Rod Johnson published *Expert One-on-One J2EE Design and Development* in 2002 wi
 Spring 2.5 added annotation-driven configuration such as `@Autowired` and `@Component`. Spring 3.0 brought Java-based `@Configuration` classes and Java 5 as a baseline, so XML became optional.
 
 **2013–2017: Boot and reactive**
-Spring 4 targeted Java 8. Spring Boot 1.0 arrived in 2014 and changed how most teams start projects. Spring 5 (2017) added WebFlux, a reactive web stack, and first-class Kotlin support.
+Spring 4 (2013) added first-class Java 8 support, including lambdas in its callback APIs. Spring Boot 1.0 arrived in 2014 and changed how most teams start projects. Spring 5 (2017) added WebFlux, a reactive web stack, and first-class Kotlin support.
 
 **2022: the Jakarta cut**
 Spring Framework 6 moved to Java 17 and to Jakarta EE 9+, which renamed every `javax.*` enterprise package to `jakarta.*`. It also introduced ahead-of-time (AOT) processing for GraalVM native images.

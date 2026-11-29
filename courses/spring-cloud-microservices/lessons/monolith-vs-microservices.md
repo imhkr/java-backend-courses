@@ -182,12 +182,12 @@ class ModuleStructureTest {
 }
 ```
 
-Spring Modulith treats each direct sub-package of the main application package (`orders`, `inventory`, `payments`) as a module. If `orders` imports a class from `payments.internal`, `verify()` fails the build:
+Spring Modulith treats each direct sub-package of the main application package (`orders`, `inventory`, `payments`) as a module. If `orders` imports a class from `payments.internal`, `verify()` throws a `Violations` exception and the test fails. The report names the offending module, the non-exposed type, and the module that owns it. The exact wording varies between Spring Modulith versions, so treat this as an illustration of its shape, not verbatim output:
 
 ```text
-org.springframework.modulith.core.Violations:
+Violations:
 - Module 'orders' depends on non-exposed type
-  com.example.shopflow.payments.internal.PaymentEntity within module 'payments'!
+  com.example.shopflow.payments.internal.PaymentEntity within module 'payments'
 ```
 
 Modules can also talk through application events instead of direct calls, which is close to how the services will later talk through a broker:

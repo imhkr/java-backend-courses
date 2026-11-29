@@ -59,7 +59,7 @@ Dependencies you must choose and version yourself (Maven, abbreviated):
 </dependencies>
 ```
 
-The versions above are illustrative. The point is that you own them, and you own checking that Tomcat 11's Servlet 6.1 API, Spring 7, and Jackson 3 agree.
+The versions above are illustrative early Spring Framework 7 era releases; check Maven Central for current ones. The point is that you own them, and you own checking that Tomcat 11's Servlet 6.1 API, Spring 7, and Jackson 3 agree.
 
 The web configuration:
 
@@ -139,7 +139,7 @@ This works. `@EnableWebMvc` registers MVC infrastructure, and because Jackson 3 
 <parent>
   <groupId>org.springframework.boot</groupId>
   <artifactId>spring-boot-starter-parent</artifactId>
-  <version>4.1.0</version>
+  <version>4.1.0</version> <!-- use the latest 4.1.x -->
 </parent>
 
 <dependencies>
@@ -180,7 +180,7 @@ $ curl -s localhost:8080/orders/42
 {"id":42,"status":"SHIPPED"}
 
 $ curl -s localhost:8080/orders/abc
-{"timestamp":"2026-11-25T10:02:11.091Z","status":400,"error":"Bad Request","path":"/orders/abc"}
+{"timestamp":"2026-11-25T10:02:11.091+00:00","status":400,"error":"Bad Request","path":"/orders/abc"}
 ```
 
 The second response is Boot's default error handling producing JSON. In the plain Spring version, the same request returns Tomcat's HTML error page unless you write a handler.
@@ -218,7 +218,7 @@ The last point is the one to remember. Moving from plain Spring to Boot mostly d
 
 ## Overriding a default, the Boot way
 
-The value of Boot shows most clearly when a default does not fit. Suppose the team wants every JSON response to fail on unknown properties during deserialization and to use snake_case names. In plain Spring, you would build the mapper and register a converter yourself. In Boot, you set properties:
+The value of Boot shows most clearly when a default does not fit. Suppose the team wants snake_case field names and wants request bodies with unknown properties rejected (Boot's mapper ignores them by default). In plain Spring, you would build the mapper and register a converter yourself. In Boot, you set properties:
 
 ```yaml
 spring:

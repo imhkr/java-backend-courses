@@ -126,7 +126,7 @@ A persistence library that implements Jakarta Persistence and adds its own nativ
 
 Hibernate is where the real work happens: building SQL from JPQL, dialect-specific syntax, dirty checking, flush ordering, batching, lazy-loading proxies, the second-level cache, and type mapping. Other JPA implementations exist, mainly EclipseLink, but Spring Boot uses Hibernate by default and nearly all Spring projects stay with it.
 
-Hibernate's native API centres on `Session` (which extends `EntityManager`) and `SessionFactory` (which extends `EntityManagerFactory`). Since Hibernate 6, these types literally are JPA types with extra methods. You reach them by unwrapping:
+Hibernate's native API centres on `Session` (which extends `EntityManager`) and `SessionFactory` (which extends `EntityManagerFactory`). Since Hibernate 5.2, these interfaces extend the JPA ones directly, so a `Session` is an `EntityManager` with extra methods. You reach them by unwrapping:
 
 ```java
 package com.example.catalog;
@@ -154,7 +154,7 @@ public class ProductBulkLoader {
 }
 ```
 
-`findMultiple` is a Hibernate 7 method that loads many entities by id in batches. JPA has no equivalent. That is the usual reason to unwrap: a feature the spec does not cover.
+`findMultiple` was added to `Session` in Hibernate 7.0. It loads many entities of one type by id, in id-list order, using batched `select ... where id in (...)` statements. JPA has no equivalent. That is the usual reason to unwrap: a feature the spec does not cover.
 
 > **Note:** Hibernate annotations such as `@BatchSize`, `@DynamicUpdate`, `@NaturalId`, and `@SQLRestriction` live in `org.hibernate.annotations`. Using them ties that entity to Hibernate. In practice almost every team accepts this, but do it on purpose and not by IDE auto-import accident.
 
@@ -177,7 +177,7 @@ spring:
 **Spring Data JPA**
 A Spring project that generates repository implementations at runtime from interfaces you declare. It belongs to the Spring Data release train (2026.x for Boot 4.1) and calls the Jakarta Persistence API underneath, so it works with whichever provider is configured.
 
-You write an interface. Spring builds a proxy that implements it using an `EntityManager`:
+You write an interface. Spring builds a proxy that implements it using an `EntityManager`. The examples in `com.example.catalog` assume the same `Product` entity as above, moved into that package with a `getName()` getter:
 
 ```java
 package com.example.catalog;
