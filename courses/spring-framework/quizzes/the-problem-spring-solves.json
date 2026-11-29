@@ -1,115 +1,115 @@
 {
-  "title": "The Problem Spring Solves Quiz",
-  "questions": [
-    {
-      "q": "In the plain OrderService, what is the main problem with 'new SmtpEmailSender(...)' inside the class?",
-      "options": [
-        "It is slower than injection",
-        "It hard-wires a concrete dependency, so you cannot swap it for tests or other environments",
-        "SmtpEmailSender cannot be constructed with new",
-        "It causes a memory leak"
-      ],
-      "answer": 1,
-      "explanation": "Creating the collaborator internally couples the class to a concrete type and its configuration."
-    },
-    {
-      "q": "Which Spring feature replaces the manual commit/rollback block?",
-      "options": [
-        "@Transactional applied through a proxy",
-        "@Component scanning",
-        "@Value injection",
-        "ApplicationEvent publishing"
-      ],
-      "answer": 0,
-      "explanation": "A transaction proxy begins, commits, or rolls back around the annotated method."
-    },
-    {
-      "q": "In the Spring version, payments.charge throws IllegalStateException. What happens to the inserted order?",
-      "options": [
-        "It is committed because the insert already ran",
-        "It stays pending until restart",
-        "It is rolled back because a runtime exception left the @Transactional method",
-        "Spring retries the charge automatically"
-      ],
-      "answer": 2,
-      "explanation": "By default @Transactional rolls back on unchecked exceptions."
-    },
-    {
-      "q": "What is the bug in sending the confirmation email inside the @Transactional method?",
-      "options": [
-        "Emails cannot be sent from Spring beans",
-        "The email may be sent even though the commit later fails",
-        "EmailSender is not injectable",
-        "@Transactional disables network calls"
-      ],
-      "answer": 1,
-      "explanation": "Side effects outside the database are not rolled back; send after commit, e.g. with @TransactionalEventListener."
-    },
-    {
-      "q": "Where should a database password live in a Spring Boot app?",
-      "options": [
-        "Hard-coded in the repository class",
-        "In a static final constant",
-        "In a comment for reference",
-        "Supplied from the environment, e.g. password: ${DB_PASSWORD} in application.yml"
-      ],
-      "answer": 3,
-      "explanation": "Externalized configuration keeps secrets out of source and allows per-environment values."
-    },
-    {
-      "q": "What does JdbcClient remove compared to raw JDBC?",
-      "options": [
-        "The need for SQL",
-        "Manual connection/statement handling and checked SQLException noise",
-        "Transactions",
-        "The DataSource"
-      ],
-      "answer": 1,
-      "explanation": "JdbcClient manages resources and translates exceptions to Spring's DataAccessException hierarchy."
-    },
-    {
-      "q": "Why is the service-locator pattern considered worse than constructor injection?",
-      "options": [
-        "It hides a class's dependencies and couples code to the locator",
-        "It cannot return singletons",
-        "It requires XML",
-        "It only works with Spring Boot"
-      ],
-      "answer": 0,
-      "explanation": "With a locator, you must read the method bodies to know what a class needs."
-    },
-    {
-      "q": "A class has 12 constructor parameters. What does this most likely signal?",
-      "options": [
-        "Spring cannot inject more than 10 beans",
-        "You should switch to field injection",
-        "The class has too many responsibilities",
-        "You need @Lazy on each parameter"
-      ],
-      "answer": 2,
-      "explanation": "Spring will wire it, but a long list is a design smell constructor injection makes visible."
-    },
-    {
-      "q": "What does the container provide for the 'lifecycle with no owner' pain?",
-      "options": [
-        "Faster garbage collection",
-        "A single owner creating shared singletons and running init/destroy callbacks",
-        "Automatic thread pools for every bean",
-        "Compile-time object creation only"
-      ],
-      "answer": 1,
-      "explanation": "The IoC container manages creation, scope and shutdown of beans."
-    },
-    {
-      "q": "How does the OrderServiceTest avoid needing a database?",
-      "options": [
-        "It uses @SpringBootTest with H2",
-        "It mocks the JDK",
-        "It disables @Transactional globally",
-        "It passes fake implementations of the collaborators into the constructor"
-      ],
-      "answer": 3,
-      "explanation": "Because dependencies are injected, the test supplies lambdas and a stub repository directly."
-    }
-  ]
+ "title": "The Problem Spring Solves Quiz",
+ "questions": [
+  {
+   "q": "In the lesson's model, what is the central job of the Spring application context?",
+   "options": [
+    "To replace the JDK so that application classes compile without external libraries",
+    "To write the SQL statements that implement each service class's business rules",
+    "To create and connect managed objects, called beans, and supply their dependencies",
+    "To run every method of the application on a separate thread to improve speed"
+   ],
+   "answer": 2,
+   "explanation": "The lesson describes the application context as the place that manages beans and supplies their dependencies, so classes can declare needs rather than create them."
+  },
+  {
+   "q": "In the plain Java OrderService, the order row is inserted, then the payment charge throws before commit. What happens?",
+   "options": [
+    "The connection is rolled back so the order row is not kept, and an IllegalStateException is thrown to the caller",
+    "The order row is committed because the insert already ran, and the confirmation email is still sent",
+    "The exception is swallowed, the email is sent, and the database connection is left open for reuse",
+    "DriverManager retries the payment automatically before the commit is attempted, so the order succeeds"
+   ],
+   "answer": 0,
+   "explanation": "The catch block rolls back the connection on failure and wraps the exception in an IllegalStateException, and the email call is never reached because it sits after the commit."
+  },
+  {
+   "q": "Which change most directly removes the hard-wiring of the payment client in the plain Java OrderService?",
+   "options": [
+    "Move the payment API key into a static final field so it is shared across instances",
+    "Wrap the charge call in a try block that catches and logs any exception it throws",
+    "Add a public getter that returns the PaymentClient so callers can inspect it",
+    "Declare the PaymentClient as a constructor parameter instead of creating it with new"
+   ],
+   "answer": 3,
+   "explanation": "Constructor injection lets the caller supply the collaborator, so the class no longer chooses a concrete PaymentClient itself and a substitute can be provided."
+  },
+  {
+   "q": "Under the usual Spring transaction defaults, which exception thrown from a @Transactional method triggers a rollback?",
+   "options": [
+    "A checked IOException that is declared in the method's throws clause",
+    "An unchecked IllegalStateException propagating out of the method",
+    "A normal return value accompanied by a warning written to the log",
+    "A checked exception that is caught inside the method before it leaves"
+   ],
+   "answer": 1,
+   "explanation": "The lesson notes that under usual defaults an unchecked exception or Error causes rollback, while the other cases do not propagate an unchecked failure out of the managed call."
+  },
+  {
+   "q": "The database transaction rolls back after the payment provider has already accepted a charge. Why is the payment not undone?",
+   "options": [
+    "The payment provider is a remote system, and the database transaction does not include its work",
+    "The payment provider logs the charge and automatically refunds it whenever a rollback occurs",
+    "Spring deliberately commits remote calls before the database transaction begins each time",
+    "Payment calls run on a separate thread, so the database transaction cannot observe their result"
+   ],
+   "answer": 0,
+   "explanation": "The lesson explains that a remote payment cannot be rolled back merely because the database transaction fails, so a remote call is not part of that transaction."
+  },
+  {
+   "q": "A team needs email sent only after the order is stored and charged, without assuming email delivery is part of the database transaction. Which approach does the lesson point toward?",
+   "options": [
+    "Send the email inside the @Transactional method so that a rollback also cancels the email",
+    "Disable transactions entirely so that each step commits as soon as it finishes running",
+    "Record an event in the database and process it separately, rather than assuming cross-system atomicity",
+    "Call the email sender from the payment client so both calls share one connection"
+   ],
+   "answer": 2,
+   "explanation": "The lesson suggests choosing boundaries that account for cross-system failures, such as recording an event in the database and processing it separately, rather than assuming remote work is transactional."
+  },
+  {
+   "q": "In the lesson's use of inversion of control, what changes for OrderService?",
+   "options": [
+    "It creates its collaborators with new and manages connections itself, but in a separate helper class",
+    "It declares the collaborators it needs, and the container creates and provides them rather than the class itself",
+    "It loads its own configuration from YAML at runtime and chooses which implementations to instantiate",
+    "It registers itself as a bean so that it can create the payment client and email sender on demand"
+   ],
+   "answer": 1,
+   "explanation": "Inversion of control means application code no longer decides every detail of object creation; the class declares needs and the container supplies them."
+  },
+  {
+   "q": "A class has grown to twelve constructor parameters after Spring wiring was added. What does the lesson suggest?",
+   "options": [
+    "Remove the constructor and use field injection so that the parameter count no longer matters",
+    "Ignore the count, because Spring wires any number of dependencies without changing the design",
+    "Move all dependencies into a single static registry that the class looks up at each method call",
+    "Reconsider what the class owns, because many dependencies can signal too many responsibilities"
+   ],
+   "answer": 3,
+   "explanation": "The lesson warns that Spring will wire a class with too many responsibilities just as readily, and a large number of constructor parameters can prompt a design review."
+  },
+  {
+   "q": "Why does the Spring version of JdbcOrderStore avoid opening and closing connections in each repository method?",
+   "options": [
+    "Because Spring forbids any direct JDBC access, so every statement must go through the container",
+    "Because JdbcClient handles the database access plumbing, so the repository can focus on its SQL and parameters",
+    "Because the insert method is marked @Transactional, which removes the need to use any database API at all",
+    "Because the database driver is loaded once per JVM, so each method reuses a single shared connection object"
+   ],
+   "answer": 1,
+   "explanation": "The lesson shows JdbcClient being used to run the SQL and bind parameters instead of managing connections manually in each method."
+  },
+  {
+   "q": "Which situation is a good reason to avoid using Spring for a particular class?",
+   "options": [
+    "The class needs a transactional boundary around calls to several managed collaborators",
+    "The class must receive a payment client that can be replaced by a test substitute",
+    "The class is a small standalone utility whose logic is clearer as plain Java",
+    "The class is part of an application whose configuration varies between environments"
+   ],
+   "answer": 2,
+   "explanation": "The lesson notes that a small utility, library, or standalone program may be clearer as plain Java, and Spring is not required for every class."
+  }
+ ]
 }

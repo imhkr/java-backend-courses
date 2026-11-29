@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "In the lesson's first OrderService, what problems does the code have that Spring is meant to address?",
+   "level": "Junior",
+   "answer": "The class combines order logic with infrastructure work. Creating collaborators with `new` couples it to those implementations and makes them harder to replace in tests. Hard-coded database settings, direct JDBC connection handling, and transaction handling also mix infrastructure concerns into the service.\n\nSpring can manage object creation and dependency wiring: the service declares its dependencies, typically through its constructor, and the application context supplies them. Configuration can be externalized into properties. Database access and transactions can be handled by configured infrastructure such as a `DataSource` and transaction manager, rather than by manually managing connections in the business method.\n\nThat leaves the service more focused on the order rule. Spring does not remove the need to design the business logic or configure the infrastructure correctly.",
+   "followUp": "Why is hard-coding a dependency with `new` a problem when you want to write a unit test?"
+  },
+  {
+   "q": "What's the difference between Spring Framework and Spring Boot?",
+   "level": "Junior",
+   "answer": "Spring Framework provides core facilities such as the application context, dependency injection, bean lifecycle management, transaction abstractions, and JDBC support. It can be used without Spring Boot, though the application must configure and assemble the pieces it needs.\n\nSpring Boot builds on Spring Framework. It uses auto-configuration, dependencies, and application properties to reduce the amount of setup an application typically needs. For example, `spring-boot-starter-data-jpa` brings in common JPA dependencies, and Boot can configure database infrastructure based on the application's classpath and configuration. `spring-boot-starter-webmvc` provides MVC support and, by default, an embedded servlet server.\n\nIn short, Spring Framework provides the underlying facilities; Spring Boot helps assemble and configure an application using them. Boot does not replace the Framework, and its defaults can be customized.",
+   "followUp": "What role does `application.yml` play in a Boot application, and how does it differ from Java configuration?"
+  },
+  {
+   "q": "Why does the lesson's OrderService receive its collaborators through the constructor, and how does that help testing?",
+   "level": "Mid",
+   "answer": "Constructor injection makes a class's required dependencies explicit. The service can keep them in `final` fields, and it cannot be constructed without receiving them. Spring can supply the dependencies in the application, while a unit test can construct the service directly with fakes or mocks, without starting Spring.\n\nFor example, a test can provide a payment fake that reports failure and an email fake that records whether it was called. It can then assert the service's behavior for that case without contacting a real payment provider or email server.\n\nSuch a unit test checks the service's behavior with the supplied collaborators. It does not, by itself, verify database queries, transaction configuration, or a real payment integration; those require appropriate integration tests.",
+   "followUp": "If a constructor needs twenty parameters, what does that suggest about the class, and what would you do about it?"
+  },
+  {
+   "q": "placeOrder is annotated @Transactional. A customer was charged, but no order row exists, and support asks why the transaction didn't roll back the charge. How do you explain this and fix it?",
+   "level": "Mid",
+   "answer": "A database transaction can roll back database work managed by that transaction; it cannot roll back an HTTP request to an external payment provider. If the provider has completed a charge, a later database rollback does not undo it. Reversing the charge requires a separate operation with the provider, and that operation can also fail.\n\nAn email call is external too. If it runs inside the method and fails with an exception that triggers rollback, the database changes may roll back while any completed payment or email remains. By default, Spring rolls back on unchecked exceptions and errors; checked exceptions do not trigger rollback unless rollback rules are configured. This assumes the call is actually running in the intended Spring transaction.\n\nThe design should account for these independent systems. One approach is to use provider-supported idempotency and a compensating refund when appropriate, while recognizing that compensation is not atomic with the database transaction. Another is to write the order and a pending payment request to an outbox in one database transaction, then process the payment asynchronously with retries and idempotent handling. For the incident, reconcile the application records with the provider's records.",
+   "followUp": "If the client retries placeOrder after a timeout, how would an idempotency key help?"
+  },
+  {
+   "q": "A teammate adds @Transactional to a method but calls it from another method in the same class, and the transaction seems to have no effect. What's happening?",
+   "level": "Mid",
+   "answer": "In Spring's proxy-based transaction mode, transaction advice is applied when a call enters the bean through its proxy. A call from one method to another on `this` goes directly to the target object and bypasses the proxy, so the inner method's `@Transactional` settings are not applied by that call.\n\nFor example:\n\n```java\npublic void importAll(List<Order> orders) {\n    orders.forEach(this::placeOrder); // self-invocation bypasses the proxy\n}\n```\n\nMove the transactional operation to another bean and call that bean through its Spring-managed reference, or put the transaction boundary on the method that is entered through the proxy. Self-injection can sometimes route a call through the proxy, but is generally less clear than structuring the transaction boundary explicitly. This describes proxy-based transaction management; AspectJ-based weaving has different interception behavior.",
+   "followUp": "Why does this proxy-based behavior also matter for private methods?"
+  },
+  {
+   "q": "After adding a sandbox PaymentClient implementation for staging, the application fails at startup with NoUniqueBeanDefinitionException. How do you fix it cleanly?",
+   "level": "Mid",
+   "answer": "`NoUniqueBeanDefinitionException` means Spring found multiple eligible beans for the required type and cannot choose one. Check the candidate bean names and how they are registered.\n\nIf the implementation depends on the active environment, use mutually appropriate profiles, for example `@Profile(\"staging\")` and `@Profile(\"production\")`, and ensure the intended profile is active. If both implementations should be registered at once, use `@Qualifier` to select the required one at the injection point. `@Primary` designates a default when no more specific selection is made; it is not a substitute for environment-specific configuration when that choice must be explicit.\n\nAlso check that unintended components, such as demo or test implementations, are not being included in the application's component scan.",
+   "followUp": "How does @Primary differ from @Qualifier, and which would you use for a choice that depends on the environment?"
+  },
+  {
+   "q": "How do you configure the payment provider's base URL and API key so the same build runs in staging and production without leaking secrets?",
+   "level": "Senior",
+   "answer": "Keep environment-specific configuration out of the build artifact. Store non-secret settings such as the base URL in external configuration, and provide the API key at runtime through the deployment platform or a secrets manager. A committed YAML file can contain a placeholder such as `${PAYMENTS_API_KEY}`, but not the key itself. Avoid putting secrets in source control, image layers, or logs.\n\nA typed `@ConfigurationProperties` class or record can group the settings. Configure validation for required values so a missing or invalid setting is detected at startup rather than during a payment request. Supply different values for staging and production through the deployment environment or profile-specific external configuration.\n\nPlan key rotation around how the application obtains credentials. Whether rotation requires a refresh mechanism or a restart depends on the chosen secret source and how the payment client uses the key; test that procedure before relying on it.",
+   "followUp": "How would you rotate the API key without a service outage?"
+  },
+  {
+   "q": "When would you choose not to make a class a Spring bean, and what design problems can Spring hide?",
+   "level": "Senior",
+   "answer": "Many domain objects, value objects, and small utilities can remain plain Java objects when they do not need container-managed lifecycle or infrastructure. Objects that depend on per-call input are often better created by ordinary code or a factory than registered as shared singleton beans. A reusable library may also be easier to use if it does not require Spring.\n\nSpring does not fix a class with too many unrelated responsibilities or dependencies. A large constructor can be a sign to review the class's responsibilities, though there is no fixed parameter-count threshold. Other warning signs include reaching across unrelated parts of the application, long transactions that include remote calls, and mutable state in singleton beans that is shared across requests.\n\nUse Spring where container-managed wiring and infrastructure are useful, while keeping the design and business rules understandable independently of the container.",
+   "followUp": "What happens in a Boot application when two beans depend on each other through their constructors?"
+  }
+ ]
+}

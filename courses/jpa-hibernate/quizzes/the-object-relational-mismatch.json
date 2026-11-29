@@ -1,115 +1,115 @@
 {
-  "title": "The Object-Relational Mismatch Quiz",
-  "questions": [
-    {
-      "q": "A Java model has Address as its own class but the table stores its fields as columns on customer. Which mismatch is this, and what JPA feature handles it?",
-      "options": [
-        "Identity; @Id",
-        "Granularity; @Embeddable",
-        "Inheritance; @Inheritance",
-        "Navigation; join fetch"
-      ],
-      "answer": 1,
-      "explanation": "More fine-grained types than tables is the granularity gap, bridged by embeddables."
-    },
-    {
-      "q": "You call member.getLoans().add(loan) but never set loan.member. What is written to loan.member_id?",
-      "options": [
-        "The member's id",
-        "Hibernate throws at compile time",
-        "NULL, because the inverse side is ignored for the foreign key",
-        "The loan's own id"
-      ],
-      "answer": 2,
-      "explanation": "Only the owning side (the @ManyToOne with @JoinColumn) controls the foreign key column."
-    },
-    {
-      "q": "In a bidirectional one-to-many, which side normally owns the relationship?",
-      "options": [
-        "The many side holding the foreign key",
-        "The one side with mappedBy",
-        "Both sides equally",
-        "Neither; a join table always owns it"
-      ],
-      "answer": 0,
-      "explanation": "The foreign key lives on the many-side table, so its @ManyToOne is the owning side; the other uses mappedBy."
-    },
-    {
-      "q": "What does this print? Two em.find(Customer.class, 7L) calls inside one transaction, then printing a == b.",
-      "options": [
-        "false",
-        "It depends on equals()",
-        "An exception",
-        "true"
-      ],
-      "answer": 3,
-      "explanation": "A persistence context returns one instance per primary key."
-    },
-    {
-      "q": "Why is basing hashCode on a generated @Id risky?",
-      "options": [
-        "The id is a String",
-        "The id is null before persist, so the hash changes and HashSet lookups break",
-        "Hibernate forbids overriding hashCode",
-        "Ids are random on each load"
-      ],
-      "answer": 1,
-      "explanation": "The hash code changes when the id is assigned, corrupting hash-based collections."
-    },
-    {
-      "q": "Which inheritance strategy needs nullable subclass columns but avoids joins?",
-      "options": [
-        "SINGLE_TABLE",
-        "JOINED",
-        "TABLE_PER_CLASS",
-        "MAPPED_SUPERCLASS only"
-      ],
-      "answer": 0,
-      "explanation": "All subclasses share one table with a discriminator, so subclass-only columns must allow NULL."
-    },
-    {
-      "q": "A polymorphic query over a TABLE_PER_CLASS hierarchy typically produces what SQL?",
-      "options": [
-        "A single table scan",
-        "A self-join",
-        "A UNION across subclass tables",
-        "A recursive CTE"
-      ],
-      "answer": 2,
-      "explanation": "With no shared table, the provider unions the concrete tables."
-    },
-    {
-      "q": "How is a plain many-to-many between Book and Author stored?",
-      "options": [
-        "An array column on book",
-        "A foreign key on author",
-        "Duplicate rows in book",
-        "A join table with two foreign keys"
-      ],
-      "answer": 3,
-      "explanation": "Relational schemas need a link table; it has no Java class unless the link carries data."
-    },
-    {
-      "q": "A loop over 50 members prints each loan's book title with lazy associations. Which fix loads the graph up front?",
-      "options": [
-        "Change the field to public",
-        "A JPQL query with join fetch m.loans and join fetch l.book",
-        "Call em.clear() before the loop",
-        "Add @Transient to loans"
-      ],
-      "answer": 1,
-      "explanation": "Fetch joins load the associations in one query, avoiding N+1 round trips."
-    },
-    {
-      "q": "Which enum mapping is safest against reordering constants?",
-      "options": [
-        "@Enumerated(EnumType.ORDINAL)",
-        "No annotation",
-        "@Enumerated(EnumType.STRING)",
-        "@Lob"
-      ],
-      "answer": 2,
-      "explanation": "ORDINAL is the default and stores positions, so reordering silently changes meaning; STRING stores names."
-    }
-  ]
+ "title": "The Object-Relational Mismatch Quiz",
+ "questions": [
+  {
+   "q": "Which statement best describes the object-relational mismatch?",
+   "options": [
+    "The inability of SQL databases to represent class hierarchies, which forces developers to abandon object-oriented designs",
+    "A defect in Java's object model that stops objects from being stored in relational tables without hand-written SQL",
+    "The differences between an in-memory object model and a relational data model, which an ORM must bridge through explicit mapping choices",
+    "The performance gap between in-memory collections and disk-based tables that only a second-level cache can close"
+   ],
+   "answer": 2,
+   "explanation": "The mismatch is the set of structural differences between objects and tables, such as granularity, identity, associations, inheritance, and navigation. It is not a defect in either model, and it is not solved by caching alone."
+  },
+  {
+   "q": "A developer adds a new Loan only to Member.loans, where loans is mapped with mappedBy = \"member\", and then flushes the transaction without setting the loan's member. What happens to the loan row?",
+   "options": [
+    "The member_id column stays empty, because the owning side Loan.member was never assigned",
+    "A new join table is created to link the member and the loan",
+    "The member_id column is set automatically because the collection is annotated with @OneToMany",
+    "The insert fails because the database cannot store a loan without a member and no default is allowed"
+   ],
+   "answer": 0,
+   "explanation": "With mappedBy, the inverse side does not control the foreign key. Only the owning side, Loan.member, writes member_id, so the application must set that reference, typically through a helper method that keeps both sides in sync."
+  },
+  {
+   "q": "Customer embeds Address twice, once as billingAddress and once as shippingAddress. Why does Customer use @AttributeOverrides for each embedded field?",
+   "options": [
+    "Without overrides, the embeddable would need its own table with a separate primary key",
+    "Overrides turn the embedded values into separate entities with their own identity",
+    "Overrides are required for every embeddable, because JPA cannot map value types without them",
+    "Without overrides, both embedded copies would map to the same column names such as street, city, and zip"
+   ],
+   "answer": 3,
+   "explanation": "Both embedded copies would otherwise use the same default column names on the same row. AttributeOverride gives each copy distinct column names, such as billing_street and shipping_street, while the values remain columns in the Customer table."
+  },
+  {
+   "q": "Which statement correctly distinguishes Java reference identity, Java equality, and database primary keys?",
+   "options": [
+    "== compares the contents of two objects, equals compares references, and the primary key compares row order",
+    "== compares references, equals follows the class's equality rule, and a primary key identifies a database row",
+    "== and equals are always identical for entities, and the primary key is only used during query optimisation",
+    "== compares database rows, equals compares persistence contexts, and the primary key identifies the class"
+   ],
+   "answer": 1,
+   "explanation": "Reference identity, value-style equality defined by the class, and a database primary key are distinct ideas. Two Java objects can represent the same database row without being the same instance."
+  },
+  {
+   "q": "An application maps Item as a SINGLE_TABLE hierarchy with discriminator column item_kind, and Book and Dvd as subclasses. Which description of the resulting schema is correct?",
+   "options": [
+    "All rows share one table, item_kind identifies each row's concrete type, and Dvd-only columns are null for Book rows",
+    "Book and Dvd each get separate tables, and Item is stored only as a view over them",
+    "Only Book rows are stored, because the abstract Item class cannot be persisted and Dvd is ignored",
+    "Each subclass has its own table with a copy of the title column, and item_kind is used only in queries"
+   ],
+   "answer": 0,
+   "explanation": "Single-table inheritance stores the hierarchy in one table with a discriminator value identifying the concrete type. Subclass-specific columns are nullable for rows of other types, which is one of the trade-offs of this strategy."
+  },
+  {
+   "q": "Code loads all members, then for each member reads its loans, and for each loan reads its lazily loaded book. What is the best description of how the number of queries behaves?",
+   "options": [
+    "It stays constant at two queries regardless of the data size, because the ORM caches every association",
+    "It is always exactly one query, because the ORM combines all associations into a single statement",
+    "It grows with the number of members and loans, because lazy access inside loops can issue a query per step",
+    "It depends only on the number of books, because loans and members are loaded without queries"
+   ],
+   "answer": 2,
+   "explanation": "Following an object graph with lazy associations can trigger database work at each access inside a loop, so the query count can grow with the amount of data traversed. Checking the SQL that actually runs reveals this."
+  },
+  {
+   "q": "Loan declares @ManyToOne with a field named member, but Member declares @OneToMany(mappedBy = \"owner\") on its loans collection. What problem does this cause?",
+   "options": [
+    "The loans collection becomes read-only, but the schema is still created correctly",
+    "The JPA provider cannot resolve the mappedBy target, so the mapping configuration fails",
+    "Both sides become owning sides, and the database creates two foreign key columns",
+    "The mismatch is ignored at runtime, and member_id is filled from the collection"
+   ],
+   "answer": 1,
+   "explanation": "mappedBy must name the owning field on the other entity. Because no field called owner exists on Loan, the provider cannot resolve the relationship, and the mapping is invalid."
+  },
+  {
+   "q": "A Book has a Set<Author> mapped as a many-to-many association with no extra attributes. What does the generated join table typically hold?",
+   "options": [
+    "A copy of each author's name and the book's ISBN, so lookups do not need foreign keys",
+    "The full author and book records, duplicated so that each link is self-contained",
+    "A single row per book containing a comma-separated list of author identifiers",
+    "Foreign keys to the book and author tables that together identify each linked pair"
+   ],
+   "answer": 3,
+   "explanation": "The lesson describes the join table as holding foreign keys to both tables. Each row records one link between a book and an author."
+  },
+  {
+   "q": "What is a main cost of using SINGLE_TABLE inheritance for Item, Book, and Dvd?",
+   "options": [
+    "Each subclass must have its own table, so queries across the hierarchy need joins",
+    "Subclass-specific columns share one table and may be null for rows of other subclasses",
+    "The discriminator column must be duplicated in every subclass table, increasing storage",
+    "Subclass instances cannot be loaded through a query on the superclass type"
+   ],
+   "answer": 1,
+   "explanation": "A single table holds fields for the whole hierarchy, so columns that belong to one subclass can be empty for rows of other subclasses. The lesson names this nullable-column trade-off."
+  },
+  {
+   "q": "Which statement about the object-relational mismatch is NOT correct?",
+   "options": [
+    "It means each model organises data differently, so mappings require explicit choices",
+    "It appears in areas such as granularity, identity, associations, inheritance, and navigation",
+    "It shows that Java or SQL is defective and that one of them should be abandoned for persistence",
+    "It is not removed by annotations, since mapping still decides keys, tables, and loading behaviour"
+   ],
+   "answer": 2,
+   "explanation": "The lesson states that neither model is wrong. The mismatch comes from the two models serving different purposes and organising data differently."
+  }
+ ]
 }

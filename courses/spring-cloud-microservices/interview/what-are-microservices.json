@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is a microservice, and how does it differ from a monolith?",
+   "level": "Junior",
+   "answer": "A microservice is a service organized around a business capability and designed to be deployed independently behind an explicit contract, such as an HTTP API or events. It is responsible for the data and rules within its boundary; that does not require a separate database server for every service.\n\nA monolith is one deployable application. It can still have well-defined internal modules and clear ownership. The difference is not the amount of code: independently deploying or scaling one part of a monolith is generally not possible without changing how it is packaged and operated.\n\nMicroservices trade some of that deployment independence for operational and design costs. Network calls can fail or be slow, and workflows that cross service boundaries usually cannot use one local database transaction. Microservices are a tradeoff for specific needs, not an automatic upgrade from a monolith.",
+   "followUp": "Why might a well-structured modular monolith be a better first step than splitting into services?"
+  },
+  {
+   "q": "Does building an application with Spring Boot make it a microservice?",
+   "level": "Junior",
+   "answer": "No. Spring Boot is a framework for building and running applications; it does not define their service boundaries.\n\nA Spring Boot application is a microservice only if it is designed as an independently deployable service with a defined responsibility and contract. If catalog, checkout, and shipping are all in one application and are released as one deployable, that application is a monolith, even if it has internal modules. Using spring-boot-starter-webmvc does not change that.\n\nThe reverse is also true: an application can be a microservice without using Spring Boot. The architecture depends on responsibility, boundaries, and deployment—not on the framework.",
+   "followUp": "If several Spring Boot processes all share one database and must deploy together, are they microservices? Why or why not?"
+  },
+  {
+   "q": "Why should each microservice own its data?",
+   "level": "Junior",
+   "answer": "If services read or write one another's tables, the schema becomes a hidden contract. A change to an inventory table could break checkout, forcing the teams to coordinate and potentially release together. That undermines independent service boundaries.\n\nData ownership means a service controls the data model and access rules for its responsibility. Other services use a published API or events rather than accessing its tables directly. Services can share database infrastructure, but their data should not be an undocumented cross-service interface.\n\nThe tradeoff is that services cannot use one SQL join or one local transaction across their data. They must use APIs, events, or a reporting model, and workflows that cross boundaries may need eventual consistency. In ShopFlow, the order service should use an inventory contract rather than query inventory tables directly.",
+   "followUp": "If the business needs a report that joins orders and inventory data, how would you build it without breaking ownership?"
+  },
+  {
+   "q": "When would you choose a modular monolith over microservices, and what would make you split a module out?",
+   "level": "Mid",
+   "answer": "I'd choose a modular monolith when it meets the team's deployment and scaling needs, especially while the product or boundaries are still changing. Modules can provide clear internal interfaces and ownership without introducing network failure modes or distributed workflow management. Transactions within one application and database are also simpler to manage.\n\nI'd consider extracting a module when there is a specific need that the monolith cannot meet well—for example, independent scaling, independent release ownership, or isolating a component with distinct operational requirements. Those are reasons to investigate an extraction, not proof that one is needed.\n\nBefore extracting, I'd check whether the module has a stable interface and whether other modules depend on its internals or data. Otherwise, the extraction may move existing coupling across a network rather than remove it. A clear in-process boundary makes extraction easier, but does not by itself establish that a separate service is worthwhile.",
+   "followUp": "What would you measure to confirm that extracting a module actually reduced coordination or improved scaling?"
+  },
+  {
+   "q": "How would you decide where the service boundaries belong for ShopFlow's checkout flow?",
+   "level": "Mid",
+   "answer": "I'd start with business responsibilities, rules, and change patterns—not database tables or a list of nouns. I'd identify which capability owns each decision and data set, then examine how those capabilities collaborate during checkout. A capability should not become a separate service just because it has a distinct name.\n\nI'd check whether each proposed service has meaningful responsibility and a clear contract. A service that only forwards requests without owning a rule or capability may be an unnecessary boundary. I'd also examine synchronous call chains, failure handling, and whether a workflow can tolerate asynchronous completion.\n\nFrequent cross-service changes or tightly coupled synchronous calls are signals to investigate, not automatic proof that two services must be combined. The boundary should support the required ownership and deployment model without making routine changes depend on excessive coordination.",
+   "followUp": "What warning signs would tell you that a boundary you already drew is wrong?"
+  },
+  {
+   "q": "After splitting checkout into services, checkout latency spikes and failures rise whenever the payment service slows down. How do you troubleshoot and fix this?",
+   "level": "Mid",
+   "answer": "First I'd use traces and metrics to locate the delay, including the payment call's latency and error rate. I'd check whether requests waiting on payment are consuming the order service's threads or connections and affecting unrelated traffic.\n\nThen I'd inspect the payment client's configuration. Configure suitable connection and response timeouts through the underlying HTTP client or request factory used by RestClient. Check whether retries are enabled: retries can add load during an outage, and retrying a non-idempotent payment operation can cause duplicate effects.\n\nDepending on the business flow, mitigations may include limiting concurrent payment calls (a bulkhead), failing fast when the dependency is unhealthy (a circuit breaker), or accepting the order as pending and completing payment asynchronously. These patterns need to be implemented and configured; they are not automatic properties of using RestClient. The appropriate fix depends on the workflow and its failure semantics.",
+   "followUp": "Why are retries on a payment authorization dangerous unless the operation is idempotent?"
+  },
+  {
+   "q": "A teammate's service queries the inventory database directly, and a schema change in inventory caused a production outage. How do you diagnose it, fix it, and prevent it from happening again?",
+   "level": "Senior",
+   "answer": "I'd identify the failing query and the database principal it used, then check database audit or connection logs and the affected service's configuration to establish which consumer accessed the inventory data. I'd determine whether the change affected a column, type, constraint, or the meaning of the data.\n\nFor recovery, I'd restore compatibility if needed—for example, by reverting or extending the schema in a backward-compatible way. A compatibility view may help only if it matches the consumer's query and expected data shape. I'd then migrate the consumer to an inventory API or event contract.\n\nFor prevention, I'd enforce the ownership boundary with database permissions so the consumer cannot query inventory's tables directly. The inventory service should control access to its data; it may use separate schemas or other storage isolation, but a separate database server is not required. I'd use compatible schema migrations and, where useful, provider or consumer contract tests for the API or events. Cross-service table access should be treated as an architectural violation in this design.",
+   "followUp": "How would you move the teammate's service from direct table reads to the inventory API without a big-bang cutover?"
+  },
+  {
+   "q": "How would you keep order, inventory, and payment consistent when no single transaction spans them?",
+   "level": "Senior",
+   "answer": "I'd model the workflow as a saga with explicit states and failure handling. For example, the order can be pending while inventory is reserved and payment is authorized. If a step fails, the workflow performs appropriate compensating actions: release the reservation if payment authorization fails, or void the authorization if a later step requires cancellation. If funds have already been captured, a refund may be needed instead. A saga coordinates local transactions; it does not provide one atomic transaction across services.\n\nTo publish a service's database change reliably with an event, I'd use a transactional outbox: write the change and outbox record in the same local transaction, then have a relay publish the event. Consumers should handle duplicate delivery safely, typically through idempotent processing. The outbox pattern does not itself guarantee exactly-once delivery.\n\nReservations should have a defined expiry or recovery process, and the system should handle and expose intermediate states such as pending payment. The appropriate sequence and compensations depend on the payment provider and business rules. If ShopFlow's example does not reserve stock or model these states, it would need those changes to support this workflow.",
+   "followUp": "What happens if a compensating action, such as releasing a stock reservation, fails repeatedly, and how do you handle it?"
+  }
+ ]
+}

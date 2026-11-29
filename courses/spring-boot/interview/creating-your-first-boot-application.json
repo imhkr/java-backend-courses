@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What does Spring Initializr actually produce, and what three pieces should you understand before writing feature code?",
+   "level": "Junior",
+   "answer": "Spring Initializr generates a project based on the options you select, such as the build tool, Java version, and dependencies. A typical project has a build descriptor, an application class, and a test; it may also include a configuration file. The build descriptor is `pom.xml` for Maven or a Gradle build file. If you use the Spring Boot Maven parent, it manages versions for supported dependencies; other build setups can manage versions differently. The application class is typically annotated with `@SpringBootApplication`, and its `main` method calls `SpringApplication.run` to start the application context. Configuration can be supplied through files such as `application.yml` or `application.properties`, as well as environment variables and other supported sources. The generated test commonly checks that the application context loads, but its success depends on the project and its configuration.",
+   "followUp": "Why does the generated project include a test with no assertions, and what does it actually verify?"
+  },
+  {
+   "q": "What is the difference between `spring-boot-starter-webmvc` and `spring-boot-starter-webmvc-test`, and why is the second one test-scoped?",
+   "level": "Junior",
+   "answer": "`spring-boot-starter-webmvc` supplies the dependencies needed for a Spring MVC application, including an embedded server and JSON support in a typical setup. `spring-boot-starter-webmvc-test` supplies MVC testing support, including utilities such as `MockMvcTester`. In Maven, declaring the test starter with `test` scope makes it available to tests but not to the application at runtime or in the packaged executable jar. Do not assume that every feature has a matching test starter; check the starter options for the feature you use.",
+   "followUp": "If someone removed the `test` scope, what would change in the built artifact and in the test run?"
+  },
+  {
+   "q": "What does `@SpringBootApplication` do, and why does the main class belong in the root package?",
+   "level": "Junior",
+   "answer": "`@SpringBootApplication` combines `@SpringBootConfiguration`, `@EnableAutoConfiguration`, and `@ComponentScan`. The component scan starts from the package containing the application class and includes its subpackages. Putting the class in the root package for the application makes it easier for components in the application's subpackages to be discovered. If it is placed in a narrower or unrelated package, some components may not be scanned; whether startup then fails depends on whether those components are required. To exclude an auto-configuration while retaining `@SpringBootApplication`, use its `exclude` or `excludeName` attribute, or configure the exclusion through `@EnableAutoConfiguration`.",
+   "followUp": "How would you exclude one specific auto-configuration class without removing `@SpringBootApplication`?"
+  },
+  {
+   "q": "The application starts cleanly, but `GET /tasks` returns 404. How do you debug it?",
+   "level": "Mid",
+   "answer": "First establish which component returned the 404: it could be Spring MVC with no matching handler, application code returning 404, or another server or proxy. Confirm the request host, port, context path, and HTTP method. Then check that the controller is registered and that its class-level and method-level mappings match the requested path and method. Check component scanning if the controller is not registered. Mapping details can be inspected with suitable logging or, if Actuator is configured and its endpoint is available and authorized, the mappings endpoint. I would also check whether a different process or proxy is receiving the request. The evidence should distinguish a missing handler from a request-routing or application-level 404 before I change code.",
+   "followUp": "How would you write a test that fails if a controller ends up outside the scanned package?"
+  },
+  {
+   "q": "After adding the JPA starter, startup fails with `Failed to configure a DataSource`. What is happening and how do you fix it?",
+   "level": "Mid",
+   "answer": "The JPA dependencies lead Boot to configure database infrastructure, but it cannot determine a usable `DataSource` from the available configuration and dependencies. Configure the database URL and any required credentials, and include the matching JDBC driver. Alternatively, add an embedded database dependency, such as H2, for a suitable local or test setup. If the application does not yet need persistence, remove the JPA starter rather than adding a database solely to get past startup. Check the full exception and active configuration to identify which case applies.",
+   "followUp": "What would you do differently if this failure only happened in CI and never on your laptop?"
+  },
+  {
+   "q": "Why does `TaskService` use `CopyOnWriteArrayList` and `AtomicLong`, and what breaks with a plain `ArrayList` and a `long` counter?",
+   "level": "Mid",
+   "answer": "A Spring bean has singleton scope by default, so concurrent requests can call the same service instance. `ArrayList` is not thread-safe: concurrent modifications can produce lost updates or inconsistent observations, and its fail-fast iterators are not a synchronization mechanism. A plain `long` increment is a read-modify-write operation, so concurrent calls can produce duplicate values. `CopyOnWriteArrayList` supports thread-safe access with snapshot-style iteration, but each write copies the array, making it a poor choice when writes are frequent or the list is large. `AtomicLong` makes increments atomic and produces distinct successive values until the counter overflows. `List.copyOf` returns an unmodifiable shallow copy; it does not make mutable elements immutable.",
+   "followUp": "In what situation would `CopyOnWriteArrayList` become the wrong choice?"
+  },
+  {
+   "q": "A teammate says the jar runs on their machine, but on the CI server `java -jar` fails with `UnsupportedClassVersionError`. How do you triage it?",
+   "level": "Senior",
+   "answer": "`UnsupportedClassVersionError` usually means the runtime JVM cannot load the class-file version in the jar. Check `java -version` in the environment that runs the jar, then check the JDK used by the build with `./mvnw -version` or the corresponding Gradle command. Also inspect the compiler release setting and the CI build and runtime images; they may use different JDKs. If the project targets Java 25, the runtime must support that class-file version. Choose a supported Java baseline for the application, use a compatible build and runtime setup, and pin those versions in CI so the difference is reproducible.",
+   "followUp": "How would you make this mismatch fail at build time instead of at deployment?"
+  },
+  {
+   "q": "The task board goes to production next month. What do you change first, and what do you leave alone?",
+   "level": "Senior",
+   "answer": "I would first confirm production requirements and identify the highest-risk gaps. If tasks must survive restarts or be shared across instances, replace in-memory storage with persistence and use versioned schema migrations. Add input validation and a consistent error response for invalid requests. Before deployment, also review authentication and authorization requirements, externalized configuration and secret handling, health checks, logging, and the deployment environment; these are requirements to verify, not changes to assume are already covered. Keep the existing controller or service structure only if it meets those requirements. Test the important behavior, including persistence and validation, and verify the packaged application in an environment representative of production.",
+   "followUp": "Which of those changes would you make first, and what evidence would convince the team it's safe to deploy?"
+  }
+ ]
+}

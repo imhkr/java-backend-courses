@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is auto-configuration in Spring Boot, and how does it get switched on?",
+   "level": "Junior",
+   "answer": "Auto-configuration is Spring Boot's way of configuring common infrastructure, such as a web server, JSON message conversion, or a database connection pool, based on the classpath, properties, and beans already defined. It's enabled by `@SpringBootApplication`, which includes `@EnableAutoConfiguration`. During startup, Boot finds auto-configuration candidates, evaluates their conditions, and registers bean definitions when those conditions match. These configurations provide defaults rather than fixed rules: a default bean annotated with a matching condition such as `@ConditionalOnMissingBean` can back off when an application bean satisfies that condition. For example, adding `spring-boot-starter-webmvc` makes the MVC-related auto-configurations eligible to configure the application, subject to their conditions.",
+   "followUp": "If auto-configuration is on by default, how would you turn one specific piece of it off?"
+  },
+  {
+   "q": "What is the difference between a starter and an auto-configuration?",
+   "level": "Junior",
+   "answer": "A starter is a dependency you add to your build, such as `spring-boot-starter-webmvc` or `spring-boot-starter-data-jpa`. It brings in the libraries needed for a feature and may bring in dependencies that contain auto-configurations. An auto-configuration is code that Boot can apply at startup to configure beans when its conditions match. They work together, but they are not the same: adding a starter makes relevant classes available on the classpath, while auto-configuration evaluates whether and how to configure the application. Seeing a starter in a build file does not by itself prove that a particular bean was created; the conditions still have to match.",
+   "followUp": "If a starter adds a library but the feature still isn't active, what would you check first?"
+  },
+  {
+   "q": "How does Boot discover auto-configuration classes in a library, and why doesn't component scanning find them?",
+   "level": "Mid",
+   "answer": "A library registers auto-configuration candidates in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`, with one fully qualified class name per line. Boot reads these candidates through its auto-configuration import mechanism, then applies exclusions, ordering, and conditions as it builds the application context. Component scanning is a separate mechanism: it looks for eligible components within the packages being scanned. An auto-configuration in a dependency is often outside those packages, so component scanning is not the mechanism that discovers it. If an auto-configuration is also picked up by component scanning, it may be processed as ordinary scanned configuration rather than solely through the intended auto-configuration mechanism, which can affect ordering and conditional behavior.",
+   "followUp": "What goes wrong if you put an `@AutoConfiguration` class inside your application's scanned package?"
+  },
+  {
+   "q": "How does `@ConditionalOnMissingBean` let an application's bean replace a default, and what determines whether it matches?",
+   "level": "Mid",
+   "answer": "A default bean method can be annotated with `@ConditionalOnMissingBean`. When Boot evaluates the condition, it checks the bean definitions it can see for a bean matching the configured type or other criteria. If a match exists, the default bean definition is skipped; otherwise, it can be registered. Auto-configurations are processed so application bean definitions are generally available for this back-off check. By default, a method-level condition uses the method's return type, so that declared type should expose the contract the condition is meant to check. For example, a method declared to return `Object` may not provide enough type information for a check against a specific interface. A concrete return type that implements the interface is assignable to that interface and can match the check.",
+   "followUp": "How would you confirm which bean actually won in a running application?"
+  },
+  {
+   "q": "After you add a new dependency to the project, a feature changes behavior without any code change. How do you investigate?",
+   "level": "Mid",
+   "answer": "I'd first consider whether the dependency changed the classpath in a way that makes an auto-configuration condition match. I would start the application with `--debug` or temporarily set `debug: true`, then inspect the Conditions Evaluation Report for the relevant configuration and condition results. I would also compare the dependency trees before and after the change to identify new direct or transitive dependencies. Once I understand the cause, I would decide whether to adjust the dependency, configure the feature with a property, or provide a bean that makes a conditional default back off. I would avoid excluding an auto-configuration until I understand what it provides and what else may depend on it.",
+   "followUp": "Why is it risky to fix this by excluding the auto-configuration immediately?"
+  },
+  {
+   "q": "A bean you defined is being ignored, and the default bean is still created. What would you check?",
+   "level": "Senior",
+   "answer": "I'd first inspect the default bean's condition in the Conditions Evaluation Report and check whether the application bean definition was visible when that condition was evaluated. For `@ConditionalOnMissingBean`, I'd verify that the declared type of my bean makes it assignable to the type the condition checks; a factory method declared to return `Object`, for example, may not expose the intended contract. I'd also check whether my bean is actually registered in the application context and whether configuration processing or component scanning has caused the auto-configuration to be handled differently than intended. Finally, I'd distinguish back-off from injection ambiguity: if both beans exist, a single-valued injection may fail when neither a qualifier nor a primary candidate resolves the choice.",
+   "followUp": "What is the difference between a bean being ignored and two beans of the same type causing a failure?"
+  },
+  {
+   "q": "How would you safely exclude one specific auto-configuration from an application?",
+   "level": "Senior",
+   "answer": "I'd confirm the exact auto-configuration class name from the Conditions Evaluation Report. I can exclude it with the `exclude` attribute on `@SpringBootApplication` or with the `spring.autoconfigure.exclude` property. Before excluding it, I'd check whether a property or an application bean can address the problem more narrowly. Excluding an auto-configuration prevents its configuration from being applied, which can remove multiple related defaults, not just the one bean I noticed. I'd document the reason for the exclusion and test the application to check for missing configuration or behavior.",
+   "followUp": "What is the difference between excluding an auto-configuration and defining a replacement bean for it?"
+  },
+  {
+   "q": "You're designing a shared library that other teams will use. How would you build its auto-configuration so it behaves predictably?",
+   "level": "Senior",
+   "answer": "I'd keep the public contract small and provide defaults that consumers can replace. I'd define the configurations with `@AutoConfiguration` and register them in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`, rather than relying on consumer component scanning. I'd use `@ConditionalOnMissingBean` for replaceable defaults and make each bean method's declared return type expose the contract that the condition should check. For optional integrations, I'd use conditions such as `@ConditionalOnClass`; for feature switches, I'd use `@ConditionalOnProperty` and document the behavior when the property is absent. I would avoid relying on undocumented ordering or internal beans between configurations. Tests should verify the default behavior, back-off when a consumer bean is supplied, and behavior with relevant properties and optional integrations.",
+   "followUp": "How would you test that the back-off behavior still works after a future change to the library?"
+  }
+ ]
+}

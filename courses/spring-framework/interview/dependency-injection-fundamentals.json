@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is dependency injection, and what problem does it solve?",
+   "level": "Junior",
+   "answer": "Dependency injection (DI) means a class receives the collaborators it needs from outside instead of creating them itself. For example, an `OrderService` can declare an `OrderRepository` constructor parameter rather than constructing a `JdbcOrderRepository` internally.\n\nAn external caller or container then chooses the implementation to supply. This reduces the service's coupling to a particular implementation and makes it easier to pass a fake or test implementation. It does not guarantee that tests avoid a database; that depends on what the test supplies.\n\nDI does not require Spring. It is a design approach about how collaborators are supplied. Spring can automate object creation and wiring as an application grows.",
+   "followUp": "Is dependency injection the same as inversion of control?"
+  },
+  {
+   "q": "Why is constructor injection preferred over field injection?",
+   "level": "Junior",
+   "answer": "Constructor injection makes required dependencies visible in the constructor signature and lets callers supply them when creating the object. I usually assign them to `final` fields, which prevents reassignment after construction, though it does not make the referenced objects immutable.\n\nField injection with `@Autowired` can work, but it hides the dependency from the constructor and makes the class harder to instantiate and test without Spring. A manually created instance will not have its fields injected by Spring.\n\nSetter injection can suit dependencies that are genuinely optional or need to be changed after construction. For required collaborators, I default to constructor injection. In Spring, a class with one constructor does not need `@Autowired` on that constructor.",
+   "followUp": "When would you still choose a setter?"
+  },
+  {
+   "q": "You have two beans implementing OrderRepository. How does Spring pick one, and how would you choose?",
+   "level": "Mid",
+   "answer": "If exactly one eligible bean matches the required type, Spring can inject it. If multiple beans match, injection is ambiguous unless another rule or an explicit qualifier resolves the choice.\n\nI can mark a default candidate with `@Primary`, or use `@Qualifier` at an injection point to select a particular bean. The qualifier can match a bean name, such as `jdbcOrderRepository`, or a qualifier value declared on the bean.\n\nFor a parameter such as `List<OrderRepository>`, Spring injects all matching beans rather than choosing just one. I use `@Primary` when there is a genuine default and a qualifier where a particular implementation is required.",
+   "followUp": "What happens if two beans are both marked @Primary?"
+  },
+  {
+   "q": "How is dependency injection different from the service locator pattern?",
+   "level": "Mid",
+   "answer": "With dependency injection, a class declares its collaborators, typically as constructor parameters, and an external caller or container supplies them. The dependencies are visible in the constructor, and the class can be instantiated with fakes without using a container.\n\nWith a service locator, the class asks a registry for collaborators itself—for example, by calling `context.getBean(OrderRepository.class)` inside `OrderService`. That makes the lookup dependency less visible and ties the class to the registry API.\n\nA useful distinction is whether the class receives its collaborators or looks them up at runtime. Using Spring as the external injector is DI; calling Spring's registry from inside the class is service-locator-style lookup.",
+   "followUp": "Is injecting ApplicationContext into a class ever acceptable?"
+  },
+  {
+   "q": "After adding a second OrderRepository implementation, the app fails at startup with NoUniqueBeanDefinitionException. How do you troubleshoot and fix it?",
+   "level": "Mid",
+   "answer": "I check the exception for the injection point and candidate bean names to identify which dependency is ambiguous. Then I determine whether both implementations should be registered in this application context.\n\nIf an implementation should only be active in certain environments, I can conditionally register it, for example with `@Profile`. If both should coexist, I can mark a genuine default with `@Primary` and use `@Qualifier` where a particular implementation is needed. I avoid resolving the ambiguity by having the service look up beans from `ApplicationContext`, because that hides the dependency choice.\n\nI add a test that loads the relevant application context so that bean-wiring failures are detected during testing. For a Spring Boot context test, `@SpringBootTest` is one option; a narrower test may be appropriate when only part of the context needs checking.",
+   "followUp": "How would you write that context-loading test in Spring Boot 4?"
+  },
+  {
+   "q": "Two services inject each other through constructors, and startup fails with a circular reference error. How do you fix it?",
+   "level": "Senior",
+   "answer": "A constructor cycle cannot be satisfied by straightforward construction: each object needs the other to exist before its own constructor can complete. Spring Boot disallows circular references by default, so this typically fails during startup.\n\nI first examine the responsibilities and dependencies. Often, extracting a genuinely shared responsibility into a third component removes the cycle. Alternatively, I can redesign the interaction so one component does not need a direct dependency on the other—for example, by having one publish an event that the other handles, if that fits the required behavior. Introducing an interface alone does not break the cycle if the same runtime dependency remains.\n\nAs a last resort, `@Lazy` on a dependency can defer resolution through a proxy. This can allow startup, but it changes when the dependency is resolved and is not a substitute for understanding the cycle.",
+   "followUp": "How do you identify which beans form the cycle from the error output?"
+  },
+  {
+   "q": "A singleton CheckoutService stores the current customer in a field, and under load customers see each other's data. What went wrong and how do you fix it?",
+   "level": "Senior",
+   "answer": "Spring's default bean scope is singleton: one instance is shared within the relevant application context. If that instance stores request-specific data in a mutable field, concurrent requests can overwrite or observe each other's values.\n\nI remove request-specific state from the singleton and pass it as a method argument or keep it in a local variable. If multiple layers need request-specific data, I can use an explicit request context object or a request-scoped bean where appropriate. A request-scoped bean injected into a singleton generally needs a scoped proxy or another mechanism that resolves the current request's instance.\n\nMaking dependency fields `final` does not solve mutable request state, but it can make the distinction between dependencies and mutable fields clearer. I would add a concurrency-focused regression test if the behavior can be tested reliably.",
+   "followUp": "What's the difference between singleton and prototype scope, and when does it matter here?"
+  },
+  {
+   "q": "A singleton OrderProcessor needs a new prototype-scoped PaymentAttempt for every order. How do you inject it, and why not inject it directly?",
+   "level": "Senior",
+   "answer": "If a prototype bean is injected directly into a singleton, Spring resolves that dependency when it creates the singleton. The singleton then retains that instance; Spring does not automatically request a new prototype instance for each method call.\n\nTo obtain a new instance when needed, I can inject an `ObjectProvider<PaymentAttempt>` and call `getObject()` for each attempt. The provider is an explicit dependency and avoids looking up beans through `ApplicationContext` directly. If the object does not need container management, a factory may be simpler. `getIfAvailable()` is useful when the dependency is optional, but it is not the method for guaranteeing a fresh prototype instance.",
+   "followUp": "What is @Lookup, and how does it compare to ObjectProvider?"
+  }
+ ]
+}

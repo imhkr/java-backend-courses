@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the ApplicationContext, and how is it different from a BeanFactory?",
+   "level": "Junior",
+   "answer": "The ApplicationContext is Spring's application-level container. It extends BeanFactory-related interfaces, so it provides bean creation, dependency wiring, and lookup. It also publishes application events, resolves messages through MessageSource, loads resources, and exposes the Environment.\n\nA common difference is singleton initialization. A plain BeanFactory generally creates a singleton when it is first requested. A standard ApplicationContext creates non-lazy singletons during refresh, so many bean-creation or dependency problems surface during startup rather than on the first request. Lazy beans and some scoped beans are exceptions. In a Boot application, you usually declare and inject beans rather than use either container interface directly.",
+   "followUp": "When would a plain BeanFactory still matter, and why do most applications never use one directly?"
+  },
+  {
+   "q": "What happens when you create an AnnotationConfigApplicationContext with a configuration class?",
+   "level": "Junior",
+   "answer": "Calling `new AnnotationConfigApplicationContext(AppConfig.class)` registers the configuration class and refreshes the context before the constructor returns. During refresh, Spring processes configuration classes, including their `@Bean` methods and component scans; invokes BeanFactoryPostProcessors; registers and applies BeanPostProcessors; and creates non-lazy singletons.\n\nIf a required dependency is missing, bean creation fails during this process. The exception is commonly a BeanCreationException or UnsatisfiedDependencyException, with a NoSuchBeanDefinitionException as a cause; the exact exception depends on where the failure occurs. The context is not usable if refresh fails. In a standalone program, use try-with-resources so the context is closed and its destruction callbacks can run.",
+   "followUp": "What is the difference between a BeanFactoryPostProcessor and a BeanPostProcessor?"
+  },
+  {
+   "q": "A Boot service starts cleanly, but the first checkout request takes four seconds and nothing in the logs looks wrong. How would you narrow it down?",
+   "level": "Mid",
+   "answer": "I would measure the slow request before assuming the cause. Use request-level timing, tracing or a profiler to identify whether the time is spent in application code, database access, a remote call, connection setup, class loading, or another part of the request path. Compare later requests to see whether the delay is truly a one-time cost.\n\nIf the delay is specific to the first request, check for lazy beans created on that path, caches or connection pools initialized on first use, and external calls made during bean construction or request handling. `@PostConstruct` work runs when its bean is created, which may be at startup or later for a lazy bean. `BufferingApplicationStartup` records startup steps; it can help diagnose startup time but does not by itself explain request-time latency. After locating the cost, decide whether to remove it, initialize it earlier, or deliberately retain the lazy behavior. Deferring a dependency failure can move it into a request, so verify that the chosen initialization timing is safe.",
+   "followUp": "When is `@Lazy` actually the right choice, and when does it just hide a cost?"
+  },
+  {
+   "q": "Startup fails with NoUniqueBeanDefinitionException: it expected one `PaymentClient` but found `sandboxPaymentClient` and `livePaymentClient`. How do you fix it properly?",
+   "level": "Mid",
+   "answer": "The error means more than one bean is eligible for injection and Spring has no unambiguous choice. If one bean is the intended default, `@Primary` can express that. If a particular injection point needs a specific implementation, use a qualifier such as `@Qualifier(\"livePaymentClient\")`.\n\nProfiles can also select environment-specific implementations, but configure them so the intended environment activates the intended bean. For example, define the live bean with `@Profile(\"prod\")` and the sandbox bean with a distinct profile, then check the active profiles. A profile on just one bean does not guarantee exclusivity if the other bean remains active. Avoid relying on parameter-name matching as an implicit choice; it depends on parameter-name metadata and can make the selection less explicit.",
+   "followUp": "How would a test select the sandbox client without changing production code?"
+  },
+  {
+   "q": "Why is injecting ApplicationContext into a business service considered a problem, and when is dynamic lookup acceptable?",
+   "level": "Mid",
+   "answer": "Injecting `ApplicationContext` into a business service can hide its actual dependencies. The constructor appears to require only a context, while collaborators are looked up later inside method bodies. That makes the class harder to understand and unit test. Constructor injection, such as `CheckoutService(OrderService orders)`, makes the dependency explicit and lets a unit test pass a fake directly.\n\nDynamic lookup can be appropriate when the choice genuinely happens at runtime, such as retrieving a plugin by name or obtaining a prototype when needed. For narrower lookup needs, `ObjectProvider<T>` is usually preferable to the whole context. If the complete set of implementations is known, injecting a collection or map of them may be clearer. As a rule, inject known dependencies and use dynamic lookup only when runtime selection is part of the design.",
+   "followUp": "How would you unit test CheckoutService with no Spring container at all?"
+  },
+  {
+   "q": "A singleton OrderBuffer holds a plain ArrayList that request threads append to. Under load, some orders vanish and others appear twice. What is happening, and how do you fix it?",
+   "level": "Mid",
+   "answer": "The container created one shared instance, which is what singleton scope means; it does not make the bean thread-safe. `ArrayList` does not support concurrent mutation, so concurrent appends can race and updates can be lost or its internal state can become inconsistent. A duplicate entry is not something to attribute to `ArrayList` alone; retries or other producer logic may also be involved and should be investigated.\n\nChoose a structure based on the requirement. A `ConcurrentLinkedQueue` supports concurrent access but is unbounded. A bounded `BlockingQueue` provides backpressure, blocking, or rejection behavior that the application must handle. If these orders are durable business state, persist them and define the required transaction, uniqueness, and concurrency guarantees; a database does not provide those guarantees automatically without appropriate schema and transaction design. In reviewing a singleton, identify which fields change after startup and which threads can access them.",
+   "followUp": "When would request scope be a better fit than a singleton with synchronization?"
+  },
+  {
+   "q": "Startup fails with a circular reference between OrderService and PaymentService in a Boot 4 app. How do you resolve it without just making the failure go away?",
+   "level": "Senior",
+   "answer": "Spring Boot disallows circular references by default. Treat the failure as a prompt to examine the dependency design. Often one class has too many responsibilities, and extracting a third service or a suitable interface removes the cycle. If one component needs to announce that something happened, an application event can remove the direct bean dependency. Spring events are synchronous by default, however, so publishing an event does not by itself make handling asynchronous or remove all runtime coupling.\n\n`ObjectProvider` can defer lookup until runtime, but it does not remove the underlying design dependency. `@Lazy` can be justified in some designs, but using it just to suppress a cycle may defer the failure or leave the coupling hard to understand. Prefer a structural change when the dependency cycle reflects responsibilities that should be separated.",
+   "followUp": "Why can a cycle that worked with field injection fail under constructor injection?"
+  },
+  {
+   "q": "A @Transactional method does not roll back when another method in the same class calls it. Explain why, using what the container does with beans.",
+   "level": "Senior",
+   "answer": "In proxy-based transaction management, Spring creates a proxy for a bean that needs transaction advice and injects that proxy into other beans. A call from another bean through the proxy can be intercepted, allowing the transaction interceptor to apply the method's transaction settings.\n\nA call such as `this.refund()` is an internal call on the target object, so it bypasses the proxy. The `@Transactional` settings on `refund()` are therefore not applied by that call. If an outer method already started a transaction, the internal method still runs within that transaction; otherwise, it does not start the transaction described by its annotation. Rollback also depends on the exception and the configured rollback rules. A common structural fix is to move the transactional operation to another bean and call it through that bean's proxy. Self-injection is another option, but is usually less clear. Proxy limitations depend on proxy type: for example, class-based proxies cannot override final methods, and JDK proxies advise calls through proxy interfaces.",
+   "followUp": "How would you verify which beans in a running context were actually proxied?"
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the object-relational mismatch, and what are the main areas where it shows up?",
+   "level": "Junior",
+   "answer": "The object-relational mismatch is the set of differences between an in-memory object model and a relational data model that an ORM maps between.\n\nObjects hold references and collections. Relational tables hold rows linked by keys. Common differences include:\n\n- **Granularity:** a small `Address` class may be stored in columns on a customer row.\n- **Identity:** Java reference identity, `equals`, and a database primary key are different concepts.\n- **Associations:** object references and collections are represented using foreign keys or join tables.\n- **Inheritance:** a class hierarchy has several possible table layouts.\n- **Navigation:** walking an object graph can trigger additional database queries.\n\nThese are differences between the models, not defects in Java or SQL. JPA provides mapping options for them, but the choices still involve trade-offs.",
+   "followUp": "Which of those gaps causes the most production bugs in practice, and why?"
+  },
+  {
+   "q": "In a bidirectional `Member` and `Loan` mapping, why does `Member.loans` use `mappedBy`?",
+   "level": "Junior",
+   "answer": "In this mapping, `Loan.member` is the owning side: it has `@JoinColumn(name = \"member_id\")`, so that side determines the value of the foreign key in the loan row. `Member.loans` uses `mappedBy = \"member\"` to identify the owning-side Java attribute; it is the inverse side.\n\nIf you add a loan to `member.getLoans()` but do not set `loan.member`, the in-memory collection changes, but the owning side is not updated. The foreign key may therefore not reflect the association when the change is persisted.\n\nA helper such as `borrow()` can update both sides. The mapping still has one owning side, so the foreign key is mapped through `Loan.member`, rather than being independently mapped from both sides.",
+   "followUp": "What would change if you made `Member.loans` the owning side with a `@JoinTable`?"
+  },
+  {
+   "q": "How do `==`, `equals`, and the primary key relate for JPA entities, and what does `find` guarantee?",
+   "level": "Mid",
+   "answer": "`==` checks whether two references point to the same Java object. `equals` follows the class's implementation. A primary key identifies a database entity. These concepts can disagree.\n\nWithin one persistence context, an entity identity has one managed Java instance. Thus, two `find(Book.class, 1L)` calls in the same persistence context return that managed instance. Separate persistence contexts can load different Java instances for the same database row, so `==` is not a reliable way to compare entities across them.\n\nAn `equals` implementation matters when entities are compared across persistence contexts or used in collections. A stable, unique business key can be suitable if it is immutable. With a generated ID, the ID is unset before persistence, so an ID-based implementation must account for that and remain consistent with `hashCode`. Proxying can also affect how entity classes should be compared.",
+   "followUp": "If you call `find` for the same ID in two separate transactions, what do you get back, and is `==` safe to rely on?"
+  },
+  {
+   "q": "You have an `Address` value type used for billing and shipping on a `Customer`. How would you map it, and when would you choose an embeddable instead of an entity?",
+   "level": "Mid",
+   "answer": "I'd make `Address` an `@Embeddable` and embed it twice on `Customer`. Since both embeddings would otherwise use the same default column names, I'd override the columns for each embedding. For example:\n\n```java\n@Embedded\n@AttributeOverrides({\n    @AttributeOverride(name = \"street\", column = @Column(name = \"billing_street\")),\n    @AttributeOverride(name = \"city\", column = @Column(name = \"billing_city\"))\n})\nprivate Address billingAddress;\n```\n\nThe fields are stored in columns on the customer row; the embeddable has no independent identity. The shipping embedding would have its own overrides.\n\nI'd choose an embeddable when the value is part of its owner's state and does not need an independent identity or lifecycle. I'd choose an entity when it needs independent identity or lifecycle, or when multiple records should refer to the same independently managed address. Being reused or searchable by itself does not automatically require an entity.",
+   "followUp": "What does Hibernate do when a customer's embedded address columns are all null?"
+  },
+  {
+   "q": "For an `Item` superclass with `Book` and `Dvd` subclasses, how do single-table, joined, and table-per-class strategies compare?",
+   "level": "Mid",
+   "answer": "Single-table stores the hierarchy in one table with a discriminator column. Polymorphic queries do not need joins, but columns specific to a subtype are generally nullable for rows of other subtypes. Database constraints or application validation can enforce subtype-specific rules where needed.\n\nJoined uses a base table and a table for each subclass, linked by primary key. It avoids putting all subtype columns in one table, but polymorphic queries can require joins.\n\nTable-per-class stores each concrete type in its own table. Polymorphic queries may need a `UNION`, and some database constraints and identifier-generation choices can be less straightforward across the hierarchy.\n\nFor a small hierarchy with frequent searches across all items, single-table is often a reasonable starting point, provided its schema trade-offs fit the data.",
+   "followUp": "If `Dvd` gains ten columns that only it uses, does your choice change?"
+  },
+  {
+   "q": "A `/members` endpoint returns members with their loans and book titles, and the logs show over 200 SQL statements for 50 members. How do you diagnose and fix it?",
+   "level": "Senior",
+   "answer": "First I'd confirm where the statements come from. I'd inspect SQL logging or Hibernate statistics for the request and check whether queries repeat while the response is being assembled or serialized. One query for members followed by repeated queries for loans or books is evidence of N+1 loading.\n\nFor a read-only endpoint, a fetch join can load the required associations together:\n\n```java\n@Query(\"select distinct m from Member m left join fetch m.loans l left join fetch l.book\")\nList<Member> findAllWithLoans();\n```\n\nIf the endpoint also loads multiple collection associations, joining them can multiply result rows, and Hibernate may reject fetching multiple bag collections in one query. In that case, I'd consider batch fetching or separate queries. If the response only needs selected fields, a DTO projection may avoid loading full entities and associations.\n\nAfter the change, I'd verify the response and measure the SQL statements on representative data; the appropriate statement count depends on the query and data shape.",
+   "followUp": "When would you choose a DTO projection over fetching entities with joins?"
+  },
+  {
+   "q": "You paginate `members` with `page` and `size`, but the query uses a fetch join on `loans`. Results look wrong or memory spikes. What's happening and how do you fix it?",
+   "level": "Senior",
+   "answer": "A collection fetch join produces multiple SQL rows for a member with multiple loans. Applying SQL pagination to those rows can split a member's collection across pages. Hibernate may instead paginate in memory after loading the joined results, which can load far more data than the requested page; it can report this with warning HHH90003004.\n\nHibernate ORM 7.4 also has a case where a paged collection-fetch query can silently return all rows if the same JPQL query was run unpaged first. Do not rely on the page size alone to detect this behavior.\n\nA robust approach is to page member IDs with a query that does not fetch the collection, then fetch the members and loans for those IDs in a second query. Since an `IN` query does not guarantee the original page order, restore the ID-query order if the endpoint requires it. Alternatively, use batch fetching instead of a collection fetch join in the paged query.\n\nI'd test the page contents and size, verify the SQL and memory behavior, and include enough data to exercise members with multiple loans.",
+   "followUp": "How would you write a test that catches this regression before it reaches production?"
+  },
+  {
+   "q": "A `Book` with a generated ID is added to a `HashSet`, then persisted, and `contains()` returns false afterwards. What went wrong, and how do you design `equals` and `hashCode` for entities?",
+   "level": "Senior",
+   "answer": "A likely cause is that `hashCode` uses the generated ID. Before persistence, the ID is null; after persistence, it has a value. If that changes the hash code, the object is in a different hash bucket from the one where the set placed it, so `contains()` may return false.\n\nIf the entity has a unique, immutable business key, it can be used for `equals` and `hashCode`. Otherwise, an ID-based `equals` should treat two distinct transient instances with null IDs as unequal, and compare IDs only when both are non-null. Its `hashCode` must remain stable while the entity is in a hash-based collection. One possible trade-off is a constant hash code, which avoids changes when the generated ID is assigned but can reduce hash-collection performance. Entity class comparisons also need care when proxies are involved.",
+   "followUp": "Why is a constant `hashCode` per class acceptable here, and what does it cost you?"
+  }
+ ]
+}

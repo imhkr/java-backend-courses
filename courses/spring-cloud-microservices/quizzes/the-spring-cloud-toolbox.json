@@ -1,115 +1,115 @@
 {
-  "title": "The Spring Cloud Toolbox Quiz",
-  "questions": [
-    {
-      "q": "Your project uses Spring Boot 4.1. Which Spring Cloud release train should you import?",
-      "options": [
-        "2025.0 (Northfields)",
-        "2025.1 (Oakwood)",
-        "2026.0 (Paddington)",
-        "Any; trains are Boot-independent"
-      ],
-      "answer": 1,
-      "explanation": "2025.1 supports Boot 4.0.x and 4.1.x. 2026.0 is built on Boot 4.2."
-    },
-    {
-      "q": "Which artifact gives you Spring Cloud Gateway on the servlet stack in 2025.1?",
-      "options": [
-        "spring-cloud-starter-gateway-mvc",
-        "spring-cloud-starter-zuul",
-        "spring-cloud-starter-gateway",
-        "spring-cloud-starter-gateway-server-webmvc"
-      ],
-      "answer": 3,
-      "explanation": "The old names were removed in 2025.1 in favor of the server-webmvc and server-webflux starters."
-    },
-    {
-      "q": "What is the current status of Spring Cloud OpenFeign?",
-      "options": [
-        "Still released but considered feature-complete; HTTP interface clients are preferred for new code",
-        "Removed in 2025.1",
-        "Replaced by Ribbon",
-        "Merged into Spring Cloud Gateway"
-      ],
-      "answer": 0,
-      "explanation": "It ships in 2025.1 and 2026.0, but the team points new code toward Spring HTTP interfaces."
-    },
-    {
-      "q": "Which Spring Cloud module was placed in maintenance-only mode in 2025.1?",
-      "options": [
-        "spring-cloud-circuitbreaker-resilience4j",
-        "spring-cloud-starter-loadbalancer",
-        "spring-cloud-circuitbreaker-spring-retry",
-        "spring-cloud-config-server"
-      ],
-      "answer": 2,
-      "explanation": "The Spring Retry circuit breaker implementation is maintenance-only. Resilience4j remains the main option."
-    },
-    {
-      "q": "A developer injects Boot's default RestClient.Builder (not the @LoadBalanced one) and calls http://inventory-service/api/stock/SKU-1. What happens?",
-      "options": [
-        "It fails with an unknown host error because no load-balancer interceptor is applied",
-        "Eureka resolves it anyway",
-        "It calls localhost",
-        "It throws at startup"
-      ],
-      "answer": 0,
-      "explanation": "Only the annotated builder gets the interceptor that resolves service IDs. The other one tries DNS."
-    },
-    {
-      "q": "What does the optional: prefix in spring.config.import: \"optional:configserver:...\" do?",
-      "options": [
-        "Makes config refresh optional",
-        "Disables Config Server in production",
-        "Loads config lazily on first access",
-        "Lets the app start even if Config Server is unreachable"
-      ],
-      "answer": 3,
-      "explanation": "Without the prefix, a missing config server fails startup, which is usually what you want in production."
-    },
-    {
-      "q": "With Spring Cloud Stream, what maps StreamBridge.send(\"orderPlaced-out-0\", event) to a Kafka topic?",
-      "options": [
-        "The @KafkaListener annotation",
-        "The record class name",
-        "The binding's destination property in configuration",
-        "A KafkaTemplate bean you must define"
-      ],
-      "answer": 2,
-      "explanation": "spring.cloud.stream.bindings.orderPlaced-out-0.destination sets the topic. The code stays broker-neutral."
-    },
-    {
-      "q": "Which of these is still a current part of Spring Cloud Netflix?",
-      "options": [
-        "Hystrix",
-        "Ribbon",
-        "Zuul 1",
-        "Eureka"
-      ],
-      "answer": 3,
-      "explanation": "Eureka is the only part of the Netflix stack still shipped."
-    },
-    {
-      "q": "In Spring Cloud 2026.0, what happened to Spring Cloud Bus?",
-      "options": [
-        "It was removed with no replacement",
-        "It became part of Spring Cloud Stream with the same artifact coordinates",
-        "It moved into Spring Cloud Config",
-        "It was renamed Spring Cloud Events"
-      ],
-      "answer": 1,
-      "explanation": "Bus is no longer a separate project. It now lives inside Spring Cloud Stream, and its artifact coordinates did not change."
-    },
-    {
-      "q": "ShopFlow moves to Kubernetes. Which Spring Cloud components are most likely to become unnecessary?",
-      "options": [
-        "Eureka and Config Server, replaced by Kubernetes Services and ConfigMaps/Secrets",
-        "Circuit Breaker and Stream",
-        "Gateway and Contract",
-        "LoadBalancer and Vault only"
-      ],
-      "answer": 0,
-      "explanation": "Kubernetes provides discovery and configuration itself. Resilience and messaging are still needed."
-    }
-  ]
+ "title": "The Spring Cloud Toolbox Quiz",
+ "questions": [
+  {
+   "q": "A service calls inventory-service. Which description correctly separates discovery from load balancing?",
+   "options": [
+    "Load balancing registers each instance's address in a registry, while discovery picks one instance for every individual request",
+    "Discovery and load balancing are the same responsibility, so one component must both list instances and perform the HTTP call",
+    "Discovery provides information about available instances, while load balancing chooses an instance for a given request",
+    "Discovery sends the request to the selected address, and load balancing returns the response to the original caller"
+   ],
+   "answer": 2,
+   "explanation": "Discovery supplies the list of available instances, and load balancing selects one instance for a request. The HTTP client performs the call."
+  },
+  {
+   "q": "A team uses Spring Boot 4.2.0. How should it manage Spring Cloud dependency versions?",
+   "options": [
+    "Import the Spring Cloud BOM for the matching release train and let it manage Cloud dependency versions",
+    "Pick the newest version of each Cloud project separately so that every component uses its latest release",
+    "Copy version numbers from a blog post for each starter and skip the BOM to keep the pom explicit",
+    "Use a different release train for each Cloud project so that incompatible features can be mixed freely"
+   ],
+   "answer": 0,
+   "explanation": "Cloud projects are released as coordinated trains intended for particular Boot lines. Importing the matching BOM keeps the managed versions compatible."
+  },
+  {
+   "q": "A developer injects a plain RestClient.Builder without @LoadBalanced and sets the base URL to http://inventory-service. What happens?",
+   "options": [
+    "The service ID is resolved through the load balancer, and the request reaches a registered inventory instance",
+    "The request is retried automatically until Eureka registers an inventory instance with the caller",
+    "Spring Cloud Stream publishes the request to a broker, and the inventory service consumes it asynchronously",
+    "inventory-service is treated as an ordinary hostname resolved by normal networking, so service-ID resolution does not occur"
+   ],
+   "answer": 3,
+   "explanation": "Service-ID resolution happens only through the load-balanced builder. A plain builder treats the name as a hostname for ordinary DNS resolution."
+  },
+  {
+   "q": "A local developer runs order-service without Config Server, using the import value optional:configserver:http://config-server:8888. What is the effect?",
+   "options": [
+    "The application fails at startup because the optional prefix requires Config Server to be reachable",
+    "The application starts without remote configuration when the server is unavailable, which suits local setups",
+    "The application ignores remote configuration only when the Config Server URL has been commented out",
+    "The application starts and retries Config Server indefinitely, blocking every HTTP request until it responds"
+   ],
+   "answer": 1,
+   "explanation": "The optional prefix allows startup when Config Server is unreachable, which is useful locally. Production teams should decide explicitly whether a missing configuration source is fatal."
+  },
+  {
+   "q": "Which statement correctly contrasts retries with circuit breakers?",
+   "options": [
+    "A retry makes another attempt at an operation, while a circuit breaker can stop calls to a failing dependency",
+    "A retry replaces the need for timeouts, while a circuit breaker replaces the need for monitoring",
+    "A retry stops calls to a failing dependency, while a circuit breaker makes another attempt for the same request",
+    "A retry chooses the healthiest instance, while a circuit breaker registers new instances with discovery"
+   ],
+   "answer": 0,
+   "explanation": "Retries and circuit breakers solve different problems. A retry tries again, while a circuit breaker can halt calls to a dependency that is failing."
+  },
+  {
+   "q": "Which approach fits the lesson's guidance on secrets and configuration?",
+   "options": [
+    "Store database passwords in Config Server because it is a complete secret-management system with no further access controls needed",
+    "Use Vault integration to store the address of each registered service instance, since Vault replaces Eureka for discovery",
+    "Use Vault integration for secrets from HashiCorp Vault, and do not treat ordinary configuration storage as secret management",
+    "Config Server and Vault are interchangeable, so credentials can be placed in either without protecting access to them"
+   ],
+   "answer": 2,
+   "explanation": "Vault integration supplies secrets from HashiCorp Vault, while Config Server supplies general application configuration. Ordinary configuration storage should not be assumed to protect credentials."
+  },
+  {
+   "q": "Which statement about Spring Cloud Stream is accurate?",
+   "options": [
+    "Using Spring Cloud Stream removes the need to design consumers so they handle duplicate deliveries safely",
+    "Spring Cloud Stream reduces broker-specific code through binders, but event contracts and consumer idempotency still need design",
+    "Using Spring Cloud Stream means order code is written against one broker's API and cannot change brokers later",
+    "Spring Cloud Stream guarantees exactly-once delivery across all brokers, so consumers need no duplicate handling"
+   ],
+   "answer": 1,
+   "explanation": "Stream uses binders to reduce broker-specific code. It does not remove the need to design event contracts, delivery behaviour, or idempotent consumers."
+  },
+  {
+   "q": "A team already runs on Kubernetes, where Services and DNS provide discovery. What should it do before adding Eureka?",
+   "options": [
+    "Use a gateway in place of discovery, because Kubernetes provides no mechanism for finding service instances",
+    "Add Eureka anyway, because every Spring Boot application needs a registry to find the other services it calls",
+    "Replace all Kubernetes Services with Eureka so that a single Spring component handles discovery for the cluster",
+    "Compare what the platform already provides with the application's needs before adding another registry to operate"
+   ],
+   "answer": 3,
+   "explanation": "Spring Cloud is not required for every Spring Boot application. Platform features may already meet the discovery need, so a team should evaluate before adding another component."
+  },
+  {
+   "q": "Which statement about Spring Cloud Gateway is correct?",
+   "options": [
+    "Every gateway deployment uses the same runtime model, so the choice of stack has no effect on how it is operated",
+    "A gateway provides a stable HTTP entry point with filters at the edge, and the option chosen should match the intended stack",
+    "A gateway generates service contracts automatically, so teams do not need to define stable API boundaries themselves",
+    "Gateways are needed only for internal service-to-service calls, and external clients should always call services directly"
+   ],
+   "answer": 1,
+   "explanation": "A gateway supplies routing and filters at an HTTP edge. Teams should choose a gateway option that matches their application stack, since runtime models differ."
+  },
+  {
+   "q": "A developer changes the fallback so that a failed or uncertain payment returns a SUCCEEDED status, so that orders are not blocked. What is the main problem?",
+   "options": [
+    "It breaks compilation, because a record cannot be constructed with a String status inside a fallback lambda",
+    "It is acceptable, because the circuit breaker runs the fallback only after the provider has confirmed the charge",
+    "It makes an uncertain outcome look like a successful charge, which can hide payments that never happened",
+    "It stops the circuit breaker from opening, since successful-looking results are never counted as failures"
+   ],
+   "answer": 2,
+   "explanation": "A fallback must not pretend that an uncertain outcome succeeded. Reporting success for an unknown charge misrepresents the payment state and must be reconciled instead."
+  }
+ ]
 }

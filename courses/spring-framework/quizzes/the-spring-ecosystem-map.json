@@ -1,115 +1,115 @@
 {
-  "title": "The Spring Ecosystem Map Quiz",
-  "questions": [
-    {
-      "q": "What role does Spring Boot play in the ecosystem?",
-      "options": [
-        "It is the integration layer that auto-configures the framework and portfolio projects",
-        "It replaces Spring Framework's container",
-        "It is a database project",
-        "It is only a project generator website"
-      ],
-      "answer": 0,
-      "explanation": "Boot configures beans for the framework and other projects via starters and auto-configuration."
-    },
-    {
-      "q": "Which module contains ApplicationContext, component scanning and the Environment abstraction?",
-      "options": [
-        "spring-core",
-        "spring-context",
-        "spring-web",
-        "spring-tx"
-      ],
-      "answer": 1,
-      "explanation": "spring-context builds on core and beans to provide the full application context."
-    },
-    {
-      "q": "You need nightly imports of a 10-million-row CSV that can resume after a failure. Which project fits best?",
-      "options": [
-        "Spring Integration",
-        "Spring Session",
-        "Spring Batch",
-        "Spring Modulith"
-      ],
-      "answer": 2,
-      "explanation": "Batch stores job metadata so failed runs restart, and processes data in chunks."
-    },
-    {
-      "q": "Why should you usually omit versions on Spring dependencies in a Boot project?",
-      "options": [
-        "Maven forbids versions on starters",
-        "Versions are chosen at runtime",
-        "Spring jars have no versions",
-        "The Boot BOM pins a tested, compatible set of versions"
-      ],
-      "answer": 3,
-      "explanation": "The parent/BOM manages compatible versions of framework, Data, Jackson, Hibernate and more."
-    },
-    {
-      "q": "In Spring Framework 7, how do you enable @Retryable from org.springframework.resilience.annotation?",
-      "options": [
-        "@EnableRetry from Spring Retry",
-        "@EnableResilientMethods",
-        "@EnableAsync",
-        "It is always on without configuration"
-      ],
-      "answer": 1,
-      "explanation": "Framework 7's resilience annotations are activated with @EnableResilientMethods."
-    },
-    {
-      "q": "What does Spring Data generate for 'interface ProductRepository extends ListCrudRepository<Product, Long>'?",
-      "options": [
-        "An implementation of the repository at startup",
-        "A database schema",
-        "A REST controller",
-        "Nothing unless you write the class yourself"
-      ],
-      "answer": 0,
-      "explanation": "Spring Data creates a proxy implementation including CRUD and derived queries."
-    },
-    {
-      "q": "A team with one service and one database wants to add Config Server, Gateway and service discovery 'to be ready'. Best advice?",
-      "options": [
-        "Add them all now; they are free",
-        "Replace Boot with Spring Cloud",
-        "Wait until there are real distributed-system problems to solve",
-        "Use Spring Batch instead"
-      ],
-      "answer": 2,
-      "explanation": "Spring Cloud solves multi-service problems; adding it early adds complexity without benefit."
-    },
-    {
-      "q": "Which replaced Spring Cloud Sleuth for tracing in Boot 3 and later?",
-      "options": [
-        "Spring Cloud Netflix Hystrix",
-        "Spring Session",
-        "Spring Statemachine",
-        "Micrometer Tracing"
-      ],
-      "answer": 3,
-      "explanation": "Sleuth's functionality moved to Micrometer Tracing."
-    },
-    {
-      "q": "In the catalog example, an unauthenticated GET /products returns 401. Which bean causes this?",
-      "options": [
-        "The SecurityFilterChain requiring authentication for any request",
-        "ProductRepository",
-        "The @Retryable proxy",
-        "Actuator's health endpoint"
-      ],
-      "answer": 0,
-      "explanation": "anyRequest().authenticated() with httpBasic rejects requests without credentials."
-    },
-    {
-      "q": "What is the best one-line distinction between Spring Batch and Spring Integration?",
-      "options": [
-        "Batch is reactive, Integration is blocking",
-        "Batch handles finite restartable jobs; Integration handles continuous message flows between systems",
-        "They are the same project under two names",
-        "Integration is only for Kafka"
-      ],
-      "answer": 1,
-      "explanation": "Batch is job-oriented with metadata; Integration implements enterprise integration patterns for ongoing flows."
-    }
-  ]
+ "title": "The Spring Ecosystem Map Quiz",
+ "questions": [
+  {
+   "q": "What is a Spring Boot starter?",
+   "options": [
+    "A runtime container that loads the ApplicationContext and runs the application.",
+    "A compiled native executable that replaces the JVM at deployment time.",
+    "A dependency bundle that brings in the libraries commonly needed for a feature.",
+    "A plugin that automatically rewrites source code during compilation."
+   ],
+   "answer": 2,
+   "explanation": "A starter is a dependency bundle that gathers the libraries typically needed for a capability. It does not create the feature by itself, so the underlying libraries are still part of what it brings in."
+  },
+  {
+   "q": "When does Boot auto-configuration back off for a supported extension point?",
+   "options": [
+    "When the application defines its own bean for that extension point.",
+    "When the application is started with a command-line argument naming any profile.",
+    "When the build file contains no starter dependency for the same project.",
+    "When the application is packaged as a WAR file instead of an executable JAR."
+   ],
+   "answer": 0,
+   "explanation": "Auto-configuration uses the classpath, configuration, and existing beans to decide what to set up. If the application supplies its own bean for a supported extension point, auto-configuration steps back and uses that bean."
+  },
+  {
+   "q": "A nightly job imports a large file and must resume from the point of failure rather than starting over. Which project is the most appropriate?",
+   "options": [
+    "Spring MVC, because a controller endpoint can resume a job from its last completed step.",
+    "Spring Integration, because it is the project designed for finite, restartable jobs.",
+    "Spring Security, because it records job progress so authorization checks can resume work.",
+    "Spring Batch, because it supports finite, restartable processing jobs."
+   ],
+   "answer": 3,
+   "explanation": "Spring Batch is designed for finite processing jobs that can be restarted after failure. Spring Integration focuses on connecting systems through messaging patterns, and the other choices do not own batch job restart behaviour."
+  },
+  {
+   "q": "A team needs a continuous flow that routes messages between several internal systems. Which project best matches this need?",
+   "options": [
+    "Spring Batch, because it runs continuous flows that route messages between systems.",
+    "Spring Integration, or a broker-specific Spring project, for routing messages between systems.",
+    "Spring MVC, because its controllers route every incoming message to other systems.",
+    "Spring Data JPA, because it maps incoming messages onto entity tables for routing."
+   ],
+   "answer": 1,
+   "explanation": "Spring Integration provides components for connecting systems through messaging and integration patterns, and a broker-specific Spring project may be chosen when a particular broker is involved. Batch is for finite jobs, while Data and MVC address persistence and HTTP handling."
+  },
+  {
+   "q": "Using the catalog application with the security configuration from the lesson, an unauthenticated client sends GET /products. What happens?",
+   "options": [
+    "The request is rejected with 401 Unauthorized before it reaches the controller.",
+    "The controller returns the product list because the controller has no security annotation.",
+    "The request is rejected with 403 Forbidden by the controller after it runs.",
+    "The server returns 500 because CatalogService has not been configured for authentication."
+   ],
+   "answer": 0,
+   "explanation": "The security filter chain runs before Spring MVC dispatches the request, and the rule requires authentication for every request. Since the client has not authenticated, the request is refused at that stage with an unauthorized response, so the controller never runs."
+  },
+  {
+   "q": "The Product record is returned from a controller method, and Spring MVC serializes the result as JSON. What is produced for a Product with name Keyboard and priceCents 4999?",
+   "options": [
+    "A JSON array of strings containing the name and price as separate elements.",
+    "A JSON object with product_name and price_cents fields converted from the record's names.",
+    "A JSON object with name and priceCents fields holding the record's component values.",
+    "A plain text line that combines the name and price, separated by a space."
+   ],
+   "answer": 2,
+   "explanation": "Java records expose their components, and Spring MVC's message conversion serializes them as JSON objects keyed by those component names. The record's field names are kept as they are, and the response is JSON rather than plain text."
+  },
+  {
+   "q": "A developer writes the following method. What is the problem?\n\n```java\n@Bean\nSecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {\n    http.authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated());\n}\n```",
+   "options": [
+    "The lambda has no braces, so Boot ignores the rule and allows every request through.",
+    "The method has no return statement for a SecurityFilterChain, so the code does not compile.",
+    "The method must be static, so Boot never registers the SecurityFilterChain bean.",
+    "The method should declare a checked exception, so the call to authorizeHttpRequests is rejected."
+   ],
+   "answer": 1,
+   "explanation": "A method declared to return SecurityFilterChain must return a value, and this one does not. The compiler reports the missing return, so the application will not build, which is a more basic error than any runtime authorization issue."
+  },
+  {
+   "q": "True or false: adding spring-boot-starter-security to a project also provides Spring Data repository support.",
+   "options": [
+    "True, because Security and Data share one starter and one set of auto-configuration.",
+    "True, because Boot requires all Spring portfolio projects to be enabled together.",
+    "False, because Security requires the Spring Data project to be declared before any starter.",
+    "False, because Security owns authentication and authorization and does not provide repository support."
+   ],
+   "answer": 3,
+   "explanation": "Portfolio projects have distinct responsibilities, and choosing one does not automatically supply the features of another. Spring Security addresses authentication and authorization, while repository support comes from a Spring Data module."
+  },
+  {
+   "q": "Which module provides JdbcTemplate and JdbcClient in Spring Framework?",
+   "options": [
+    "spring-core, which holds the JdbcTemplate and JdbcClient abstractions.",
+    "spring-jdbc, which includes JDBC support such as JdbcTemplate and JdbcClient.",
+    "spring-orm, which integrates object-relational mapping technologies with JDBC templates.",
+    "spring-aop, which applies transactional proxies around JDBC calls."
+   ],
+   "answer": 1,
+   "explanation": "The spring-jdbc module contains JDBC support, including JdbcTemplate and JdbcClient. The spring-orm module integrates object-relational mapping technologies, while the core and AOP modules provide foundational and proxy-based facilities."
+  },
+  {
+   "q": "Which Spring Framework module provides the ApplicationContext, events, environment support, and annotation-based configuration?",
+   "options": [
+    "spring-beans, which provides events, environment support, and the ApplicationContext.",
+    "spring-tx, which provides the ApplicationContext and annotation-based configuration.",
+    "spring-context, which builds on core and bean infrastructure to provide the ApplicationContext.",
+    "spring-aop, which supplies the ApplicationContext for proxy-based aspect behaviour."
+   ],
+   "answer": 2,
+   "explanation": "The spring-context module builds on the core and bean infrastructure to provide the ApplicationContext, events, environment support, and annotation-based configuration. The beans module supplies the bean infrastructure, while transactions and AOP address different concerns."
+  }
+ ]
 }

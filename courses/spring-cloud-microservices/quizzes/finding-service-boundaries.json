@@ -1,0 +1,115 @@
+{
+ "title": "Finding Service Boundaries Quiz",
+ "questions": [
+  {
+   "q": "In domain-driven design, what does a bounded context provide?",
+   "options": [
+    "A central database schema that all services query directly to keep their data consistent.",
+    "A single shared Product class that every service imports so that terminology stays identical everywhere.",
+    "A model with its own vocabulary and rules, so the same word can mean different things in different contexts.",
+    "A deployment pipeline that releases every service together to avoid version mismatches."
+   ],
+   "answer": 2,
+   "explanation": "A bounded context is a model with its own vocabulary and rules. The lesson's example shows that Product means a catalog entry, a stock-keeping unit, or a priced invoice line depending on the context."
+  },
+  {
+   "q": "Which of the following is NOT one of the three practical checks for a service boundary?",
+   "options": [
+    "Size: each service should contain a fixed number of classes or lines of code.",
+    "Consistency: operations that must succeed or fail together usually stay inside one service.",
+    "Change ownership: a team can change and deploy its service without routine coordination.",
+    "Data ownership: one service owns its data and others use its contract."
+   ],
+   "answer": 0,
+   "explanation": "The lesson lists data ownership, consistency, and change ownership as the checks. It explicitly states that there is no right number of classes or lines per service."
+  },
+  {
+   "q": "Inventory adds a new warehouseCode property to its availability JSON response. What happens when Ordering deserializes it into InventoryCheckResponse?",
+   "options": [
+    "Deserialization fails because the record does not declare the new property.",
+    "Ordering must redeploy the InventoryCheckResponse record before the response can be read at all.",
+    "The property is copied into the sku field, replacing the value Inventory previously sent.",
+    "The unknown property is ignored, because the record is annotated to skip unknown JSON properties."
+   ],
+   "answer": 3,
+   "explanation": "The response record is annotated with @JsonIgnoreProperties(ignoreUnknown = true), so extra fields are ignored. This lets Inventory add fields without breaking this consumer."
+  },
+  {
+   "q": "Inventory returns HTTP 500 while Ordering is placing an order. How does InventoryClient treat this?",
+   "options": [
+    "The client returns an InventoryCheckResponse with available set to false, causing an out-of-stock rejection.",
+    "The error response surfaces as an exception rather than being treated as the item being out of stock.",
+    "The client retries until Inventory responds successfully, so the caller never sees an error.",
+    "The client returns null, which the service silently treats as available stock."
+   ],
+   "answer": 1,
+   "explanation": "The client uses retrieve(), which turns HTTP error responses into exceptions by default. The lesson stresses that such failures are not silently treated as out of stock."
+  },
+  {
+   "q": "After Inventory says stock is available, Ordering saves the order. Another order takes the stock in between. What is the flaw?",
+   "options": [
+    "The availability check is not a reservation, so stock can be consumed between the check and the saved order.",
+    "The HTTP client did not configure a timeout, so the stock check was too slow.",
+    "The Order record copies its lines with List.copyOf, which allows lines to be changed afterward.",
+    "The controller maps the failure to 409 instead of 201, which hides the stock change."
+   ],
+   "answer": 0,
+   "explanation": "The lesson points out that an availability check does not reserve stock. Another order can consume the stock after the reply but before the order is saved, so a real design needs proper reservation semantics."
+  },
+  {
+   "q": "A request places an order for an item that is out of stock. Which HTTP status does OrderController return?",
+   "options": [
+    "400 BAD_REQUEST, because the client sent an order the service cannot accept.",
+    "404 NOT_FOUND, because the requested stock item does not exist for the order.",
+    "409 CONFLICT, through the exception handler that returns the exception message.",
+    "500 INTERNAL_SERVER_ERROR, because the stock check raised an unhandled exception."
+   ],
+   "answer": 2,
+   "explanation": "The controller has an @ExceptionHandler for OutOfStockException annotated with @ResponseStatus(HttpStatus.CONFLICT), so the response is 409 with the exception message as the body."
+  },
+  {
+   "q": "When first choosing service boundaries, what approach does the lesson recommend?",
+   "options": [
+    "Split the system into the smallest possible services from the outset so each one stays simple",
+    "Start with a few coarse boundaries and split only when a real need appears",
+    "Create one service per database table so that each data model has a clear owner",
+    "Mirror the exact number of classes in the monolith so that no logic moves unnecessarily"
+   ],
+   "answer": 1,
+   "explanation": "The lesson says to begin with a few coarse boundaries and split further only when a concrete need arises, which keeps network calls and operated services manageable. Splitting by table or by class count goes against the lesson's guidance."
+  },
+  {
+   "q": "Instead of asking 'which table deserves a service?', what question does the lesson say to ask when choosing a boundary?",
+   "options": [
+    "Which team currently has the most spare capacity to run a new service?",
+    "Which external vendor offers a hosted version of this data store?",
+    "Which tables are accessed most often by the existing application code?",
+    "Which business rules and data need to change together?"
+   ],
+   "answer": 3,
+   "explanation": "The lesson changed its approach from table-based splitting to asking which business rules and data must change together, because a boundary should enclose rules and the data they own. Team capacity, access frequency, and vendor choice are not the lesson's criteria."
+  },
+  {
+   "q": "A team wants Ordering to import Inventory's JPA entities to save time. What does the lesson identify as the main drawback?",
+   "options": [
+    "The entities would run more slowly because they are compiled in a different repository.",
+    "Ordering would be coupled to Inventory's persistence decisions, not just to its contract.",
+    "Ordering would need to create its own copy of the Inventory database on every startup.",
+    "Spring would refuse to start because JPA entities cannot be scanned across packages."
+   ],
+   "answer": 1,
+   "explanation": "The lesson warns that sharing JPA entities couples services to each other's persistence choices. Keeping entities private and sharing only a deliberate contract is the lesson's recommendation. The other options describe effects the lesson never discusses."
+  },
+  {
+   "q": "Why is inventory.base-url read from configuration with @Value instead of being hard-coded in InventoryClient?",
+   "options": [
+    "Spring cannot create a RestClient unless the address is loaded from configuration.",
+    "Hard-coded URLs are automatically rejected by RestClient at runtime.",
+    "Each environment can point to its own Inventory service without a code change.",
+    "The URL must be stored in configuration so that Inventory can read it back."
+   ],
+   "answer": 2,
+   "explanation": "The lesson places the address outside the Java code so each environment can point to its own Inventory service. The other options invent requirements that the lesson does not describe."
+  }
+ ]
+}

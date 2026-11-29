@@ -3,11 +3,27 @@
 Original courses on Spring Framework, Spring Boot, JPA/Hibernate, and Spring Cloud (Eureka etc.),
 laid out like AlgoMaster's course pages (roadmap grid, chapters, lessons, 10-question quizzes).
 
-Run: `python3 -m http.server 8000` in this folder, then open http://localhost:8000
+Run: `cd server && npm install && npm start`, then open http://localhost:8000
 
-- `docs/FORMAT.md` lesson format spec used by the writer and reviewer agents
+- `docs/FORMAT.md` lesson format spec
+- `docs/validate.py` format check
 - `docs/gen_roadmaps.py` regenerates `courses/*/course.json` (chapter and lesson list)
-- `courses/<course>/{lessons,quizzes,thumbs}/<slug>.*` lesson content
+- `courses/<course>/{lessons,quizzes,interview,thumbs}/<slug>.*` lesson content
+
+## Generating lessons
+
+```bash
+node --env-file=server/.env tools/generate.mjs --concurrency 4
+```
+
+Per lesson: learner brief, writer model, format checks and a real `javac` compile (JDK 25 and Maven
+needed), reviewer model, 10 MCQs kept only if a second model solves them the same way, 8 interview
+questions. `tools/coverage.json` lists points a lesson must cover (taken as topics from the owner's class notes, in our own
+words; the notes are not in the repo). Editing a list rebuilds that lesson.
+
+It skips finished lessons, so rerun it after a quota stop. `tools/status.json` records the
+models used and anything still failing (`needs-fix`). Generated lessons are compile checked only:
+nothing is executed and no person has read most of them.
 
 ## AI tutor and highlights (needs the Node server)
 ```

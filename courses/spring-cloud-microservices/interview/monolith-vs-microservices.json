@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the core difference between a monolith and microservices?",
+   "level": "Junior",
+   "answer": "A monolith is built and deployed as one application, even if it has well-separated modules. Those modules often call each other in-process, and the application may use one database, though neither is required.\n\nWith microservices, capabilities are split into independently deployable services. Each service owns its data conceptually, and services communicate across a process or network boundary, for example through HTTP or messaging.\n\nThe boundary changes the failure modes. An in-process call can still block or fail, but a network call can also be delayed, time out, or complete without the caller receiving the response. Microservices can enable independent deployment and scaling, but those benefits are not automatic and come with operational costs. Neither architecture is better by default; the choice depends on the problems you need to solve.",
+   "followUp": "If I split a large codebase into services, do the teams automatically become independent?"
+  },
+  {
+   "q": "Why might a small team choose a monolith instead of microservices?",
+   "level": "Junior",
+   "answer": "A monolith can be simpler to build, test, deploy, and debug because the application can be developed and released as one unit. Depending on its design, a developer may be able to run the whole application locally and use one database transaction for related local changes.\n\nFor a small team still learning the domain, that simplicity can matter more than independent scaling. Service boundaries are costly to establish and operate, and a poorly chosen boundary can be difficult to change after services have separate contracts and data ownership.\n\nA monolith does not have to be a mess. Clear modules and rules about which code can depend on which other code help prevent a big ball of mud. Microservices do not automatically fix poor boundaries; they can spread the coupling across network calls and deployments.",
+   "followUp": "What would make you say the monolith is no longer the right choice?"
+  },
+  {
+   "q": "How does a monolith keep an order and its payment record consistent during checkout?",
+   "level": "Mid",
+   "answer": "If the order and payment records are stored in the same transactional database, checkout can use one Spring @Transactional method and transaction manager to make those database changes atomically. A failure that triggers rollback can undo the local database writes together. Spring's default rollback behavior applies to unchecked exceptions and errors; checked exceptions require appropriate rollback configuration if they should trigger rollback.\n\nThe transaction only covers resources enlisted in it. If checkout calls an external card provider and the charge succeeds, a later database rollback does not undo the charge.\n\nI would avoid treating a database transaction as a way to make an external side effect atomic. A common design is to persist a payment request or intent locally and process it after commit, using an outbox when reliable publication is needed. Use an idempotency key and reconciliation for uncertain outcomes. The database transaction protects local data, not the outside world.",
+   "followUp": "What would you change if the card charge has to happen inside that same transaction?"
+  },
+  {
+   "q": "What is a modular monolith, and how do you stop module boundaries from eroding over time?",
+   "level": "Mid",
+   "answer": "A modular monolith is one deployable application organized into modules with explicit interfaces. For example, orders can depend on a published inventory API without depending on inventory's internal implementation. Data ownership and access rules should also be explicit; sharing a database does not make direct access to another module's tables a good module interface.\n\nI would enforce dependency rules with package visibility where practical and architecture tests, such as ArchUnit tests that reject dependencies on internal packages. Separate build modules can add compile-time enforcement, though the exact guarantees depend on the build and module design. Tests can enforce code dependencies, but they do not by themselves prevent direct database access; that needs additional design or database-level controls.\n\nThe risk is that shortcuts gradually bypass the interface. An automated rule that detects an unwanted dependency helps catch that drift early.",
+   "followUp": "How would you tell whether a module boundary is clean enough to extract as a service later?"
+  },
+  {
+   "q": "After you split payments into its own service, checkout gets a read timeout on the charge call. What do you do?",
+   "level": "Mid",
+   "answer": "A timeout does not tell me whether the charge happened. The payment service or provider may have completed it even though checkout did not receive the response, so I would not immediately mark the order rejected or release stock.\n\nI would leave the order in a state such as pending payment and resolve the outcome using the payment service's status or reconciliation API, if available. A retry is safe only if the payment operation supports idempotency and the retry uses the same key for the same logical charge. I would persist that key and the request outcome; the key must distinguish separate legitimate charge operations, not merely reuse an order ID indiscriminately.\n\nA confirmed decline can trigger the business action to release the reservation. An unresolved outcome needs reconciliation and monitoring, including alerts for orders that remain pending too long.",
+   "followUp": "How would you make the payment service's charge endpoint safe to retry?"
+  },
+  {
+   "q": "After extracting the catalog service, the monolith's nightly reports slow down, and a catalog column rename breaks them. How do you diagnose and fix this?",
+   "level": "Senior",
+   "answer": "The column rename strongly suggests that the reports still depend directly on the catalog schema. I would find those dependencies using code and SQL searches, query or database audit logs where available, and checks of reporting jobs and database permissions. No single technique is guaranteed to find every consumer.\n\nFor ongoing reads, the right approach depends on the reporting needs. The monolith or reporting system could consume catalog events into a read model it owns, or use a supported catalog API where the query volume and latency are suitable. Direct access to catalog-owned tables leaves consumers coupled to internal schema changes.\n\nFor a schema change, use an expand-and-contract migration: introduce a compatible schema, migrate and verify consumers, and only then remove the old schema. A direct rename is unsafe while consumers still depend on the old column. Contract tests can help verify documented service interfaces, but they do not detect every direct database dependency.",
+   "followUp": "What is your process for finding all the places that still depend on the catalog tables?"
+  },
+  {
+   "q": "How do you decide whether a capability should become a microservice?",
+   "level": "Senior",
+   "answer": "I look for a concrete reason to accept the added distributed-system complexity. Examples include a capability with substantially different scaling needs, a need for independent releases, a clear data-ownership boundary, or a security or compliance requirement that benefits from isolation. A team must also be able to own the service and its contract in practice; creating a service does not automatically create team independence.\n\nI check whether the organization can operate it: deployment and rollback, observability, incident response, and a clear on-call owner are important. Without those, splitting the application can make failures harder to diagnose and recover from.\n\nIf extraction is justified, I would plan a gradual migration with explicit routing, data ownership, and rollback criteria. Shadowing or comparing results can help for suitable read paths, but writes need careful handling to avoid duplicate side effects or inconsistent data. A rollback plan must account for any data changes made by the new service.",
+   "followUp": "What signals would tell you that an extraction was a mistake?"
+  },
+  {
+   "q": "How do you keep data consistent across services without distributed transactions?",
+   "level": "Senior",
+   "answer": "For a business process spanning services, a saga is one option: each service commits a local transaction, and the workflow coordinates the next step or a business compensation when a later step fails. A compensation is not a database rollback; for example, a completed charge may require a refund. Not every workflow needs a saga, and not every step has a meaningful compensation.\n\nTo publish an event reliably with a local database change, a service can write the change and an outbox record in the same local transaction. A relay publishes the outbox record, and consumers should handle duplicate delivery idempotently. Workflow state should be explicit and observable so that pending work and failed compensations can be found and retried or escalated.\n\nThis approach provides eventual consistency, not one atomic transaction across all services. Distributed transactions are possible in some systems, but their suitability depends on the resources and operational requirements; they should not be dismissed or adopted without evaluating those trade-offs.",
+   "followUp": "How would you handle a saga step whose compensation also fails?"
+  }
+ ]
+}

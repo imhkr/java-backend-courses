@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the Spring ecosystem, and how is it different from Spring Boot?",
+   "level": "Junior",
+   "answer": "The Spring ecosystem is a set of projects built around Spring Framework. Framework supplies core facilities such as dependency injection, the ApplicationContext, Spring MVC for servlet-based web applications, and transaction abstractions. Other projects address specific needs: Spring Data supports data access, Spring Security supports authentication and authorization, Spring Batch supports batch processing, and Spring Cloud provides projects for distributed systems.\n\nSpring Boot builds on Spring Framework with features such as starters, auto-configuration, and dependency management. You can use Spring Framework without Boot, and you can use Boot without adding Spring Cloud or Spring Batch. The ecosystem is a set of options, not a mandatory stack; choose projects based on the application's requirements.",
+   "followUp": "Can you use Spring Data without Spring Boot, and what changes if you do?"
+  },
+  {
+   "q": "Which starter gives you a REST endpoint in Spring Boot 4.2, and what do you add for tests?",
+   "level": "Junior",
+   "answer": "For a servlet-based REST API, use spring-boot-starter-webmvc. In Boot 4.2, use that starter rather than the older spring-boot-starter-web name. It provides Spring MVC and the web support needed for response-body serialization; a controller returning a record can be serialized to JSON when the appropriate JSON support is present.\n\n```xml\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-webmvc</artifactId>\n</dependency>\n```\n\nFor MVC tests, add spring-boot-starter-webmvc-test in test scope. Use @WebMvcTest from org.springframework.boot.webmvc.test.autoconfigure, MockMvcTester for MVC assertions, and @MockitoBean from org.springframework.test.context.bean.override.mockito for collaborators. Do not use the old @MockBean.",
+   "followUp": "What does the starter give you automatically, and what is still your job to write?"
+  },
+  {
+   "q": "What is auto-configuration, and how does it back off when you define your own bean?",
+   "level": "Mid",
+   "answer": "Auto-configuration lets Boot configure beans based on conditions such as the classpath, properties, and beans already present in the application context. Conditions can include @ConditionalOnClass, @ConditionalOnProperty, and @ConditionalOnMissingBean. If the relevant conditions do not match, that configuration is not applied.\n\nFor example, Boot's default web security configuration backs off when an application provides a SecurityFilterChain bean. Similar conditional behavior applies to various other auto-configurations, including some configurations for data sources and Jackson's ObjectMapper. The exact conditions depend on the auto-configuration.\n\nTo investigate unexpected behavior, run the application with debug diagnostics enabled, for example with --debug, and inspect the condition evaluation report to see which auto-configurations matched or did not match.",
+   "followUp": "How would you find out which auto-configuration classes were skipped in a running application?"
+  },
+  {
+   "q": "A service registered with Eureka keeps showing a killed instance as UP for several minutes. What is going on and how do you investigate?",
+   "level": "Mid",
+   "answer": "Eureka clients renew their leases every 30 seconds by default, and the nominal lease expiration is 90 seconds. Effective expiry can be about twice that. Eureka self-preservation is enabled by default; when renewals fall below the expected threshold, the server can stop evicting instances to avoid treating a network problem as widespread service failure.\n\nCheck the Eureka dashboard and server logs for self-preservation status and renewal information, then verify that the client is configured to contact the intended server. The YAML key is defaultZone under eureka.client.service-url:\n\n```yaml\neureka:\n  client:\n    service-url:\n      defaultZone: http://localhost:8761/eureka/\n```\n\nLease settings can be adjusted for development, but disabling self-preservation in production can cause healthy instances to be evicted during a network disruption. Callers should also tolerate stale discovery data.",
+   "followUp": "Why might self-preservation be the right behavior during a real network partition?"
+  },
+  {
+   "q": "After adding spring-boot-starter-security, every endpoint returns 401, including the health check that your load balancer polls. How do you fix it?",
+   "level": "Mid",
+   "answer": "With Boot's default security configuration, application endpoints require authentication, so an unauthenticated health probe can receive a 401. Define a SecurityFilterChain bean to specify the intended access rules. WebSecurityConfigurerAdapter does not exist in these versions. If there are multiple filter chains, check which chain matches the request and in what order. Also verify the exact probe path and whether management endpoints use a separate port.\n\nPermit only the required health endpoint and keep other endpoints authenticated. For example:\n\n```java\n@Bean\nSecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {\n    http.authorizeHttpRequests(a -> a\n            .requestMatchers(\"/actuator/health\").permitAll()\n            .anyRequest().authenticated())\n        .httpBasic(Customizer.withDefaults());\n    return http.build();\n}\n```\n\nTest the access rules using MVC test support, including the security test support needed by the test setup.",
+   "followUp": "How would you write a test that proves the health endpoint is public and the catalog endpoint is not?"
+  },
+  {
+   "q": "When would you use RestClient, and when does Framework's built-in resilience make a separate library unnecessary?",
+   "level": "Mid",
+   "answer": "For synchronous HTTP calls in new code, prefer RestClient over RestTemplate. Boot provides spring-boot-starter-restclient for RestClient support. Existing RestTemplate integrations may still be maintained, but RestClient is the preferred choice for new synchronous calls.\n\nFor retry behavior, Framework 7.1 provides @Retryable in org.springframework.resilience.annotation, enabled with @EnableResilientMethods. This may be enough when the requirement is limited to retrying a method call. Configure retry behavior deliberately and consider which exceptions should be retried.\n\nA separate resilience library may be appropriate when the application needs policies beyond the retry support being used, such as circuit breaking or bulkheads. Do not blindly retry a non-idempotent POST: a retry after an ambiguous failure can repeat a side effect. An idempotency key or an idempotent operation design can help make retries safe.",
+   "followUp": "Why would blindly retrying a POST be dangerous, and how would you make it safe?"
+  },
+  {
+   "q": "Your team is splitting a monolith into several services. How do you decide which Spring ecosystem projects to adopt, and how do you keep versions aligned?",
+   "level": "Senior",
+   "answer": "Start from the distributed-system requirements rather than adopting projects by default. If services need discovery, evaluate the available discovery options. If they need a common routing entry point or cross-cutting gateway policies, consider a gateway. If configuration must be centrally managed, evaluate a configuration-management solution. When the platform already provides discovery and load balancing, such as Kubernetes, adding Eureka may not be necessary.\n\nUse the Spring Cloud release-train BOM and verify that its documented compatibility includes the selected Spring Boot version. Avoid overriding managed versions without a specific reason. Record which project addresses each requirement and who owns its configuration so dependencies remain justified and maintained.",
+   "followUp": "How would you decide between Eureka and letting the platform handle discovery?"
+  },
+  {
+   "q": "A paginated endpoint that uses a fetch-joined collection suddenly returns every row, ignoring the page size. How do you diagnose and fix it?",
+   "level": "Senior",
+   "answer": "Hibernate ORM 7.4 can silently return all rows for a paged collection fetch join if the same JPQL query ran unpaged first. Reproduce the behavior with a test that runs the unpaged query before the paged query, then inspect the query and results.\n\nA robust approach is to page the root entity IDs first, then fetch the entities and their collections for those IDs. Another option is batch fetching the collection instead of using a collection fetch join with pagination. For example:\n\n```java\nList<Long> ids = em.createQuery(\n        \"select o.id from Order o order by o.id\", Long.class)\n    .setFirstResult(offset)\n    .setMaxResults(size)\n    .getResultList();\n\nList<Order> orders = ids.isEmpty() ? List.of() : em.createQuery(\n        \"select distinct o from Order o left join fetch o.items \" +\n        \"where o.id in :ids order by o.id\", Order.class)\n    .setParameter(\"ids\", ids)\n    .getResultList();\n```\n\nUse a deterministic ordering for the ID query and ensure the fetch query returns results in the intended order.",
+   "followUp": "How would you add a regression test that fails if someone reintroduces the unpaged fetch join?"
+  }
+ ]
+}

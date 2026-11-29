@@ -1,0 +1,115 @@
+{
+ "title": "Database per Service Quiz",
+ "questions": [
+  {
+   "q": "What does Database per Service primarily mean?",
+   "options": [
+    "Services share one schema but each uses its own application connection pool to avoid lock contention",
+    "Every service must run on its own separate database server using a different database technology",
+    "Each service owns its data store, and other services access that data only through the owner's contract",
+    "Each service keeps a read-only copy of every other service's tables so it can run joins locally"
+   ],
+   "answer": 2,
+   "explanation": "The pattern is defined by ownership and access through a contract. Separate servers, different technologies, and shared schemas with separate pools are not what defines it."
+  },
+  {
+   "q": "Why does a shared database make services hard to change independently?",
+   "options": [
+    "Dependencies on tables, columns, and constraints are often invisible in service APIs and code reviews",
+    "Shared databases cannot store data for more than one service at a time without corrupting it",
+    "Every query against a shared database must be rewritten whenever a new service is deployed",
+    "Shared databases prevent services from exposing HTTP endpoints to their callers"
+   ],
+   "answer": 0,
+   "explanation": "Readers of a schema are often unknown, so a schema change can break services whose database dependencies were never visible in their APIs."
+  },
+  {
+   "q": "In the Order entity shown in the lesson, how is the customer represented?",
+   "options": [
+    "As a @OneToMany collection of customer identifiers loaded lazily from the customer schema",
+    "As a @ManyToOne association to a Customer entity mapped from the customer database",
+    "As an embedded Customer object whose columns are stored in the orders table",
+    "As a scalar UUID column named customerId with no JPA relationship to a Customer entity"
+   ],
+   "answer": 3,
+   "explanation": "Storing the identifier as a scalar keeps the Order Service from loading or joining customer data through Hibernate, which preserves the service boundary."
+  },
+  {
+   "q": "What is the main weakness of the existence check in OrderService.placeOrder?",
+   "options": [
+    "The check runs before the order is built, so the generated UUID is always reused for later orders",
+    "The customer may be deleted after the check and before the order is saved, leaving a dangling reference",
+    "The customerExists method returns true even when the Customer Service responds with 404",
+    "The save call is executed inside the remote request, so the order is never persisted to its own database"
+   ],
+   "answer": 1,
+   "explanation": "A remote check is not referential integrity. The two databases do not commit atomically, so the customer can disappear between the check and the save."
+  },
+  {
+   "q": "A dashboard must show order totals next to customer names. Which design fits the lesson?",
+   "options": [
+    "Compose the data through the Order and Customer service contracts, or build a purpose-built read model for the screen",
+    "Query the customer_db tables directly from the Order Service using a cross-schema SQL join",
+    "Copy every customer table into the order database nightly and join them there without any ownership rules",
+    "Give the dashboard its own database user with read access to both services' tables"
+   ],
+   "answer": 0,
+   "explanation": "Cross-service SQL joins and direct table reads bypass ownership. API composition or a read model provides the combined view while keeping each owner's data behind its contract."
+  },
+  {
+   "q": "A page loads 100 orders and calls the Customer Service once per order to get names. What problem does this create?",
+   "options": [
+    "A violation of the rule that each service must own a separate database server",
+    "A deadlock on the orders table caused by 100 concurrent row locks",
+    "A distributed N+1 pattern that makes 100 network calls for one page",
+    "An automatic foreign key violation because the customer identifiers are not stored as UUIDs"
+   ],
+   "answer": 2,
+   "explanation": "Each order triggers a separate remote call, which is the distributed equivalent of the N+1 query problem. Batching requests or using a read model reduces it."
+  },
+  {
+   "q": "The CustomerServiceClient builds its RestClient from the builder with only a base URL set. What risk does this leave?",
+   "options": [
+    "The client cannot send GET requests because RestClient requires an explicit HTTP method enum for each call",
+    "Slow Customer Service responses can hold request threads for long periods because no explicit timeouts are configured",
+    "The base URL is ignored, so every call is sent to localhost instead of the configured customer service",
+    "The 404 response is converted into an exception that rolls back the Order Service's database transaction"
+   ],
+   "answer": 1,
+   "explanation": "The lesson recommends explicit connection and response timeouts for remote calls. Without them, a slow dependency can tie up resources in the calling service."
+  },
+  {
+   "q": "Two services use separate schemas on the same PostgreSQL server, but the Order Service's database user can read the customer schema. What is the concern?",
+   "options": [
+    "Hibernate validation fails at startup whenever a service can see another schema in the same server",
+    "The customer schema becomes read-only for the Customer Service, which blocks its own migrations",
+    "PostgreSQL requires every schema on a server to share one owner, so the grant is invalid",
+    "A developer can accidentally recreate the shared-database coupling with a cross-schema query"
+   ],
+   "answer": 3,
+   "explanation": "Separate schemas help only if grants are restricted. Broad read access lets code bypass the owner's contract, which is the coupling the pattern is meant to remove."
+  },
+  {
+   "q": "Which statement about a workflow spanning the Order and Customer services is accurate?",
+   "options": [
+    "It is automatically atomic because both services use PostgreSQL with the same JDBC driver",
+    "It cannot rely on one ordinary database transaction covering both services' data",
+    "It is atomic only when the customer lookup is performed before the order insert",
+    "It becomes atomic once both services publish their tables through HTTP endpoints"
+   ],
+   "answer": 1,
+   "explanation": "Each service commits to its own store, so a single ACID transaction across both is not available. The lesson lists this as a trade-off of the boundary."
+  },
+  {
+   "q": "Which statement about separate database servers is correct under this pattern?",
+   "options": [
+    "Services sharing a server cannot have separate migrations, so they must share one schema",
+    "Each service must run on its own physical server, or the pattern is not being followed",
+    "Separate servers are not mandatory; a service may own a database, a schema, or another suitably isolated store",
+    "Using one server for all services is allowed only when every service uses the same database technology"
+   ],
+   "answer": 2,
+   "explanation": "Ownership and enforced access matter more than physical deployment. A separate database, schema, or isolated store can satisfy the pattern if access is restricted."
+  }
+ ]
+}

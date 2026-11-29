@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is `@Conditional`, and how does it differ from an `if` statement inside a `@Configuration` class?",
+   "level": "Junior",
+   "answer": "`@Conditional` takes one or more classes that implement `Condition`. Spring calls `matches` with a `ConditionContext` and the annotated metadata; when multiple conditions are present, they must all match for the annotated configuration or bean definition to be included.\n\nThe difference from an `if` is when and where the decision happens. An `if` inside a method runs when that method executes. A condition is evaluated by Spring while processing configuration, at the phase appropriate to that condition, to decide whether to register configuration or a bean definition.\n\nSpring Boot provides annotations such as `@ConditionalOnProperty` and `@ConditionalOnClass`, so you often don't need to write a `Condition` class yourself. These conditions control startup configuration; they are not feature flags that automatically change while the application runs.",
+   "followUp": "If a condition returns false, is the annotated `@Bean` method ever invoked?"
+  },
+  {
+   "q": "What does `matchIfMissing` do in `@ConditionalOnProperty`, and what happens when the property has an unexpected value?",
+   "level": "Junior",
+   "answer": "`matchIfMissing = true` tells Spring to treat the condition as matched when the property isn't set. That's useful when a feature should be enabled by default without requiring every deployment to configure it.\n\nIt only covers absence. For example, if `app.notification.channel` is set to `push`, conditions configured with `havingValue = \"sms\"` and `havingValue = \"email\"` both fail. If no other configuration provides a `NotificationService`, a required injection point for that type will fail during context startup. Note that when `havingValue` is omitted, `@ConditionalOnProperty` matches any present value other than `false` (case-insensitively), so `push` would match that condition.\n\nTo reject unsupported values clearly, bind the property to a `@ConfigurationProperties` class and validate it, for example with `@Pattern` and `@Validated`. Ensure a Jakarta Validation implementation is available so validation runs.",
+   "followUp": "How would you write a `@ConfigurationProperties` class that rejects `push` with a clear startup error?"
+  },
+  {
+   "q": "When would you use `@ConditionalOnClass` instead of `@ConditionalOnMissingBean`?",
+   "level": "Mid",
+   "answer": "They answer different questions. `@ConditionalOnClass` asks whether a class is available on the classpath. I use it when an integration depends on an optional library, such as enabling a Redis integration only when the required Redis client class is present.\n\n`@ConditionalOnMissingBean` asks whether a bean definition of a given type is already available to the condition. I use it in auto-configuration when I want to provide a default that an application can replace.\n\nThe two are often combined: `@ConditionalOnClass` guards the integration when its library is absent, and `@ConditionalOnMissingBean` lets an application provide its own bean.\n\nBoth must match for the bean definition to be registered. When guarding an optional class, a class name string is useful because it avoids requiring that class to be loadable just to reference it in the condition.",
+   "followUp": "Why is `@ConditionalOnClass` safer when it names the class as a string?"
+  },
+  {
+   "q": "Why should `@ConditionalOnMissingBean` usually appear in auto-configuration rather than in ordinary user configuration?",
+   "level": "Mid",
+   "answer": "The condition can consider only bean definitions that have been processed by the time it is evaluated. Spring Boot processes auto-configuration after application configuration, which makes the common default-bean pattern predictable: an application-defined bean is usually visible, so the auto-configuration backs off.\n\nIn ordinary user configuration, multiple missing-bean conditions can make the result depend on processing order. For two straightforward configurations providing the same type, typically the first matching definition is registered and the later condition sees it and backs off; relying on that ordering is fragile, especially as configurations or imports change.\n\nI keep missing-bean defaults primarily in auto-configuration. When choosing between implementations in application code, I prefer an explicit property or one configuration method that makes the choice. `@Primary` can choose a preferred bean for injection, but it does not prevent other beans from being registered.",
+   "followUp": "What can go wrong if two user configuration classes each use `@ConditionalOnMissingBean` for the same type?"
+  },
+  {
+   "q": "What is the practical difference between putting a condition on a configuration class and putting it on a single `@Bean` method?",
+   "level": "Mid",
+   "answer": "A condition on a `@Configuration` class controls whether Spring processes that configuration class. If it doesn't match, the class's bean methods are not processed, and imports declared by that class are not processed through it either. Nested configurations are excluded when they are reached through that configuration; a nested class registered independently is a separate case.\n\nA condition on a `@Bean` method controls that method's bean definition. Other bean methods in the configuration are still considered normally. A direct Java call from another method to the conditional method is a separate concern: it can invoke the method even though its bean definition was not registered, so avoid using such calls to depend on a conditional bean.\n\nThe practical trap is putting a class-level condition on a configuration class that also supplies beans needed regardless of the condition. I check the condition evaluation report to see which configuration or bean definition was skipped.",
+   "followUp": "If a class-level condition fails, what happens to a `@Bean` method inside that class that has no condition of its own?"
+  },
+  {
+   "q": "Your starter's auto-configuration method returns a vendor SDK type in its signature. Apps that don't include the SDK fail at startup with `NoClassDefFoundError`. How do you diagnose and fix this?",
+   "level": "Senior",
+   "answer": "First I read the stack trace to identify the missing class and where Spring tried to load or inspect it. A vendor type appearing in an auto-configuration method signature is a strong clue: Spring may need to inspect that method while the SDK is absent.\n\nI isolate every reference to the vendor type in a nested or separate configuration class guarded by `@ConditionalOnClass(name = \"com.vendor.sdk.Client\")`. The guard should be applied where Spring can evaluate it before processing the SDK-dependent configuration. I also check that unguarded configuration and method signatures do not refer to vendor types. Returning an application-owned interface from the public bean method can reduce leakage of vendor types, but it does not replace isolating signatures that require the SDK.\n\nFinally, I test the starter in an application without the SDK as well as one with it. The absent-SDK test should prove that the context starts without loading the guarded configuration.",
+   "followUp": "How would you write a test that proves the starter starts when the vendor SDK is absent?"
+  },
+  {
+   "q": "A bean you expect is missing from the context. Walk me through how you find out why.",
+   "level": "Senior",
+   "answer": "For Boot auto-configuration, I start with the condition evaluation report. I run with `--debug` or set `debug: true`, then search the report for the relevant auto-configuration and read its positive or negative match reasons. If Actuator is available and the conditions endpoint is exposed and accessible, `/actuator/conditions` can provide condition information as well.\n\nThen I check whether the bean is meant to come from auto-configuration or from my own code. For my own bean, I check component scanning or imports, profiles, and conditions on its configuration class or bean method.\n\nA positive condition match means the condition allowed the bean definition; it does not by itself prove the bean was successfully created or that an injection point can use it. If the report shows a match but injection still fails, I check the requested type and any qualifier or name, whether the bean is in the relevant application context, and whether bean creation failed. Multiple candidates usually cause an ambiguity error rather than a missing-bean error.",
+   "followUp": "What would you check first if the report says a bean matched but injection still fails with a missing-bean error?"
+  },
+  {
+   "q": "What is `ConfigurationCondition`, and why does its configuration phase matter?",
+   "level": "Senior",
+   "answer": "`ConfigurationCondition` extends `Condition` and lets the condition declare when it should run. `PARSE_CONFIGURATION` means Spring evaluates it while parsing configuration classes. `REGISTER_BEAN` means it is evaluated while registering bean definitions.\n\nThe phase matters because it determines what configuration and bean-definition information is available at that point. A `REGISTER_BEAN` condition can consider bean definitions already registered, which is relevant to bean-presence checks. A `PARSE_CONFIGURATION` condition runs earlier, before all configuration classes' bean definitions are necessarily registered, so it cannot reliably base its decision on a bean declared by another configuration class.\n\nI rarely write these conditions myself. I usually use the appropriate Boot condition and verify the result with the condition report. If I write a custom condition, I choose its phase based on the information it needs and test it in an application context.",
+   "followUp": "Why can't a `PARSE_CONFIGURATION` condition reliably depend on a bean defined in another configuration class?"
+  }
+ ]
+}

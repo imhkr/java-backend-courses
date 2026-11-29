@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the difference between JPA, Jakarta Persistence, and Hibernate?",
+   "level": "Junior",
+   "answer": "Jakarta Persistence is the current standard; “JPA” is still commonly used as shorthand for it. The standard API is in the `jakarta.persistence` package. It defines annotations such as `@Entity` and `@Id`, the `EntityManager` interface, JPQL, and the Criteria API.\n\nIt is a specification, not a persistence engine. Hibernate ORM is one implementation of that specification. In a typical Spring Boot application using the JPA starter, Hibernate is the provider selected by default. Hibernate executes database operations, typically over JDBC, and also offers provider-specific APIs and features, including `Session`. EclipseLink is another implementation.\n\nSo `@Entity` is part of the standard API, while an import from `org.hibernate` indicates a dependency on Hibernate-specific functionality.",
+   "followUp": "Why might a codebase that uses only JPA annotations still import a Hibernate class?"
+  },
+  {
+   "q": "What does Spring Data JPA add on top of JPA?",
+   "level": "Junior",
+   "answer": "Spring Data JPA lets you declare repository interfaces, commonly by extending `JpaRepository`. Spring Data creates repository implementations, providing methods such as `findById` and `save` without requiring you to implement them yourself.\n\nIt can derive queries from method names. For example, `findByNameContainingIgnoreCase` expresses a query based on the entity’s `name` property. For other queries, you can use `@Query` with JPQL or a supported query form.\n\nSpring Data JPA does not replace the persistence provider. It uses Jakarta Persistence underneath, and the configured provider—commonly Hibernate in Spring Boot—handles persistence. Transactions and entity state still apply; repositories are an abstraction over persistence operations, not a separate persistence engine.",
+   "followUp": "What happens at startup if a derived method refers to a property that doesn't exist on the entity?"
+  },
+  {
+   "q": "What is a managed entity, and why don't you have to call save after changing one inside a transaction?",
+   "level": "Mid",
+   "answer": "An entity associated with the active persistence context is managed. In the usual transaction-scoped setup, changes to a managed entity are detected by the provider and synchronized with the database when the persistence context flushes. Hibernate can detect changes using snapshots or, in some configurations, enhanced dirty tracking.\n\nFor example, if `product` is managed in the transaction, changing it with `product.reprice(newPrice)` does not require a repository `save` call. The change is synchronized at flush time, which may be before commit—for example, when a query requires a flush—or at commit.\n\nCalling `save` is generally unnecessary for a managed entity; it can invoke persist-or-merge behavior, so it should not be treated as a required dirty-checking step. Once an entity is detached, changing it alone does not update the database. A transaction boundary and the entity’s persistence-context state determine whether its changes are tracked.",
+   "followUp": "What happens if you change a managed entity after its transaction has already committed?"
+  },
+  {
+   "q": "A findByName method throws IncorrectResultSizeDataAccessException in production. How do you troubleshoot it?",
+   "level": "Mid",
+   "answer": "If the repository method expects a single result—for example, it returns `Optional<Product>`—this exception can mean the query produced more than one result. The query or data does not satisfy the method’s single-result expectation; duplicate names are one possible cause.\n\nI’d inspect the stack trace and the repository query, then run an equivalent query against the database with the relevant parameter values. Check whether the results are genuinely duplicate names or whether joins or other query conditions produce multiple rows. SQL and bind-parameter logging can help, but should be used with care because parameters may contain sensitive data.\n\nThe fix depends on the business rule. If names must be unique, clean up existing conflicting data and add a database unique constraint through a migration. If multiple results are valid, return a collection or define an explicit deterministic selection rule, such as `findFirstByNameOrderByIdAsc`.",
+   "followUp": "How would you add a unique constraint safely to a table that already contains duplicate rows?"
+  },
+  {
+   "q": "After switching to open-in-view false, a controller fails with LazyInitializationException while serializing a response. What's going on?",
+   "level": "Mid",
+   "answer": "In the usual transaction-scoped persistence-context setup, the service transaction has ended and the entity is no longer associated with an open persistence context. The controller returned an entity with a lazy association, and JSON serialization accessed that association afterward. Hibernate could not load it at that point, so it threw `LazyInitializationException`.\n\nLoad the data the response needs while the persistence context is available. Options include an appropriate `@EntityGraph` or fetch query, or mapping to a DTO within the transaction. Returning a DTO or projection also makes the response’s data requirements explicit.\n\nRe-enabling open-in-view may hide the boundary, but it is not the only solution and can allow database access during response rendering. Prefer an intentional fetch plan for the response.",
+   "followUp": "Why is returning JPA entities directly from a controller risky, even when lazy loading happens to work?"
+  },
+  {
+   "q": "When would you choose EntityManager, a Spring Data repository, or Hibernate's Session?",
+   "level": "Mid",
+   "answer": "I’d start with a Spring Data repository for ordinary lookups, saves, and queries that fit derived methods or `@Query`. It keeps common persistence operations concise.\n\nI’d use `EntityManager` when I need standard Jakarta Persistence functionality that is awkward to express through a repository—for example, building a dynamic query with the Criteria API. For bulk update or delete operations, I’d also account for the fact that such operations can leave already-managed entities out of sync with the database; flushing or clearing the persistence context may be appropriate.\n\nI’d use Hibernate’s `Session` when a specific Hibernate API or feature is needed and the provider dependency is acceptable. I’d keep that dependency explicit rather than implying the code remains provider-independent.",
+   "followUp": "How would you find out whether a repository method is slow because of its SQL or because of how the application uses the returned entities?"
+  },
+  {
+   "q": "A paged endpoint that uses a collection fetch join returns every row, or it returns unexpected results after another query ran earlier. What would you check on Hibernate 7.4?",
+   "level": "Senior",
+   "answer": "Hibernate 7.4 has a pitfall in this area: a paged query with a collection fetch join can silently return all rows if the same JPQL query ran unpaged earlier in the session. I’d reproduce the sequence in one persistence context and compare the paged result with a run that does not first execute the unpaged query.\n\nI would inspect the result and SQL, but I would not treat the absence of a SQL `LIMIT` or `OFFSET` by itself as proof of this bug: collection-fetch pagination may be handled in memory. A more robust design is to page root entity IDs first, then fetch the required data for those IDs in a second query. Preserve the ID-page order explicitly if the second query does not guarantee it. Alternatively, avoid the collection fetch join in the paged query and consider batch fetching, for example with `hibernate.default_batch_fetch_size` or `@BatchSize`.\n\nThe regression test should exercise the problematic query sequence in the same persistence context, use enough root entities to span multiple pages, and assert the returned page’s size and contents.",
+   "followUp": "How would you write a regression test that proves a page size is respected?"
+  },
+  {
+   "q": "How would you decide whether to adopt a Hibernate-specific feature in a codebase that might someday switch providers?",
+   "level": "Senior",
+   "answer": "I’d weigh the portability cost against a demonstrated benefit. A standard API is preferable when it solves the problem clearly, but provider-specific functionality can be reasonable when it addresses a measured need.\n\nFor example, I might consider Hibernate’s `@BatchSize` for a relationship if profiling or query-count tests show that loading it causes excessive round trips. I’d verify the improvement with representative integration tests or measurements, and check whether a standard alternative is comparably clear. I’d keep the Hibernate-specific usage visible and document the reason for it.\n\nIf the feature is only a convenience, I’d favor the standard API. If it produces a meaningful, verified improvement or solves a modeling problem the standard API does not address well, I’d accept the dependency and make the trade-off explicit.",
+   "followUp": "Which Hibernate-only feature would you most likely adopt first, and what evidence would convince you?"
+  }
+ ]
+}

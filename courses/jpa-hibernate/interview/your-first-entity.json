@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What does @Entity actually do, and does creating a new Course object save it to the database?",
+   "level": "Junior",
+   "answer": "`@Entity` marks the class as a JPA entity so the persistence provider can map instances of it to database rows. It does not save an instance by itself. `new Course(\"Intro to JPA\")` is an ordinary Java object until it becomes managed, for example through `EntityManager.persist` or a Spring Data repository operation. Spring Data’s `save` uses `persist` for entities it considers new and `merge` otherwise; a `merge` can return a different managed instance.\n\nThe mapping is declarative; saving is a persistence operation. For an entity with a generated ID, a test can check that the ID is initially null and is assigned after saving and flushing. That demonstrates the difference between a mapped class and a persisted instance.",
+   "followUp": "What is the difference between `persist` and `merge` when the entity is new?"
+  },
+  {
+   "q": "Why does the Course entity need a no-argument constructor, and why shouldn't the class or its persistent fields be final?",
+   "level": "Junior",
+   "answer": "A portable JPA entity needs a public or protected no-argument constructor so the persistence provider can instantiate it when loading rows. I would commonly make it `protected` so application code uses a constructor that enforces the title while the provider can still use the no-argument constructor.\n\nFor portable JPA behavior, the entity class and its persistent fields and methods must not be final. Hibernate also commonly uses subclass-based proxies for lazy loading, and a final class cannot be subclassed. Proxy behavior depends on the mapping and configuration, so the proxy issue is not the only reason to avoid final entities.",
+   "followUp": "Why can't Hibernate create a subclass-based proxy for a final class?"
+  },
+  {
+   "q": "Why use Long instead of a primitive long for the ID field?",
+   "level": "Junior",
+   "answer": "A primitive `long` defaults to `0`, while a `Long` defaults to `null`. With a generated identifier, `null` is a clear indication that the ID has not yet been assigned; `0` can be mistaken for a real identifier.\n\nThis is a convention for generated IDs, not a requirement: an application may assign an ID itself. For an entity configured with a generated ID, a test can check that `new Course(\"Draft\").getId()` is null before saving and that the provider assigns an ID after persistence.",
+   "followUp": "If you set the ID yourself on a new entity, how can Hibernate tell whether it's new or detached?"
+  },
+  {
+   "q": "Your @Id is on a field, not a getter. What does that choose, and how would you switch the access strategy?",
+   "level": "Mid",
+   "answer": "Putting `@Id` on a field selects field access by default. The persistence provider reads and writes the persistent fields rather than using property accessors. If I wanted property access, I would put `@Id` on the getter. I could also specify the default explicitly with `@Access(AccessType.FIELD)` or `@Access(AccessType.PROPERTY)`.\n\nI would avoid placing mapping annotations on both fields and getters without explicitly specifying access, because that can lead to undefined mapping behavior. A team should choose a consistent strategy and use `@Access` when it needs to override that strategy for an individual attribute.",
+   "followUp": "What problem could occur if a getter did more than return a value and property access was enabled?"
+  },
+  {
+   "q": "With GenerationType.IDENTITY, when does the INSERT happen compared with calling save?",
+   "level": "Mid",
+   "answer": "With `GenerationType.IDENTITY`, the database generates the ID as part of inserting the row. Hibernate generally needs to execute that insert to obtain the generated ID, so it commonly inserts when the entity is persisted rather than waiting until transaction commit. Exact SQL timing can depend on the transaction and provider circumstances; flushing explicitly synchronizes pending changes to the database.\n\nUnlike sequence-based generation, identity generation generally prevents Hibernate from batching inserts for those entities, because each insert must obtain its generated ID. With a sequence-based strategy, Hibernate can obtain IDs before inserting and may batch the inserts, depending on the database and configuration.",
+   "followUp": "How would a sequence-based generator change the batching behavior?"
+  },
+  {
+   "q": "A teammate says their test proves the Course mapping works, but it passes even though the INSERT never runs. The test saves a course, then calls findById and asserts the title. What's wrong?",
+   "level": "Scenario",
+   "answer": "If the entity is still managed in the current persistence context, `findById` can return that same in-memory instance without loading a row. The assertion can therefore pass without proving that the database row can be read.\n\nIn a transactional test, call `saveAndFlush` to flush pending changes, then call `entityManager.clear()` to remove managed entities from the first-level persistence context before calling `findById`. This makes the lookup require a database read, assuming no applicable second-level cache is serving the entity. SQL logging can help confirm the insert and select. A non-null generated ID alone does not prove that the row can be read back.",
+   "followUp": "Why does this test still roll back automatically, and what does that imply for checking committed data?"
+  },
+  {
+   "q": "A staging deployment wiped the courses table. Someone set spring.jpa.hibernate.ddl-auto to create-drop. How do you respond, and what do you change?",
+   "level": "Troubleshooting",
+   "answer": "First I would stop further destructive deployments, check available backups, and restore data if possible. Hibernate’s `create-drop` schema action can drop existing database objects while creating the schema at startup and drops the schema it created when the application shuts down. It is inappropriate for a persistent staging environment.\n\nI would identify why the setting reached staging and change the staging and production configuration to use reviewed migrations, such as Flyway or Liquibase, as the source of schema changes. `validate` can check that Hibernate’s mappings are compatible with parts of the existing schema without changing it; `none` disables Hibernate’s schema action. I would keep `create-drop` limited to disposable environments and add a deployment or configuration check that rejects it in staging and production.",
+   "followUp": "How would you add a guardrail that catches this kind of config mistake before it reaches staging?"
+  },
+  {
+   "q": "You need to rename the Course field title to courseTitle and add a NOT NULL active-status column during a rolling deployment. How do you keep old and new app versions working?",
+   "level": "Senior",
+   "answer": "I would separate the Java field rename from any database column rename. The Java field can become `courseTitle` while it remains mapped to the existing `title` column with `@Column(name = \"title\")`; that change does not require a database column rename.\n\nFor the new `active` column, I would use an expand-and-contract rollout. First, add the column in a backward-compatible way, typically nullable and with a database default chosen to match the intended meaning for rows created by old application versions. Deploy code that reads and writes the new value, then backfill existing rows and verify that no nulls remain. Only after old versions that do not handle the column are gone, make the column `NOT NULL` in a later migration.\n\nIf a database column rename is also required, I would handle it separately with a compatibility period—for example, adding the new column, keeping old and new versions compatible while data is copied or synchronized, and removing the old column only after no running version depends on it. I would use migrations to manage these steps. Hibernate schema validation can catch some mapping/schema mismatches, but it does not replace migration review or prove that a rolling deployment is safe.",
+   "followUp": "What would you do if the backfill is too slow to finish before the NOT NULL constraint has to go in?"
+  }
+ ]
+}

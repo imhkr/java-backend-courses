@@ -1,16 +1,18 @@
 # The Problem Spring Solves
 
-A team builds an order service. Version one is three classes and a `main` method, and it works fine. Six months later it has a payment client, an email sender, a pricing engine with feature flags, two databases, and a retry policy that somebody copied into nine places.
+A small order service starts with a few classes and a method that inserts an order. It works, so the team adds a payment client and an email sender.
 
-Nobody decided to make it messy. Each change was small and reasonable. But every new collaborator meant editing constructors in several files, every test needed a real database, and switching the email provider for staging required a code change and a rebuild.
+Over time, connection details, credentials, retries, and transaction handling find their way into the same code. Tests become awkward because the service creates the objects it needs instead of receiving them.
 
-This is the problem Spring was built for. It is not "Java is hard". It is that object creation, configuration and cross-cutting behaviour quietly spread through business code until they dominate it.
+No single change caused the trouble. Each one made sense at the time, but together they made it harder to see the business rule, change an integration, or test the service without external systems.
 
-In this lesson we will build that mess on purpose, name each pain precisely, and then see which Spring feature removes it.
+Spring gives an application a place to define how objects are created, connected, and configured, apart from the code that uses them.
 
-## The problem, in code
+**Spring is a framework for managing application objects and shared infrastructure so business classes can focus on their own responsibilities.**
 
-Here is a realistic first draft of an order service with no framework.
+## The problem in plain Java
+
+Here is a deliberately troublesome first version. The service creates its collaborators and manages a database connection itself.
 
 ```java
 package com.example.orders.plain;
@@ -22,110 +24,129 @@ import java.sql.SQLException;
 
 public class OrderService {
 
-    private final PaymentClient payments = new PaymentClient("https://pay.example.com", "sk_live_123");
-    private final EmailSender email = new SmtpEmailSender("smtp.example.com", 587);
+    private final PaymentClient payments =
+            new PaymentClient("https://pay.example.com", "sk_live_123");
+    private final EmailSender email =
+            new SmtpEmailSender("smtp.example.com", 587);
 
     public void placeOrder(String customerId, BigDecimal amount) {
-        Connection conn = null;
+        Connection connection = null;
         try {
-            conn = DriverManager.getConnection("jdbc:postgresql://db:5432/shop", "app", "secret");
-            conn.setAutoCommit(false);
+            connection = DriverManager.getConnection(
+                    "jdbc:postgresql://db:5432/shop", "app", "secret");
+            connection.setAutoCommit(false);
 
-            long start = System.nanoTime();
-            insertOrder(conn, customerId, amount);
+            insertOrder(connection, customerId, amount);
             payments.charge(customerId, amount);
-            conn.commit();
-            System.out.println("placeOrder took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+            connection.commit();
 
             email.send(customerId, "Order confirmed");
-        } catch (Exception e) {
-            if (conn != null) {
-                try { conn.rollback(); } catch (SQLException ignored) { }
+        } catch (Exception exception) {
+            if (connection != null) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    exception.addSuppressed(rollbackFailure);
+                }
             }
-            throw new IllegalStateException("Order failed", e);
+            throw new IllegalStateException("Order failed", exception);
         } finally {
-            if (conn != null) {
-                try { conn.close(); } catch (SQLException ignored) { }
+            if (connection != null) {
+                try {
+                    connection.close();
+                } catch (SQLException closeFailure) {
+                    // A production application should record this failure.
+                }
             }
         }
     }
 
-    private void insertOrder(Connection conn, String customerId, BigDecimal amount) throws SQLException {
-        try (var ps = conn.prepareStatement("insert into orders(customer_id, amount) values (?, ?)")) {
-            ps.setString(1, customerId);
-            ps.setBigDecimal(2, amount);
-            ps.executeUpdate();
+    private void insertOrder(
+            Connection connection, String customerId, BigDecimal amount)
+            throws SQLException {
+        try (var statement = connection.prepareStatement(
+                "insert into orders(customer_id, amount) values (?, ?)")) {
+            statement.setString(1, customerId);
+            statement.setBigDecimal(2, amount);
+            statement.executeUpdate();
         }
+    }
+}
+
+final class PaymentClient {
+    private final String baseUrl;
+    private final String apiKey;
+
+    PaymentClient(String baseUrl, String apiKey) {
+        this.baseUrl = baseUrl;
+        this.apiKey = apiKey;
+    }
+
+    void charge(String customerId, BigDecimal amount) {
+        // A real implementation would call a payment provider.
+    }
+}
+
+interface EmailSender {
+    void send(String recipient, String message);
+}
+
+final class SmtpEmailSender implements EmailSender {
+    private final String host;
+    private final int port;
+
+    SmtpEmailSender(String host, int port) {
+        this.host = host;
+        this.port = port;
+    }
+
+    @Override
+    public void send(String recipient, String message) {
+        // A real implementation would send an email.
     }
 }
 ```
 
-Assume `PaymentClient`, `EmailSender` and `SmtpEmailSender` are ordinary classes elsewhere in the package. The business rule here is two lines: insert an order, charge the customer. Everything else is plumbing.
+The code compiles with the JDK; a PostgreSQL JDBC driver and running database are needed to execute its database path. Its structure shows several costs:
 
-## Naming the pains
+- **Hard-wired dependencies:** the service chooses concrete collaborators with `new`, making replacement difficult.
+- **Configuration in code:** URLs and credentials are tied to the compiled application.
+- **Unclear ownership:** callers and classes must each decide how to create and clean up resources.
+- **Infrastructure mixed with rules:** SQL, transaction handling, and error handling obscure the order workflow.
+- **Tests tied to infrastructure:** the service cannot substitute a fake payment client or store without changing its design.
 
-Each pain below shows up in that one class.
-
-**Hard-wired dependencies**
-`OrderService` calls `new PaymentClient(...)` and `new SmtpEmailSender(...)` itself. It is coupled to concrete classes, and you cannot swap in a fake payment client for a test without editing the class.
-
-**Configuration baked into code**
-URLs, ports and credentials are string literals. Changing them per environment means a rebuild, and secrets end up in version control.
-
-**Lifecycle with no owner**
-Who creates the single shared `PaymentClient`? Who closes the connection pool on shutdown? With `new` scattered around, the answer is "every caller, slightly differently".
-
-**Cross-cutting concerns mixed with logic**
-Transactions, timing and error translation wrap the business code. Copy this pattern into thirty methods and you have thirty slightly different transaction blocks, some of which forget the rollback.
-
-**Untestable without infrastructure**
-To test `placeOrder` you need a running PostgreSQL, a payment endpoint and an SMTP server, because the class builds all three itself.
-
-**Low-level API noise**
-Raw JDBC forces checked `SQLException` handling, manual resource closing and vendor-specific error codes into every data access method.
-
-> **Note:** None of these pains is specific to Java. Every language ecosystem eventually grows a way to separate "what objects exist and how they are configured" from "what the objects do". Spring is Java's most widely used answer.
+These problems are not unique to Java. They arise when application behavior and the machinery around it grow together.
 
 ## The core idea
 
-**Spring solves this by moving object creation, wiring, configuration and cross-cutting behaviour out of your classes and into a container, leaving each class with only its own logic and an explicit list of what it needs.**
+Spring’s central move is to separate the description of an object’s work from the decision about how to create and connect it. An application context manages objects, often called *beans*, and supplies their dependencies. The class still declares what it needs; the container provides those dependencies.
 
-Mapped to the pains above:
-
-| Pain | Spring feature |
-|---|---|
-| Hard-wired dependencies | Dependency injection through constructors |
-| Configuration in code | `Environment`, property sources, `@Value`, Boot's `@ConfigurationProperties` |
-| Lifecycle with no owner | IoC container with singleton scope, init and destroy callbacks |
-| Cross-cutting concerns | AOP proxies: `@Transactional`, `@Cacheable`, `@Retryable` |
-| Untestable code | Plain classes testable with `new`, plus the TestContext framework |
-| Low-level API noise | Template and client abstractions: `JdbcClient`, `RestClient` |
+This is a form of inversion of control: application code no longer decides every detail of object creation. Constructor injection makes the dependencies visible, while the container takes responsibility for assembling the objects. Spring can also provide shared infrastructure, such as transaction handling, around calls to managed objects.
 
 ```mermaid
-flowchart TB
-    subgraph Before["Without a container"]
-        OS1["OrderService"] -->|new| PC1["PaymentClient"]
-        OS1 -->|new| ES1["SmtpEmailSender"]
-        OS1 -->|DriverManager| DB1[("Database")]
-        OS1 -.->|"try/commit/rollback<br/>timing, logging"| OS1
-    end
-    subgraph After["With Spring"]
-        C["ApplicationContext"] -->|creates + injects| OS2["OrderService"]
-        C --> PC2["PaymentClient"]
-        C --> ES2["EmailSender"]
-        C --> DS["DataSource pool"]
-        P["Transaction proxy"] --> OS2
-        OS2 --> PC2
-        OS2 --> ES2
-        OS2 --> DS
-    end
+flowchart LR
+    A["OrderService creates collaborators and opens connection"] --> B["Business rules mixed with infrastructure"]
+    C["ApplicationContext creates and connects objects"] --> D["OrderService receives collaborators"]
+    D --> E["Shared infrastructure can wrap managed calls"]
 ```
 
-On the left the service builds and manages everything itself; on the right the container builds each object once, hands the service its collaborators, and wraps it in a proxy that handles transactions.
+The diagram contrasts a service that owns its infrastructure with one whose dependencies and shared behavior are managed outside the service.
 
-## The same service with Spring
+Spring Framework and Spring Boot are related but distinct. The Framework supplies the container and infrastructure APIs. Boot can configure many of them from dependencies and application properties, reducing setup work. An application can use Spring Framework without Boot; using a YAML file such as `application.yml` for configuration is commonly part of a Boot application.
 
-Here is the order service rewritten for Spring Framework 7. First the collaborators, defined as interfaces so they can be swapped.
+## A Spring-shaped order service
+
+The service should depend on capabilities, not specific integration classes. For example, define interfaces for the data operation, payment, and email:
+
+```java
+package com.example.orders;
+
+import java.math.BigDecimal;
+
+public interface OrderStore {
+    void insert(String customerId, BigDecimal amount);
+}
+```
 
 ```java
 package com.example.orders;
@@ -141,11 +162,11 @@ public interface PaymentClient {
 package com.example.orders;
 
 public interface EmailSender {
-    void send(String to, String message);
+    void send(String recipient, String message);
 }
 ```
 
-The repository uses `JdbcClient`, which handles connections, statements and exception translation.
+A JDBC implementation can use Spring’s `JdbcClient` rather than opening and closing connections in each repository method:
 
 ```java
 package com.example.orders;
@@ -156,24 +177,25 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class OrderRepository {
+public class JdbcOrderStore implements OrderStore {
 
     private final JdbcClient jdbc;
 
-    public OrderRepository(JdbcClient jdbc) {
+    public JdbcOrderStore(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
+    @Override
     public void insert(String customerId, BigDecimal amount) {
         jdbc.sql("insert into orders(customer_id, amount) values (:customerId, :amount)")
-            .param("customerId", customerId)
-            .param("amount", amount)
-            .update();
+                .param("customerId", customerId)
+                .param("amount", amount)
+                .update();
     }
 }
 ```
 
-And the service itself:
+The service receives its collaborators through its constructor. Its transaction boundary is declared rather than implemented with manual connection calls:
 
 ```java
 package com.example.orders;
@@ -186,11 +208,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderService {
 
-    private final OrderRepository orders;
+    private final OrderStore orders;
     private final PaymentClient payments;
     private final EmailSender email;
 
-    public OrderService(OrderRepository orders, PaymentClient payments, EmailSender email) {
+    public OrderService(
+            OrderStore orders, PaymentClient payments, EmailSender email) {
         this.orders = orders;
         this.payments = payments;
         this.email = email;
@@ -205,13 +228,32 @@ public class OrderService {
 }
 ```
 
-The method body is now the business rule and nothing else. If `charge` throws a runtime exception, the transaction proxy rolls back the insert. The constructor lists exactly three dependencies, which is honest documentation of what the class needs.
+The interfaces need concrete implementations registered as Spring beans for the application to start. Those implementations belong at the integration boundary; the service does not need to know how they connect to a payment provider or email system.
 
-> **Warning:** In this version the email is sent inside the transaction. If the commit fails after the email goes out, the customer gets a confirmation for an order that does not exist. In production, publish an event and send the email after commit with `@TransactionalEventListener`. Spring makes the plumbing easier; it does not make design decisions for you.
+For a managed call, transaction infrastructure can begin a transaction before the service method and complete it afterward. Under the usual Spring transaction defaults, an unchecked exception or `Error` causes rollback. This does not make a remote payment part of the database transaction: the payment provider cannot be rolled back merely because the database transaction fails.
 
-## Configuration moves out of code
+```mermaid
+sequenceDiagram
+    participant Caller
+    participant Proxy as "Transaction infrastructure"
+    participant Service as "OrderService"
+    participant Store as "OrderStore"
+    participant Payment as "PaymentClient"
+    Caller->>Proxy: placeOrder(customerId, amount)
+    Proxy->>Proxy: begin transaction
+    Proxy->>Service: invoke method
+    Service->>Store: insert order
+    Service->>Payment: charge customer
+    Service-->>Proxy: return or throw
+    Proxy->>Proxy: commit or roll back
+    Proxy-->>Caller: return or propagate exception
+```
 
-With Spring Boot on the classpath, connection details live in `application.yml` and can be overridden per environment with profiles or environment variables.
+The sequence shows transaction handling around the managed service call, while also making clear that the payment call is a separate interaction.
+
+## Configuration and testing
+
+In a Boot application, configuration can move out of Java source and into `application.yml`, with secrets supplied through the environment:
 
 ```yaml
 spring:
@@ -225,24 +267,9 @@ payments:
   api-key: ${PAYMENTS_API_KEY}
 ```
 
-A typed record binds the custom section:
+The application still needs payment and email implementations, plus database infrastructure. Boot can configure common infrastructure when the appropriate dependencies and properties are present. Do not put real secrets in a checked-in configuration file.
 
-```java
-package com.example.orders;
-
-import java.net.URI;
-
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
-@ConfigurationProperties(prefix = "payments")
-public record PaymentProperties(URI baseUrl, String apiKey) { }
-```
-
-Register it with `@ConfigurationPropertiesScan` on the application class or `@EnableConfigurationProperties(PaymentProperties.class)` on a configuration class. Secrets now come from the environment (`DB_PASSWORD`, `PAYMENTS_API_KEY`), not from source. Boot also auto-configures the `DataSource` connection pool and a `JdbcClient` bean from those `spring.datasource.*` properties, which is why `OrderRepository` could simply ask for one.
-
-## Testing becomes cheap
-
-Because `OrderService` receives its collaborators, a unit test can pass in fakes. No Spring, no database.
+Constructor injection also makes a plain unit test possible. It can pass in a fake store and lambdas for the two interfaces without starting Spring or contacting external systems:
 
 ```java
 package com.example.orders;
@@ -261,58 +288,72 @@ class OrderServiceTest {
     @Test
     void doesNotEmailWhenPaymentFails() {
         List<String> sent = new ArrayList<>();
-        PaymentClient failing = (id, amount) -> { throw new IllegalStateException("card declined"); };
-        EmailSender recording = (to, msg) -> sent.add(to);
-        var repo = new OrderRepository(null) {
-            @Override
-            public void insert(String customerId, BigDecimal amount) { }
-        };
+        OrderStore store = (customerId, amount) -> { };
+        PaymentClient failingPayment =
+                (customerId, amount) -> {
+                    throw new IllegalStateException("Payment declined");
+                };
+        EmailSender recordingEmail =
+                (recipient, message) -> sent.add(recipient);
 
-        var service = new OrderService(repo, failing, recording);
+        OrderService service =
+                new OrderService(store, failingPayment, recordingEmail);
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(
+                IllegalStateException.class,
                 () -> service.placeOrder("c-42", new BigDecimal("19.99")));
         assertEquals(0, sent.size());
     }
 }
 ```
 
-Run it and JUnit reports a pass:
+This test checks the service’s behavior, not Spring’s wiring or the database transaction. Those concerns need their own integration tests when they matter. Separating the tests lets a quick unit test check business behavior without pretending it proves that SQL, transaction configuration, or external integrations work.
 
-```text
-OrderServiceTest > doesNotEmailWhenPaymentFails() PASSED
+```mermaid
+classDiagram
+    class OrderService {
+        -OrderStore orders
+        -PaymentClient payments
+        -EmailSender email
+        +placeOrder(customerId, amount)
+    }
+    class OrderStore {
+        <<interface>>
+        +insert(customerId, amount)
+    }
+    class PaymentClient {
+        <<interface>>
+        +charge(customerId, amount)
+    }
+    class EmailSender {
+        <<interface>>
+        +send(recipient, message)
+    }
+    OrderService --> OrderStore
+    OrderService --> PaymentClient
+    OrderService --> EmailSender
 ```
 
-The test runs in milliseconds. Compare that with the plain version, where the same check would need a live database, a payment sandbox and an SMTP server, and would still be flaky whenever any of them was slow. Integration tests that check the real transaction and SQL are still worth having, and Spring's TestContext framework plus Testcontainers covers those, but they are no longer the only option.
+The class diagram shows that the service depends on interfaces, so a test can supply alternatives without changing the service.
 
-> **Tip:** If a class is hard to unit test, look at its constructor. A long parameter list means it does too much. A short list with `new` calls inside the body means it hides dependencies. Both are design signals, and constructor injection makes them visible.
+## What Spring Is NOT
 
-## What Spring does not solve
+### A replacement for sound design
 
-Spring removes infrastructure noise. It does not fix design.
+Spring will wire a class with too many responsibilities just as readily as a well-focused one. A large number of constructor parameters can be a useful sign to reconsider what the class owns.
 
-**Too many responsibilities**
-A service with twelve injected dependencies is still a service doing twelve things. Spring will happily wire it.
+### A guarantee that remote work is transactional
 
-**Wrong transaction boundaries**
-`@Transactional` makes transactions easy to declare, which also makes it easy to declare them in the wrong place, such as around a slow remote HTTP call that holds a database connection open.
+A database transaction does not automatically include an HTTP call, email delivery, or payment-provider operation. Choose boundaries that account for failures across systems; for example, an application may record an event in the database and process it separately.
 
-**Hidden behaviour you do not understand**
-Proxies add behaviour at runtime. If you do not know that a call from one method to another inside the same class bypasses the proxy, you will eventually ship a `@Transactional` method that is not transactional. Later chapters explain exactly why.
+### Required for every Java class
 
-**Problems a container is overkill for**
-A small script, a single-purpose function, or a library meant to be used outside Spring may be better as plain Java. Libraries in particular should avoid depending on Spring unless they are explicitly Spring integrations.
+A small utility, library, or standalone program may be clearer as plain Java. Spring is useful when its container and infrastructure fit the application, not as a requirement to annotate every type.
 
-> **Interview:** "Why use dependency injection instead of just calling `new`?" Strong answers mention three concrete effects: classes depend on abstractions rather than concrete types, dependencies become visible in the constructor, and tests can supply fakes without touching production code. Bonus points for noting that the container also gives you a single owner for object lifecycle.
+## Putting It All Together
 
-## Why this approach won
+The original service had to create collaborators, configure them, manage a connection, and implement transaction behavior alongside the order rule. Spring gives these responsibilities clearer homes: the application context assembles managed objects, configuration can vary by environment, and infrastructure can provide shared behavior around managed calls.
 
-Several alternatives existed. Service locators (a global registry you call to fetch dependencies) solve creation but hide what a class needs and couple every class to the locator. Hand-written factories work for small apps but grow into a parallel codebase that must be maintained alongside the real one. Early EJB containers solved lifecycle and transactions but forced framework interfaces and deployment descriptors into business code.
+For you as the developer, the practical change is straightforward: make dependencies explicit, keep integration details at the edges, and test business behavior with substitutes where appropriate. Spring reduces the amount of plumbing in the service, but you still choose sensible responsibilities, transaction boundaries, and failure handling.
 
-Spring's combination was the one that stuck: non-invasive plain objects, constructor-visible dependencies, declarative cross-cutting behaviour through proxies, and consistent abstractions over JDBC, JMS, HTTP and transactions. Later frameworks such as Micronaut and Quarkus use similar ideas with more work moved to build time, and Spring itself moved in that direction with AOT processing in version 6.
-
-## Summary
-
-The pain Spring targets is specific: object creation, configuration, lifecycle and cross-cutting concerns leaking into business classes until the business logic is hard to find and harder to test. Spring moves those jobs into a container, so each class declares its dependencies in a constructor, receives them from outside, and gets transactions or retries added by proxies.
-
-The result is shorter business methods, configuration that changes per environment without rebuilding, and unit tests that run without infrastructure. The container does not make design choices for you, though, and the proxy model has rules you need to learn. The next lesson maps the wider Spring ecosystem, so you know which project to reach for once the core is in place.
+The next step is to understand inversion of control and dependency injection: the ideas behind letting a container assemble objects while keeping their needs visible in their constructors.

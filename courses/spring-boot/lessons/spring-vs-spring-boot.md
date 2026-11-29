@@ -187,6 +187,22 @@ There is no `main` method. You build a WAR with `mvn package`, copy `target/inve
 
 None of this is difficult once. It adds up when you also need a database, security and health checks, each with its own beans, and when ten services each solve it slightly differently.
 
+```mermaid
+sequenceDiagram
+    participant Tomcat
+    participant Init as InventoryInitializer
+    participant Ctx as Spring Context
+    participant DS as DispatcherServlet
+    Tomcat->>Init: start application
+    Init->>Ctx: load WebConfig
+    Ctx->>DS: create and register at /
+    Tomcat->>DS: GET /inventory/products/KB-1
+    DS->>Ctx: find ProductController
+    Ctx-->>DS: response body
+```
+
+This sequence shows how the servlet container starts the initializer, which loads the configuration and registers the DispatcherServlet before any request arrives.
+
 ## Building It with Spring Boot
 
 The same endpoint on Boot needs a different build file:
@@ -316,3 +332,16 @@ If you are moving an existing Spring service to Boot, do it in steps you can ver
 The last step is where surprises hide. A custom JSON converter or view setting may have been doing something nobody wrote down. Keep tests around the HTTP responses before you start, so you can tell a harmless cleanup from a changed contract.
 
 In day-to-day work the line is simple to apply. Questions about how objects are wired, how requests are mapped or how transactions behave are Spring questions. Questions about which jar to add, which property to set or why something was configured at startup are Boot questions. Knowing which kind you have tells you which documentation to open. Next, you will create a Boot project from nothing and take it to a tested, runnable jar.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Baseline
+    Baseline --> UpgradedSpring: Spring and Java baseline supported
+    UpgradedSpring --> BootDependencies: Boot parent manages versions
+    BootDependencies --> MainClass: add main class
+    MainClass --> RemoveSetup: delete hand-written config
+    RemoveSetup --> Verified: tests pass after each step
+    Verified --> [*]
+```
+
+This state diagram lays out the stepwise migration path from a plain Spring service to Spring Boot, with a check after each change.

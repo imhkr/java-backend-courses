@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the EntityManager, and what does it mean for an entity to be managed?",
+   "level": "Junior",
+   "answer": "The `EntityManager` is the Jakarta Persistence API for working with entities. It provides operations such as `find()`, `persist()`, and `remove()`. It works with a persistence context, which tracks managed entity instances. Within one persistence context, there is at most one managed instance for a given persistent identity. If you call `find()` for an identity that is already managed, you get that same instance. Changes to managed entities are detected and synchronized to the database on flush, so an explicit save call is not needed for each edit. A new object created with `new` is not managed unless it becomes managed through an operation such as `persist()` or `merge()`.",
+   "followUp": "What happens to a managed entity when its persistence context ends?"
+  },
+  {
+   "q": "What is the difference between `find()` and `getReference()`?",
+   "level": "Junior",
+   "answer": "`find()` returns the entity for the given identity, or `null` if it does not exist. It may use an entity already in the persistence context or a cache rather than querying the database. `getReference()` returns a reference to the entity; a provider may implement it as a proxy and defer loading state until that state is accessed. A missing row may result in `EntityNotFoundException` when the reference is accessed, though a provider may detect the absence earlier. Use `find()` when you need to check whether the entity exists or need its state. Use `getReference()` when you need an association reference and do not need to inspect the entity's state. Neither a proxy nor a particular query timing is guaranteed. For example, `Enrollment e = em.getReference(Enrollment.class, id);` may defer loading, but accessing `e.getStudentName()` may require the entity's state to be loaded.",
+   "followUp": "Why might an `EntityNotFoundException` appear somewhere other than where you called `getReference()`?"
+  },
+  {
+   "q": "Why can a singleton Spring service hold an injected EntityManager field, and what are the limits?",
+   "level": "Mid",
+   "answer": "An `EntityManager` is not thread-safe, so an application-managed instance should not be shared concurrently across request threads. In a typical Spring JPA application, the injected `EntityManager` is a shared proxy, not one long-lived raw instance. The proxy delegates to the `EntityManager` associated with the current transaction when one exists. Outside a transaction, some operations may use a short-lived `EntityManager`, but operations that require a transaction, such as `persist()`, cannot be performed successfully without one. Do not create an `EntityManager` from the factory and store it in a singleton field. Use a transaction boundary, commonly `@Transactional`, around the unit of work that performs writes.",
+   "followUp": "What happens if you call `persist()` on the proxy when no transaction is active?"
+  },
+  {
+   "q": "How does dirty checking produce an UPDATE without calling a save method?",
+   "level": "Mid",
+   "answer": "Hibernate tracks changes to managed entities, commonly by comparing their current state with previously recorded state; bytecode enhancement can also help detect changes. At flush time, if a managed entity is dirty, Hibernate issues the necessary SQL, which may include an `UPDATE`. You can load an entity, change a field, and rely on the transaction to flush without calling a save method. Changes to detached entities are not automatically tracked by that persistence context. Flush sends pending SQL to the database within the transaction; it is not the same as commit. A flush can happen at commit and may also happen earlier, such as before a query when the configured flush mode and pending changes require it. Commit, rather than flush alone, completes the transaction successfully.",
+   "followUp": "When does Hibernate flush automatically, and why does that matter for queries?"
+  },
+  {
+   "q": "What is the difference between `persist()` and `merge()`?",
+   "level": "Mid",
+   "answer": "`persist()` makes a new entity managed; it returns `void`, and the instance passed to it is the one that becomes managed. Calling it for an already managed entity has no effect, while attempting to persist a detached entity can result in an error. `merge()` copies an entity's state into a managed instance and returns that instance. It can be used with detached entities and can also be used with new entities. The object passed to `merge()` does not itself become managed if it was detached or new, so use the returned object for subsequent work. If an entity is already managed, change it directly rather than calling `merge()`. `remove()` requires a managed entity; a detached entity must first be made managed, for example by loading it.",
+   "followUp": "After calling `merge()`, which object should your code use from that point on?"
+  },
+  {
+   "q": "A method annotated `@Transactional` throws TransactionRequiredException on `persist()`, but it works from other classes. What do you check?",
+   "level": "Senior",
+   "answer": "First check the stack trace and whether the call actually enters a Spring transaction. Self-invocation is one possible cause: in the usual proxy-based configuration, a method calling another `@Transactional` method on `this` bypasses the transaction proxy. The method can then run without the expected transaction. Check whether the call is through the Spring-managed bean proxy, whether the method and class are eligible for the configured proxy type, and whether the correct transaction manager is being used. Method visibility behavior depends on proxy configuration; public visibility is not a universal requirement for every proxy setup. A common fix is to put the transactional operation in a separate Spring bean and call it through that bean, or put the transaction boundary on the proxied entry point. Also check that the annotation is from Spring and that transaction management is configured. Do not assume self-invocation is the cause without verifying that no transaction is active at the point of `persist()`.",
+   "followUp": "How would you verify that self-invocation is the cause, rather than a missing annotation or a wrong transaction manager?"
+  },
+  {
+   "q": "After you disable open-in-view, a controller throws LazyInitializationException while serializing a returned enrollment. How do you fix it?",
+   "level": "Senior",
+   "answer": "The exception usually means serialization accessed an uninitialized lazy association after the persistence context that could load it was no longer available. Decide which data the response needs, load that data within the service transaction, and preferably map it to a DTO before returning from the service. A query-specific fetch plan, such as an entity graph or join fetch, can be appropriate when it fits the query. Be careful with collection fetch joins and pagination: Hibernate 7.4 can silently return all rows if the same JPQL was run unpaged first. For paginated results, consider paging entity IDs first or using batch fetching. Re-enabling open-in-view may avoid this particular failure, but it does not define a clear response fetch plan and is not a substitute for addressing the data-loading design.",
+   "followUp": "Why is returning JPA entities directly from a controller a risky design, even when it works?"
+  },
+  {
+   "q": "How does choosing IDENTITY instead of SEQUENCE affect when inserts happen and how well they batch?",
+   "level": "Senior",
+   "answer": "With `IDENTITY`, the database generates the identifier as part of the insert. Hibernate generally needs the insert to obtain the generated identifier, and `IDENTITY` prevents Hibernate from batching inserts in the usual way. With `SEQUENCE`, Hibernate can obtain identifiers before inserting rows, so it can defer inserts and batch them when batching is configured and supported by the database and JDBC driver. Sequence allocation and insert timing depend on the provider, mapping, and configuration, so they are not identical in every application. The choice affects insert batching and when SQL is sent; verify the behavior with the application's actual configuration rather than assuming that setting a batch size is sufficient.",
+   "followUp": "How would you confirm that inserts are actually being batched in your application?"
+  }
+ ]
+}

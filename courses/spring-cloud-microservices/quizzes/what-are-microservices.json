@@ -1,115 +1,115 @@
 {
-  "title": "What are Microservices? Quiz",
-  "questions": [
-    {
-      "q": "Which property is the most important test of whether a system is really built from microservices?",
-      "options": [
-        "Each service has fewer than 1,000 lines of code",
-        "Each service can be deployed without deploying the others",
-        "Each service runs in its own Docker container",
-        "Each service is written in a different language"
-      ],
-      "answer": 1,
-      "explanation": "Independent deployability is the defining test. Size, containers, and language choice are incidental."
-    },
-    {
-      "q": "ShopFlow's shipping-service needs order data. Which approach keeps services properly decoupled?",
-      "options": [
-        "Read the orders table directly with a read-only DB user",
-        "Share the order-service JPA entity jar",
-        "Consume OrderPlaced events or call the order-service API",
-        "Replicate the orders schema into shipping's database with triggers"
-      ],
-      "answer": 2,
-      "explanation": "Data is exposed only through the owning service's API or events. Shared tables or shared entity jars recreate coupling."
-    },
-    {
-      "q": "In OrderService.place(), what is fundamentally different about inventory.stockFor(sku) compared with a monolith method call?",
-      "options": [
-        "It is a network call that can be slow, fail, or time out",
-        "It runs in a separate thread pool",
-        "It cannot return a record type",
-        "It automatically joins the caller's database transaction"
-      ],
-      "answer": 0,
-      "explanation": "It is an HTTP request. It can fail or hang, and it does not take part in the caller's local transaction."
-    },
-    {
-      "q": "Which split is most likely a bad microservice boundary?",
-      "options": [
-        "order-service and payment-service",
-        "catalog-service and inventory-service",
-        "notification-service and shipping-service",
-        "customer-address-service and customer-email-service that always change together"
-      ],
-      "answer": 3,
-      "explanation": "Services that always change together are one capability split along data lines, which forces coordinated releases."
-    },
-    {
-      "q": "Why does spring.application.name matter more in a microservice system than in a single app?",
-      "options": [
-        "It sets the HTTP port",
-        "Discovery, config, tracing and logging tools use it as the service identity",
-        "It defines the root package for component scanning",
-        "It names the database schema"
-      ],
-      "answer": 1,
-      "explanation": "Eureka, Config Server, tracing, and log aggregation all identify a service by this name."
-    },
-    {
-      "q": "What does 'smart endpoints, simple pipes' mean?",
-      "options": [
-        "Business logic lives in services; the network and broker only move data and apply cross-cutting rules",
-        "Services should be small and the gateway should hold the business rules",
-        "Use HTTP only, never messaging",
-        "Every endpoint must validate every field of every request"
-      ],
-      "answer": 0,
-      "explanation": "Business decisions belong in services. Gateways and brokers handle transport and cross-cutting concerns such as authentication."
-    },
-    {
-      "q": "A team splits its monolith but keeps one shared database that every service reads and writes. What have they most likely built?",
-      "options": [
-        "A modular monolith",
-        "A service mesh",
-        "A distributed monolith",
-        "An event-sourced system"
-      ],
-      "answer": 2,
-      "explanation": "Shared schema forces coordinated changes and deploys, so they have the coupling of a monolith plus network costs."
-    },
-    {
-      "q": "Which statement about microservices and Kubernetes is correct?",
-      "options": [
-        "Microservices require Kubernetes",
-        "Kubernetes turns any app into microservices",
-        "Kubernetes removes the need for timeouts between services",
-        "They are independent: you can run a monolith on Kubernetes and microservices on VMs"
-      ],
-      "answer": 3,
-      "explanation": "Kubernetes is an operations platform. The architecture is a separate choice."
-    },
-    {
-      "q": "Logs from four services show a timeout during one checkout, but you cannot tell which customer it belongs to. What is missing?",
-      "options": [
-        "A larger thread pool",
-        "A correlation/trace ID propagated across services",
-        "Synchronous logging",
-        "A shared database for logs"
-      ],
-      "answer": 1,
-      "explanation": "Distributed tracing carries a trace ID through every hop so related log lines can be tied together."
-    },
-    {
-      "q": "Which is the strongest reason for a 40-developer, six-team organization to consider microservices?",
-      "options": [
-        "Microservices always use less memory",
-        "Microservices make code simpler overall",
-        "Teams block each other's releases in a single deployable",
-        "Microservices remove the need for integration tests"
-      ],
-      "answer": 2,
-      "explanation": "The main benefit is removing release and coordination coupling between teams. Total complexity usually goes up."
-    }
-  ]
+ "title": "What are Microservices? Quiz",
+ "questions": [
+  {
+   "q": "Given the OrderService.place method, the inventory client reports 2 units available for a SKU, and the order line requests 3 units. What happens?",
+   "options": [
+    "The order is saved with status PENDING_PAYMENT and the stock check is ignored because it is only advisory",
+    "The method calls inventory again for the remaining lines and saves a partial order containing only in-stock items",
+    "The method throws OutOfStockException before any order is saved, since the availability check fails for that line",
+    "The method returns null because the save call is skipped, and the caller must check for a null order"
+   ],
+   "answer": 2,
+   "explanation": "The loop checks each line's stock; when available is less than the requested quantity, it throws OutOfStockException. Control never reaches the repository save call, so no order is persisted."
+  },
+  {
+   "q": "Why does the lesson say the example's stock lookup is not a complete production checkout design?",
+   "options": [
+    "Because a stock lookup does not reserve stock, so availability can change before the order is confirmed",
+    "Because the InventoryClient interface cannot be annotated with @HttpExchange in a production application",
+    "Because the OrderService constructor injection prevents the service from being tested with mock dependencies",
+    "Because the Order record stores the customer identifier, which violates the privacy requirements of checkout"
+   ],
+   "answer": 0,
+   "explanation": "The lesson notes that a stock lookup does not reserve stock, so availability may change before confirmation, and that calling inventory once per line can create many requests. Neither concern relates to annotations, constructor injection, or customer identifiers."
+  },
+  {
+   "q": "A developer's order service runs its own process but queries the inventory team's tables directly through a shared database. What is the main problem according to the lesson?",
+   "options": [
+    "The order service is using a relational database instead of a document store, which is inconsistent with microservice design",
+    "The inventory tables are not indexed, so the order service will perform poorly under load in production",
+    "The two services are not using the same database product, which prevents them from sharing transactions reliably",
+    "The order service has broken data ownership, so an inventory schema change may require coordinated releases"
+   ],
+   "answer": 3,
+   "explanation": "The lesson warns that services should not read another service's tables, because schema changes then require coordinated releases and undermine independent ownership. Database product choice and indexing are not the concern here."
+  },
+  {
+   "q": "A team says its payment service is independently deployable, but every release of payment must be deployed at the same time as the order service because the request contract changed. What does the lesson conclude about this arrangement?",
+   "options": [
+    "It is a normal consequence of microservices and shows that the contracts are working as intended",
+    "It is distributed deployment that gains little autonomy, because the services must change together",
+    "It shows the services are correctly organized around business capabilities and need no further design work",
+    "It proves the services should be merged, because any shared release is a sign of a monolith"
+   ],
+   "answer": 1,
+   "explanation": "The lesson says that a system split into processes that must all change together has distributed deployment without gaining much autonomy. Independent deployment requires compatible changes that do not force simultaneous releases."
+  },
+  {
+   "q": "A five-person team owns one product whose features are released together with no cross-team conflicts. Its code is organized into clear packages. What does the lesson suggest about splitting it into microservices?",
+   "options": [
+    "Splitting may add cost without solving a real problem, so a well-structured application may be the better choice",
+    "Splitting is the expected next step for any growing application, so the team should begin extracting services now",
+    "Splitting is required once the codebase exceeds a fixed number of classes, regardless of team coordination",
+    "Splitting should be done immediately to enable Kubernetes, because container orchestration needs separate deployables"
+   ],
+   "answer": 0,
+   "explanation": "The lesson stresses that microservices are not a required next step and should respond to real constraints such as coordination or independent scaling. A team that releases effectively without conflicts may not need to split, and class counts or infrastructure goals are not valid drivers."
+  },
+  {
+   "q": "A checkout workflow updates orders, reserves stock, and authorizes payment in three separate services. Why can't the team simply roll back all three changes as one local operation when a later step fails?",
+   "options": [
+    "Because HTTP calls automatically commit each step, so the services can never be compensated by the caller",
+    "Because Spring Boot prohibits transactions that span more than one application context in the same process",
+    "Because the services do not share one database transaction, so recovery requires explicit consistency approaches",
+    "Because the payment service must always be called first, which makes rollback impossible in every case"
+   ],
+   "answer": 2,
+   "explanation": "The lesson explains that without a shared database transaction, a workflow across orders, stock, and payment cannot be rolled back as one local operation, so teams need explicit approaches to consistency and recovery."
+  },
+  {
+   "q": "The order service's application.yml sets spring.application.name to order-service and server.port to 8081. What role does the application name play, according to the lesson?",
+   "options": [
+    "It defines the service's business boundary, so other services can only call endpoints that include this name",
+    "It gives the service a stable identity that Spring Cloud components and operations tooling commonly use",
+    "It automatically registers the service with the inventory service so that stock requests are routed correctly",
+    "It determines which database schema the order service is allowed to read, enforcing data ownership"
+   ],
+   "answer": 1,
+   "explanation": "The lesson says the application name is commonly used by Spring Cloud components and operations tooling to identify a service. It does not by itself define the boundary, register routes, or control database access."
+  },
+  {
+   "q": "A developer argues that because the order service is built with Spring Boot and runs in a container, it is automatically a microservice. What does the lesson say determines whether an application is a microservice?",
+   "options": [
+    "Its size in lines of code, which must be below a fixed threshold for the application to count as a service",
+    "Whether it uses Spring Data repositories, since persistence is the defining characteristic of a service boundary",
+    "Whether it exposes at least one HTTP endpoint that other teams are allowed to call directly",
+    "What the application owns and how it interacts with other services, not the framework or packaging"
+   ],
+   "answer": 3,
+   "explanation": "The lesson states that Spring Boot does not make an application a microservice by itself; the boundary comes from what the application owns and how it interacts with other services. Framework, size, and endpoint presence are not the defining factors."
+  },
+  {
+   "q": "In the example, the InventoryClient interface is annotated with @HttpExchange. What must the application do for the stock calls to work at runtime, according to the lesson?",
+   "options": [
+    "Annotate OrderService with @Service so that Spring automatically generates an HTTP client for the interface",
+    "Configure and register the generated HTTP client proxy with a suitable RestClient",
+    "Place the InventoryClient in the same package as the inventory service so that its URL is resolved automatically",
+    "Add a Spring Data repository implementation so that the stock records are stored and retrieved locally"
+   ],
+   "answer": 1,
+   "explanation": "The lesson says Spring can create an HTTP client proxy for an @HttpExchange interface, but the application must configure and register that proxy with a suitable RestClient. The annotation alone is not enough, and the interface is not a persistence component."
+  },
+  {
+   "q": "In the sequence diagram, the payment service responds too slowly and the order service returns a checkout failure, even though the order service itself is healthy. What does this illustrate?",
+   "options": [
+    "That the order service must process payments locally to remain healthy, because remote calls are always unreliable",
+    "That the gateway should always cache payment responses so that slow payment calls never affect checkout at all",
+    "That a service can be fully available while its operations depend on another service's behaviour, which is a cost of remote calls",
+    "That synchronous calls within one process fail more often than HTTP calls, so teams should prefer HTTP for internal work"
+   ],
+   "answer": 2,
+   "explanation": "The lesson describes how one service's availability depends, at least for some operations, on another service's behaviour. A healthy caller can still fail a request when a remote dependency is slow. The diagram shows a remote-call cost, not a need for caching or local processing."
+  }
+ ]
 }

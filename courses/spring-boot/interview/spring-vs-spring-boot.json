@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the difference between Spring Framework and Spring Boot?",
+   "level": "Junior",
+   "answer": "Spring Framework provides core facilities such as dependency injection, Spring MVC, and transaction management. Spring Boot builds on Spring Framework; it does not replace it. With the versions in this question, Boot 4.2 uses Spring Framework 7.1.\n\nBoot provides conventions and integrations that reduce setup work. Its auto-configuration can configure beans based on the classpath, existing beans, and properties. It also supports embedded servers and externalized configuration such as `application.yml`. The Spring Boot parent POM provides dependency and build configuration, but using that parent is optional.\n\nThe controller and service can be the same in a plain Spring application and a Boot application. The setup and configuration differ. Boot can make an application easier to start and configure, but understanding Spring remains useful when diagnosing bean wiring, MVC, and transaction behavior.",
+   "followUp": "If Boot is only a setup layer, can you use it without the parent POM?"
+  },
+  {
+   "q": "What is a starter, and why is the MVC starter named spring-boot-starter-webmvc?",
+   "level": "Junior",
+   "answer": "A starter is a dependency that brings in a set of libraries commonly used together for a particular task. For example, Boot 4.2's MVC starter is `spring-boot-starter-webmvc`; use that coordinate for an MVC application on this Boot version. The older `spring-boot-starter-web` name was used in earlier Boot versions, so don't assume it is the correct starter for Boot 4.2.\n\nA starter primarily aggregates dependencies. Auto-configuration is provided by the relevant Boot modules on the classpath, and is applied when its conditions match. A starter can therefore make it convenient to include both the libraries and the auto-configuration relevant to a feature.",
+   "followUp": "Do starters contain any code, or only dependency declarations?"
+  },
+  {
+   "q": "Why can adding @EnableWebMvc to a Boot application cause surprises, and what should you do instead?",
+   "level": "Mid",
+   "answer": "In a Boot MVC application, `@EnableWebMvc` opts into Spring Framework MVC configuration and causes Boot's MVC auto-configuration to back off. Framework MVC defaults still apply, but Boot-specific MVC configuration and customizations may no longer apply. The resulting behavior can differ from what you get with Boot's auto-configuration.\n\nFor ordinary MVC customization, leave `@EnableWebMvc` off and implement `WebMvcConfigurer`. Override only the settings you need, such as registering an interceptor or formatter, so Boot can continue to apply its MVC auto-configuration.\n\nWhen investigating a migrated service, compare the relevant HTTP behavior and configuration before and after the change rather than assuming which defaults were active.",
+   "followUp": "How would you confirm which auto-configuration classes are active in a running application?"
+  },
+  {
+   "q": "After switching a plain Spring service to a new build, GET /products/{sku} returns a 500 saying the argument name could not be determined. What's the likely cause and fix?",
+   "level": "Mid",
+   "answer": "A likely cause is that the application relies on Spring inferring the path-variable name from the Java parameter name, but the class was compiled without parameter-name metadata. In that case, Spring may not be able to match `String sku` to `{sku}` at runtime.\n\nYou can configure the Maven compiler plugin with `<parameters>true</parameters>` to retain parameter names, or make the mapping explicit with `@PathVariable(\"sku\")`. Explicit names avoid relying on compiler metadata for this mapping.\n\nThe Spring Boot parent configures parameter-name metadata for Maven builds; a custom build may not. Add a test that calls the endpoint so a missing or changed mapping is caught in CI.",
+   "followUp": "Why might you still prefer explicit names in `@PathVariable` even when the compiler flag is set?"
+  },
+  {
+   "q": "How does Boot decide whether to create a bean, and how do you override one of its defaults?",
+   "level": "Mid",
+   "answer": "Auto-configuration uses conditions. Depending on the configuration, these can test whether classes are present, whether properties have particular values, or whether a bean of a given type is missing. `@ConditionalOnMissingBean` is a common example. If you declare a bean that satisfies such a condition's type check, that particular auto-configured bean may back off; the exact result depends on the condition and configuration involved.\n\nBefore declaring a replacement bean, check whether a property or a supported `*Customizer` bean provides the change you need. Those options can preserve more of the auto-configuration. A custom bean replaces the bean covered by the relevant condition; it does not necessarily disable every other default.",
+   "followUp": "What's the risk of declaring your own bean when a customizer would have worked?"
+  },
+  {
+   "q": "After upgrading to Boot 4.2 with Jackson 3, a teammate's code fails to compile on `import com.fasterxml.jackson.databind.ObjectMapper`. How do you fix it, and what else do you check?",
+   "level": "Senior",
+   "answer": "Jackson 3's databind classes use the `tools.jackson.databind` package, so the import becomes `tools.jackson.databind.ObjectMapper`. Jackson annotations remain in `com.fasterxml.jackson.annotation`, so annotation imports such as `@JsonProperty` do not move with databind.\n\nAlso check code that uses Jackson core and databind APIs, custom serializers and modules, and the application's JSON contract. Don't assume the upgrade changes output, but verify representative request and response bodies with contract tests.\n\nSearch source files and build files across all modules for old Jackson imports and dependency declarations, then build and test the full repository. A module not covered by the tests may otherwise be missed.",
+   "followUp": "How would you find every affected usage across a multi-module repository quickly?"
+  },
+  {
+   "q": "Your company requires its own parent POM, so you can't inherit from spring-boot-starter-parent. How do you keep Boot's version management and build behavior?",
+   "level": "Senior",
+   "answer": "Import the `spring-boot-dependencies` BOM in `dependencyManagement` with `type` set to `pom` and `scope` set to `import`. This provides managed dependency versions, so those dependencies generally do not need explicit versions. The BOM manages dependency versions; it does not provide the parent POM's build configuration.\n\nConfigure the build features you need in your corporate parent or service POM. For example, configure the `spring-boot-maven-plugin` if you want Boot's executable-archive packaging, and configure the compiler's parameter metadata and Java release as appropriate. The BOM does not manage Maven plugin versions, so configure those separately.\n\nThis makes your build responsible for keeping its plugin configuration aligned with Boot upgrades. A CI smoke test that starts the application and exercises an endpoint can catch some build and runtime regressions.",
+   "followUp": "If the corporate parent pins a different Spring Boot version than your service needs, which declaration wins?"
+  },
+  {
+   "q": "A product manager says Boot services are slower than plain Spring ones. How would you test that claim before agreeing or disagreeing?",
+   "level": "Senior",
+   "answer": "First define what “slower” means: startup time, memory use, throughput, or request latency. Boot and plain Spring can have different configuration and dependencies, so don't assume request-time behavior is identical just because the controller and service code match.\n\nFor a useful comparison, keep the application code, JDK, Spring Framework version, server, and relevant runtime settings as comparable as possible. Measure startup separately from steady-state behavior. For steady-state behavior, warm up both applications and run the same representative load test; compare throughput and latency percentiles. Use the same measurement method and enough repetitions to account for run-to-run variation. Use profiling, such as Java Flight Recorder, to investigate a measured difference.\n\nIf one application uses a separately tuned external server and the other uses an embedded server with different settings, that comparison does not isolate Boot's effect. Report the configuration and measurements rather than attributing a difference to Boot without evidence.",
+   "followUp": "If startup takes 30 seconds, where do you look first?"
+  }
+ ]
+}

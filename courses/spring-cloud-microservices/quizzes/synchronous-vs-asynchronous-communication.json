@@ -1,0 +1,115 @@
+{
+ "title": "Synchronous vs Asynchronous Communication Quiz",
+ "questions": [
+  {
+   "q": "Which description best defines synchronous communication as used in this lesson?",
+   "options": [
+    "The caller sends a message to a topic and never learns whether the consumer processed it",
+    "The caller hands work to a broker and continues without any acknowledgement from the broker",
+    "The caller waits for a response before continuing, so its next step depends on the result",
+    "The caller runs its own thread pool so remote calls never block the request-handling thread"
+   ],
+   "answer": 2,
+   "explanation": "Synchronous communication means the caller waits for a response or error before proceeding. The lesson contrasts this with asynchronous handoff, where the caller continues without waiting for the work to finish."
+  },
+  {
+   "q": "A RestClient call times out after 5 seconds. What can the caller conclude?",
+   "options": [
+    "The caller stopped waiting, but the remote service may still be processing the request",
+    "The remote operation definitely did not run, so a retry is always safe",
+    "The remote service has rolled back any partial changes made during the request",
+    "The connection is closed, so the payment was declined by the remote service"
+   ],
+   "answer": 0,
+   "explanation": "A timeout limits how long the caller waits. It does not prove the remote operation stopped, which is why retries of non-idempotent operations can cause duplicate effects."
+  },
+  {
+   "q": "A producer publishes an order event and receives a broker acknowledgement. What does that acknowledgement establish?",
+   "options": [
+    "Inventory processing for the order has finished successfully",
+    "The consumer has acknowledged and committed its business changes",
+    "Every subscriber has received the message and will process it in order",
+    "The broker accepted the message under its configured acceptance guarantee"
+   ],
+   "answer": 3,
+   "explanation": "The broker acknowledgement reflects the broker's configured acceptance guarantee. It does not show that the consumer has completed its business processing."
+  },
+  {
+   "q": "The submitAsynchronously method publishes an OrderSubmittedEvent and returns a PENDING response, and the listener is annotated with @Async and @EventListener. Which statement is true?",
+   "options": [
+    "The HTTP response is returned only after the listener has finished logging",
+    "The response returns PENDING without waiting for the listener to finish its work",
+    "The order is saved to the database before the PENDING status is returned",
+    "The listener runs on the publishing thread, so the response waits for it to complete"
+   ],
+   "answer": 1,
+   "explanation": "With @Async on the listener and @EnableAsync configured, the listener runs on a task executor, so the publishing method does not wait for its completion. The example also does not persist the order before returning."
+  },
+  {
+   "q": "A developer wraps the payment process call in a retry loop for timeouts, with no idempotency strategy. What is the main risk?",
+   "options": [
+    "The retry may charge the customer twice if the first payment succeeded but its response was lost",
+    "The retry loop will never reach the payment service because timeouts stop all requests",
+    "The retry will reorder payments so later orders are charged before earlier ones",
+    "The retry will switch the call to asynchronous delivery and lose the response"
+   ],
+   "answer": 0,
+   "explanation": "A timed-out request may have succeeded remotely. Retrying without idempotency can repeat the side effect, such as a second charge, which is the risk the lesson highlights."
+  },
+  {
+   "q": "A reviewer says: 'Since the listener is marked @Async, submitted orders are durable and will survive a process crash.' What is the flaw?",
+   "options": [
+    "The listener must be annotated with @Transactional before events can be durable",
+    "@Async only applies to HTTP controllers, so the listener is never run in the background",
+    "In-process event handling is not a message broker, so accepted events can be lost on crash",
+    "The listener is durable only when the event is serialized to JSON before publication"
+   ],
+   "answer": 2,
+   "explanation": "The lesson states that Spring application events with @Async are not a message broker and do not provide durable delivery. An in-process event can be lost if the process crashes."
+  },
+  {
+   "q": "The application class omits @EnableAsync, but the listener keeps its @Async annotation. What happens?",
+   "options": [
+    "The application fails at startup because @Async requires @EnableAsync in every class",
+    "The listener runs on the publishing thread instead, so the publisher waits for it to complete",
+    "The listener is silently replaced by a durable queue consumer with the same name",
+    "Spring runs the listener on a separate broker thread, so events are persisted automatically"
+   ],
+   "answer": 1,
+   "explanation": "@EnableAsync is what allows Spring to run the annotated listener on a task executor. Without it, the annotation has no asynchronous effect, so the listener runs on the publishing thread."
+  },
+  {
+   "q": "Checkout must show the customer whether payment was authorized before confirming the order. Which approach fits?",
+   "options": [
+    "Write the order first, then send a notification that asks the customer to retry",
+    "Publish a payment event and show a pending message while the consumer decides later",
+    "Send the payment request to a broker and return 202 Accepted to the customer",
+    "Call the payment service synchronously and use its result before returning"
+   ],
+   "answer": 3,
+   "explanation": "When the caller needs the answer before taking the next step, synchronous communication is appropriate. A pending or accepted response would not tell the customer whether payment was authorized."
+  },
+  {
+   "q": "A notification email should not delay checkout. What is the best design?",
+   "options": [
+    "Call the notification service synchronously inside the checkout request before responding",
+    "Hand the notification work to a background consumer after accepting the order",
+    "Retry the notification synchronously until it succeeds, with no timeout configured",
+    "Block checkout until the notification service confirms delivery of the email"
+   ],
+   "answer": 1,
+   "explanation": "The notification is not needed to make the current checkout decision, so it should be off the critical path. Asynchronous handoff lets the order proceed while the email is handled later."
+  },
+  {
+   "q": "A service commits an order to its database, then publishes an event, and it crashes between these two steps. What problem arises, and what pattern helps?",
+   "options": [
+    "The event is delivered twice, which a transactional outbox prevents by deduplicating",
+    "The database rolls back automatically, which a synchronous HTTP call prevents",
+    "The database and event can disagree, which a transactional outbox helps coordinate",
+    "The consumer is blocked, which increasing thread pool size prevents"
+   ],
+   "answer": 2,
+   "explanation": "This is the dual-write problem: the database change and the published event can diverge after a crash. The lesson identifies a transactional outbox as a way to coordinate reliable publication with the local transaction."
+  }
+ ]
+}

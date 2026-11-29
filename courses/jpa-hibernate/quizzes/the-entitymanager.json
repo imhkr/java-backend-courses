@@ -1,0 +1,115 @@
+{
+ "title": "The EntityManager Quiz",
+ "questions": [
+  {
+   "q": "What does EntityManager.persist(entity) return?",
+   "options": [
+    "A boolean indicating whether the insert succeeded",
+    "A new copy of the entity that is the managed instance",
+    "void; the caller keeps using the same object instance",
+    "An Optional wrapping the persisted entity instance"
+   ],
+   "answer": 2,
+   "explanation": "persist() makes the existing object managed in the persistence context and returns nothing, so the caller continues to use the same object reference."
+  },
+  {
+   "q": "What does entityManager.find(CourseEnrollment.class, id) return when no matching row exists?",
+   "options": [
+    "null, with no exception thrown by find itself",
+    "A new unmanaged entity carrying the given identifier",
+    "An empty Optional wrapping the missing row state",
+    "An EntityNotFoundException raised immediately by find"
+   ],
+   "answer": 0,
+   "explanation": "find() returns null when no matching row exists, so the caller must check for null. It is getReference() that can surface EntityNotFoundException later."
+  },
+  {
+   "q": "In a rename method, a developer loads a managed CourseEnrollment, changes its student name, and then calls entityManager.merge(enrollment) before returning. What is the best assessment?",
+   "options": [
+    "The merge call is required so that Hibernate notices the field change at all",
+    "The merge call should replace the find() call, because merge always loads the row",
+    "The merge call creates a second managed copy, which is the correct way to update rows",
+    "The merge call is unnecessary here, because the managed entity's field change is already detected"
+   ],
+   "answer": 3,
+   "explanation": "merge() is intended for copying the state of a detached entity into a managed instance. For an entity already managed in the current context, changing its fields is enough; merge() is not needed for this update."
+  },
+  {
+   "q": "Which statement correctly describes the difference between flushing and committing?",
+   "options": [
+    "Flushing makes the transaction's database changes durable, while committing only sends pending SQL",
+    "Flushing sends pending SQL to the database without committing the transaction",
+    "Committing sends pending SQL, while flushing rolls back uncommitted changes in the transaction",
+    "Flushing and committing are the same operation performed under different names by Spring"
+   ],
+   "answer": 1,
+   "explanation": "A flush sends pending SQL, which may happen before commit, but it does not commit the transaction. Commit is what makes the transaction's database changes durable."
+  },
+  {
+   "q": "A @DataJpaTest renames an enrollment through the service, then checks the result with entityManager.find() without calling flush() or clear(). Why can this test pass even though the update may not have reached the database?",
+   "options": [
+    "find() returns the managed instance from the persistence context, so the assertion reads in-memory state",
+    "The find() call always runs a fresh SELECT that bypasses the persistence context",
+    "The test's entity manager rejects the update, so the test reads the original stored value",
+    "The test transaction is committed automatically, so the assertion reads the database directly"
+   ],
+   "answer": 0,
+   "explanation": "Within the same persistence context, find() returns the managed instance with its in-memory changes. Flushing and clearing the context force the check to reflect what was written to the database."
+  },
+  {
+   "q": "A web request loads an enrollment with a lazy course association inside a service transaction. The controller later reads that association after the transaction and persistence context have closed. What is the most appropriate fix?",
+   "options": [
+    "Make the controller create a new EntityManager and call the lazy getter on it",
+    "Disable the transaction proxy so the association loads through the controller",
+    "Load the data needed by the use case within the transaction, or return a DTO",
+    "Mark the entity class as @Transactional so it can be accessed from any layer"
+   ],
+   "answer": 2,
+   "explanation": "Lazy associations generally need an open persistence context to load, and accessing them after it closes can throw LazyInitializationException. Loading the needed data within the transaction or returning a DTO avoids this."
+  },
+  {
+   "q": "A user loads an enrollment in one HTTP request. In a later request, the application calls find() for the same identifier. What is true?",
+   "options": [
+    "The later request reuses the earlier managed object, because the persistence context is application-wide",
+    "The later request usually uses a new persistence context, so it does not reuse the earlier managed instance",
+    "The later request is blocked until the earlier entity manager is closed by the framework",
+    "The later request receives the earlier object only if the entity was marked as a singleton"
+   ],
+   "answer": 1,
+   "explanation": "A persistence context belongs to an entity manager and is not an application-wide cache. A later request usually gets a new persistence context and its own loading behavior."
+  },
+  {
+   "q": "Which statement about EntityManagerFactory and EntityManager is correct?",
+   "options": [
+    "The factory tracks managed entities for each unit of work, and each entity manager is shared across all transactions in the application.",
+    "The entity manager is built once and is safe for concurrent use, while the factory holds a separate persistence context for each request thread.",
+    "Both are thread-safe, so a single entity manager can be stored in a singleton service field without any risk to concurrent requests.",
+    "The factory is normally built once and is safe for concurrent use, while an entity manager holds state and must not be shared between threads."
+   ],
+   "answer": 3,
+   "explanation": "The EntityManagerFactory is created once and is safe for concurrent use. An EntityManager holds state, including the persistence context, so it is not thread-safe and should not be shared."
+  },
+  {
+   "q": "Why can a singleton EnrollmentService safely declare an injected EntityManager field?",
+   "options": [
+    "Spring copies the entity manager for each request thread and stores the copy in the singleton's field, so calls from different threads never overlap.",
+    "Spring injects a shared proxy that routes each call to the entity manager bound to the current transaction, so the singleton does not hold one thread-unsafe instance.",
+    "Spring marks the injected field as volatile, which serializes calls to the entity manager across all request threads so they cannot interleave.",
+    "Spring creates a new singleton service instance for every transaction, so each service object owns its own entity manager for its lifetime."
+   ],
+   "answer": 1,
+   "explanation": "The injected EntityManager is a Spring-managed proxy. Each call is routed to the entity manager associated with the current transaction, which is why the singleton field is safe to hold."
+  },
+  {
+   "q": "A CourseEnrollment uses GenerationType.IDENTITY, and a @Transactional method calls entityManager.persist(enrollment). Which statement about the identifier is accurate?",
+   "options": [
+    "Hibernate always defers the INSERT until commit, so getId() returns null for the entity until the transaction has been committed.",
+    "persist returns the generated identifier, so the caller must capture the return value to read the new id.",
+    "Hibernate may execute the INSERT during persist so it can obtain the database-generated id, which can be read before the transaction commits.",
+    "Identity values are reserved by the persistence context before any SQL runs, so the INSERT is always sent with the next query only."
+   ],
+   "answer": 2,
+   "explanation": "With IDENTITY, Hibernate may need to run the INSERT during persist to learn the generated id. This means SQL can occur before commit, and the id is available on the managed instance."
+  }
+ ]
+}

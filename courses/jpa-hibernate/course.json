@@ -331,6 +331,22 @@
      "difficulty": "Advanced"
     }
    ]
+  },
+  {
+   "number": 13,
+   "title": "Advanced Persistence Setups",
+   "lessons": [
+    {
+     "slug": "composite-primary-keys",
+     "title": "Composite Primary Keys",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "working-with-multiple-databases",
+     "title": "Working with Multiple Databases",
+     "difficulty": "Advanced"
+    }
+   ]
   }
  ]
 }

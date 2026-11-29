@@ -371,6 +371,69 @@
      "difficulty": "Advanced"
     }
    ]
+  },
+  {
+   "number": 13,
+   "title": "Build Tool: Maven",
+   "lessons": [
+    {
+     "slug": "maven-and-the-pom",
+     "title": "Maven and the POM",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "dependencies-transitive-resolution-and-exclusions",
+     "title": "Dependencies, Transitive Resolution, and Exclusions",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "maven-lifecycle-plugins-and-repositories",
+     "title": "Maven Lifecycle, Plugins, and Repositories",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 14,
+   "title": "Batch Processing",
+   "lessons": [
+    {
+     "slug": "spring-batch-fundamentals",
+     "title": "Spring Batch Fundamentals",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "building-a-batch-job",
+     "title": "Building a Batch Job",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 15,
+   "title": "Spring AI",
+   "lessons": [
+    {
+     "slug": "spring-ai-and-chatclient",
+     "title": "Spring AI and ChatClient",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "prompt-templates-and-chat-memory",
+     "title": "Prompt Templates and Chat Memory",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "embeddings-vector-stores-and-rag",
+     "title": "Embeddings, Vector Stores, and RAG",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "local-models-with-ollama",
+     "title": "Local Models with Ollama",
+     "difficulty": "Intermediate"
+    }
+   ]
   }
  ]
 }

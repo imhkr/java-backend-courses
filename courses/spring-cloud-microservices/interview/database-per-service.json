@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What does Database per Service mean, and what problem does it solve?",
+   "level": "Junior",
+   "answer": "**Database per Service** means each service owns its data and controls its schema, migrations, and access rules. Other services should use the owning service's API or events rather than query its tables directly. The databases may be physically separate, or may be isolated schemas or databases on shared infrastructure; the important boundary is ownership and access.\n\nThis reduces coordination when a service changes its schema, but does not eliminate all coordination: changes to APIs or events can still affect consumers. With a shared database and direct table access, a column change can break another service, a report, or a scheduled job.\n\nFor example, the Order Service can have its own datasource, order mappings, migrations, and database identity. Separate deployables alone are not enough: services that directly share tables remain coupled.\n\nThe trade-offs include losing ordinary cross-service SQL joins and database-enforced foreign keys between separately owned stores. Services also typically avoid relying on one ACID transaction across databases; that kind of transaction requires additional distributed-transaction infrastructure and coupling.",
+   "followUp": "How would you tell whether two services are really sharing a database, not just a server?"
+  },
+  {
+   "q": "Why does the Order entity store `customerId` as a UUID instead of a `@ManyToOne` to a Customer entity?",
+   "level": "Junior",
+   "answer": "A JPA `@ManyToOne` is an ORM association to another managed entity. That would make the Order Service depend on the Customer entity's mapping and persistence model. It may be technically possible to map tables in different schemas, but it would still couple the services and would not be a good way to reference a separately owned Customer Service database.\n\nA scalar `customerId` records which customer the order refers to without mapping or querying the Customer Service's tables. If the workflow needs customer data, the Order Service obtains it through an API or a locally maintained read model.\n\nIf the Order Service maps only its own entities, its schema validation checks those mappings; it does not validate the existence of customer records in another service's database.\n\nThe trade-off is that there is no lazy loading or automatic ORM join to customer data. The service must make an explicit lookup when it needs that data.",
+   "followUp": "What happens to an existing order if the customer is deleted after the order is saved?"
+  },
+  {
+   "q": "What do you lose when you split one shared database into service-owned databases?",
+   "level": "Junior",
+   "answer": "You lose some conveniences of a shared database.\n\nFirst, you cannot rely on ordinary cross-service SQL joins. An order list that needs customer names must use API composition or a read model.\n\nSecond, separately owned databases cannot provide a normal database-enforced foreign key between the services. The services must handle references and lifecycle rules through their APIs, events, or workflows.\n\nThird, you typically cannot commit changes in both services with one local ACID transaction. You need an approach such as an outbox and saga when a workflow spans services; the workflow is generally eventually consistent rather than one atomic commit.\n\nIn return, each team controls its own schema, migrations, and release timing. The trade-offs affect application design as well as infrastructure.",
+   "followUp": "Which of those three losses would hurt your team most day to day, and why?"
+  },
+  {
+   "q": "The Order Service's developer adds a query that joins `orders` to `customer_db.customers` through the same connection. How do you detect and prevent this?",
+   "level": "Mid",
+   "answer": "First, check whether the database even supports that form of cross-database query; syntax and behavior depend on the database. Where it is supported, the strongest prevention is least-privilege access: the Order Service's database identity should have access only to the objects it owns. A prohibited query should fail rather than create an unnoticed dependency.\n\nFor detection, review native SQL, migration scripts, and repository code for references to other schemas or databases. Static checks can help, and architecture tests can catch some unwanted entity dependencies, but they cannot reliably detect every query. Run integration tests using the same restricted database identity used by the service.\n\nFor an existing query, database audit records can help identify access, depending on the database and its configuration. Replace the query with an API call or a read model owned by the Order Service. Before changing broad grants, identify every application and job using them, then migrate each to a least-privilege identity and verify it in a test or staged environment.",
+   "followUp": "If the Order Service's user already has broad grants and the join is live, how do you revoke access without breaking the nightly job?"
+  },
+  {
+   "q": "The order list page must show order totals and customer names. How would you build it without cross-service joins?",
+   "level": "Mid",
+   "answer": "There are two common options.\n\nThe first is API composition. Fetch a page of orders, collect its distinct customer IDs, call a Customer Service batch endpoint, and merge the results. This avoids one call per order, but the page depends on both services being available and responsive.\n\nThe second is a read model. The Order Service or a dedicated view service consumes customer events such as `CustomerRenamed` and maintains the display fields needed for the page. Reads can then be local, but the data may be stale. The design also needs reliable event handling and a way to rebuild the projection.\n\nI'd start with composition if its latency and availability are acceptable, and consider a read model if requirements justify its added complexity. In either design, decide how to display a missing customer or an unavailable Customer Service rather than allowing an incidental lookup failure to take down the whole page.",
+   "followUp": "A customer renamed themselves a second ago and the read model hasn't caught up. What do you tell the user, and do you change the design?"
+  },
+  {
+   "q": "Why isn't a synchronous 'customer exists' check before saving enough to guarantee the order refers to a real customer?",
+   "level": "Mid",
+   "answer": "The check and the order save are separate operations in separate databases, so they are not atomic. The customer could be deleted or deactivated after the check and before the order is saved. The Order Service's database cannot enforce a foreign key to a customer record it does not own.\n\nA timeout also makes the result ambiguous: the Order Service may not know whether the Customer Service processed the check.\n\nThe right behavior depends on the business rule. If historical orders may refer to deleted customers, keep the ID and define how those orders are displayed. If deletion must be coordinated with open orders, use an explicit lifecycle workflow, such as a saga. A snapshot can preserve details needed for historical display, but it does not prove the customer is still active. Reconciliation can detect inconsistencies, but it does not prevent them.\n\nThe important point is to treat the check as a business decision, not as a database constraint.",
+   "followUp": "For a customer deletion flow, which option would you pick, and what must the Customer team own?"
+  },
+  {
+   "q": "After a release, the order history endpoint's p99 latency jumped from about 200 ms to 6 s. Logs show one Customer Service call per order row. What's happening, and how do you fix it?",
+   "level": "Senior",
+   "answer": "This is a distributed N+1 problem: a page with many orders causes one remote call per row. The calls add latency and load, and slow downstream responses can worsen tail latency.\n\nConfirm the pattern with traces or metrics by checking the number of Customer Service calls per request and the time spent in those calls.\n\nReplace per-row calls with a batch endpoint that accepts the distinct customer IDs on the page. A read model is another option if the page needs local reads. A cache may help for suitable data, but its freshness and invalidation behavior need to be explicit.\n\nSet client timeouts within the endpoint's latency budget, and use concurrency limits or a bulkhead where appropriate to prevent downstream slowness from consuming excessive resources. Do not assume that issuing all the per-row calls in parallel fixes the problem; it can instead overload the Customer Service.",
+   "followUp": "How would you size the timeout and concurrency limit for the batch call, and what should the page show when the batch fails?"
+  },
+  {
+   "q": "A place-order workflow must update the order and notify Inventory and Customer, but you can't use one transaction across databases. How do you keep these consistent?",
+   "level": "Senior",
+   "answer": "Avoid a dual write where the Order Service commits the order and then separately publishes an event: a failure between those steps can leave the database and broker inconsistent.\n\nInstead, write the order change and an outbox record in the same local transaction in `order_db`. A relay publishes committed outbox records to the broker and records successful delivery. If it crashes after publishing but before recording success, it may publish the event again, so delivery is generally at-least-once and consumers must be idempotent.\n\nFor a multi-step workflow, use a saga, either coordinated by an orchestrator or implemented through events. Represent progress with explicit states such as `PENDING` and `CONFIRMED`. If inventory reservation fails, for example, the business policy may be to cancel the order; that is a new state change, not a rollback of the earlier transaction.\n\nThis gives the workflow eventual consistency with visible states and explicit failure handling. Each service continues to own its data.",
+   "followUp": "How do you make a consumer idempotent when the relay publishes the same event twice?"
+  }
+ ]
+}

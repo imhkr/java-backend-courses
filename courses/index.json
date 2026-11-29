@@ -10,15 +10,15 @@
   "slug": "spring-boot",
   "title": "Spring Boot",
   "description": "Build production-grade Spring applications fast: auto-configuration, REST APIs, data, security, testing, observability, and deployment.",
-  "lessons": 57,
-  "chapters": 12
+  "lessons": 66,
+  "chapters": 15
  },
  {
   "slug": "jpa-hibernate",
   "title": "JPA and Hibernate",
   "description": "Master Jakarta Persistence and Hibernate ORM: mapping, relationships, the persistence context, fetching, transactions, and performance.",
-  "lessons": 49,
-  "chapters": 12
+  "lessons": 51,
+  "chapters": 13
  },
  {
   "slug": "spring-cloud-microservices",

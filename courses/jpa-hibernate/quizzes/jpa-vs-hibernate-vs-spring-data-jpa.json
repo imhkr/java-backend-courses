@@ -1,115 +1,115 @@
 {
-  "title": "JPA vs Hibernate vs Spring Data JPA Quiz",
-  "questions": [
-    {
-      "q": "Which description is correct?",
-      "options": [
-        "Hibernate is a specification and JPA implements it",
-        "Jakarta Persistence is a specification, Hibernate implements it, Spring Data JPA builds repositories on top",
-        "Spring Data JPA is an ORM that replaces Hibernate",
-        "JPA and Hibernate are two names for the same jar"
-      ],
-      "answer": 1,
-      "explanation": "JPA defines the contract, Hibernate is the provider, and Spring Data JPA is a repository abstraction."
-    },
-    {
-      "q": "What happens if only jakarta.persistence-api is on the classpath and you call persist?",
-      "options": [
-        "It works using a built-in reference engine",
-        "It writes to an in-memory map",
-        "No persistence provider is found, so it fails",
-        "Spring Data supplies the implementation"
-      ],
-      "answer": 2,
-      "explanation": "The API jar contains interfaces and annotations; a provider such as Hibernate must be present."
-    },
-    {
-      "q": "Which Jakarta Persistence version ships with Jakarta EE 11 and is implemented by Hibernate ORM 7?",
-      "options": [
-        "2.2",
-        "3.0",
-        "3.1",
-        "3.2"
-      ],
-      "answer": 3,
-      "explanation": "Hibernate ORM 7 fully implements Jakarta Persistence 3.2, the Jakarta EE 11 version."
-    },
-    {
-      "q": "Which feature comes from Spring Data JPA rather than Hibernate?",
-      "options": [
-        "Parsing findByNameAndStatus into a query",
-        "Dirty checking at flush",
-        "Lazy-loading proxies",
-        "Dialect-specific pagination SQL"
-      ],
-      "answer": 0,
-      "explanation": "Method-name query derivation is a Spring Data feature; the others are provider behaviour."
-    },
-    {
-      "q": "How do you reach Hibernate's native Session from an injected EntityManager?",
-      "options": [
-        "new Session(em)",
-        "em.unwrap(Session.class)",
-        "(Session) em.getDelegate().clone()",
-        "SessionFactory.getCurrent()"
-      ],
-      "answer": 1,
-      "explanation": "unwrap is the standard JPA way to access the provider's native API."
-    },
-    {
-      "q": "Startup fails with PropertyReferenceException: No property 'priceCent' found. Which layer reports it?",
-      "options": [
-        "The JDBC driver",
-        "Hibernate's SQL generator",
-        "Spring Data parsing a derived query method name",
-        "The database"
-      ],
-      "answer": 2,
-      "explanation": "Spring Data validates property names in derived query methods at startup."
-    },
-    {
-      "q": "Which Jakarta Persistence 3.2 addition lets you run code in a transaction directly on the EntityManagerFactory?",
-      "options": [
-        "emf.beginTransaction()",
-        "emf.withSession()",
-        "emf.transactional(Runnable)",
-        "emf.runInTransaction(em -> ...)"
-      ],
-      "answer": 3,
-      "explanation": "3.2 added runInTransaction and callInTransaction on EntityManagerFactory."
-    },
-    {
-      "q": "Why is constructor-injecting EntityManager into a Spring singleton safe?",
-      "options": [
-        "Spring injects a shared proxy that routes to the transaction-bound persistence context",
-        "EntityManager is thread-safe by specification",
-        "Spring creates a new singleton per request",
-        "Hibernate locks the EntityManager per call"
-      ],
-      "answer": 0,
-      "explanation": "The injected EntityManager is a proxy; the real one is per transaction and not thread-safe."
-    },
-    {
-      "q": "Which annotation ties an entity to Hibernate rather than plain JPA?",
-      "options": [
-        "@Entity",
-        "@BatchSize",
-        "@ManyToOne",
-        "@Column"
-      ],
-      "answer": 1,
-      "explanation": "@BatchSize lives in org.hibernate.annotations; the others are jakarta.persistence."
-    },
-    {
-      "q": "In a @Transactional service method you load a product via a repository and change its price. What is true about calling products.save(product)?",
-      "options": [
-        "It is required or the change is lost",
-        "It always triggers an INSERT",
-        "It is unnecessary because the managed entity is flushed at commit",
-        "It detaches the entity"
-      ],
-      "answer": 2,
-      "explanation": "The entity is managed; dirty checking writes the change. save is redundant here."
-    }
-  ]
+ "title": "JPA vs Hibernate vs Spring Data JPA Quiz",
+ "questions": [
+  {
+   "q": "Which layer owns the `@Entity` annotation and the `EntityManager` type used in the lesson's examples?",
+   "options": [
+    "Spring Data JPA, the repository abstraction",
+    "Hibernate ORM, the provider implementation",
+    "Jakarta Persistence, the standard API and behavior",
+    "The spring-boot-starter-data-jpa dependency bundle"
+   ],
+   "answer": 2,
+   "explanation": "The lesson places the standard annotations, interfaces, and query languages such as `@Entity` and `EntityManager` in Jakarta Persistence. Hibernate implements that standard, Spring Data JPA builds repositories on top, and the starter only supplies the dependencies."
+  },
+  {
+   "q": "Which statement best describes the relationship between Jakarta Persistence and Hibernate ORM?",
+   "options": [
+    "Hibernate ORM implements the Jakarta Persistence standard and also offers provider-specific APIs",
+    "Jakarta Persistence is a Hibernate extension that adds the Session API to the standard",
+    "Hibernate ORM defines the entity state model, and Jakarta Persistence provides the SQL generator",
+    "Jakarta Persistence replaces Hibernate at runtime so that provider implementations are no longer needed"
+   ],
+   "answer": 0,
+   "explanation": "The lesson says Hibernate ORM is an implementation of the Jakarta Persistence standard and also provides its own features, such as the Session API, beyond the standard. The other statements reverse or misstate the roles of the two."
+  },
+  {
+   "q": "Consider this method on `HibernateProductLookup`: it calls `entityManager.unwrap(Session.class)` and then `createSelectionQuery`. What is the most accurate conclusion about this class?",
+   "options": [
+    "It is provider-neutral because it still uses an EntityManager injected by Spring",
+    "It can run unchanged on any JPA provider because the query is written in JPQL",
+    "It works only because Spring Data JPA generates the selection query from the method name",
+    "It depends on Hibernate's Session API, so that dependency is confined to this class"
+   ],
+   "answer": 3,
+   "explanation": "Unwrapping to `Session` and calling Hibernate's `createSelectionQuery` introduces a Hibernate-specific dependency. The lesson recommends keeping such dependencies in a small adapter so they are easy to find and reconsider, which this class does."
+  },
+  {
+   "q": "A developer reads that `findByPriceCentsLessThanOrderByNameAsc` returns products below a price limit sorted by name. Which part of the system derives that condition and sort from the method name?",
+   "options": [
+    "Jakarta Persistence, which defines derived query names as part of its standard",
+    "Spring Data JPA, which interprets the method name and builds the query",
+    "The Hibernate Session, which parses every repository method name at startup",
+    "The JDBC driver, which maps the method name to a stored procedure"
+   ],
+   "answer": 1,
+   "explanation": "The lesson states that Spring Data JPA interprets derived method names and builds a query, while the provider such as Hibernate then executes it. Derived method naming is not part of the Jakarta Persistence standard, and the driver does not map names to procedures."
+  },
+  {
+   "q": "A team wants to move its persistence code to a different JPA provider with the least rewriting. Which implementation choice is most portable?",
+   "options": [
+    "Using a JPQL query through EntityManager with bound parameters",
+    "Unwrapping the EntityManager to a Hibernate Session and using its selection query",
+    "Adding Hibernate-specific annotations to entity fields for SQL tuning",
+    "Calling a Hibernate-only configuration property for each query shape"
+   ],
+   "answer": 0,
+   "explanation": "JPQL executed through the standard EntityManager relies only on Jakarta Persistence, which any compliant provider implements. Session unwrapping, Hibernate-specific annotations, and Hibernate-only configuration each tie the code to Hibernate."
+  },
+  {
+   "q": "In the JPQL query `select p from Product p where p.priceCents < :max order by p.name`, what do `Product` and `p.priceCents` refer to?",
+   "options": [
+    "A database table name and a column name, respectively",
+    "A Spring Data repository and a derived query property, respectively",
+    "An entity name and an entity attribute, respectively",
+    "A Hibernate mapping file and a generated SQL alias, respectively"
+   ],
+   "answer": 2,
+   "explanation": "JPQL is written against entities and their attributes rather than tables and columns. The provider translates these references into SQL, which is why the query is standard persistence code and not raw SQL."
+  },
+  {
+   "q": "A developer adds the YAML configuration with a PostgreSQL URL and `ddl-auto: validate`, but the application fails at startup because no JDBC driver is available. Which fix addresses the cause described in the lesson?",
+   "options": [
+    "Set `ddl-auto` to `create` so the schema is generated before connecting",
+    "Add the PostgreSQL driver as a project dependency",
+    "Replace the repository interface with an EntityManager implementation",
+    "Set `open-in-view` to true so that the connection is opened earlier"
+   ],
+   "answer": 1,
+   "explanation": "The lesson notes that the PostgreSQL driver must be present as a project dependency alongside the datasource URL. Changing schema management, repository style, or open-in-view does not supply the missing driver."
+  },
+  {
+   "q": "In the lesson's sequence for a repository call, which component performs the SQL execution against the database?",
+   "options": [
+    "The Spring Data repository proxy directly through its generated query methods",
+    "The Jakarta Persistence API, which contains the JDBC connection logic",
+    "The service class, which passes the entity to the database through its transaction",
+    "The Hibernate provider, which translates the operation and issues SQL"
+   ],
+   "answer": 3,
+   "explanation": "The sequence shows the repository proxy calling Jakarta Persistence, which hands the operation to Hibernate. Hibernate then sends SQL to the database. The API defines behavior but does not carry out the database work."
+  },
+  {
+   "q": "A developer believes that because the code imports `jakarta.persistence` annotations, the application can persist entities even with no provider on the classpath. What does the lesson say about this belief?",
+   "options": [
+    "It is correct, because the annotations contain the mapping and SQL instructions",
+    "It is incorrect, because the API alone does not connect to a database or generate SQL",
+    "It is correct only when Spring Data JPA is also present in the project",
+    "It is incorrect only because Jakarta Persistence no longer uses annotations"
+   ],
+   "answer": 1,
+   "explanation": "The lesson states that the API alone does not connect an application to a database or generate SQL, and that a provider must implement it. Annotations describe mappings but do not perform persistence work by themselves."
+  },
+  {
+   "q": "Which Spring Boot dependency is described in the lesson as including Spring Data JPA and using Hibernate as its default provider?",
+   "options": [
+    "spring-boot-starter-web",
+    "jakarta.persistence-api",
+    "spring-boot-starter-data-jpa",
+    "hibernate-core on its own with no Spring integration"
+   ],
+   "answer": 2,
+   "explanation": "The lesson identifies spring-boot-starter-data-jpa as the starter that includes Spring Data JPA and uses Hibernate as its default provider. The web starter, the bare API, and standalone Hibernate do not match that description."
+  }
+ ]
 }

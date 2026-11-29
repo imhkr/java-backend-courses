@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What does `@Component` do, and how does the container find the class that carries it?",
+   "level": "Junior",
+   "answer": "`@Component` marks a class as a candidate for Spring to manage; it does not, by itself, cause the class to be discovered. A common way Spring discovers it is component scanning, configured with `@ComponentScan` or enabled by Spring Boot’s application configuration. In this lesson, `AppConfig` declares `@ComponentScan(basePackages = \"com.example.ioc.greeting\")`, so scanning can find `ConsoleGreetingService` and `GreetingPrinter` and register bean definitions for them. The default bean name is derived from the class name; for `ConsoleGreetingService`, it is `consoleGreetingService`. `@Service` and `@Repository` are specialized stereotypes that are also eligible for component scanning. A class outside the scanned packages can still become a bean through other mechanisms, such as an `@Bean` method or an import. If it is not registered by any mechanism, an injection requiring it will fail when Spring creates the dependent bean.",
+   "followUp": "If a `@Component` class sits outside the scanned packages, how would you make it a bean without moving it?"
+  },
+  {
+   "q": "Why does `GreetingPrinter` take its `GreetingService` through the constructor instead of creating it or using field injection?",
+   "level": "Junior",
+   "answer": "Constructor injection makes a required dependency explicit: Spring cannot construct `GreetingPrinter` without a `GreetingService`. The field can be `final`, and a unit test can instantiate the printer directly with a fake service. With one constructor, Spring does not require `@Autowired` on it:\n\n```java\n@Component\npublic class GreetingPrinter {\n    private final GreetingService greetingService;\n\n    public GreetingPrinter(GreetingService greetingService) {\n        this.greetingService = greetingService;\n    }\n}\n```\n\nField injection hides the dependency and makes direct construction and testing less convenient. Constructor injection is a good default for required dependencies.",
+   "followUp": "When would you still choose setter or field injection?"
+  },
+  {
+   "q": "What is the difference between a bean definition and a bean instance?",
+   "level": "Mid",
+   "answer": "A bean definition is metadata Spring uses to create and manage a bean. It can describe the bean class or factory method, scope, dependencies, and lifecycle settings. A bean instance is the actual object created from that metadata. In an application context, definitions are registered during configuration processing; non-lazy singleton instances are generally created during context refresh, while lazy beans are created when first requested. Bean factory post-processors can modify bean definitions before regular application beans are created, though the post-processors themselves must be instantiated to run. By default, a singleton-scoped bean has one shared instance per bean definition in a given container. The distinction helps when diagnosing whether a problem is in the metadata Spring registered or in the object it created.",
+   "followUp": "When would a lazy bean's instance be created, and why might that matter for startup failures?"
+  },
+  {
+   "q": "Walk me through what happens when you call `new AnnotationConfigApplicationContext(AppConfig.class)`.",
+   "level": "Mid",
+   "answer": "The constructor registers `AppConfig` and calls `refresh()`. During refresh, Spring runs bean factory post-processors, including configuration-class processing. That processing interprets `@Configuration`, handles `@ComponentScan`, and registers the discovered bean definitions. Spring then registers bean post-processors and creates non-lazy singleton beans, resolving their dependencies as needed. Bean post-processors and configured initialization callbacks participate in bean initialization. If creating an eager singleton fails—for example, because a required dependency is missing—the refresh fails and the constructor does not return a usable context. If refresh succeeds, `getBean(GreetingPrinter.class)` can retrieve the bean immediately.",
+   "followUp": "Why does a missing dependency fail in the constructor rather than at the first `getBean` call?"
+  },
+  {
+   "q": "The app fails at startup with `NoSuchBeanDefinitionException` for `GreetingService`. How do you debug it?",
+   "level": "Mid",
+   "answer": "First, I would inspect the full exception chain to identify which bean requires `GreetingService` and whether the problem is a missing candidate or an ambiguity. Then I would check how an implementation is registered: is it a scanned component in a package covered by the scan, declared by an `@Bean` method, or registered another way? I would verify the package name and check scan filters, profiles, and conditional configuration that might exclude the bean. A diagnostic such as `getBeanNamesForType(GreetingService.class)` can help confirm which candidates the context sees. The fix is to correct the registration or configuration rather than manually creating the dependency with `new`.",
+   "followUp": "If the scan base is correct and the class has `@Component`, what else could still hide it from the container?"
+  },
+  {
+   "q": "After adding `FrenchGreetingService`, startup fails with `NoUniqueBeanDefinitionException` for `GreetingService`. What are your options?",
+   "level": "Mid",
+   "answer": "There are multiple candidates, so the injection point needs an unambiguous choice. If one implementation should be the default, mark it `@Primary`. If a particular injection point needs the French implementation, qualify that constructor parameter, for example with `@Qualifier(\"french\")`, and ensure the bean has matching qualifier metadata or the corresponding bean name. If the application should use every implementation, inject a `List<GreetingService>` or `Map<String, GreetingService>`. If implementations are mutually exclusive by environment, use profiles or other configuration so only the intended candidate is registered. I prefer an explicit qualifier or primary designation over relying on parameter-name matching.",
+   "followUp": "How would you choose between `@Primary` and `@Qualifier` for a default implementation?"
+  },
+  {
+   "q": "Why is it a problem to create a class with `new` when that class needs container-applied behavior such as transactions?",
+   "level": "Senior",
+   "answer": "In Spring’s default proxy-based transaction and AOP modes, the container typically applies behavior by wrapping a managed bean in a proxy. An object created with `new` is not processed by the container, so it does not receive that proxy or other container-managed lifecycle behavior. There is a related proxy limitation: a call from one method to another on the same object does not pass through the proxy, so proxy-based advice such as `@Transactional` may not run for that self-invocation. Prefer letting Spring create and inject the bean, and make advised calls through the managed proxy. A test that exercises the behavior through the Spring context can catch proxy-related issues that a plain unit test cannot.",
+   "followUp": "What is self-invocation, and how would you fix it without restructuring the whole class?"
+  },
+  {
+   "q": "Two beans inject each other through their constructors. What happens, and how do you fix it?",
+   "level": "Senior",
+   "answer": "A constructor cycle cannot be resolved by constructing either bean first: creating `A` requires `B`, and creating `B` requires `A`. Spring reports a circular-dependency error while creating the beans. Some setter- or field-injection cycles between singleton beans may be resolvable through early references, but that behavior has limitations and can interact poorly with proxies; it is better not to rely on it. Prefer redesigning the responsibilities, for example by extracting shared work into a third collaborator or using an event or callback where appropriate. `@Lazy` on one injection point can sometimes break the cycle by deferring resolution, but it is a workaround rather than a substitute for considering the design.",
+   "followUp": "What does `@Lazy` on a constructor parameter actually inject, and why does that break the cycle?"
+  }
+ ]
+}

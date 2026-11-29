@@ -145,6 +145,15 @@ You meet larger versions all the time. A servlet container calls your request ha
 
 Spring does both kinds. It calls your controllers and listeners (flow), and it creates and connects your objects (creation). When Spring developers say "IoC", they usually mean the second.
 
+```mermaid
+flowchart TD
+    A["CheckoutService creates its own dependencies"] --> B["new PostgresOrderRepository()"]
+    A --> C["new SmtpReceiptSender()"]
+    D["Test or container creates the service"] --> E["CheckoutService receives OrderRepository and ReceiptSender"]
+```
+
+The top branch shows a class that controls its own collaborators, while the bottom branch shows control moved to whoever constructs the service.
+
 ## Moving the Wiring Somewhere Else
 
 Inverting control does not remove the work of creating objects. It moves it. Something still has to call `new`.

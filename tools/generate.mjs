@@ -102,7 +102,7 @@ async function llmJSON(role, system, user, ok) {
 
 // ---------------------------------------------------------------- shared prompt text
 const FACTS = `Versions: Java 25, Spring Boot 4.2.0, Spring Framework 7.1, Hibernate ORM 7.4, Spring Data JPA, Spring Security 7,
-Spring Cloud 2026.0.0, Jakarta EE 11 (jakarta.* only), Jackson 3 (packages tools.jackson.*, annotations stay com.fasterxml.jackson.annotation).
+Spring Cloud 2026.0.0, Spring AI 2.1.0 (import org.springframework.ai:spring-ai-bom; starters spring-ai-starter-model-openai and -ollama; the vector store advisor artifact is spring-ai-vector-store-advisor), Spring Batch 6.1, Jakarta EE 11 (jakarta.* only), Jackson 3 (packages tools.jackson.*, annotations stay com.fasterxml.jackson.annotation).
 Verified facts for these versions:
 - Starters: spring-boot-starter-webmvc (not -web), spring-boot-starter-restclient, spring-boot-starter-data-jpa;
   test starters spring-boot-starter-webmvc-test, spring-boot-starter-data-jpa-test.
@@ -212,9 +212,13 @@ export function heroSVG({ kind, title, labels }) {
 }
 
 // ---------------------------------------------------------------- stages
+const coverage = has('tools/coverage.json') ? readJSON('tools/coverage.json') : {};
+const mustAsk = (key) => (coverage[key] ? `\nInclude questions on these points: ${coverage[key].join('; ')}.` : '');
 function context(course, lesson) {
   const outline = course.chapters.filter(c => c.number).map(c => `${c.number}. ${c.title}: ${c.lessons.map(l => l.title).join('; ')}`).join('\n');
-  return `Course: ${course.title}\nChapter: ${lesson.chapter.title}\nLesson: ${lesson.title} (${lesson.difficulty})\nFull course outline (do not cover other lessons in depth):\n${outline}`;
+  const must = coverage[`${course.slug}/${lesson.slug}`];
+  const extra = must ? `\nStudents also expect these points. Cover each accurately for current versions and correct common misconceptions:\n- ${must.join('\n- ')}` : '';
+  return `Course: ${course.title}\nChapter: ${lesson.chapter.title}\nLesson: ${lesson.title} (${lesson.difficulty})\nFull course outline (do not cover other lessons in depth):\n${outline}${extra}`;
 }
 
 async function writeLesson(course, lesson, existing) {
@@ -270,13 +274,13 @@ export function balance(questions) {
   });
 }
 
-async function quizFor(lesson, md) {
+async function quizFor(lesson, md, key) {
   const kept = [];
   // A question whose right option is clearly the longest gives itself away: use those only as a last resort.
   const tell = (q) => q.options[q.answer].length > 1.15 * Math.max(...q.options.filter((_, i) => i !== q.answer).map(o => o.length));
   for (let round = 0; round < 3 && kept.filter(q => !tell(q)).length < 10; round++) {
     const gen = await llmJSON('writer', 'You write hard but fair multiple choice interview questions. Answer with JSON only.',
-      `From this lesson write 14 MCQs: concepts, code behaviour, find-the-bug and design scenarios, as asked in interviews. Answerable from the lesson. All 4 options similar in length; the right one must not stand out. "answer" is the 0-based index. Explanations must not refer to options by letter or number.\nSkip these already used: ${kept.map(k => k.q).join(' | ') || 'none'}\n\n${md}\n\nJSON: {"quiz":[{"q":"","options":["","","",""],"answer":0,"explanation":""}]}`,
+      `From this lesson write 14 MCQs: concepts, code behaviour, find-the-bug and design scenarios, as asked in interviews. Answerable from the lesson. All 4 options similar in length; the right one must not stand out. "answer" is the 0-based index. Explanations must not refer to options by letter or number.${mustAsk(key)}\nSkip these already used: ${kept.map(k => k.q).join(' | ') || 'none'}\n\n${md}\n\nJSON: {"quiz":[{"q":"","options":["","","",""],"answer":0,"explanation":""}]}`,
       x => Array.isArray(x.quiz) && x.quiz.filter(goodQ).length >= 5);
     const cand = gen.quiz.filter(goodQ);
     const blind = await llmJSON('solver', 'Solve each question on your own using the lesson and your knowledge. Answer with JSON only.',
@@ -288,10 +292,10 @@ async function quizFor(lesson, md) {
   return { title: `${lesson.title} Quiz`, questions: balance(kept.sort((a, b) => tell(a) - tell(b)).slice(0, 10)) };
 }
 
-async function interviewFor(lesson, md) {
+async function interviewFor(lesson, md, key) {
   const shape = (x) => Array.isArray(x.questions) && x.questions.filter(q => q.q && q.answer).length >= 6;
   const draft = await llmJSON('writer', `You prepare candidates for Java backend interviews. Answer with JSON only.\n${FACTS}`,
-    `Write the 8 interview questions most likely to be asked about "${lesson.title}", from basic to senior, including at least two scenario or troubleshooting questions. Each model answer: 70 to 170 words of Markdown, spoken style, concrete, a short code snippet only if it helps. Add the likely follow-up question.\n\nLESSON:\n${md}\n\nJSON: {"questions":[{"q":"","level":"Junior|Mid|Senior","answer":"","followUp":""}]}`, shape);
+    `Write the 8 interview questions most likely to be asked about "${lesson.title}", from basic to senior, including at least two scenario or troubleshooting questions. Each model answer: 70 to 170 words of Markdown, spoken style, concrete, a short code snippet only if it helps. Add the likely follow-up question.${mustAsk(key)}\n\nLESSON:\n${md}\n\nJSON: {"questions":[{"q":"","level":"Junior|Mid|Senior","answer":"","followUp":""}]}`, shape);
   const checked = await llmJSON('reviewer', `You are a strict Java interviewer fact-checking model answers. Answer with JSON only.\n${FACTS}`,
     `Correct every wrong or vague statement. Remove claims you cannot stand behind. Keep the same JSON shape and order.\n\n${JSON.stringify(draft)}`, shape);
   return { questions: checked.questions.filter(q => q.q && q.answer) };
@@ -324,14 +328,14 @@ async function build(course, lesson) {
   if (!trusted) ({ md, problems, notes } = await writeLesson(course, lesson, existing && md));
   if (!existing && (md.split(/\s+/).length < 1100 || !md.startsWith('# '))) throw new Error(`unusable draft: ${problems.join('; ')}`);
   const quizPath = `${base}/quizzes/${lesson.slug}.json`, thumbPath = `${base}/thumbs/${lesson.slug}.svg`;
-  const quiz = has(quizPath) && existing && trusted ? null : await quizFor(lesson, md);
-  const interview = await interviewFor(lesson, md);
+  const quiz = has(quizPath) && existing && trusted ? null : await quizFor(lesson, md, key);
+  const interview = await interviewFor(lesson, md, key);
   const hero = has(thumbPath) ? null : await heroFor(lesson, md);
   write(mdPath, md);
   if (quiz) write(quizPath, JSON.stringify(quiz, null, 1) + '\n');
   write(`${base}/interview/${lesson.slug}.json`, JSON.stringify(interview, null, 1) + '\n');
   if (hero) write(thumbPath, hero);
-  status[key] = { ...status[key], state: problems.length ? 'needs-fix' : 'ok', problems, notes, at: new Date().toISOString() };
+  status[key] = { ...status[key], state: problems.length ? 'needs-fix' : 'ok', problems, notes, coverage: coverage[key] && JSON.stringify(coverage[key]), at: new Date().toISOString() };
   saveStatus(); publish(course.slug);
   return problems;
 }
@@ -342,7 +346,11 @@ function queue() {
   // Round robin, so every course fills from its first chapter.
   const all = [];
   for (let i = 0; perCourse.some(p => p[i]); i++) for (const p of perCourse) if (p[i]) all.push(p[i]);
-  return all.filter(([c, l]) => only ? only.has(`${c.slug}/${l.slug}`) : !has(`courses/${c.slug}/interview/${l.slug}.json`))
+  // A finished lesson is built again if its checklist changed since it was written.
+  const stale = (key) => coverage[key] && !status[key]?.trusted && status[key]?.coverage !== JSON.stringify(coverage[key]);
+  return all.filter(([c, l]) => only ? only.has(`${c.slug}/${l.slug}`) : !has(`courses/${c.slug}/interview/${l.slug}.json`) || stale(`${c.slug}/${l.slug}`))
+    // Lessons with a checklist (the owner is studying those topics now) go first.
+    .sort(([c, l], [d, m]) => !coverage[`${c.slug}/${l.slug}`] - !coverage[`${d.slug}/${m.slug}`])
     .slice(0, Number(args.limit) || Infinity);
 }
 

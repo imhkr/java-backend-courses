@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is a service boundary, and what does it actually enclose?",
+   "level": "Junior",
+   "answer": "A service boundary groups business rules and the data they own behind an interface. It should make clear which component is responsible for enforcing those rules and changing that data. Operations that require one atomic ACID transaction often belong within the same boundary; if they are split, the design may need a distributed workflow with failure handling.\n\nA boundary is more than a package name, but it does not have to be a separate deployable service: a modular monolith can have meaningful module boundaries. Components that read one another's tables or depend on one another's internal entities are tightly coupled, even if they are in separate repositories. Across a service boundary, use an explicit contract, such as an HTTP API or event schema, and keep implementation details private. When reviewing a split, I ask who owns the data and whether the change and deployment dependencies are acceptable.",
+   "followUp": "How is that different from a module in a monolith?"
+  },
+  {
+   "q": "Why is 'one service per database table' usually a poor starting point?",
+   "level": "Junior",
+   "answer": "Tables describe a storage design, not necessarily a business capability. Splitting Customer and Address into separate services may turn a customer view into several network calls. Each synchronous call adds latency and another possible failure; the request's reliability depends on all required dependencies being available.\n\nThis can create a distributed monolith: components that are separated operationally but still need coordinated changes or deployments. A better starting point is a business capability, such as Ordering or Inventory, whose rules and data have a coherent owner. Begin with boundaries that provide a clear benefit, then split further when there is a concrete reason, such as distinct ownership, scaling needs, or independent change patterns. Those reasons are signals to investigate, not automatic proof that a split is beneficial.",
+   "followUp": "When would a table-level split actually be justified?"
+  },
+  {
+   "q": "What is a bounded context, and why does the word 'Product' make a good example?",
+   "level": "Mid",
+   "answer": "A bounded context is a boundary within which a particular domain model and its language have defined meanings. The same term can represent different concepts in different contexts. For example, a catalog might model a product's title and description, while inventory tracks stock for an item or SKU, and billing represents a priced line with currency and tax rules.\n\nThe risk is treating one universal Product class as the model for every context. It can expose irrelevant details and make independent changes harder. Each context should own a model suited to its needs. Contexts can exchange identifiers and contract data, but an identifier such as an SKU is appropriate only when it has the required meaning and stability across those contexts. Translation can be handled by an adapter or anti-corruption layer at a boundary; it need not be in a particular consumer-side mapper. This lets each model evolve without requiring a shared domain class.",
+   "followUp": "How would you translate between two contexts without creating a shared model?"
+  },
+  {
+   "q": "What three checks do you use to evaluate a proposed service boundary?",
+   "level": "Mid",
+   "answer": "I use three checks. First, data ownership: identify which service is authoritative for each piece of data, and avoid having other services depend on its private tables. Second, consistency: if operations must be atomic in one ACID transaction, they are often better kept within one transactional boundary. Splitting them may require a distributed workflow, including retries, idempotency, and possibly compensating actions; that is a deliberate trade-off, not an automatic solution.\n\nThird, change and operational independence: ask whether a team can change and deploy the component without routine coordination with others, and whether the benefits justify the added operational cost. If ordinary changes repeatedly require coordinated releases, reconsider the boundaries. Conway's Law can inform the discussion, but it does not imply that each team must own exactly one service.",
+   "followUp": "Which of these checks matters most for an order workflow, and why?"
+  },
+  {
+   "q": "Ordering wants to reuse Inventory's JPA entities to avoid writing a DTO. What goes wrong?",
+   "level": "Mid",
+   "answer": "Sharing Inventory's JPA entities couples Ordering to Inventory's persistence model and possibly to its code, dependencies, and lifecycle behavior. Changes to mappings or relationships can affect the consumer even when its own domain needs have not changed. JPA entities are not automatically suitable as network contracts: they may contain persistence-specific state or relationships that are inappropriate to expose.\n\nIf Ordering reads Inventory's tables directly, the services also share a schema and its migration responsibilities. Prefer a contract containing only the data Ordering needs, with Ordering mapping that data to its own model. The contract should be evolved compatibly for its consumers; whether unknown fields are ignored depends on the serialization and compatibility policy and is not a substitute for that policy. Some duplication is often a reasonable cost for independent ownership.",
+   "followUp": "When is a shared library of DTOs acceptable, and what risk does it add?"
+  },
+  {
+   "q": "Checkout calls five services in sequence, and p99 latency jumped when the Address service slowed down. How do you diagnose and fix it?",
+   "level": "Senior",
+   "answer": "I would inspect distributed traces and latency metrics to identify the critical path, the slow calls, and whether calls are sequential or could safely run in parallel. I would also verify whether each call is required to complete checkout and what failure behavior the business expects.\n\nIf checkout does not need a live address lookup, remove it from the synchronous path where practical. For example, the order might store an address snapshot captured at placement, provided the business accepts that it represents the address at that time and the data-handling requirements are met. Batch repeated calls where appropriate. Set explicit timeouts and define a bounded failure policy; a fallback is appropriate only if it preserves acceptable behavior. Finally, investigate whether the boundaries force checkout to coordinate too many services. That may indicate a design problem, but the number of calls alone does not prove it. Caching or moving data ownership should follow from the requirements and evidence.",
+   "followUp": "How would you decide whether the snapshot approach is acceptable to the business?"
+  },
+  {
+   "q": "Two concurrent orders for the last five units both succeed, and stock goes negative. What's the design flaw, and how do you fix it?",
+   "level": "Senior",
+   "answer": "An availability check does not reserve inventory. If each request checks stock and later commits independently, both can observe the same available quantity and proceed. The design needs an atomic operation that enforces the stock constraint, not just a check followed by a separate update.\n\nInventory can expose a reservation operation that atomically claims the requested quantity and returns a reservation identifier, or an equivalent hold with an expiry. Ordering records the reservation and releases or compensates for it if later steps fail. Inventory can enforce the constraint with a conditional update, a suitable locking strategy, or another database-level approach. The chosen approach must handle concurrent requests correctly. Reserve requests should also be idempotent: persist or otherwise reliably associate an idempotency key with the outcome so that retrying after a timeout does not create a second reservation.",
+   "followUp": "What happens if Inventory commits a reservation, but the response is lost on the way back?"
+  },
+  {
+   "q": "How do you tell whether your services are a distributed monolith, and what do you do about it?",
+   "level": "Senior",
+   "answer": "I look for patterns in change and operations: frequent changes spanning several services, routinely coordinated deployments, or schema changes that require consumers to change at the same time. I also inspect request paths that synchronously cross multiple services. These are warning signs, not conclusive tests; some coordination may be justified by the domain or by compatibility requirements.\n\nIf the boundaries are causing unnecessary coupling, I identify which component should own the relevant rules and data, then change the boundaries incrementally. Other components can obtain needed data through supported APIs, events, or purpose-built read models, depending on their consistency and freshness requirements. Consolidating services into a modular monolith can be appropriate when it reduces operational overhead without undermining needed independence. Conversely, extracting a service adds deployment, failure-handling, and observability costs, so it should have a concrete benefit rather than being an end in itself.",
+   "followUp": "How would you convince a team that merging two services is the right move?"
+  }
+ ]
+}

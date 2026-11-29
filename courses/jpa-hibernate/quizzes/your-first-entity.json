@@ -1,0 +1,115 @@
+{
+ "title": "Your First Entity Quiz",
+ "questions": [
+  {
+   "q": "Which statement best describes what the @Entity annotation does on the Course class?",
+   "options": [
+    "It generates the SELECT and INSERT statements the class needs at runtime",
+    "It automatically saves every instance of the class to the database when the application starts",
+    "It marks the class as persistent so a JPA provider can manage its instances as database rows",
+    "It removes the need for a no-argument constructor by creating one during compilation"
+   ],
+   "answer": 2,
+   "explanation": "@Entity declares that the class is persistent. Its mapping metadata lets the provider treat instances as rows. It does not save instances automatically or generate SQL on its own."
+  },
+  {
+   "q": "A developer declares the entity as public final class Course, keeping the @Id field, the no-argument constructor, and the other persistent state unchanged. What is the main problem with this design?",
+   "options": [
+    "The class is final, so Hibernate cannot create the subclass-based proxies it may need for later loading",
+    "The identifier should be a String when the class is final, because final classes cannot hold Long values",
+    "The class needs a @Table annotation, because a final class cannot have its table name inferred",
+    "The getId method must be removed, because field access forbids getters on final classes"
+   ],
+   "answer": 0,
+   "explanation": "Entities must not be final, and Hibernate's subclass-based proxies need a class they can extend. Making the class final blocks that. The other statements are not requirements the lesson describes."
+  },
+  {
+   "q": "A new Course is created with new Course(\"Draft\") and its getId() is called before it is saved. What is returned?",
+   "options": [
+    "It returns 0 because the identifier defaults to a numeric zero",
+    "It throws an IllegalStateException because the entity has no identifier yet",
+    "It returns 1 because the first generated identifier is assigned in the constructor",
+    "It returns null because the identifier is unassigned until the entity is persisted"
+   ],
+   "answer": 3,
+   "explanation": "The id is a Long field that the constructor does not set. It stays null until the entity is saved and the provider assigns a generated value."
+  },
+  {
+   "q": "A teammate changes the title field to private final String title in the Course entity. What problem does this create?",
+   "options": [
+    "Hibernate ignores final fields, so the title column is silently left unmapped",
+    "Hibernate must set persistent state when it hydrates an entity, and a final field prevents that assignment",
+    "Final fields force Hibernate to switch to property access, which conflicts with the @Id annotation",
+    "A final field makes the generated identifier unavailable after the entity is flushed to the database"
+   ],
+   "answer": 1,
+   "explanation": "Hibernate sets persistent state when it loads an entity, so persistent fields must be non-final. A final title field conflicts with that requirement."
+  },
+  {
+   "q": "Why are Java records usually a poor fit for entities?",
+   "options": [
+    "Records are final, have final component fields, and lack the required no-argument constructor",
+    "Records always use property access, which conflicts with an identifier placed on a field",
+    "Records cannot contain String fields, so they cannot map text columns in a table",
+    "Records are reserved for database projections and cannot be stored through a repository at all"
+   ],
+   "answer": 0,
+   "explanation": "Records are final, their component fields are final, and they do not provide the no-argument constructor that entities need. They suit DTOs and read-only projections instead."
+  },
+  {
+   "q": "In the test that saves a course and reads it back, why is entityManager.clear() called before findById?",
+   "options": [
+    "It commits the surrounding transaction so the insert becomes visible to the subsequent lookup",
+    "It removes the saved course from the table so the test can verify that deletion works correctly",
+    "It forces the lookup to read the row from the database instead of returning the already-managed object",
+    "It resets the identity generator so the next generated identifier starts again from one"
+   ],
+   "answer": 2,
+   "explanation": "Without clearing, the lookup could return the same managed object held in the persistence context. Clearing makes the test confirm that the row was actually read back from the database."
+  },
+  {
+   "q": "With GenerationType.IDENTITY, why might Hibernate issue the INSERT earlier than it would with some other generation strategies?",
+   "options": [
+    "Identity columns cannot participate in a transaction, so the insert must run immediately at save time",
+    "It needs the database-generated identifier to populate the entity's ID, which requires the row to be inserted",
+    "Hibernate must flush before every field assignment to keep the entity's identifier synchronized",
+    "The generated key is a UUID computed in Java, so the insert must occur before the ID is set"
+   ],
+   "answer": 1,
+   "explanation": "The identifier is produced by the database at insert time. To populate the entity's ID, Hibernate needs that generated value, so the insert may happen earlier than a deferred strategy would require."
+  },
+  {
+   "q": "A REST controller returns a Course entity directly as its response body. What is the strongest reason to avoid this?",
+   "options": [
+    "Spring MVC accepts only records as response bodies, so a class annotated with @Entity is rejected",
+    "Serialising an entity always triggers an extra INSERT to assign its identifier before the response is sent",
+    "Entities cannot be converted to JSON because their identifier is a Long rather than a String",
+    "It can expose fields unintentionally and couple the API contract to persistence details"
+   ],
+   "answer": 3,
+   "explanation": "An entity is shaped by persistence concerns, so returning it directly can leak fields and tie the API to the database mapping. A DTO keeps the boundary separate."
+  },
+  {
+   "q": "A developer wants to map a class named Group to a table. Which mapping choice best follows the lesson's advice about naming?",
+   "options": [
+    "Rely on the class name Group, because JPA quotes every identifier automatically to avoid keyword conflicts",
+    "Declare @Table with an explicit name so the table name does not depend on implicit naming that may clash with keywords",
+    "Remove @Entity and use only @Table, so Hibernate maps the class as a plain row without metadata",
+    "Lowercase the first letter of the class name, so the database treats the table as a different identifier"
+   ],
+   "answer": 1,
+   "explanation": "Names such as Group may conflict with database keywords or conventions. An explicit @Table name keeps the mapping predictable, and @Entity remains necessary for the class to be persistent."
+  },
+  {
+   "q": "What is the main role of @Table(name = \"courses\") on the Course class?",
+   "options": [
+    "It creates the courses table automatically in every environment, whatever the schema configuration says.",
+    "It sets the column names for every persistent field in the class by default.",
+    "It names the database table that Hibernate maps the Course entity to, instead of relying on the class name.",
+    "It tells Spring Boot which repository to inject into the test class."
+   ],
+   "answer": 2,
+   "explanation": "@Table names the table an entity maps to. Without it, the table name is derived implicitly, which the lesson advises against for predictability. Table creation depends on schema configuration, and column names come from @Column or defaults."
+  }
+ ]
+}

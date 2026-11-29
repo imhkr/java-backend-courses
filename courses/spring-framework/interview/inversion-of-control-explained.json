@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "In one sentence, what is Inversion of Control, and how does it differ from calling a library?",
+   "level": "Junior",
+   "answer": "Inversion of Control (IoC) is the broad idea of delegating control over some part of a program to another component: ordinary library use typically has your code call the library, while a framework often calls your code, although libraries can also invoke callbacks (as `List.sort` invokes a comparator), and Spring’s container uses dependency injection to create and wire managed beans.",
+   "followUp": "Can you give an example of inversion of control over flow that doesn't involve Spring?"
+  },
+  {
+   "q": "Why did moving collaborators into the constructor make the checkout test easier to write, and what stayed the same?",
+   "level": "Junior",
+   "answer": "Previously, the service constructed its repository and mail sender itself, tying it to those concrete implementations. With collaborators supplied through the constructor—often through interfaces—a test can pass in fakes or mocks that record calls, avoiding a real database or mail server when those test doubles do not perform external I/O. The checkout behavior, such as saving the order and sending a receipt, can stay the same; what changes is who chooses the implementations. The test supplies its choices, while production wiring is typically handled by Spring or another composition root.",
+   "followUp": "Does this mean every collaborator needs its own interface?"
+  },
+  {
+   "q": "What is the difference between Inversion of Control and Dependency Injection?",
+   "level": "Mid",
+   "answer": "IoC is a broad principle in which control over some part of a program is delegated elsewhere. Dependency injection (DI) is a technique for supplying an object with its collaborators rather than having it construct or look them up itself. A callback such as the comparator passed to `List.sort` is an example of control over execution being inverted, but it is not dependency injection. Spring’s container commonly uses DI to supply dependencies to managed beans. Constructor injection is usually a good default for required dependencies because they are explicit and can be stored in final fields; setter injection can suit optional dependencies, while field injection is generally less explicit and harder to test.",
+   "followUp": "What are the three common injection styles, and which one would you choose?"
+  },
+  {
+   "q": "The application fails at startup and says no bean of type ReceiptSender is available. What's happening, and how do you investigate?",
+   "level": "Mid",
+   "answer": "Spring cannot find a bean matching the `ReceiptSender` dependency required by `CheckoutService`. I would check whether an implementation is registered as a bean—for example, through component scanning or a `@Bean` method—and whether its configuration is active. Common causes include the implementation being outside the component-scan packages, a missing bean declaration, or a profile or condition that excludes it. I would read the full exception chain and, when relevant, inspect the condition evaluation report. The fix is to register or activate the intended implementation, not to pass `null` or catch the startup error. With normal eager bean creation, this prevents the application context from starting; lazy initialization can defer some such failures.",
+   "followUp": "What if the implementation exists but is only annotated for the prod profile, and you're running locally?"
+  },
+  {
+   "q": "A colleague calls context.getBean(SomeService.class) inside a business method. What's wrong with that, and what would you change?",
+   "level": "Mid",
+   "answer": "This is Service Locator-style lookup: the class reaches into the container to obtain a collaborator instead of declaring that dependency in its constructor, which couples the class to the container and hides part of its dependency requirements. I would usually inject the dependency through the constructor. Container lookups can be appropriate at infrastructure or composition boundaries, or when a dependency must be selected or obtained dynamically. For example, `ObjectProvider<T>` can defer lookup or obtain a fresh prototype-scoped instance on each `getObject()` call; it should be used for a real need like that, rather than as a routine substitute for constructor injection.",
+   "followUp": "When would you reach for ObjectProvider instead of a plain constructor parameter?"
+  },
+  {
+   "q": "Startup fails with NoUniqueBeanDefinitionException for ReceiptSender because two implementations exist. How do you resolve it?",
+   "level": "Senior",
+   "answer": "Spring found multiple beans matching `ReceiptSender` and has no unique candidate for that injection point. If one implementation should be the default, I can mark it `@Primary`; if a particular injection point needs a specific implementation, I can use `@Qualifier` to narrow the candidates. If the service should use all implementations, it can inject a collection. If the choice is genuinely made at runtime, a map of bean names to implementations or another explicit selection mechanism may be appropriate. I would also check whether profiles or conditional configuration should ensure that only the intended implementation is registered in a given environment. Profiles can control which beans are active, but they do not resolve ambiguity when multiple matching beans are active.",
+   "followUp": "How would a Spring profile help you here, and what are its limits?"
+  },
+  {
+   "q": "A method in your service is annotated @Transactional, but when another method in the same class calls it, no transaction starts. Why, and how do you fix it?",
+   "level": "Senior",
+   "answer": "With Spring’s usual proxy-based transaction management, calls must pass through the transactional proxy for the annotation’s transaction behavior to be applied. A call from one method to another on the same instance is a self-invocation and bypasses that proxy; if no transaction is already active, the called method’s annotation therefore will not start one. A common fix is to move the transactional operation to another Spring-managed bean and call that bean, or to make the external entry point transactional. I would also verify that the object is Spring-managed and that transaction management is configured. `TransactionSynchronizationManager.isActualTransactionActive()` can show whether a transaction is active on the current thread, but does not by itself prove that this particular method’s annotation was intercepted. AspectJ-based transaction weaving can apply advice to self-invocations; a plain object created with `new` is not made transactional merely by carrying the annotation.",
+   "followUp": "What changes if you switch to compile-time or load-time weaving with AspectJ?"
+  },
+  {
+   "q": "Startup fails with a circular dependency error between two beans that inject each other through constructors. How do you handle it?",
+   "level": "Senior",
+   "answer": "With constructor injection, each bean must be created before it can be passed to the other, so this dependency cycle has no creation order. Spring Boot disallows circular references by default. I would first examine the responsibilities and redesign the dependency direction—for example, by extracting a shared responsibility or, where the semantics fit, using an event rather than a direct call. Setter injection or `@Lazy` can sometimes break a cycle, but they introduce lifecycle or deferred-resolution behavior and are not a general design fix. I would use them only when the cycle is intentional and the consequences are understood.",
+   "followUp": "Why does constructor injection fail here when setter injection might succeed?"
+  }
+ ]
+}

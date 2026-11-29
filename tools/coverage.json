@@ -1,0 +1,170 @@
+{
+ "spring-framework/what-is-spring": [
+  "what a framework is: common plumbing versus your business logic",
+  "the main modules: core, context, AOP, JDBC, ORM, web MVC, and how Boot, Data, Security, Cloud, Batch build on them"
+ ],
+ "spring-framework/the-problem-spring-solves": [
+  "boilerplate of plain JDBC and servlets",
+  "tight coupling through inheritance (is-a) and through 'new' inside a class (has-a)"
+ ],
+ "spring-framework/inversion-of-control-explained": [
+  "is-a versus has-a coupling",
+  "IoC container versus dependency injection"
+ ],
+ "spring-framework/dependency-injection-fundamentals": [
+  "constructor, setter and field injection and when each fits",
+  "what happens if one property gets both constructor and setter injection (setter runs later and wins)",
+  "field injection uses reflection"
+ ],
+ "spring-framework/the-applicationcontext": [
+  "AnnotationConfigApplicationContext",
+  "XML configuration as legacy that you may meet in old code"
+ ],
+ "spring-framework/java-configuration-with-configuration": [
+  "@Bean versus @Component",
+  "@Configuration replaces XML bean files"
+ ],
+ "spring-framework/component-scanning-and-stereotypes": [
+  "how scanning walks the base package and its sub-packages",
+  "@Component, @Service, @Repository, @Controller, @RestController and what each really adds",
+  "exception translation for @Repository applies to persistence exceptions"
+ ],
+ "spring-framework/constructor-vs-setter-vs-field-injection": [
+  "trade-offs: mandatory versus optional, immutability, testing, final fields",
+  "@Autowired is optional with a single constructor"
+ ],
+ "spring-framework/resolving-ambiguity-with-qualifier-and-primary": [
+  "autowiring resolves BY TYPE first, then narrows with @Primary or @Qualifier, then falls back to the parameter or field name (correct the common 'byName first' claim)"
+ ],
+ "spring-framework/bean-scopes": [
+  "singleton and prototype, eager versus lazy creation, request and session scopes in web apps",
+  "prototype injected into a singleton"
+ ],
+ "spring-framework/the-bean-lifecycle": [
+  "@PostConstruct and @PreDestroy come from jakarta.annotation (not javax)",
+  "closing the context to run destroy callbacks",
+  "prototype beans get no destroy callback"
+ ],
+ "spring-framework/jdbcclient-and-jdbctemplate": [
+  "plain JDBC steps versus Spring JDBC",
+  "DataSource, update and query, RowMapper"
+ ],
+ "spring-framework/declarative-transactions": [
+  "atomicity with a money transfer",
+  "runtime exceptions roll back by default, checked ones need rollbackFor"
+ ],
+ "spring-framework/what-is-aop": [
+  "cross-cutting concerns: logging, security, transactions, auditing"
+ ],
+ "spring-framework/task-execution-and-scheduling": [
+  "@Scheduled with fixed rate, fixed delay and cron"
+ ],
+ "spring-boot/profiles-for-each-environment": [
+  "application-{profile}.yml files for dev, test, staging, prod",
+  "ways to activate a profile and why not to hardcode it in the jar"
+ ],
+ "spring-boot/connection-pooling-with-hikaricp": [
+  "why pooling matters",
+  "maximum pool size, minimum idle, idle and connection timeouts"
+ ],
+ "spring-boot/connecting-to-a-database": [
+  "datasource url, username, password from the environment",
+  "H2 in memory and its console for practice only"
+ ],
+ "spring-boot/spring-data-jpa-repositories": [
+  "CrudRepository versus ListCrudRepository versus JpaRepository",
+  "save does insert or update, findById, existsById, count, delete methods"
+ ],
+ "spring-boot/derived-queries-and-query": [
+  "findBy naming with And, GreaterThanEqual and similar",
+  "derived deleteBy and removeBy queries DO exist",
+  "@Query with JPQL or native SQL, @Modifying with a transaction"
+ ],
+ "spring-boot/transactions-in-boot-applications": [
+  "rollbackFor with checked exceptions",
+  "reads can still benefit from readOnly transactions"
+ ],
+ "spring-boot/pagination-sorting-and-filtering": [
+  "PageRequest, Page, Sort",
+  "page numbers start at zero"
+ ],
+ "spring-boot/logging-configuration": [
+  "log levels, SLF4J and Logback"
+ ],
+ "spring-boot/maven-and-the-pom": [
+  "groupId, artifactId, version, SNAPSHOT versus release, packaging",
+  "installing Maven and the Maven wrapper",
+  "creating a project from an archetype"
+ ],
+ "spring-boot/dependencies-transitive-resolution-and-exclusions": [
+  "scopes",
+  "transitive dependencies, nearest-wins conflict resolution, exclusions, mvn dependency:tree"
+ ],
+ "spring-boot/maven-lifecycle-plugins-and-repositories": [
+  "clean, compile, test, package, verify, install, deploy",
+  "local, central and company remote repositories (Nexus or Artifactory), credentials in settings.xml"
+ ],
+ "spring-boot/spring-batch-fundamentals": [
+  "job, step, chunk, ItemReader, ItemProcessor, ItemWriter, JobRepository",
+  "bulk work such as statements, imports"
+ ],
+ "spring-boot/building-a-batch-job": [
+  "read a CSV, process, write to a database with Spring Batch 6 builders",
+  "restart, skip and retry"
+ ],
+ "spring-boot/spring-ai-and-chatclient": [
+  "what an LLM is, in two paragraphs",
+  "ChatClient.Builder, prompt().user().call().content()",
+  "API key from an environment variable, never in the repository"
+ ],
+ "spring-boot/prompt-templates-and-chat-memory": [
+  "role, task, context, format, constraints in a prompt",
+  "PromptTemplate",
+  "ChatMemory and MessageChatMemoryAdvisor, conversation ids"
+ ],
+ "spring-boot/embeddings-vector-stores-and-rag": [
+  "embeddings, vector databases, VectorStore interface",
+  "ingest, query, retrieve, generate; why RAG is needed"
+ ],
+ "spring-boot/local-models-with-ollama": [
+  "ollama pull, run, serve",
+  "the Spring AI Ollama starter and configuration",
+  "hardware limits"
+ ],
+ "jpa-hibernate/identifiers-and-generation-strategies": [
+  "AUTO, IDENTITY, SEQUENCE, TABLE, UUID",
+  "a custom generator"
+ ],
+ "jpa-hibernate/your-first-entity": [
+  "@Entity, @Table, @Id, @Column"
+ ],
+ "jpa-hibernate/jpql-fundamentals": [
+  "JPQL/HQL uses entity and field names, SQL uses tables and columns",
+  "dialects translate to SQL; do not claim native SQL is always faster"
+ ],
+ "jpa-hibernate/manytoone-and-onetomany": [
+  "foreign key on the many side",
+  "default fetch types and why EAGER is a trap"
+ ],
+ "jpa-hibernate/onetoone-done-right": [
+  "@JoinColumn, mappedBy, cascade, a person and passport style example"
+ ],
+ "jpa-hibernate/mappedsuperclass-and-auditing-fields": [
+  "@CreationTimestamp, @UpdateTimestamp, updatable=false"
+ ],
+ "jpa-hibernate/specifications-and-query-by-example": [
+  "Example.of for dynamic filters and its limits"
+ ],
+ "jpa-hibernate/composite-primary-keys": [
+  "@EmbeddedId versus @IdClass, equals and hashCode"
+ ],
+ "jpa-hibernate/working-with-multiple-databases": [
+  "two DataSources, two EntityManagerFactories, two transaction managers, @Primary, @EnableJpaRepositories base packages"
+ ],
+ "spring-cloud-microservices/monolith-vs-microservices": [
+  "monolith drawbacks stated honestly, including when a monolith is the better choice"
+ ],
+ "spring-cloud-microservices/the-spring-cloud-toolbox": [
+  "Ribbon is gone: Spring Cloud LoadBalancer replaces it"
+ ]
+}

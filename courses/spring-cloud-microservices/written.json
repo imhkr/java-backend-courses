@@ -1,1 +1,1 @@
-["monolith-vs-microservices", "registering-eureka-clients", "running-a-eureka-server", "the-spring-cloud-toolbox", "what-are-microservices", "why-service-discovery"]
+["database-per-service", "finding-service-boundaries", "monolith-vs-microservices", "registering-eureka-clients", "running-a-eureka-server", "synchronous-vs-asynchronous-communication", "the-spring-cloud-toolbox", "what-are-microservices", "why-service-discovery"]

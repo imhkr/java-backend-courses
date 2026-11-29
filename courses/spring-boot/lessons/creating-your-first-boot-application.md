@@ -268,6 +268,27 @@ server:
   port: 8080
 ```
 
+```mermaid
+classDiagram
+    class TaskController {
+        +list() List~Task~
+        +create(NewTask) Task
+    }
+    class TaskService {
+        +findAll() List~Task~
+        +add(String) Task
+    }
+    class Task {
+        +long id
+        +String title
+        +boolean done
+    }
+    TaskController --> TaskService
+    TaskService --> Task
+```
+
+The controller depends on the service, which creates and stores the Task records that the controller returns.
+
 ## Running, Testing and Packaging
 
 Start the application again and call it from a second terminal:
@@ -362,6 +383,18 @@ If you add a data starter before configuring a database, startup can fail with a
 ### The build rejects your Java version
 
 A compiler message about an unsupported release means Maven is running on an older JDK than `java.version` asks for. Run `./mvnw -version` to see which JDK Maven uses, which may differ from the one your IDE uses, and set `JAVA_HOME` accordingly.
+
+```mermaid
+flowchart TD
+    A["Read the first error in the log"] --> B["Port already in use?"]
+    B -->|"Yes"| C["Stop the old run or change the port"]
+    B -->|"No"| D["Endpoint returns 404?"]
+    D -->|"Yes"| E["Check the controller package and annotations"]
+    D -->|"No"| F["DataSource or Java version error?"]
+    F -->|"Yes"| G["Configure the database or set JAVA_HOME"]
+```
+
+Following the first error in the log through these checks leads to the most common fix for each startup failure.
 
 ## Putting It All Together
 

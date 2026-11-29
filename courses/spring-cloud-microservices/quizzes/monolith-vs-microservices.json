@@ -1,115 +1,115 @@
 {
-  "title": "Monolith vs Microservices Quiz",
-  "questions": [
-    {
-      "q": "What does 'monolith' describe?",
-      "options": [
-        "A single unit of build and deployment",
-        "Badly structured code",
-        "An app written before 2010",
-        "An app without tests"
-      ],
-      "answer": 0,
-      "explanation": "The term describes the deployment unit. Internal structure can be clean or messy."
-    },
-    {
-      "q": "In the monolith CheckoutService, payments.charge() throws a RuntimeException. What happens to the stock reservation?",
-      "options": [
-        "It stays reserved until a nightly job cleans it",
-        "It is released by a compensating HTTP call",
-        "It depends on the inventory service's timeout",
-        "It is rolled back with the same @Transactional transaction"
-      ],
-      "answer": 3,
-      "explanation": "All work shares one local transaction, so the database rolls back the reservation."
-    },
-    {
-      "q": "In the microservice checkout, payments.charge() times out. What is the safest next step?",
-      "options": [
-        "Immediately release the stock and mark the order rejected",
-        "Retry the charge in a tight loop without any key",
-        "Treat the outcome as unknown: query payment status or retry with an idempotency key before compensating",
-        "Mark the order paid since timeouts usually mean success"
-      ],
-      "answer": 2,
-      "explanation": "A timeout does not mean failure. The charge may have succeeded, so confirm the outcome or retry idempotently before compensating."
-    },
-    {
-      "q": "Which situation favors staying with a (modular) monolith?",
-      "options": [
-        "Several teams block each other's releases daily",
-        "Two teams, domain boundaries still changing, no tracing or log platform yet",
-        "Payments must run in a separate PCI-scoped environment",
-        "Catalog traffic is 50x higher than checkout traffic"
-      ],
-      "answer": 1,
-      "explanation": "Small teams, unstable boundaries and no platform all make the costs of microservices hard to justify."
-    },
-    {
-      "q": "What does ApplicationModules.of(ShopflowApplication.class).verify() do in Spring Modulith?",
-      "options": [
-        "Starts each module as a separate service",
-        "Generates REST clients between modules",
-        "Splits the database by module",
-        "Fails if modules depend on each other's non-exposed types or have cycles"
-      ],
-      "answer": 3,
-      "explanation": "It checks module structure and fails the test on boundary violations."
-    },
-    {
-      "q": "What is the strangler fig approach?",
-      "options": [
-        "Route traffic through a layer in front of the monolith and move capabilities out one at a time",
-        "Rewrite the entire system, then switch over in one weekend",
-        "Freeze the monolith and build only new features as services forever",
-        "Split the database first, then the code"
-      ],
-      "answer": 0,
-      "explanation": "It replaces the old system piece by piece behind a routing layer such as a gateway."
-    },
-    {
-      "q": "In the gateway YAML, the catch-all route Path=/** is placed first. What happens?",
-      "options": [
-        "Nothing; routes are sorted by specificity automatically",
-        "All traffic, including /api/catalog/**, goes to the monolith",
-        "The gateway fails to start",
-        "Catalog requests are load balanced between both"
-      ],
-      "answer": 1,
-      "explanation": "Routes are evaluated in order, so the catch-all matches first and the catalog route is never reached."
-    },
-    {
-      "q": "Which capability was a poor first choice for extraction at ShopFlow?",
-      "options": [
-        "Notifications",
-        "Catalog",
-        "Checkout",
-        "Product images"
-      ],
-      "answer": 2,
-      "explanation": "Checkout depends on almost every other capability, so it was extracted last."
-    },
-    {
-      "q": "Why does publishing an in-process OrderPlaced event in a modular monolith help later extraction?",
-      "options": [
-        "Events are faster than method calls",
-        "Spring automatically turns events into Kafka messages",
-        "It removes the need for transactions",
-        "The listener is already decoupled, so only the transport has to change to a broker"
-      ],
-      "answer": 3,
-      "explanation": "The business code already communicates by events, so moving the listener into another service mainly changes the transport."
-    },
-    {
-      "q": "Which claim about scaling is most accurate?",
-      "options": [
-        "Microservices let you scale parts independently, which pays off mainly when load is uneven across features",
-        "Monoliths cannot scale horizontally",
-        "Microservices always cost less to run",
-        "Scaling is identical in both styles"
-      ],
-      "answer": 0,
-      "explanation": "Monoliths scale by running more copies. Independent scaling helps most when load is very uneven."
-    }
-  ]
+ "title": "Monolith vs Microservices Quiz",
+ "questions": [
+  {
+   "q": "Why can a monolith be hard to scale for one heavily used capability?",
+   "options": [
+    "The load balancer cannot route requests to more than one copy of a monolith at the same time.",
+    "Monolith copies must share one in-memory cache, which prevents horizontal scaling of the whole application.",
+    "Each copy contains the same application, so scaling one capability means scaling the whole deployable.",
+    "Each module in a monolith needs its own database server before the application can run more copies."
+   ],
+   "answer": 2,
+   "explanation": "A monolith can run several copies behind a load balancer, but those copies usually contain the same application. Scaling one capability therefore scales the whole deployable, which may be wasteful."
+  },
+  {
+   "q": "Assume the inventory module and the order repository use the same transactional database resource, and the payment module's recordCharge method throws a RuntimeException after both earlier steps succeed. What happens to the inventory reservation and the pending order?",
+   "options": [
+    "Both the inventory reservation and the pending order are rolled back, because the work shares the transactional resource.",
+    "Only the order save is rolled back, because the inventory reservation was made by a separate module call.",
+    "Both remain saved, because a runtime exception thrown inside a module is caught and ignored by the framework.",
+    "Both are saved and the order is marked PAID, because the exception occurs after the reservation has been made."
+   ],
+   "answer": 0,
+   "explanation": "The lesson states that a monolith can use a local transaction spanning modules when they share the same transaction manager and transactional resource. A runtime exception marks the transaction for rollback, so the reservation and pending order are undone."
+  },
+  {
+   "q": "In the DistributedCheckout sketch, a payment call times out instead of returning a decline. What is the most serious problem with the code as written?",
+   "options": [
+    "The code releases the reservation twice, once in the catch block and again after the order is saved.",
+    "The order is saved as PAID before the payment call, so a retry could charge the customer a second time.",
+    "The PaymentDeclinedException extends RuntimeException, so the compiler forces every caller to handle it explicitly.",
+    "The timeout is not a decline, yet it escapes without a release or outcome check, leaving the charge state unknown."
+   ],
+   "answer": 3,
+   "explanation": "The catch block handles only PaymentDeclinedException, so a timeout is not treated as a decline. The lesson warns that a timeout does not prove failure, because the payment service may have completed the charge. The code needs an outcome check rather than assuming a decline."
+  },
+  {
+   "q": "In the DistributedCheckout sketch, a payment charge is declined with PaymentDeclinedException. Which sequence of effects occurs?",
+   "options": [
+    "Inventory release is skipped, the order stays PENDING, and the result reports a failed payment without an order id.",
+    "Inventory release is called with the reservation id, the order is saved as REJECTED, and a REJECTED result is returned.",
+    "Inventory release is called with the reservation id, the order is saved as PENDING again, and a PENDING result is returned.",
+    "The reservation is kept for retry, the order is saved as PAID, and the result returns the order id with PAID status."
+   ],
+   "answer": 1,
+   "explanation": "The catch block calls inventory.release with the reservation id, saves the order with REJECTED status, and returns a CheckoutResult containing the order id and REJECTED. This compensating release is the pattern the lesson uses after a confirmed decline."
+  },
+  {
+   "q": "What best describes a modular monolith?",
+   "options": [
+    "One deployable application whose modules have explicit boundaries, keeping in-process calls and local transactions.",
+    "Several services deployed together on one server, communicating only through a shared database table.",
+    "A monolith with no internal structure, where boundaries exist only in naming conventions and team habits.",
+    "A set of services that each own a database but are packaged together into one shared container image."
+   ],
+   "answer": 0,
+   "explanation": "The lesson describes a modular monolith as one deployable application with modules that have explicit boundaries. It keeps in-process calls and local transactions, which distinguishes it from both a loosely structured monolith and separately deployed services."
+  },
+  {
+   "q": "A team extracts catalog from the monolith gradually. Which first step best follows the lesson's guidance?",
+   "options": [
+    "Route all traffic to the new catalog service at once, then remove the old module the same day to avoid duplication.",
+    "Copy catalog tables to the new service and leave the monolith reading them directly so that results stay consistent.",
+    "Enforce the catalog module boundary inside the monolith and stop direct table access before moving data to the new service.",
+    "Move checkout into the new catalog service so that both capabilities can share the same database tables."
+   ],
+   "answer": 2,
+   "explanation": "The lesson suggests starting extraction by enforcing the module boundary in the monolith, then giving the new service ownership of its data and shifting traffic in stages. Direct table reads from the monolith would keep the coupling the extraction is meant to remove."
+  },
+  {
+   "q": "Which statement about separate deployments is accurate?",
+   "options": [
+    "Separate deployments guarantee that each team owns its code and can release without coordinating with anyone else.",
+    "Separate deployments help teams release independently only when service boundaries and contracts support that independence.",
+    "Once services deploy separately, incompatible API changes cannot break other teams because each process runs its own version.",
+    "Independent deployment removes the need for contracts, because each service owns its data format and can change it freely."
+   ],
+   "answer": 1,
+   "explanation": "The lesson states that separate deployments can help independent releases, but only when service boundaries and contracts support that independence. Shared ownership, incompatible changes, or frequent cross-service work can keep teams coupled."
+  },
+  {
+   "q": "Given these lines in a monolith checkout: Line(sku, quantity 2, unitPrice 10) and Line(sku, quantity 3, unitPrice 5). What total does Order.pending compute?",
+   "options": [
+    "25",
+    "40",
+    "30",
+    "35"
+   ],
+   "answer": 3,
+   "explanation": "Order.pending multiplies each unit price by its quantity and sums the results. The first line contributes 20 and the second contributes 15, giving 35."
+  },
+  {
+   "q": "In the DistributedCheckout sketch, what is the most serious bug in building the pending order before payment?",
+   "options": [
+    "Order.pending stores the customer id in the order, exposing personal data to the payment service unnecessarily.",
+    "Order.pending gives the order a zero total, so payments.charge receives zero instead of the value of the lines.",
+    "Order.pending marks the order PAID immediately, so rejected payments still appear as successful orders.",
+    "Order.pending runs before the reservation exists, so the reservation id passed to it is always null."
+   ],
+   "answer": 1,
+   "explanation": "The pending order is created with BigDecimal.ZERO as its total, and the payment charge uses that total. Payment would therefore be requested for zero rather than the amount implied by the lines, which is a real defect in the sketch."
+  },
+  {
+   "q": "A monolith checkout calls an external card provider, which captures a charge. Later in the same checkout, a local step fails and the database transaction rolls back. What happens to the captured charge?",
+   "options": [
+    "It is reversed only when the payment module writes to the same database as the orders module.",
+    "It is reversed, because the monolith's transaction manager coordinates rollbacks with external card providers automatically.",
+    "It cannot be undone by the local rollback, because that work happened outside the shared transactional resource.",
+    "It is marked as pending until the next deployment runs, then reversed automatically during application startup."
+   ],
+   "answer": 2,
+   "explanation": "The lesson states that a rollback guarantee covers only work performed through the shared transactional resource. A successful charge made by an external payment provider is not undone by a local database rollback."
+  }
+ ]
 }

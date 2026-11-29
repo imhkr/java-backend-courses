@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "In plain terms, what is ORM and what problem does it solve?",
+   "level": "Junior",
+   "answer": "ORM stands for object-relational mapping. You map classes to tables and fields to columns, often with annotations such as `@Entity` and `@Id`. An ORM like Hibernate can then load rows into objects and generate SQL for operations on managed entities. This avoids writing much of the repetitive JDBC code for parameter binding and row mapping. It does not eliminate SQL or guarantee that every query or schema change is generated automatically: mappings, explicit queries, and schema-management choices still matter. You should understand the SQL being executed, especially when performance matters.",
+   "followUp": "What did you have to write by hand with plain JDBC that an ORM now generates for you?"
+  },
+  {
+   "q": "What's the difference between JPA and Hibernate?",
+   "level": "Junior",
+   "answer": "Jakarta Persistence, often called JPA, is a specification and API for persistence in Java. It defines annotations such as `@Entity` and `@Id`, and APIs such as `EntityManager`. Hibernate ORM is an implementation of that specification and also provides Hibernate-specific features. In a Spring Boot app, `spring-boot-starter-data-jpa` normally brings in Hibernate as the persistence provider. Spring Data JPA is a separate layer that provides repository abstractions over a persistence provider. These concepts are related, but they are not strictly a stack of interchangeable layers: application code can use Spring Data repositories or the Jakarta Persistence API, Hibernate implements persistence operations, and JDBC is used to communicate with the database.",
+   "followUp": "Which package do your entity annotations come from in a Jakarta EE 11 project, and why does that matter?"
+  },
+  {
+   "q": "What is dirty checking, and when does Hibernate actually send an UPDATE?",
+   "level": "Mid",
+   "answer": "Dirty checking is how Hibernate detects changes to managed entities without requiring an explicit update call. At flush time, Hibernate determines whether an entity's persistent state has changed; it may use snapshots or enhanced dirty tracking. If it detects a change, it can issue an `UPDATE`. Flush commonly occurs at transaction commit, and may occur earlier, for example before a query depending on the flush mode. A setter call on a managed entity in a transaction can therefore lead to an update even if you never call `save`. A detached entity is not automatically tracked; changing it alone does not update the database, though it can be merged later. An entity is not necessarily detached just because one transaction has ended—the persistence context's scope determines that.",
+   "followUp": "What happens if you change an entity after the transaction that loaded it has already committed?"
+  },
+  {
+   "q": "What is the persistence context, and why do two finds with the same id return the same object?",
+   "level": "Mid",
+   "answer": "A persistence context is the set of managed entities associated with an `EntityManager`. Within one persistence context, there is at most one managed instance for a given entity type and identifier. So if an entity is already managed, another `find` for that identity returns that instance rather than creating a second one. This is the first-level cache. Persistence-context lifetime depends on how the `EntityManager` is configured; in a typical Spring transaction-scoped setup it is associated with the transaction, while other scopes are possible. An uninitialized lazy association can fail to load once its entity is detached and no persistence context is available. Open EntityManager in View can keep a context available through a web request, but it changes the scope of persistence operations and should be chosen deliberately.",
+   "followUp": "Why does a lazy association throw LazyInitializationException after the service method returns?"
+  },
+  {
+   "q": "A list endpoint for 100 orders runs 101 queries according to the SQL log. What's happening and how do you fix it?",
+   "level": "Mid",
+   "answer": "This is the N+1 query problem: one query loads the orders, then accessing an association for each order triggers additional queries. The extra queries may be for a lazy `customer`, `items`, or another association. The fix depends on the data and endpoint. A fetch join can load a needed to-one association in the same query; use `left join fetch` when rows without the association must also be included. Collection fetch joins can cause duplicate parent rows and require care with pagination. Batch fetching can reduce the number of association queries. For read-only responses, a DTO query that selects only the fields the endpoint needs can avoid loading an entity graph. Verify the chosen approach by measuring query counts and inspecting the SQL.",
+   "followUp": "How would you write a test that fails if this endpoint starts issuing one query per order again?"
+  },
+  {
+   "q": "You ran a bulk JPQL update on 10,000 orders, but an entity you loaded earlier in the same transaction still shows the old status. Why?",
+   "level": "Mid",
+   "answer": "A JPQL bulk update executes directly against the database and does not synchronize already-managed entities in the persistence context. An entity loaded earlier can therefore still show the old status in memory. Bulk updates also bypass normal per-entity dirty checking and lifecycle callbacks; version fields are not automatically handled as they would be for ordinary entity updates. Before running bulk DML, flush pending entity changes if they must be preserved. Afterward, clear the persistence context or refresh entities that need current database values. Clearing detaches all managed entities, so flush first if there are pending changes you do not want to lose. Running the bulk operation in a separate transaction is another option when it fits the use case.",
+   "followUp": "What is the difference between clearing the persistence context and detaching a single entity?"
+  },
+  {
+   "q": "When would you deliberately choose JdbcClient or native SQL over entities, and what do you give up?",
+   "level": "Senior",
+   "answer": "Use explicit SQL when the query or update is best expressed as a database operation—for example, an aggregate report, a projection that needs only a few columns, or a bulk update. Spring's `JdbcClient` lets you write SQL and map results without using JPA's entity management and dirty checking. With it, you take responsibility for the SQL and result mapping; SQL portability depends on which SQL features you use. Native SQL through JPA is different: it uses explicit SQL, but a query mapped to entities can still return managed entities. These approaches can still participate in Spring-managed transactions. Choose them for a concrete need, and keep the data-access and transaction behavior clear rather than assuming that all native SQL has the same lifecycle semantics as `JdbcClient`.",
+   "followUp": "How would you test a native query that behaves differently on H2 and on your production database?"
+  },
+  {
+   "q": "A paged endpoint with a collection fetch join returned every row instead of one page. What happened and how do you fix it?",
+   "level": "Senior",
+   "answer": "Pagination over a collection fetch join is problematic because joining a collection produces multiple SQL rows per parent. Hibernate may apply pagination in memory rather than page the joined rows, which can be inefficient. In Hibernate 7.4, there is also a specific case where a collection-fetch JPQL query that ran unpaged earlier in the same session can make a later paged execution of that query return all rows. A robust approach is to page parent IDs first, using a deterministic order, then fetch the needed entities and associations for those IDs in a second query. An `IN` query does not guarantee the ID order, so reorder the results to match the first query. Batch fetching is another option. Test the relevant query sequence within the same persistence context and assert that the result contains only the requested page.",
+   "followUp": "Why does the order of the ids matter when you rebuild the page after the second query?"
+  }
+ ]
+}

@@ -58,6 +58,17 @@ Nothing here is hard. It is just repetitive, and the repetition grows with every
 
 Spring's `JdbcClient` removes much of the ceremony around connections and statements, and for many applications that is enough. You still write each SQL statement and decide when to run it.
 
+```mermaid
+flowchart TD
+    A["Java object"] --> B["Write SQL string"]
+    B --> C["Bind parameters"]
+    C --> D["Execute query"]
+    D --> E["Read each column by name"]
+    E --> F["Copy values into new object"]
+```
+
+This flowchart shows the manual steps JDBC requires to turn a row into an object, each of which you write and maintain yourself.
+
 ## What an ORM Does
 
 An ORM starts from a description of the mapping. In Java, you usually write it as annotations on a class. A class mapped this way is called an entity.

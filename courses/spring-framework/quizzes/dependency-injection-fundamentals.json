@@ -1,0 +1,115 @@
+{
+ "title": "Dependency Injection Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "Which statement best defines dependency injection?",
+   "options": [
+    "Generating implementation classes for every interface at compile time",
+    "Letting an object look up its collaborators from a central registry whenever it needs them",
+    "Supplying an object's collaborators from outside the object, usually through its constructor",
+    "Storing request-specific values in shared singleton fields for efficient access"
+   ],
+   "answer": 2,
+   "explanation": "The lesson defines dependency injection as supplying collaborators from outside the object, usually through its constructor. Looking up collaborators from a registry describes a service locator, and the other choices describe unrelated ideas."
+  },
+  {
+   "q": "In the order example, what is OrderRepository relative to OrderService?",
+   "options": [
+    "The dependency or collaborator the service needs",
+    "The dependent that consumes the service",
+    "The assembler that creates the service",
+    "The application context that resolves beans"
+   ],
+   "answer": 0,
+   "explanation": "OrderService is the dependent, and OrderRepository is its dependency or collaborator, which the service needs to do its work. The assembler creates and connects objects, and the context is the container that resolves beans."
+  },
+  {
+   "q": "What does this code print?\n\nvar fake = new FakeOrderRepository();\nvar service = new OrderService(fake);\nservice.placeOrder(new Order(\"X\", BigDecimal.ONE));\nservice.placeOrder(new Order(\"Y\", BigDecimal.TEN));\nSystem.out.println(fake.savedOrders().size());",
+   "options": [
+    "0",
+    "1",
+    "An exception is thrown",
+    "2"
+   ],
+   "answer": 3,
+   "explanation": "Each call to placeOrder delegates to repository.save, and the fake records every saved order. Two orders are saved, so the size is 2."
+  },
+  {
+   "q": "What does this code print?\n\ntry (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {\n    OrderService a = ctx.getBean(OrderService.class);\n    OrderService b = ctx.getBean(OrderService.class);\n    System.out.println(a == b);\n}",
+   "options": [
+    "false",
+    "true",
+    "A compile error occurs",
+    "A NullPointerException is thrown at runtime"
+   ],
+   "answer": 1,
+   "explanation": "Spring's default bean scope is singleton, so both lookups within the same context return the same instance, and the comparison is true."
+  },
+  {
+   "q": "In the lesson's terms, what is the assembler?",
+   "options": [
+    "The code that creates the collaborators and connects them to the objects that need them",
+    "The interface that every repository implementation must implement to be injectable",
+    "The annotation that marks a class as a Spring-managed service bean",
+    "The method that runs the business logic after all objects are already connected"
+   ],
+   "answer": 0,
+   "explanation": "The lesson defines the assembler as the code that creates and connects objects. In a small program this is often a main method, and in Spring the container plays this role."
+  },
+  {
+   "q": "A notification collaborator is genuinely optional and may need to be replaced after the object is created. Which injection style fits best according to the lesson?",
+   "options": [
+    "Constructor injection with a null value allowed for the collaborator",
+    "Field injection using @Autowired on a non-final field",
+    "Setter injection",
+    "Looking up the collaborator from a registry inside the method that uses it"
+   ],
+   "answer": 2,
+   "explanation": "The lesson says setter injection can suit a genuinely optional or replaceable setting. Constructor injection is preferred for required dependencies, which this case does not describe."
+  },
+  {
+   "q": "Which statement about the default Spring bean scope is correct?",
+   "options": [
+    "Each injection point receives a new instance, so the default scope is prototype",
+    "The default is singleton: one instance is shared within its application context",
+    "The default is one instance per thread, so mutable fields are safe for concurrent use",
+    "The default is one instance per call to the @Bean method, so every caller gets its own service"
+   ],
+   "answer": 1,
+   "explanation": "The lesson states that Spring's default scope is singleton, meaning one bean instance is shared within the application context. It also warns that this does not make mutable shared fields safe for concurrent requests."
+  },
+  {
+   "q": "Which statement about dependency injection without Spring is correct?",
+   "options": [
+    "It requires a Spring context because plain Java constructors cannot receive arguments",
+    "It is impossible unless every dependency is declared as an interface",
+    "It only works in test code and cannot be used in production programs",
+    "A main method can create the repository and pass it to the service constructor"
+   ],
+   "answer": 3,
+   "explanation": "The lesson's ManualDiDemo shows a main method creating an InMemoryOrderRepository and passing it to OrderService. It states that the design works without Spring and does not require a framework."
+  },
+  {
+   "q": "In the orderService @Bean method, what does the OrderRepository parameter do?",
+   "options": [
+    "It stores the repository in a static field shared across all configuration classes",
+    "It tells Spring which dependency to supply when creating the service bean",
+    "It makes the repository bean lazy so it is created after the service",
+    "It registers a second bean of type OrderRepository in the context"
+   ],
+   "answer": 1,
+   "explanation": "The lesson explains that the parameter of orderService tells Spring which dependency to provide. Spring resolves the parameter from the beans available in the context."
+  },
+  {
+   "q": "What does this code print?\n\nvar fake = new FakeOrderRepository();\nvar service = new OrderService(fake);\nservice.placeOrder(new Order(\"X\", BigDecimal.ONE));\nvar snapshot = fake.savedOrders();\nservice.placeOrder(new Order(\"Y\", BigDecimal.TEN));\nSystem.out.println(snapshot.size());",
+   "options": [
+    "It prints 0 because the snapshot starts out empty",
+    "It prints 2 because the snapshot tracks later saves",
+    "It prints 1 because the snapshot holds one saved order",
+    "It fails to compile because the snapshot is a copy"
+   ],
+   "answer": 2,
+   "explanation": "The fake's savedOrders method returns List.copyOf of its internal list. The snapshot is taken after the first save, so it holds only order X. The later save adds order Y to the fake's internal list, not to the snapshot."
+  }
+ ]
+}

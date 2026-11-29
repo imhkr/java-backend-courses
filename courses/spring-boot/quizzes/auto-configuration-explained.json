@@ -1,0 +1,115 @@
+{
+ "title": "Auto-Configuration Explained Quiz",
+ "questions": [
+  {
+   "q": "What does @ConditionalOnMissingBean check?",
+   "options": [
+    "Whether a class is available on the classpath",
+    "Whether a property has a specific value in the environment",
+    "Whether a suitable bean definition has already been registered",
+    "Whether a bean instance has been created and is ready for use"
+   ],
+   "answer": 2,
+   "explanation": "@ConditionalOnMissingBean looks for a suitable bean definition that is already registered. If one exists, the conditional default is skipped."
+  },
+  {
+   "q": "When Boot's conditions for a bean method match, what happens, and when are the bean instances typically created?",
+   "options": [
+    "Bean definitions are registered, and instances are generally created later during context refresh",
+    "Only the imports file is updated, and no bean definitions are registered until a request arrives",
+    "Instances are created immediately during condition evaluation, before any bean definitions exist",
+    "The condition evaluator creates instances and stores them as files on the classpath for later loading"
+   ],
+   "answer": 0,
+   "explanation": "Boot first decides which bean definitions to register. The corresponding bean instances are generally created later as the application context is refreshed."
+  },
+  {
+   "q": "Given the lesson's example with AppConfig present, what does GET /greet return when no name parameter is sent?",
+   "options": [
+    "Hello, null because the name parameter has no value",
+    "Hello, world",
+    "Startup fails because two CustomMessageService beans are defined",
+    "Welcome, world"
+   ],
+   "answer": 3,
+   "explanation": "The application's own CustomMessageService bean exists, so the default bean's @ConditionalOnMissingBean condition does not match. The controller's default parameter value is world, and the application's lambda produces Welcome, world."
+  },
+  {
+   "q": "A feature is guarded by @ConditionalOnProperty, and its property is absent from application.yml. What determines whether the feature is active?",
+   "options": [
+    "The feature is always active, because omitting a property always enables it in Boot",
+    "Whether the condition's matchIfMissing setting treats an absent property as a match",
+    "The feature is always inactive, because an absent property always fails the condition",
+    "Whether the property is defined only as a Java system property rather than in configuration files"
+   ],
+   "answer": 1,
+   "explanation": "An absent property does not have a fixed outcome. Its result depends on the condition's configuration, especially matchIfMissing, so you should check both the property name and that setting."
+  },
+  {
+   "q": "A service needs different greeting behavior from Boot's default. Which approach is the intended way to change it?",
+   "options": [
+    "Define your own CustomMessageService bean so Boot's conditional default backs off",
+    "Add a second @Bean method with the same name in a new configuration class and rely on the last one",
+    "Copy the auto-configuration class into the application package and remove its annotations",
+    "Turn off all auto-configuration with one flag and write every infrastructure bean by hand"
+   ],
+   "answer": 0,
+   "explanation": "Defining an application bean of the same contract causes @ConditionalOnMissingBean to skip the default bean definition. The application does not need to edit or remove Boot's configuration."
+  },
+  {
+   "q": "A team wants to stop one unwanted auto-configuration. Which approach is the narrowest, preferred fix?",
+   "options": [
+    "Exclude the whole auto-configuration package with one blanket exclusion in the main class",
+    "Delete the spring-boot-autoconfigure jar from the build so every default disappears",
+    "Use a property or your own bean when that resolves the issue, rather than excluding a broad set",
+    "Exclude every class from each starter at once so no unexpected defaults can be applied"
+   ],
+   "answer": 2,
+   "explanation": "Exclusions can remove more than the troublesome bean. A property or an application-provided bean is often a narrower fix that changes only the behavior that needs to change."
+  },
+  {
+   "q": "After upgrading a dependency, a feature starts activating with no application code change. What is the most likely cause, and what should you check?",
+   "options": [
+    "The component scan now includes an extra package, so delete all @Component classes and rebuild",
+    "A transitive dependency now satisfies a @ConditionalOnClass check, so review the Conditions Evaluation Report",
+    "Boot ignores dependency changes after startup, so the feature must be cached from a previous run",
+    "The @Bean methods were renamed, so Boot selects the first method alphabetically from each class"
+   ],
+   "answer": 1,
+   "explanation": "Classpath changes can change configuration, including through transitive dependencies. The Conditions Evaluation Report shows which class-based conditions now match."
+  },
+  {
+   "q": "Which problem does auto-configuration mainly address in a Spring application?",
+   "options": [
+    "Unsafe database queries that must be rewritten manually for every new service",
+    "Missing source code for third-party libraries that must be decompiled at build time",
+    "Slow compilation of Java classes caused by large numbers of annotations in the code",
+    "Repeated infrastructure setup that is copied between projects and can drift over time"
+   ],
+   "answer": 3,
+   "explanation": "Boot packages common infrastructure setup as conditional auto-configuration, which reduces repeated configuration and the drift that copied setup can cause across services."
+  },
+  {
+   "q": "What does @SpringBootApplication include that enables auto-configuration?",
+   "options": [
+    "@ComponentScan alone, which registers every class in a library package automatically",
+    "@EnableAutoConfiguration, which lets Boot find and evaluate auto-configuration candidates",
+    "@Configuration on the main class, which makes all beans in the project singletons",
+    "@RestController, which exposes every bean in the application as an HTTP endpoint"
+   ],
+   "answer": 1,
+   "explanation": "The main application annotation includes the auto-configuration enabler. That is what starts candidate discovery and condition evaluation during startup."
+  },
+  {
+   "q": "Which condition checks whether specified classes are available on the classpath?",
+   "options": [
+    "@ConditionalOnMissingBean",
+    "@ConditionalOnBean",
+    "@ConditionalOnClass",
+    "@ConditionalOnProperty"
+   ],
+   "answer": 2,
+   "explanation": "@ConditionalOnClass checks class availability. The other conditions check for bean registration or property values, not classpath contents."
+  }
+ ]
+}

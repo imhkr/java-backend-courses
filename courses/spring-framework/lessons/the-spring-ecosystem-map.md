@@ -1,203 +1,141 @@
 # The Spring Ecosystem Map
 
-Open spring.io/projects and you will see more than twenty project cards. Spring Boot, Spring Data, Spring Security, Spring Cloud, Spring Batch, Spring Integration, Spring AI, Spring Modulith, Spring for GraphQL, Spring Session, and more.
+A team starts a small catalog service. It needs an HTTP endpoint, a place to keep product data, and a way to control who can call the endpoint.
 
-A new developer often reads that list as a menu they must learn in full. It is closer to a hardware store. You need the basic tools on every job, and you walk to a specific aisle only when a job calls for it.
+At first, the team sees a long list of Spring projects and assumes it must choose several before it can write anything. It adds tools for distributed systems and messaging before the service has either problem.
 
-The trick is knowing the layout. Every project in the portfolio sits on the same core container, follows the same conventions, and is wired into a Boot app the same way: add a starter, set some properties, inject a bean.
+The service works, but the team now has more configuration and dependencies to maintain than its requirements justify. It is hard to tell which parts are essential and which were added just because they appeared on a project page.
 
-This lesson draws that map. By the end you should be able to hear a requirement such as "we need scheduled CSV imports with restart on failure" and know which project to look at first.
+A better start is to identify the job each project does, then add only the pieces the application needs. Spring Boot makes the chosen pieces easier to configure, but it does not make every other Spring project mandatory.
 
-## The core idea
+**The Spring ecosystem is a collection of focused projects built around Spring Framework, with Spring Boot providing convenient integration and configuration for applications that choose to use them.**
 
-**The Spring ecosystem is a set of focused projects layered on Spring Framework, with Spring Boot as the integration layer that configures them, so each project solves one problem and they all share one container and one programming model.**
+## The problem the ecosystem map solves
 
-Three layers matter.
+Spring is not one library with one feature. The name covers Spring Framework and a wider portfolio of projects. Each project addresses a particular kind of application work: web requests, persistence, authentication, batch jobs, messaging, or another focused need.
 
-**Layer 1: Spring Framework**
-The container, DI, AOP, transactions, events, data access helpers, and the web stacks. Everything else depends on it.
+The map matters because project names can sound interchangeable when you are new to them. Spring Framework provides core application facilities such as dependency injection and web support. Spring Data offers consistent ways to work with supported data stores. Spring Security handles authentication and authorization. Spring Cloud provides tools for common distributed-system concerns. They can work together, but they do not all solve the same problem.
 
-**Layer 2: Spring Boot**
-Auto-configuration, starters, embedded servers, externalized configuration, Actuator. Boot knows how to configure nearly every other project, which is why you rarely use them without it.
+Spring Boot is a practical starting point for many applications. It offers dependency starters and auto-configuration, which can reduce the setup needed to use Framework and other Spring projects. You can use Spring Framework without Boot, and you can choose not to use a portfolio project at all.
 
-**Layer 3: Portfolio projects**
-Domain-specific projects such as Security, Data, Cloud, Batch and AI. Each adds its own beans and annotations to the same `ApplicationContext`.
+A useful first question is therefore not “Which Spring projects should I learn?” but “What does this application need to do?” That question narrows the map to a few likely choices. A basic web service might begin with Boot and Spring MVC; a service that persists relational data might add Spring Data JPA; an API that needs access control might add Spring Security.
+
+## The map: Framework, Boot, and focused projects
+
+Think of the ecosystem as related layers, not as a mandatory stack. Spring Framework provides the core programming model and application infrastructure. Spring Boot builds on it with conventions, auto-configuration, and starters. Portfolio projects provide capabilities for specific application needs, and Boot can help configure many of them.
 
 ```mermaid
 flowchart TB
-    JDK["Java 25 (LTS) / Jakarta EE 11 APIs"]
-    FW["Spring Framework 7<br/>core, beans, context, aop, tx, jdbc, web, webflux"]
-    BOOT["Spring Boot 4<br/>auto-config, starters, Actuator"]
-    JDK --> FW --> BOOT
-    BOOT --> SEC["Spring Security"]
-    BOOT --> DATA["Spring Data<br/>JPA, JDBC, MongoDB, Redis..."]
-    BOOT --> CLOUD["Spring Cloud<br/>Gateway, Config, OpenFeign..."]
-    BOOT --> BATCH["Spring Batch"]
-    BOOT --> INT["Spring Integration"]
-    BOOT --> AI["Spring AI"]
-    BOOT --> MOD["Spring Modulith"]
-    BOOT --> GQL["Spring for GraphQL"]
+    J["Java and Jakarta APIs"] --> F["Spring Framework"]
+    F --> B["Spring Boot"]
+    B --> S["Spring Security"]
+    B --> D["Spring Data"]
+    B --> C["Spring Cloud"]
+    B --> BA["Spring Batch"]
+    B --> I["Spring Integration"]
+    B --> AI["Spring AI"]
 ```
 
-The JDK and Jakarta APIs sit at the bottom, Spring Framework builds the container on them, Boot configures it, and each portfolio project contributes beans to that one shared context.
+The diagram shows a common direction of dependency and integration, not a requirement that every application include every project.
 
-## Inside Spring Framework itself
+Within Spring Framework itself, the modules divide responsibilities. `spring-core` and `spring-beans` provide foundational utilities and bean infrastructure. `spring-context` builds on those facilities with the `ApplicationContext`, events, environment support, and annotation-based configuration. `spring-aop` supports proxy-based aspect-oriented behavior, while `spring-tx` provides transaction abstractions.
 
-The framework is not one jar. It is a set of modules, and knowing them helps when you read stack traces or trim dependencies.
+For data access, `spring-jdbc` includes JDBC support such as `JdbcTemplate` and `JdbcClient`, and `spring-orm` integrates with object-relational mapping technologies. The web modules include shared web abstractions, Spring MVC for servlet-based applications, and Spring WebFlux for reactive applications. Framework modules are not themselves the same thing as portfolio projects such as Spring Data or Spring Security.
 
-**spring-core and spring-beans**
-Low-level utilities, type conversion, resource loading, and the `BeanFactory` that holds bean definitions.
+Boot makes common combinations easier to assemble. A starter is a dependency bundle; it does not mean the feature is magically present without its underlying libraries. Auto-configuration uses the classpath, configuration, and existing beans to decide which setup is appropriate. It can back off when you provide your own bean for a supported extension point.
 
-**spring-context**
-The `ApplicationContext`, annotation configuration, component scanning, events, `Environment` and profiles, scheduling, caching abstraction, and validation integration. Most apps touch this module first.
+For example, a Boot application using Spring MVC commonly uses `spring-boot-starter-webmvc`. For Spring Data JPA it can use `spring-boot-starter-data-jpa`, and for security it can add `spring-boot-starter-security`. Boot’s dependency management helps select compatible dependency versions; avoid overriding managed versions casually.
 
-**spring-aop and spring-aspects**
-The proxy-based AOP system behind `@Transactional`, `@Cacheable`, `@Async` and the resilience annotations, plus AspectJ integration.
+The project names also describe different levels of abstraction. Spring Data JPA provides repository support using JPA; Hibernate ORM can be the JPA provider underneath it. Spring Cloud is a portfolio for distributed-system concerns, not a prerequisite for every service. Spring Batch supports finite, restartable processing jobs; Spring Integration provides components for connecting systems through messaging and other integration patterns.
 
-**spring-tx, spring-jdbc, spring-orm**
-Transaction management, `JdbcClient` and `JdbcTemplate`, and integration with JPA providers such as Hibernate ORM 7.
+## How projects meet in an application
 
-**spring-web, spring-webmvc, spring-webflux**
-HTTP abstractions and clients (`RestClient`, `WebClient`, HTTP service interfaces), the servlet-based Spring MVC stack, and the reactive WebFlux stack.
+Consider a small service that returns a catalog over HTTP. Spring MVC maps a request to a controller. The controller delegates to an application service. Spring Security can apply request rules in its filter chain before a request reaches the controller. Boot starts and configures the application, while the chosen dependencies contribute their own infrastructure.
 
-**spring-messaging, spring-jms, spring-websocket**
-Messaging abstractions, JMS support, and WebSocket/STOMP.
-
-**spring-test**
-The TestContext framework, `MockMvc`, `@MockitoBean`, and test-scoped context caching.
-
-> **Note:** Spring Framework 7 also ships an `org.springframework.resilience` package with `@Retryable` and `@ConcurrencyLimit`, enabled by putting `@EnableResilientMethods` on a configuration class. `maxRetries` counts retries after the first call, so `maxRetries = 3` means up to four invocations. Simple retry no longer requires the separate Spring Retry project.
-
-## Spring Boot as the glue
-
-Boot's job is to turn "I want a web app with JPA and security" into a working, configured context. It does that with two mechanisms.
-
-**Starters**
-Dependency bundles such as `spring-boot-starter-webmvc` or `spring-boot-starter-data-jpa`. In Boot 4 the starters and auto-configuration are split into smaller, focused modules, so an app pulls in less code it does not use.
-
-**Auto-configuration**
-Conditional configuration classes that create beans only if certain classes are on the classpath, certain properties are set, and you have not defined the bean yourself. Your own `@Bean` always wins.
-
-Here is a minimal Boot 4 web app's `pom.xml` dependency section:
+Here is a minimal Maven setup for that example using Spring Boot 4.2.0. The test starter is included to show the corresponding MVC test dependency; this example does not include a test class.
 
 ```xml
-<parent>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.0</version> <!-- use the latest 4.1.x -->
-</parent>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
 
-<properties>
-    <java.version>25</java.version>
-</properties>
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
 
-<dependencies>
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-webmvc</artifactId>
-    </dependency>
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-actuator</artifactId>
-    </dependency>
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-webmvc-test</artifactId>
-        <scope>test</scope>
-    </dependency>
-</dependencies>
+    <groupId>com.example</groupId>
+    <artifactId>catalog</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+
+    <properties>
+        <java.version>25</java.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
 ```
 
-The parent POM imports a bill of materials (BOM) that pins compatible versions of the framework, Jackson 3, Hibernate, the embedded server, and every Spring project Boot supports. You do not write version numbers for those dependencies, and you should not override them without a reason.
-
-## The portfolio, aisle by aisle
-
-Grouped by the job each project does.
-
-**Spring Security**
-Authentication and authorization for servlet and reactive apps: form login, HTTP Basic, OAuth2 login, JWT resource servers, method security with `@PreAuthorize`. Configured through a `SecurityFilterChain` bean. Spring Authorization Server, for building your own OAuth2 provider, became part of Spring Security in 7.0; Boot 4 exposes it as `spring-boot-starter-security-oauth2-authorization-server`.
-
-**Spring Data**
-Repository abstractions over many stores: JPA, JDBC, MongoDB, Redis, Cassandra, Elasticsearch, Neo4j, R2DBC and more. You declare an interface, and Spring Data generates the implementation, including queries derived from method names. Released as a calendar-versioned train (2025.1, 2026.0 and so on) whose version Boot manages for you.
-
-**Spring Cloud**
-Patterns for distributed systems: Spring Cloud Gateway (API gateway), Config (central configuration), OpenFeign (declarative HTTP clients), Circuit Breaker (Resilience4j integration), Stream (messaging with Kafka or RabbitMQ binders), Kubernetes integration. Released as trains such as 2025.1 "Oakwood", each tied to a Boot generation.
-
-**Spring Batch**
-Chunk-oriented processing for large, restartable jobs: read, process, write, with job metadata stored so a failed run can resume where it stopped.
-
-**Spring Integration**
-Enterprise integration patterns (channels, routers, transformers, adapters) for connecting files, FTP, JMS, MQTT, mail and more.
-
-**Spring for Apache Kafka, Spring AMQP, Spring Pulsar**
-Templates and listener containers for message brokers: `KafkaTemplate` and `@KafkaListener`, `RabbitTemplate` and `@RabbitListener`.
-
-**Spring for GraphQL and Spring gRPC**
-GraphQL APIs on top of GraphQL Java with annotated controllers, and gRPC service support integrated with Boot.
-
-**Spring Session**
-Stores HTTP sessions in Redis or a JDBC database so a cluster of instances can share them.
-
-**Spring Modulith**
-Structure and verification for modular monoliths: it checks that application modules respect their boundaries, supports event-based communication between modules, and generates documentation.
-
-**Spring AI**
-Portable APIs for chat models, embeddings, vector stores, tool calling and retrieval-augmented generation, plus Model Context Protocol (MCP) client and server support. Version 1.0 went GA in 2025 and 1.1 followed later that year.
-
-**Spring Shell, Spring Statemachine, Spring Vault, Spring LDAP, Spring REST Docs**
-Smaller, specialized projects for CLI apps, state machines, HashiCorp Vault secrets, LDAP access, and test-driven API documentation.
-
-> **Warning:** Some projects you will see in older material are in maintenance mode or have been folded elsewhere: Spring Cloud Netflix Hystrix and Ribbon were replaced by Resilience4j and Spring Cloud LoadBalancer years ago, and Spring Cloud Sleuth was replaced by Micrometer Tracing in Boot 3. Check a project's page on spring.io for its current status before adopting it.
-
-## One container, many projects: a worked example
-
-The best way to see the shared model is to combine projects. Below is a small app that uses Spring MVC (framework), Spring Data JDBC, Spring Security, and the framework's built-in retry. Dependencies: the webmvc, data-jdbc and security starters, plus a database driver.
+The product type is an ordinary Java record. Spring MVC’s message conversion can serialize a returned list as JSON.
 
 ```java
-package com.example.catalog;
+package com.example.ecosystem;
 
-import org.springframework.data.annotation.Id;
-
-public record Product(@Id Long id, String name, long priceCents) { }
+public record Product(String name, long priceCents) {
+}
 ```
 
-```java
-package com.example.catalog;
-
-import org.springframework.data.repository.ListCrudRepository;
-
-public interface ProductRepository extends ListCrudRepository<Product, Long> { }
-```
-
-Spring Data generates the implementation of `ProductRepository` at startup.
+The service contains the example data. In a real application, this is a natural place to coordinate a repository or other collaborators.
 
 ```java
-package com.example.catalog;
+package com.example.ecosystem;
 
 import java.util.List;
 
-import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
-import org.springframework.dao.TransientDataAccessException;
 
 @Service
 public class CatalogService {
 
-    private final ProductRepository products;
-
-    public CatalogService(ProductRepository products) {
-        this.products = products;
-    }
-
-    @Retryable(includes = TransientDataAccessException.class, maxRetries = 3)
     public List<Product> all() {
-        return products.findAll();
+        return List.of(
+                new Product("Keyboard", 4999),
+                new Product("Mouse", 2499));
     }
 }
 ```
 
+The controller handles the HTTP endpoint and delegates the work rather than embedding catalog logic in the request handler.
+
 ```java
-package com.example.catalog;
+package com.example.ecosystem;
 
 import java.util.List;
 
@@ -209,33 +147,32 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/products")
 public class ProductController {
 
-    private final CatalogService catalog;
+    private final CatalogService catalogService;
 
-    public ProductController(CatalogService catalog) {
-        this.catalog = catalog;
+    public ProductController(CatalogService catalogService) {
+        this.catalogService = catalogService;
     }
 
     @GetMapping
     public List<Product> list() {
-        return catalog.all();
+        return catalogService.all();
     }
 }
 ```
 
-```java
-package com.example.catalog;
+The application entry point enables Boot’s application configuration and defines a security policy. This example requires authentication for every request and uses HTTP Basic; a production application needs an intentional identity and credential setup, not a development default.
 
-import static org.springframework.security.config.Customizer.withDefaults;
+```java
+package com.example.ecosystem;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
-import org.springframework.resilience.annotation.EnableResilientMethods;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
 @SpringBootApplication
-@EnableResilientMethods
 public class CatalogApplication {
 
     public static void main(String[] args) {
@@ -243,80 +180,67 @@ public class CatalogApplication {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
-        http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health").permitAll()
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http.authorizeHttpRequests(authorize -> authorize
                 .anyRequest().authenticated())
-            .httpBasic(withDefaults());
+            .httpBasic(Customizer.withDefaults());
         return http.build();
     }
 }
 ```
 
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/catalog
-    username: catalog
-    password: ${DB_PASSWORD}
-  security:
-    user:
-      name: admin
-      password: ${ADMIN_PASSWORD}
+This application illustrates the relationship without making every concern part of one project. Spring Framework supplies the web and bean infrastructure; Boot provides the application setup; Security contributes the filter chain and authorization behavior. A later requirement to store products could justify adding Spring Data JPA and a database driver, but the service does not need them just to demonstrate the map.
+
+```mermaid
+sequenceDiagram
+    participant Client as "HTTP client"
+    participant Security as "Security filter chain"
+    participant MVC as "Spring MVC"
+    participant Controller as "Product controller"
+    participant Service as "Catalog service"
+    Client->>Security: GET /products
+    Security->>MVC: Continue if authenticated
+    MVC->>Controller: Dispatch request
+    Controller->>Service: all()
+    Service-->>Controller: Product list
+    Controller-->>Client: JSON response
 ```
 
-Four projects, one style. Every class uses constructor injection, every feature is switched on by a starter or an annotation, and everything lives in the same `ApplicationContext`. A request without credentials gets rejected before it reaches the controller:
+The request passes through security before MVC dispatches it, after which the controller calls the service and returns its result.
 
-```text
-$ curl -i localhost:8080/products
-HTTP/1.1 401
-WWW-Authenticate: Basic realm="Realm"
+To connect this example to other common requirements, start with the capability rather than a project name. For relational persistence, consider Spring Data JPA; for a finite job that must restart after failure, consider Spring Batch. For a continuous flow that routes messages between systems, consider Spring Integration or a broker-specific Spring project. For login, authorization rules, or token validation, look at Spring Security.
 
-$ curl -u admin:$ADMIN_PASSWORD localhost:8080/products
-[{"id":1,"name":"Keyboard","priceCents":4999}]
+Framework 7.1 also has focused features that may remove the need for an extra library in some cases. For example, `RestClient` is the preferred synchronous HTTP client over `RestTemplate`, and Framework provides resilience annotations such as `@Retryable` with `@EnableResilientMethods`. Those features still need to fit the use case and be configured deliberately; their presence does not mean a separate project is always unnecessary.
+
+## What the Spring Ecosystem Is NOT
+
+### A checklist of projects to install
+
+A project list is a catalog, not a setup recipe. A small application does not need Spring Cloud merely because it might eventually have multiple services. Begin with the smallest dependency set that meets the current requirements, then add a project when it solves a real problem.
+
+### One product with interchangeable modules
+
+Spring MVC, Spring Data, Spring Security, and Spring Batch have distinct responsibilities. They may use common Framework infrastructure and integrate in a Boot application, but choosing one does not automatically provide the features of the others. Check what a project actually owns before selecting it.
+
+### A promise that Boot configures every detail
+
+Boot auto-configuration provides useful defaults, not a substitute for understanding application behavior. Security rules, database settings, failure handling, and deployment choices still need review. A starter can bring dependencies into the application, but it cannot decide the right policy for your users or data.
+
+## Putting It All Together
+
+When a requirement arrives, translate it into a capability and choose a project that addresses that capability. A web endpoint points toward Spring MVC; persistence points toward an appropriate Spring Data module or another data-access approach; authorization points toward Spring Security. Add Spring Cloud when the application has distributed-system needs that its projects address, rather than treating it as a standard layer for every service.
+
+For each candidate, check the project’s documentation, its Boot integration, and the dependencies it requires. Use Boot’s dependency management where applicable, and verify compatibility when combining release trains or overriding versions. Keep the distinction clear: Framework provides core infrastructure, Boot simplifies application setup, and other Spring projects supply focused capabilities.
+
+```mermaid
+flowchart TD
+    R["State the application requirement"] --> Q["Identify the capability needed"]
+    Q --> W["Choose the smallest fitting project"]
+    W --> B["Check Boot integration and versions"]
+    B --> T["Add it and verify the behavior"]
+    T --> N["Add another project only for a new need"]
 ```
 
-> **Tip:** When you meet an unfamiliar Spring project, look for three things: its starter, its main auto-configured bean (`KafkaTemplate`, `ChatClient`, `JobRepository`), and its properties prefix (`spring.kafka.*`, `spring.ai.*`, `spring.batch.*`). Those three get you from zero to a working prototype quickly.
+This decision path keeps the project choice tied to application requirements and makes each added dependency easier to justify.
 
-## Choosing projects without over-building
-
-The ecosystem makes it easy to add things, which also makes it easy to add too much.
-
-**Start with Boot plus the framework**
-A web app with a database needs a web starter, a data starter, and probably Security and Actuator. That covers most services.
-
-**Add Spring Cloud when you actually have distributed problems**
-A single service with one database does not need a config server, a gateway and service discovery. Add those when you have several services and the pain they solve is real.
-
-**Prefer framework features over extra libraries when they suffice**
-Framework 7's `@Retryable`, `RestClient`, HTTP service interfaces and API versioning cover cases that used to need Spring Retry, OpenFeign or custom code. Fewer dependencies means fewer upgrade surprises.
-
-**Respect the release trains**
-Boot, Data and Cloud versions are tested together. Use the Boot BOM and the matching Spring Cloud train rather than mixing versions by hand.
-
-> **Interview:** "How would you choose between Spring Batch and Spring Integration?" Batch is for finite, large-volume jobs with restartability and job metadata, such as a nightly import. Integration is for continuous message flows between systems, such as watching a directory and routing files to a queue. They can be combined: an Integration flow can launch a Batch job.
-
-## Reading a requirement onto the map
-
-A few common requirements, and where to look first:
-
-**"Users log in with Google and call our API with tokens."**
-Spring Security's OAuth2 client for login and its resource server support for validating JWTs on the API side.
-
-**"Each module of our monolith keeps stepping on the others."**
-Spring Modulith, which verifies module boundaries in a test and gives you event publication between modules.
-
-**"Answer support questions from our own documentation with an LLM."**
-Spring AI with a vector store and an embedding model for retrieval-augmented generation, exposed through a `ChatClient`.
-
-**"Stream order events to three downstream services."**
-Spring for Apache Kafka for direct `KafkaTemplate` use, or Spring Cloud Stream if you want a broker-neutral binding model.
-
-**"Call five partner REST APIs with typed clients."**
-Spring Framework's HTTP service interfaces backed by `RestClient`; no extra project needed.
-
-## Summary
-
-The Spring ecosystem has three layers: Spring Framework provides the container and core abstractions, Spring Boot configures it through starters and auto-configuration, and portfolio projects such as Security, Data, Cloud, Batch, Integration, Modulith and AI each add beans for one specific job. Because they share one container and one programming model, combining them feels the same as using any one of them.
-
-Use the map to pick the smallest set of projects that solves your actual problem, let the Boot BOM manage versions, and check each project's status before adopting it. From the next chapter on, we leave the map and go deep into the core: inversion of control and the container everything else stands on.
+The useful outcome is not memorizing every project name. It is being able to place a requirement on the map, recognize which project is likely relevant, and understand how it can fit into a Boot application. The next step in learning Spring is to examine the core container that makes dependency injection and application wiring possible.

@@ -1,0 +1,52 @@
+{
+ "questions": [
+  {
+   "q": "What is the difference between synchronous and asynchronous communication between services?",
+   "level": "Junior",
+   "answer": "In synchronous communication, the caller waits for a response before continuing. In asynchronous communication, the caller hands work off and can continue before that work finishes; the result may arrive later or be available through a separate status or notification mechanism.\n\nFor example, calling a payment service and waiting for an authorization result is synchronous. Publishing an order-placed event and returning without waiting for downstream processing is asynchronous.\n\nThe difference is not necessarily speed. With a synchronous call, the caller waits for the response to that call. With an asynchronous handoff, it may receive an acknowledgement that the work was accepted, but that acknowledgement does not necessarily mean the work succeeded. The exact guarantee depends on the API or messaging system.",
+   "followUp": "Does asynchronous communication always make a request faster?"
+  },
+  {
+   "q": "Why is a call from one service to another over HTTP different from calling a method in the same process?",
+   "level": "Junior",
+   "answer": "A local method call can still block or throw an exception, but it does not have the same network failure modes as an HTTP call. A remote call can be delayed, fail before reaching the service, or succeed while its response is lost. A timeout tells the caller it did not receive a response in time; it does not establish whether the remote operation succeeded.\n\nFor example, a payment service may charge a card and then lose the response. The caller cannot safely assume that a timed-out request failed.\n\nRemote calls therefore need explicit timeouts and error handling. Before retrying an operation that can have side effects, the caller also needs a way to make retries safe, such as an idempotency key supported by the receiving service. Treating a remote call like a local method call can hide these risks.",
+   "followUp": "What would you do differently in the design of a remote call that you would not do for a local method call?"
+  },
+  {
+   "q": "How do you decide whether a downstream service belongs on the critical path of a request?",
+   "level": "Mid",
+   "answer": "I ask whether the caller needs the downstream answer to make the current decision. If checkout cannot proceed without a payment authorization, that call is on the critical path. If an order confirmation email can be sent after the order is placed, sending it need not block checkout.\n\nI also consider availability. If every dependency in a chain must succeed, and their failures are independent, the chain's availability is approximately the product of the dependencies' availabilities. For example, five dependencies each available 99.9 percent of the time yield a lower availability for the full chain. This is only a rough model: failures may be correlated, and the result depends on how availability is measured.\n\nFor each synchronous dependency, I set a timeout and decide whether a retry is safe and what happens on failure. For optional work, I consider moving it off the request path. If the answer is required but slow, alternatives include optimizing or precomputing it, using a valid fallback, or changing the workflow so the request can remain pending while the decision is completed.",
+   "followUp": "If a dependency is needed for the decision but is often slow, what options do you have besides removing it from the critical path?"
+  },
+  {
+   "q": "A payment call timed out, and the customer was charged twice. What went wrong, and how do you prevent it?",
+   "level": "Mid",
+   "answer": "The timeout limited how long the order service waited; it did not cancel the payment. The first request may have succeeded while its response was lost, and a retry may have created a second charge.\n\nUse a stable idempotency key for the logical charge and reuse it for retries of that charge. The payment provider must support idempotency, or the payment service must enforce equivalent deduplication. Do not generate a new key simply because the first request timed out. Persist the payment operation's key, state, and provider reference or result, with a uniqueness constraint where appropriate, so the service can resume or reconcile after a restart. Check the provider's idempotency guarantees and retention period.\n\nLimit retries, use backoff where appropriate, and check the payment status when the outcome is unclear before starting a new logical charge. For the incident, inspect provider records, resolve duplicate charges, and alert on repeated or ambiguous payment operations.",
+   "followUp": "What would you store in your own database to make sure the same order is not charged twice, even if your service restarts mid-request?"
+  },
+  {
+   "q": "What does a 202 Accepted response mean, and how does the client find out the final order status?",
+   "level": "Mid",
+   "answer": "A 202 Accepted response means the server accepted the request for processing, but processing has not necessarily completed. It does not mean the operation succeeded or that the order is confirmed.\n\nThe API can return a stable identifier and expose a status resource, such as GET /orders/{id}, with states such as PENDING, CONFIRMED, or FAILED. Clients can poll that resource, or the service can notify them when the state changes.\n\nAn in-process mechanism such as a Spring application event with an @Async listener does not by itself provide durable acceptance: work that has not been persisted can be lost if the process crashes. For durable processing, persist the work or use a durable messaging mechanism, and report status based on the state actually stored by the system.",
+   "followUp": "What should the status endpoint return if the background processing has been stuck for an hour?"
+  },
+  {
+   "q": "Checkout latency jumped from about 300 milliseconds to six seconds after a notification service deployment. How would you investigate, and what would you change?",
+   "level": "Mid",
+   "answer": "I would compare distributed traces from before and after the deployment to find where checkout time is spent. If a notification call is on the request path and accounts for the increase, I would inspect that call and the notification service. I would also check order-service thread and connection pool metrics: slow synchronous calls can tie up resources and affect other requests.\n\nI would verify that the notification client has appropriate timeouts, then investigate what changed in the notification service, such as a slow query, a new dependency, or retries that increase load.\n\nIf notification is not required to complete checkout, I would remove it from the synchronous path. A timeout can limit how long checkout waits, but it does not ensure the notification is eventually delivered. For durable delivery, persist the notification intent with the order change, for example with a transactional outbox, and process it asynchronously. Track delivery failures and retries rather than treating them as successful sends.",
+   "followUp": "How would you confirm that the notification failure is not hiding a bug where orders are being marked complete without a notification being sent?"
+  },
+  {
+   "q": "What is the dual-write problem, and how would you fix it?",
+   "level": "Senior",
+   "answer": "The dual-write problem occurs when a service must update its database and publish an event, but those actions are not part of one atomic transaction. If the database commit succeeds and the service crashes before publishing, consumers may never learn about the change. If the event is published and the database transaction fails, consumers may act on a change that was not committed.\n\nA transactional outbox addresses this when the business data and outbox share a database transaction. The service writes the business change and an event row in the same transaction. A relay publishes committed rows to the broker and marks them as sent after receiving the broker's appropriate acknowledgement. The relay can publish more than once, so consumers should be idempotent, for example by recording event IDs atomically with their own state changes.\n\nChange data capture can be used to relay outbox records instead of a custom polling process. In either case, the goal is to commit the event intent with the business change and publish it later; this does not provide exactly-once delivery across the database and broker.",
+   "followUp": "What happens to the outbox table over time, and how do you keep the relay from becoming a bottleneck?"
+  },
+  {
+   "q": "A consumer group's lag keeps growing, and some messages fail again and again. How do you handle redelivery, duplicates, and poison messages?",
+   "level": "Senior",
+   "answer": "I would distinguish transient failures from permanent ones. A temporary dependency failure may justify bounded retries with backoff. A malformed message or an unrecoverable business error is unlikely to succeed by retrying unchanged, so it should be quarantined or sent to a dead-letter queue with its error context and an alert.\n\nRepeatedly retrying one message can block later messages, especially when ordering is required within a partition or queue. Moving a message to a dead-letter queue can let processing continue, but may affect ordering or downstream assumptions; that trade-off should be explicit. I would track lag and dead-letter depth, and determine whether the bottleneck is consumer capacity, a dependency, or partitioning before adding consumers.\n\nAt-least-once delivery can produce duplicates. For effects stored in the consumer's database, record processed event IDs in the same transaction as the state change. For external side effects, use the downstream system's idempotency support or another deduplication and reconciliation strategy; a local database transaction alone cannot make an external side effect atomic.",
+   "followUp": "How would you design replay from the dead-letter queue so that messages already partially applied do not produce wrong results?"
+  }
+ ]
+}

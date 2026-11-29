@@ -1,107 +1,92 @@
 # What are Microservices?
 
-Picture a small online shop called ShopFlow. It started as one Spring Boot application with a catalog page, a cart, a checkout form, and a nightly job that emailed shipping updates. Four developers shipped it in three months, and it worked.
+ShopFlow began as one Spring Boot application. Its catalog, checkout, customer pages, and shipping email job shared a codebase and a release. That was a sensible way for a small team to build and run a product.
 
-Three years later ShopFlow has forty developers in six teams. The checkout team wants to deploy twice a day. The catalog team is halfway through a risky search rewrite. Every release now needs a two-hour regression run because a change to the discount code once broke invoice generation, and nobody had noticed the two shared a utility class.
+Years later, several teams worked on ShopFlow. A change to checkout could affect catalog code, and a release needed coordination across teams. Even when one part of the application was busy, scaling meant running more copies of the whole application.
 
-On Black Friday the product listing pages take ten times the normal traffic. The only way to scale them is to run more copies of the whole application, including the payment code, the admin screens, and the reporting job that nobody needs at 9 a.m. on a sale day.
+The teams considered splitting the application. They wanted to release and scale parts independently, but they also needed to understand the cost: calls between processes can be slow or fail, and data that used to live in one database can no longer be changed in one transaction.
 
-None of this means the original design was wrong. It means the organization outgrew it. Microservices are one answer to that kind of growth, and this course uses ShopFlow's order platform as the running example for every pattern that follows.
+Microservices are one way to address those constraints, not a required next step for every growing application. In this course, ShopFlow’s order platform gives us a concrete example to use as we explore the design and Spring Cloud tooling in later lessons.
 
-## The problem microservices try to solve
+**Microservices are independently deployable services organized around business capabilities, each owning its data and communicating with other services through explicit contracts.**
 
-Software size is rarely the real problem. Coordination is. When forty people commit to one codebase that ships as one artifact, every change waits on everyone else's changes, and every outage can come from anyone's code.
+## The problem: coordination
 
-The symptoms are familiar:
+The hard part of a large application is often not the amount of code. It is the coordination required to change, release, and operate that code. When several teams share one deployable, a feature may wait for another team’s changes, even if the teams work in different parts of the product.
 
-**Release coupling**
-One team's half-finished feature blocks another team's urgent fix, because both live in the same deployable. Feature flags help, but they add their own complexity.
+A shared application can also create operational coupling. If only catalog search needs more capacity, scaling the entire application may use more resources than necessary. If a component fails inside the shared process, it can affect unrelated work. These are reasons to consider separation, but they do not prove that a monolith is the wrong design.
 
-**Scaling coupling**
-You scale the whole process even when only one part is under load. Memory and CPU get sized for the sum of every feature.
+A modular monolith can keep code organized into clear business areas while remaining one deployable application. It avoids network calls between modules and can use one database transaction when that fits the business. If the teams can work and release effectively this way, splitting the application may add cost without solving a real problem.
 
-**Failure coupling**
-A memory leak in the PDF invoice generator takes down checkout, because they share a JVM heap.
+Microservices become useful when independent deployment, scaling, or ownership is worth the additional work. The decision should respond to specific constraints—not to the number of classes, a trend, or a desire to use more infrastructure.
 
-**Technology coupling**
-Upgrading a library or the Java version is a single, all-or-nothing project across the whole codebase.
+## The core idea: business boundaries
 
-Microservices attack these couplings by drawing hard boundaries. The trade is that you swap in-process method calls for network calls, and the network brings a new set of problems.
+A service should represent a business capability such as orders, inventory, or payments, rather than a technical layer such as “database access.” The service owns the rules and data for its capability. Other services use its published API or events; they do not reach into its implementation or tables.
 
-## The core idea
-
-**A microservice architecture builds one application as a set of small services, each owning one business capability and its data, each deployed independently, and each talking to the others only through well-defined network APIs.**
-
-Every word in that sentence carries weight. "Owning its data" means no other service reads its tables. "Deployed independently" means you can release the order service on Tuesday without touching the catalog service. "Well-defined APIs" means the contract is HTTP, gRPC, or messages on a broker, never a shared Java class with database access.
-
-"Small" is the least important word. A service is the right size when one team can understand it fully and change it without asking another team for permission. Some services end up with fifty classes, some with five hundred.
-
-> **Note:** The term became popular around 2014, but the ideas are older. Service-oriented architecture (SOA) in the 2000s had the same goal. The main differences are that microservices avoid a central enterprise service bus with business logic in it, and they rely on cheap automated deployment that did not exist back then.
-
-## ShopFlow as microservices
-
-Here is the order platform we will build across this course. Each box is a separate Spring Boot application with its own database or none at all.
+Here is a simplified ShopFlow arrangement. A gateway is a common way to provide a public entry point, but it is not a requirement for every microservice system.
 
 ```mermaid
 flowchart LR
-    Client[Web / Mobile client] --> GW[API Gateway]
-    GW --> CAT[catalog-service]
-    GW --> ORD[order-service]
-    GW --> CUS[customer-service]
-    ORD -->|HTTP: check stock| INV[inventory-service]
-    ORD -->|HTTP: authorize| PAY[payment-service]
-    ORD -- OrderPlaced event --> BUS[(Message broker)]
-    BUS --> NOT[notification-service]
-    BUS --> SHP[shipping-service]
-    CAT --- CATDB[(catalog DB)]
-    ORD --- ORDDB[(orders DB)]
-    INV --- INVDB[(inventory DB)]
-    PAY --- PAYDB[(payments DB)]
+    Client["Web or mobile client"] --> Gateway["API gateway"]
+    Gateway --> Catalog["Catalog service"]
+    Gateway --> Orders["Order service"]
+    Gateway --> Customers["Customer service"]
+    Orders -->|"HTTP stock request"| Inventory["Inventory service"]
+    Orders -->|"HTTP payment request"| Payments["Payment service"]
+    Catalog --- CatalogDB["Catalog data"]
+    Orders --- OrdersDB["Order data"]
+    Inventory --- InventoryDB["Inventory data"]
+    Payments --- PaymentsDB["Payment data"]
 ```
 
-The gateway is the only public entry point, `order-service` calls inventory and payment synchronously during checkout, and it announces finished orders as events so that notification and shipping react without the order service knowing they exist.
+The example gives each capability its own data boundary, while the order service uses network calls to ask inventory and payment services to do their work.
 
-Look at what the diagram implies. When a customer places an order, the order service cannot simply join the `orders` table to the `stock_levels` table. That data lives in another service's database. It has to ask, over the network, and handle the case where the answer never comes.
+“Owns its data” is an important boundary. The order service should not query inventory tables directly, even if both services use the same database product. If another service reads those tables, a schema change can require coordinated releases and undermine independent ownership. A service may use a database internally, but its storage design is not automatically part of its public contract.
 
-## How a service actually looks
+“Independently deployable” is another important test. A team should be able to release a compatible change to its service without requiring every other service to release at the same time. That requires stable contracts and care when changing them. A system split into processes that must all change together has distributed deployment without gaining much autonomy.
 
-A single microservice is an ordinary Spring Boot application. There is nothing special in the code that makes it "micro". What changes is what it is allowed to touch.
+The word “small” is less useful than it sounds. Services vary in size. A better boundary is one that a team can understand and change with limited coordination, and that owns a coherent business capability. A service is not a win if its responsibilities are so narrow that ordinary changes require a chain of cross-service calls.
 
-Here is a trimmed `order-service`. It owns orders and nothing else. To check stock, it calls `inventory-service` through a declared HTTP interface rather than reading inventory tables.
+## What one service looks like
 
-Each public record lives in its own file in `com.example.orders`:
+A microservice is still an application. Spring Boot does not make an application a microservice by itself; the boundary comes from what the application owns and how it interacts with other services. The following small example shows an order service asking an inventory service about stock through an HTTP interface.
+
+Each public type below is in its own source file in the `com.example.orders` package.
 
 ```java
-// OrderLine.java
 package com.example.orders;
 
 import java.math.BigDecimal;
 
-public record OrderLine(String sku, int quantity, BigDecimal unitPrice) {}
+public record OrderLine(String sku, int quantity, BigDecimal unitPrice) {
+}
 ```
 
 ```java
-// PlaceOrderRequest.java
 package com.example.orders;
 
 import java.util.List;
 import java.util.UUID;
 
-public record PlaceOrderRequest(UUID customerId, List<OrderLine> lines) {}
+public record PlaceOrderRequest(UUID customerId, List<OrderLine> lines) {
+}
 ```
 
 ```java
-// Order.java
 package com.example.orders;
 
 import java.util.List;
 import java.util.UUID;
 
-public record Order(UUID id, UUID customerId, List<OrderLine> lines, String status) {}
+public record Order(UUID id, UUID customerId, List<OrderLine> lines, String status) {
+}
 ```
 
+This interface describes the stock lookup contract. Spring can create an HTTP client proxy for an interface annotated with `@HttpExchange`; the application must configure and register that proxy with a suitable `RestClient`.
+
 ```java
-package com.example.orders.inventory;
+package com.example.orders;
 
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.service.annotation.GetExchange;
@@ -110,20 +95,31 @@ import org.springframework.web.service.annotation.HttpExchange;
 @HttpExchange("/api/stock")
 public interface InventoryClient {
 
-    record StockLevel(String sku, int available) {}
+    record StockLevel(String sku, int available) {
+    }
 
     @GetExchange("/{sku}")
-    StockLevel stockFor(@PathVariable String sku);
+    StockLevel stockFor(@PathVariable("sku") String sku);
 }
 ```
+
+The repository is a small application-owned port. An implementation is needed to persist orders; this interface alone does not create a database mapping or a Spring Data repository.
 
 ```java
 package com.example.orders;
 
-import com.example.orders.inventory.InventoryClient;
+public interface OrderRepository {
+    Order save(Order order);
+}
+```
+
+The service depends on the repository and the inventory contract through constructor injection. The example omits application wiring and persistence details so the boundary is easy to see.
+
+```java
+package com.example.orders;
+
 import java.util.UUID;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OrderService {
@@ -136,114 +132,126 @@ public class OrderService {
         this.inventory = inventory;
     }
 
-    @Transactional
     public Order place(PlaceOrderRequest request) {
-        for (var line : request.lines()) {
-            var stock = inventory.stockFor(line.sku());   // network call
+        for (OrderLine line : request.lines()) {
+            InventoryClient.StockLevel stock = inventory.stockFor(line.sku());
             if (stock.available() < line.quantity()) {
                 throw new OutOfStockException(line.sku());
             }
         }
-        var order = new Order(UUID.randomUUID(), request.customerId(),
-                request.lines(), "PENDING_PAYMENT");
+
+        Order order = new Order(
+                UUID.randomUUID(),
+                request.customerId(),
+                request.lines(),
+                "PENDING_PAYMENT");
         return orders.save(order);
     }
 }
 ```
 
-`OrderRepository` (a small persistence interface with a `save(Order)` method) and `OutOfStockException` live in the same package. The interesting line is the call to `inventory.stockFor`. In a monolith it would be a method call that always returns in microseconds. Here it is an HTTP request that can take two seconds, return a 503, or hang until a timeout fires. Later chapters wire this interface up with service discovery, load balancing, and a circuit breaker.
+```java
+package com.example.orders;
 
-Each service also has its own configuration and its own port in local development:
+public class OutOfStockException extends RuntimeException {
+
+    public OutOfStockException(String sku) {
+        super("Insufficient stock for SKU: " + sku);
+    }
+}
+```
+
+This class diagram separates the order service’s local persistence boundary from its remote inventory contract.
+
+```mermaid
+classDiagram
+    class OrderService {
+        -OrderRepository orders
+        -InventoryClient inventory
+        +place(PlaceOrderRequest) Order
+    }
+    class OrderRepository {
+        +save(Order) Order
+    }
+    class InventoryClient {
+        +stockFor(String) StockLevel
+    }
+    class PlaceOrderRequest
+    class Order
+    class OrderLine
+    OrderService --> OrderRepository : saves
+    OrderService --> InventoryClient : calls remotely
+    OrderService ..> PlaceOrderRequest : accepts
+    OrderService ..> Order : returns
+    PlaceOrderRequest o-- OrderLine : contains
+    Order o-- OrderLine : contains
+```
+
+The service talks to inventory through its declared contract and saves orders through its own persistence boundary.
+
+The example is intentionally incomplete as a production checkout. A stock lookup does not reserve stock, so availability can change before an order is confirmed. Calling inventory once per line can also create many network requests. In a real application, the contract and workflow must address these cases. The code illustrates the boundary, not a complete ordering design.
+
+A service’s configuration is separate from the Java boundary. For example, this `application.yml` gives the order application a stable name and a local development port:
 
 ```yaml
-# order-service/src/main/resources/application.yml
 spring:
   application:
     name: order-service
-  datasource:
-    url: jdbc:postgresql://localhost:5433/orders
-    username: orders
-    password: ${ORDERS_DB_PASSWORD}
+
 server:
   port: 8081
 ```
 
-`spring.application.name` matters more than it looks. Discovery servers, config servers, tracing systems, and log aggregators all use it to identify the service, so pick a stable, lowercase name early.
+The application name is commonly used by Spring Cloud components and operations tooling to identify a service. Separate processes can use separate configuration and ports in local development; the exact deployment arrangement depends on the environment.
 
-> **Warning:** The quickest way to ruin a microservice architecture is to let two services share a database schema "just for now". The moment `shipping-service` reads the `orders` table directly, you can no longer change that table without coordinating two deployments, and you have rebuilt the monolith with extra network hops.
+## What the architecture costs
 
-## The defining properties
+A method call inside one process is different from an HTTP call. A remote call can be delayed, rejected, or interrupted, and the caller must decide how to respond. One service’s availability now depends, at least for some operations, on the behavior of another service.
 
-Teams argue about definitions, but most working systems share these traits.
-
-**Organized around business capabilities**
-Services map to things the business talks about: orders, payments, inventory. They do not map to technical layers like "the database service" or "the validation service". A layered split forces every feature to touch every service.
-
-**Independently deployable**
-This is the test that matters most. If releasing `order-service` requires releasing `payment-service` at the same moment, you have a distributed monolith. Contracts must be versioned and backward compatible so each side can move alone.
-
-**Decentralized data**
-Each service owns its storage and exposes data only through its API or events. The payment service might use PostgreSQL while the catalog uses Elasticsearch for search. The cost is that cross-service queries and transactions need new patterns, covered in the event-driven chapter.
-
-**Smart endpoints, simple pipes**
-Business logic lives inside services. The network, the gateway, and the broker move bytes and apply cross-cutting rules such as authentication and rate limits. They do not decide whether an order is valid.
-
-**Designed for failure**
-Any remote call can fail, so every service must decide what to do when a dependency is slow or down. Timeouts, retries, circuit breakers, and fallbacks stop being optional.
-
-**Automated everything**
-With fifteen services, manual deployment and manual log-grepping do not scale. Continuous delivery, centralized logs, metrics, and distributed tracing are prerequisites, not extras.
-
-## What you pay for it
-
-Microservices move complexity. They do not remove it. The code inside each service gets simpler, while the system around the services gets harder.
-
-**Network latency and failure**
-A checkout that touches four services makes at least four network round trips. At 5 ms each that is fine. When one dependency degrades to 3 seconds, the whole checkout does too, unless you designed for it.
-
-**Data consistency**
-You lose the single ACID transaction across orders, stock, and payments. If payment succeeds and the order update fails, you need a compensating action. This is where sagas and the outbox pattern come in.
-
-**Operational load**
-Fifteen services means fifteen pipelines, fifteen sets of dashboards, fifteen things to patch for the next CVE, and a platform to run them on.
-
-**Debugging across processes**
-A stack trace stops at the process boundary. To follow one customer's failed checkout you need a trace ID that travels through every hop.
-
-**Testing**
-Unit tests stay easy. Proving that `order-service` version 14 still works with `payment-service` version 9 needs contract tests and good integration environments.
-
-Here is what a single failed checkout can look like before you add tracing. Each line comes from a different service, and nothing ties them together:
-
-```text
-order-service     12:01:07.412 INFO  Placing order for customer 7f3c...
-inventory-service 12:01:07.420 INFO  GET /api/stock/SKU-1001 -> 200
-payment-service   12:01:07.431 WARN  Card processor slow, waited 2900ms
-order-service     12:01:10.433 ERROR I/O error on POST /api/payments: Read timed out
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Gateway
+    participant OrderService
+    participant InventoryService
+    participant PaymentService
+    Client->>Gateway: Submit checkout
+    Gateway->>OrderService: Forward request
+    OrderService->>InventoryService: Check stock
+    InventoryService-->>OrderService: Stock available
+    OrderService->>PaymentService: Request authorization
+    Note over PaymentService: The payment dependency is slow
+    PaymentService--xOrderService: Response does not arrive in time
+    OrderService-->>Gateway: Return checkout failure
+    Gateway-->>Client: Show failure
 ```
 
-With three customers checking out at the same second, you cannot tell which warning belongs to which error. Chapter 9 fixes this with trace propagation.
+The sequence shows how a slow dependency can affect checkout even when the order service itself is healthy.
 
-> **Interview:** A common question is "What is the biggest downside of microservices?" A strong answer names something concrete, for example losing local transactions and needing eventual consistency, and then explains how you would handle it, such as publishing events through an outbox table and making consumers idempotent.
+That failure is only one part of the cost. Without a shared database transaction, a workflow involving orders, stock, and payment cannot be rolled back as one local operation. Teams need explicit approaches to consistency and recovery. Distributed tracing and centralized logs help follow work across processes, while automated delivery and monitoring help teams operate multiple services.
 
-## What microservices are not
+Microservices also do not eliminate coordination. Teams still need to agree on contracts, handle compatibility, and understand how a change affects callers. If a small feature needs several synchronous calls, it can become slower and more fragile than the equivalent in-process operation. Timeouts and other resilience techniques matter, but their details belong to later lessons.
 
-**Not a goal in themselves**
-Splitting a system is a tool for team autonomy and independent scaling. A three-person startup with one product rarely needs it.
+Use microservices when their independence solves a real problem and the team can support the operational work. If a clear modular monolith meets the product’s needs, it can be the simpler and better choice.
 
-**Not the same as containers or Kubernetes**
-You can run a monolith in a container and microservices on plain VMs. Kubernetes makes many services easier to operate, but it does not define the architecture.
+## What Microservices Are NOT
 
-**Not "one service per entity"**
-A `customer-address-service` and a `customer-email-service` that always change together are one service split badly. Boundaries follow business capabilities and change patterns, not database tables.
+### Not a goal by themselves
 
-**Not a fix for messy code**
-If the monolith has no clear module boundaries, splitting it produces services with unclear boundaries plus network calls. Clean up the modules first. The next lesson shows how a modular monolith can be a better first step.
+A service count is not a measure of progress. Splitting a system makes sense when independent ownership, releases, or scaling provide enough value to justify network and operational costs. A small team with one product may be better served by one well-structured application.
 
-> **Tip:** A useful sanity check for any proposed service: can you name the team that owns it, the data it owns, and one change you could ship in it without touching any other service? If any of the three answers is vague, the boundary probably needs more thought.
+### Not containers or Kubernetes
 
-## Summary
+Containers and Kubernetes are ways to package and run software. They do not decide whether the application’s business boundaries are sound. A monolith can run in containers, and services can run without Kubernetes.
 
-Microservices split one application into independently deployable services, each owning a business capability and its data and communicating only over network APIs. The architecture exists to remove release, scaling, failure, and technology coupling between teams, which matters most once an organization has many teams working on one product.
+### Not one service per database entity
 
-The price is paid in distributed-systems problems: unreliable networks, eventual consistency, harder debugging, and heavier operations. ShopFlow's order platform, with its gateway, order, inventory, payment, and notification services, will give us a concrete place to face each of those problems, and the rest of this course covers the Spring Cloud tools that make them manageable.
+A service for every table or entity creates boundaries based on storage details, not business capability. If two supposed services always change together or call each other for ordinary work, the split may be in the wrong place. Design boundaries around responsibility and change, not table names.
+
+## Putting It All Together
+
+Microservices separate an application into independently deployable services with business responsibilities, data ownership, and explicit communication contracts. The point is to let teams change and operate parts of a system with less coupling—not to make every application distributed.
+
+The same separation introduces network failure, consistency challenges, deployment work, and harder debugging. Those costs are part of the architecture, not edge cases to handle after the split.
+
+For ShopFlow, the order service can own orders and use inventory and payment contracts without sharing their internal data. The rest of this course develops the skills needed to design and operate such a system, from service discovery and communication to resilience, observability, and deployment.
