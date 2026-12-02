@@ -37,12 +37,23 @@ const Features = (() => {
       let n = t.n;
       const a = Math.max(0, start - t.start), b = Math.min(n.data.length, end - t.start);
       if (b <= a || !n.data.slice(a, b).trim()) continue;
-      if (b < n.data.length) n.splitText(b);
-      if (a > 0) n = n.splitText(a);
+      // inline code fully inside the range: mark the whole code box, so the highlight has no gaps
+      const code = n.parentElement;
+      const whole = a === 0 && b === n.data.length && code.tagName === 'CODE' && code.parentElement.tagName !== 'PRE' && code.childNodes.length === 1;
+      if (!whole) {
+        if (b < n.data.length) n.splitText(b);
+        if (a > 0) n = n.splitText(a);
+      }
+      const target = whole ? code : n;
       const m = document.createElement('mark');
-      m.className = `hl hl-${h.color}`; m.dataset.id = h.id; m.title = h.note || 'Click to edit or remove';
-      n.parentNode.insertBefore(m, n); m.append(n);
+      paint(m, h);
+      target.parentNode.insertBefore(m, target); m.append(target);
     }
+  }
+  function paint(m, h) {
+    m.className = `hl hl-${h.color}${h.note ? ' noted' : ''}`;
+    m.dataset.id = h.id; m.dataset.note = h.note || '';
+    m.title = h.note || 'Click to add a note';
   }
   function locate(full, h) {
     const withCtx = full.indexOf(h.prefix + h.text + h.suffix);
@@ -61,7 +72,7 @@ const Features = (() => {
   const bar = document.createElement('div');
   bar.className = 'hl-ui selbar'; bar.hidden = true;
   bar.innerHTML = `${['yellow', 'green', 'blue', 'pink'].map(c => `<button class="dot hl-${c}" data-c="${c}" title="Highlight"></button>`).join('')}
-    <button data-act="ask">Ask AI</button><button data-act="copy">Copy</button>`;
+    <button data-act="note">Note</button><button data-act="ask">Ask AI</button><button data-act="copy">Copy</button>`;
   document.body.append(bar);
   let pending = null; // { start, end, text }
 
@@ -93,33 +104,86 @@ const Features = (() => {
     const p = pending;
     if (b.dataset.act === 'copy') { await navigator.clipboard.writeText(p.text); }
     else if (b.dataset.act === 'ask') { openChat(p.text); }
-    else if (b.dataset.c) {
+    else if (b.dataset.c || b.dataset.act === 'note') {
       const body = document.getElementById('lessonBody');
       const full = fullText(textNodes(body));
-      const payload = { course: ctx.course, lesson: ctx.lesson, lessonTitle: ctx.title, text: p.text, color: b.dataset.c,
+      const payload = { course: ctx.course, lesson: ctx.lesson, lessonTitle: ctx.title, text: p.text, color: b.dataset.c || 'yellow',
         prefix: full.slice(Math.max(0, p.start - 40), p.start), suffix: full.slice(p.end, p.end + 40) };
       const r = await api('/api/highlights', { method: 'POST', body: JSON.stringify(payload) }).catch(() => null);
       if (!r?.ok) { toast('Could not save highlight. Is the server running (npm start)?'); }
-      else { const h = await r.json(); wrap(textNodes(body), p.start, p.end, h); toast('Highlight saved'); }
+      else {
+        const h = await r.json();
+        wrap(textNodes(body), p.start, p.end, h);
+        if (b.dataset.act === 'note') openNote(h.id, marksOf(h.id)[0]); else toast('Highlight saved');
+      }
     }
     getSelection().removeAllRanges(); bar.hidden = true; pending = null;
   });
 
-  // Clicking an existing highlight: add a note or remove it.
-  document.addEventListener('click', async e => {
+  // ---------- note editor: opens on a highlight ----------
+  const COLORS = ['yellow', 'green', 'blue', 'pink'];
+  const pop = document.createElement('div');
+  pop.className = 'hl-ui notepop'; pop.hidden = true;
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Highlight note');
+  pop.innerHTML = `<div class="np-head"><div class="np-colors" role="group" aria-label="Highlight colour">${COLORS.map(c => `<button type="button" class="dot hl-${c}" data-c="${c}" aria-label="${c}"></button>`).join('')}</div>
+    <button type="button" class="np-x" aria-label="Close">&times;</button></div>
+    <blockquote class="np-quote"></blockquote>
+    <textarea rows="4" maxlength="2000" aria-label="Note" placeholder="Why this matters, an example, an interview angle..."></textarea>
+    <div class="np-actions"><button type="button" class="np-del">Delete highlight</button><span class="np-hint">Ctrl+Enter saves</span>
+      <button type="button" class="btn ghost np-cancel">Cancel</button><button type="button" class="btn np-save">Save</button></div>`;
+  document.body.append(pop);
+  const note = pop.querySelector('textarea');
+  let editing = null; // { id, color }
+  const marksOf = (id) => [...document.querySelectorAll(`mark.hl[data-id="${CSS.escape(id)}"]`)];
+  function openNote(id, anchor) {
+    const ms = marksOf(id); if (!ms.length || !anchor) return;
+    editing = { id, color: COLORS.find(c => ms[0].classList.contains(`hl-${c}`)) || 'yellow' };
+    const text = ms.map(m => m.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    pop.querySelector('.np-quote').textContent = text.length > 220 ? text.slice(0, 220) + '…' : text;
+    note.value = ms[0].dataset.note || '';
+    pop.dataset.color = editing.color;
+    pop.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === editing.color));
+    pop.hidden = false; bar.hidden = true;
+    const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    const below = r.bottom + 10 + h < innerHeight;
+    pop.style.top = `${(below ? r.bottom + 10 : Math.max(10, r.top - h - 10)) + scrollY}px`;
+    pop.style.left = `${Math.min(Math.max(10, r.left + r.width / 2 - w / 2), innerWidth - w - 10) + scrollX}px`;
+    note.focus();
+  }
+  function closeNote() { pop.hidden = true; editing = null; }
+  async function patch(body) {
+    const r = await api(`/api/highlights/${editing.id}`, { method: 'PATCH', body: JSON.stringify(body) }).catch(() => null);
+    if (!r?.ok) toast('Could not save. Is the server running?');
+    return !!r?.ok;
+  }
+  pop.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || !editing) return;
+    const { id } = editing;
+    if (b.dataset.c) {
+      if (!(await patch({ color: b.dataset.c }))) return;
+      editing.color = pop.dataset.color = b.dataset.c;
+      marksOf(id).forEach(m => { COLORS.forEach(c => m.classList.remove(`hl-${c}`)); m.classList.add(`hl-${b.dataset.c}`); });
+      pop.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b));
+    } else if (b.classList.contains('np-save')) {
+      const v = note.value.trim();
+      if (!(await patch({ note: v }))) return;
+      marksOf(id).forEach(m => { m.dataset.note = v; m.title = v || 'Click to add a note'; m.classList.toggle('noted', !!v); });
+      closeNote(); toast(v ? 'Note saved' : 'Note removed');
+    } else if (b.classList.contains('np-del')) {
+      const r = await api(`/api/highlights/${id}`, { method: 'DELETE' }).catch(() => null);
+      if (!r?.ok) return toast('Could not delete. Is the server running?');
+      marksOf(id).forEach(x => x.replaceWith(...x.childNodes));
+      closeNote(); toast('Highlight removed');
+    } else closeNote(); // Cancel or the close button
+  });
+  note.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pop.querySelector('.np-save').click(); }
+    if (e.key === 'Escape') { e.stopPropagation(); closeNote(); }
+  });
+  document.addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('mark.hl')) closeNote(); });
+  document.addEventListener('click', e => {
     const m = e.target.closest('mark.hl'); if (!m || !getSelection().isCollapsed) return;
-    const id = m.dataset.id;
-    const choice = prompt('Add a note to this highlight (leave empty and press OK to keep it), or type "delete" to remove it:', m.title === 'Click to edit or remove' ? '' : m.title);
-    if (choice === null) return;
-    if (choice.trim().toLowerCase() === 'delete') {
-      await api(`/api/highlights/${id}`, { method: 'DELETE' });
-      document.querySelectorAll(`mark.hl[data-id="${CSS.escape(id)}"]`).forEach(x => x.replaceWith(...x.childNodes));
-      toast('Highlight removed');
-    } else if (choice.trim()) {
-      await api(`/api/highlights/${id}`, { method: 'PATCH', body: JSON.stringify({ note: choice.trim() }) });
-      document.querySelectorAll(`mark.hl[data-id="${CSS.escape(id)}"]`).forEach(x => (x.title = choice.trim()));
-      toast('Note saved');
-    }
+    openNote(m.dataset.id, m);
   });
 
   function toast(msg) {
@@ -220,7 +284,7 @@ const Features = (() => {
     const r = await api(`/api/highlights?course=${course}&lesson=${lesson}`).catch(() => null);
     if (r?.ok) applyAll(body, (await r.json()).reverse());
   }
-  function leave() { ctx = null; fab.hidden = true; showPanel(false); bar.hidden = true; input.value = ''; selection = ''; quote.hidden = true; log.innerHTML = ''; }
+  function leave() { closeNote(); ctx = null; fab.hidden = true; showPanel(false); bar.hidden = true; input.value = ''; selection = ''; quote.hidden = true; log.innerHTML = ''; }
 
   async function highlightsPage(appEl, courses) {
     const r = await api('/api/highlights').catch(() => null);

@@ -55,7 +55,11 @@ async function route(request, deps) {
   if (one && method === 'PATCH') {
     const b = await readBody(request);
     if (!b) return json({ error: 'bad body' }, 400);
-    return empty((await store.update(one[1], user, { note: str(b.note, 2000) })) ? 204 : 404);
+    const set = {};
+    if (typeof b.note === 'string') set.note = str(b.note, 2000);
+    if (['yellow', 'green', 'blue', 'pink'].includes(b.color)) set.color = b.color;
+    if (!Object.keys(set).length) return json({ error: 'nothing to change' }, 400);
+    return empty((await store.update(one[1], user, set)) ? 204 : 404);
   }
   if (one && method === 'DELETE') return empty((await store.remove(one[1], user)) ? 204 : 404);
 

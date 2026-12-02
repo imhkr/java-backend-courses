@@ -158,7 +158,7 @@ function roadmap(course) {
   app.innerHTML = `<div class="layout">${sidebar(course, 'course-roadmap')}<main class="main">
     <div class="start">
       <a class="box startbtn" href="#/${course.slug}/${next.slug}"><div class="play">&#9654;</div><div><small>${nDone ? 'Continue learning' : 'Start learning'}</small>${esc(next.title)}</div></a>
-      <div class="box prog"><b>${pct}%</b> complete <span style="float:right;color:var(--muted)">${nDone} of ${lessons.length} chapters done</span>
+      <div class="box prog"><b>${pct}%</b> complete <span style="float:right;color:var(--muted)">${nDone} of ${lessons.length} lessons done</span>
         <div class="bar"><i style="width:${pct}%"></i></div></div>
     </div>
     <div class="tools">
