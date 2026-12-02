@@ -333,7 +333,7 @@ const Features = (() => {
     appEl.innerHTML = `<div class="home"><h1>My Highlights</h1>
       ${list === null ? '<p>Could not reach the server. Start it with <code>npm start</code> in <code>server/</code>.</p>' : ''}
       ${list && !list.length ? '<p>No highlights yet. Select text in any lesson and pick a colour.</p>' : ''}
-      ${Object.entries(groups).map(([c, hs]) => `<h2>${escH(title[c] || c)}</h2>${hs.map(h => `
+      ${Object.entries(groups).map(([c, hs]) => `<div class="hl-group-head"><h2>${escH(title[c] || c)}</h2><a href="#/revise/${c}">Revision sheet &rarr;</a></div>${hs.map(h => `
         <div class="box hlrow"><blockquote class="q-${h.color}">${escH(h.text)}</blockquote>
           ${h.note ? `<p class="note">${escH(h.note)}</p>` : ''}
           <div class="meta"><a href="#/${c}/${h.lesson}">${escH(h.lessonTitle || h.lesson)}</a>

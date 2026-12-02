@@ -11,6 +11,8 @@ import { createStore } from './store.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const store = await createStore();
+const { buildSearchIndex } = await import('../tools/build-search.mjs');
+buildSearchIndex(); // the search page reads courses/search-index.json
 const deps = {
   store,
   lessonText: (course, lesson) => readFile(path.join(ROOT, 'courses', course, 'lessons', `${lesson}.md`), 'utf8').catch(() => ''),

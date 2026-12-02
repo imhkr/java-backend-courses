@@ -26,18 +26,23 @@ async function loadWritten(c) {
 const allLessons = (course) => course.chapters.flatMap(ch => ch.lessons.map(l => ({ ...l, chapter: ch })));
 
 async function route() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
+  const params = new URLSearchParams(query || '');
+  const parts = path.split('/').filter(Boolean);
   Features.leave();
+  Study.clearReveal();
   await Progress.ready;
   if (!parts.length) return home();
   if (parts[0] === 'practice') return Progress.practicePage(app, await getJSON('courses/index.json'));
   if (parts[0] === 'highlights') return Features.highlightsPage(app, await getJSON('courses/index.json'));
+  if (parts[0] === 'search') return Study.searchPage(app, await getJSON('courses/index.json'), params.get('q') || '');
+  if (parts[0] === 'revise') return Study.revisePage(app, await getJSON('courses/index.json'), parts[1], (url) => fetch(url, { headers: { 'X-User-Id': 'web' } }));
   const course = await getJSON(`courses/${parts[0]}/course.json`);
   if (!course) return (app.innerHTML = '<div class="home"><h1>Course not found</h1></div>');
   const lesson = parts[1] || 'course-roadmap';
   await loadWritten(course.slug);
   if (lesson === 'course-roadmap') return roadmap(course);
-  return lessonPage(course, lesson);
+  return lessonPage(course, lesson, params);
 }
 
 // The learning path: courses/index.json lists the courses in study order, each with its stage.
@@ -163,7 +168,7 @@ function roadmap(course) {
     </div>
     <div class="tools">
       <input class="search" id="mainSearch" style="flex:1;min-width:200px" placeholder="Search chapters and sections..." value="${esc(ui.q)}">
-      <button data-v="list" class="${ui.view === 'list' ? 'on' : ''}">List</button><button data-v="grid" class="${ui.view === 'grid' ? 'on' : ''}">Grid</button>
+      <button data-v="list" class="${ui.view === 'list' ? 'on' : ''}">List</button><button data-v="grid" class="${ui.view === 'grid' ? 'on' : ''}">Grid</button><a class="toolbtn" href="#/revise/${course.slug}">Revision sheet</a>
     </div>
     <div class="tools">
       <select id="fch"><option value="all">All Chapters</option>${course.chapters.filter(c => c.number).map(c => `<option value="${c.number}" ${ui.chapter == c.number ? 'selected' : ''}>${pad(c.number)} ${esc(c.title)}</option>`).join('')}</select>
@@ -179,7 +184,7 @@ function roadmap(course) {
   ms.oninput = () => { ui.q = ms.value.toLowerCase(); const pos = ms.selectionStart; rerender(); const n = document.getElementById('mainSearch'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 
-async function lessonPage(course, slug) {
+async function lessonPage(course, slug, params) {
   const list = allLessons(course);
   const i = list.findIndex(x => x.slug === slug);
   if (i < 0) return (location.hash = `#/${course.slug}`);
@@ -223,6 +228,7 @@ async function lessonPage(course, slug) {
   if (quiz) renderQuiz(quiz, course.slug, slug);
   if (md) {
     Features.onLesson(course.slug, slug, l.title);
+    if (params?.get('s') || params?.get('q')) Study.reveal(params); // opened from search
     try { localStorage.setItem('last', JSON.stringify({ course: course.slug, lesson: slug, title: l.title, courseTitle: course.title })); } catch { /* storage blocked */ }
   }
 }
@@ -292,6 +298,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
   if (e.key === 'f' || e.key === 'F') setFocus(!focusOn());
+  else if (e.key === '/') { e.preventDefault(); if (!location.hash.startsWith('#/search')) location.hash = '#/search'; else document.getElementById('fullSearch')?.focus(); }
   else if (e.key === 'Escape' && focusOn()) setFocus(false);
 });
 

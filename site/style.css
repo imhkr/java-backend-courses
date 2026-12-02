@@ -212,3 +212,45 @@ select option{background:#111;color:var(--text)}
 .chat.expanded #chatQuote{margin:0 max(14px,calc((100% - 880px) / 2))}
 .chat-diagram{margin:10px 0;padding:12px;font-size:12.5px;color:var(--muted)}
 .chat-diagram svg{max-width:100%;height:auto}
+
+/* full-text search */
+.searchpage{max-width:900px}
+input.search.big{font-size:16px;padding:12px 14px;margin:6px 0 4px}
+.sresult{display:block;margin:10px 0;transition:border-color .15s}.sresult:hover{border-color:#3a3a3a}
+.sr-path{font-size:12px;color:var(--muted)}
+.sr-title{font-weight:600;margin:2px 0 6px}.sr-title span{color:var(--muted);font-weight:500}
+.home .sresult p{margin:0;font-size:13.5px;line-height:1.55;color:#c9c9c9}
+.sr-more{font-size:12px;color:var(--muted);margin-top:6px}
+mark.sr{background:rgba(250,204,21,.3);color:inherit;border-radius:2px;padding:0 1px}
+::highlight(search){background-color:rgba(250,204,21,.35)}
+#lessonBody .flash{animation:flash 2.2s ease-out}
+@keyframes flash{0%,40%{background:rgba(34,197,94,.22)}100%{background:transparent}}
+@media(prefers-reduced-motion:reduce){#lessonBody .flash{animation:none}}
+
+/* revision sheet */
+.toolbtn{background:#0f0f0f;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px}.toolbtn:hover{border-color:#3a3a3a}
+.hl-group-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}.hl-group-head a{color:var(--cyan);font-size:14px}
+.revise{max-width:900px}
+.rv-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.rv-head h1{margin:0}.home .rv-sub{margin:4px 0 0;color:var(--text);font-size:17px}
+.rv-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rv-tools select{appearance:none;-webkit-appearance:none;padding:9px 34px 9px 12px;border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:13px;max-width:100%;
+  background:#0f0f0f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b8b8b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center}
+.rv-chapter{margin-top:28px}.rv-chapter h2{font-size:19px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.rv-lesson{margin:14px 0 18px}.rv-lesson h3{font-size:15.5px;margin:0 0 8px}.rv-lesson h3 a{color:var(--cyan)}
+.rv-item{margin:8px 0;padding:8px 12px;border-left:3px solid #facc15;background:var(--panel);border-radius:0 8px 8px 0;break-inside:avoid}
+.rv-green{border-color:#22c55e}.rv-blue{border-color:#38bdf8}.rv-pink{border-color:#f472b6}
+.rv-item blockquote{margin:0;color:var(--text);font-size:14.5px;line-height:1.55}
+.home .rv-note{margin:6px 0 0;font-size:13.5px;color:#d4d4d4}.rv-note::before{content:"Note: ";font-weight:600;color:var(--muted)}
+
+/* printing: the revision sheet (or a lesson) on white paper */
+@media print{
+  body{background:#fff!important;color:#000!important;font-size:11pt}
+  .topbar,.side,.fab,.chat,.selbar,.notepop,.toast,.noprint,.pager,#quiz,.sidetoggle{display:none!important}
+  .layout{display:block!important}.main,.home{max-width:none!important;margin:0!important;padding:0!important}
+  .home p,.home .rv-sub,.rv-item blockquote,.home .rv-note,article p,article li{color:#000!important}
+  .rv-lesson h3 a{color:#000!important;text-decoration:none}
+  .rv-item{background:#f6f6f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rv-chapter h2{border-color:#bbb}
+}
+#lessonBody h1,#lessonBody h2,#lessonBody h3,#lessonBody h4{scroll-margin-top:72px}

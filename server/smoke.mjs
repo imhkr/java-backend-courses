@@ -28,6 +28,7 @@ await check('refused with wrong password', '/', s => s === 401, { headers: { Aut
 await check('home page', '/', (s, b) => s === 200 && b.includes('id="app"'));
 await check('a lesson', '/courses/spring-framework/lessons/what-is-spring.md', (s, b) => s === 200 && b.startsWith('#'));
 await check('server files hidden', '/server/.env', s => s === 404);
+await check('search index', '/courses/search-index.json', (s, b) => s === 200 && b.startsWith('[{'));
 await check('database reads', chat, (s, b) => s === 200 && b.startsWith('['));
 await check('progress reads', '/api/progress', (s, b) => s === 200 && b.startsWith('['));
 await check('AI answers', '/api/chat', (s, b) => s === 200 && b.includes('"delta"') && !b.includes('"error"'), {

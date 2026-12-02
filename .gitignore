@@ -7,3 +7,4 @@ tools/overview-*.json
 tools/router-keys.json
 .agent-handoff.md
 .DS_Store
+courses/search-index.json
