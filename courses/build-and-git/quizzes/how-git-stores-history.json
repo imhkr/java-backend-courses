@@ -1,0 +1,115 @@
+{
+ "title": "How Git Stores History Quiz",
+ "questions": [
+  {
+   "q": "HEAD contains 500 cents. You stage 700 cents, edit the working file to 900 cents, and make a plain commit. What does `git status --short -- \"$fee\"` report afterward?",
+   "options": [
+    "A staged modification from 700 to 900, with no unstaged modification.",
+    "A staged modification from 500 to 700 and an unstaged modification from 700 to 900.",
+    "An unstaged modification from 700 to 900, with no staged modification.",
+    "An unstaged modification from 500 to 900, with no staged modification."
+   ],
+   "answer": 2,
+   "explanation": "The commit records the staged 700-cent version, so HEAD and the index agree. The working file still contains 900 cents, leaving only an unstaged modification."
+  },
+  {
+   "q": "Before the second commit, HEAD contains 500 cents, the index contains 700, and the working file contains 900. Which command produces a diff with `return 500;` removed and `return 700;` added?",
+   "options": [
+    "`git diff --cached -- \"$fee\"`",
+    "`git diff HEAD -- \"$fee\"`",
+    "`git diff -- \"$fee\"`",
+    "`git diff --cached -- \"$fee\"` with its comparison reversed"
+   ],
+   "answer": 0,
+   "explanation": "`git diff --cached` compares HEAD with the index, in that order. The working file is not an input to this comparison."
+  },
+  {
+   "q": "The baseline commit includes `.gitignore`. You stage only the Java file for the second commit. How does `.gitignore` end up in the second snapshot?",
+   "options": [
+    "Its entry is added again when Git applies the ignore rules at commit time.",
+    "Its working-tree copy is read when Git builds the new snapshot.",
+    "Its entry is inherited when Git reads the snapshot through the parent.",
+    "Its existing index entry is used when Git builds the new snapshot."
+   ],
+   "answer": 3,
+   "explanation": "The index still contains the unchanged `.gitignore` entry after the first commit. Git builds the next snapshot from the full index, not from a list of recently staged changes."
+  },
+  {
+   "q": "Immediately after `git init` in the exercise, why can `git symbolic-ref HEAD` print `refs/heads/main` even though there is no current commit?",
+   "options": [
+    "HEAD stores a placeholder commit ID, and Git looks up its associated branch.",
+    "HEAD names the branch reference, which does not yet hold a commit ID.",
+    "HEAD is absent, and Git reconstructs the branch name from the empty index.",
+    "HEAD points to the empty tree, and Git reports the branch that owns that tree."
+   ],
+   "answer": 1,
+   "explanation": "HEAD is a symbolic reference to `refs/heads/main`. The first commit gives that branch reference a commit ID."
+  },
+  {
+   "q": "Two working files have different paths and different line endings, but Git's configured conversion produces identical staged bytes. What can their index entries share?",
+   "options": [
+    "A blob ID even though the entries record different paths.",
+    "A blob ID only if the files also have the same basename.",
+    "A blob ID only if the working files also have the same size.",
+    "A blob ID only after the files are committed and packed."
+   ],
+   "answer": 0,
+   "explanation": "Git hashes the blob type, payload length, and staged bytes. Paths and working-file metadata are not part of the blob, and packing does not determine its ID."
+  },
+  {
+   "q": "You stage a rename of the Java file and change nothing else, including its staged bytes. What must change in the new snapshot?",
+   "options": [
+    "The blob ID changes, while the root tree keeps the same ID.",
+    "The blob ID and root tree ID both change to record the new path.",
+    "The root tree ID changes, while the file keeps the same blob ID.",
+    "The root tree and blob keep their IDs because only the commit records the rename."
+   ],
+   "answer": 2,
+   "explanation": "Trees record names, so a rename changes a tree entry and the root tree ID. The blob stores only the file contents and can be reused."
+  },
+  {
+   "q": "Two commits point to the same root tree and have identical author and committer metadata, but their parent IDs differ. Which statement follows?",
+   "options": [
+    "They record the same files and have the same commit ID.",
+    "They record the same files but have different commit IDs.",
+    "They record different files and have different commit IDs.",
+    "They record different files but have the same commit ID."
+   ],
+   "answer": 1,
+   "explanation": "The root tree identifies the snapshot. The parent IDs are part of the commit payload, so changing them changes the commit ID without changing the recorded files."
+  },
+  {
+   "q": "A Git process writes a commit object but stops before updating `refs/heads/main`. Which outcome is consistent with the lesson?",
+   "options": [
+    "The old tip remains current because Git writes commit objects only after updating the branch.",
+    "The branch can resolve to the new tip because writing the object advances the reference.",
+    "HEAD can resolve to the new commit even though `main` still resolves to the old tip.",
+    "The new commit object can exist even though `main` still resolves to the old tip."
+   ],
+   "answer": 3,
+   "explanation": "Writing a commit object and publishing it as the branch tip are separate steps. With HEAD pointing to `main`, it continues to resolve to the old tip until that reference changes."
+  },
+  {
+   "q": "Two commit processes both read the same tip of `main`. One updates the branch before the other attempts to publish its commit. What stops the second process from silently replacing the new tip?",
+   "options": [
+    "Git checks the cached file timestamps before accepting the new commit object.",
+    "Git locks the branch reference and checks that its old value still matches.",
+    "Git rejects a second commit object that names the same parent as the first.",
+    "Git compares the two committer timestamps and keeps the later commit."
+   ],
+   "answer": 1,
+   "explanation": "The reference lock prevents concurrent writes, and the expected-old-value check catches an intervening update even after the first process has released its lock."
+  },
+  {
+   "q": "The 700-cent commit is current, and the working file still contains 900 cents. Which command copies the 500-cent source to a scratch file without changing the branch, index, or working source?",
+   "options": [
+    "`git show \"HEAD:$fee\" > build/ShippingFee.java`",
+    "`git show \":$fee\" > build/ShippingFee.java`",
+    "`git show \"HEAD^:$fee\" > build/ShippingFee.java`",
+    "`git diff 'HEAD^' HEAD -- \"$fee\" > build/ShippingFee.java`"
+   ],
+   "answer": 2,
+   "explanation": "`HEAD^` selects the current commit's first parent, and `:path` after that revision selects the complete file from its tree. Redirecting the output writes only the scratch file."
+  }
+ ]
+}

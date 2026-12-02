@@ -1,0 +1,115 @@
+{
+ "title": "Metrics and Dashboards Quiz",
+ "questions": [
+  {
+   "q": "All three replicas pass their health checks. Completed order lookups stay steady, the 5xx percentage rises, and the share finishing within 250 ms stays high. What do these measurements support?",
+   "options": [
+    "Successful responses became slower, but steady traffic kept the deadline percentage high.",
+    "Fewer requests reached the route, but healthy replicas kept the 5xx percentage high.",
+    "More completed lookups failed, even though most responses still finished quickly.",
+    "More catalog lookups became unavailable, proving the catalog itself caused the failures."
+   ],
+   "answer": 2,
+   "explanation": "With steady completed traffic, a higher 5xx share means more completed lookups returned server errors. The deadline panel includes failures, and neither it nor the health checks establishes the cause."
+  },
+  {
+   "q": "The catalog returns an order, but MVC fails while serializing it before the response is committed. A server error is recorded. Which measurements can both describe this request correctly?",
+   "options": [
+    "The `found` counter increments, and the HTTP timer records a server error.",
+    "The `unavailable` counter increments, and the HTTP timer records a server error.",
+    "The `found` counter increments, and the HTTP timer records a successful response.",
+    "The `found` counter stays unchanged, and the HTTP timer records a server error."
+   ],
+   "answer": 0,
+   "explanation": "The controller increments `found` when the catalog returns an order. The HTTP timer records the final observed status after request handling, so it can record a later serialization failure."
+  },
+  {
+   "q": "Prometheus scrapes the service before it has received any order requests. Which order-specific series should already exist?",
+   "options": [
+    "Neither family, because the registry creates every meter when an event first occurs.",
+    "The HTTP timer series for the order route, but none of the catalog outcome counters.",
+    "Both families, because startup registers routes and reads the configured bucket boundaries.",
+    "The three catalog outcome counters, but no HTTP timer series for the order route."
+   ],
+   "answer": 3,
+   "explanation": "The controller registers all three counters in its constructor. Configuring histogram boundaries does not create a timer for a route and status combination before it is observed."
+  },
+  {
+   "q": "A release accidentally removes the MVC mapping for `GET /orders/{orderId}`. Clients keep sending the same URLs and receive `404`. What is the route-filtered dashboard likely to show?",
+   "options": [
+    "Steady route traffic and more route-level `404` responses, because the raw URL still matches.",
+    "Falling route traffic without a matching rise in route-level `404` responses, because no template matched.",
+    "Steady route traffic and more `missing` results, because MVC treats unmatched URLs as catalog misses.",
+    "Falling route traffic and more `unavailable` results, because MVC treats unmatched URLs as catalog failures."
+   ],
+   "answer": 1,
+   "explanation": "The `uri` label uses the matched route template. An unmatched request may still be observed as a `404`, but it need not carry the label selected by the route panel, and it never reaches the catalog."
+  },
+  {
+   "q": "A browser sees much higher latency during overload, but completed requests recorded by the servlet timer stay fast. Which explanation is consistent with the timer's measurement boundary?",
+   "options": [
+    "Requests wait longer before filter dispatch, and requests lost on process exit never add completed samples.",
+    "Requests wait longer inside the controller, but the timer starts after the controller returns.",
+    "Requests take longer to encode in MVC, but the timer stops before MVC writes the response.",
+    "Requests wait longer inside the catalog, but the HTTP timer excludes time attributed to catalog outcomes."
+   ],
+   "answer": 0,
+   "explanation": "The observation starts in the servlet filter, so time spent waiting before dispatch is excluded. A request that never completes because its process exits cannot contribute a completed duration."
+  },
+  {
+   "q": "A scrape shows one more catalog result than completed HTTP requests for the same lookup traffic. Both measurements are otherwise behaving normally. What could produce the difference?",
+   "options": [
+    "The observation handler records the HTTP timer on a separate schedule after each response completes.",
+    "The registry holds each updated HTTP count until Prometheus queries that series twice.",
+    "The scrape reads a catalog increment while the corresponding HTTP response is still being written.",
+    "Prometheus timestamps catalog counters at lookup time but timestamps HTTP timers at scrape time."
+   ],
+   "answer": 2,
+   "explanation": "The catalog increment happens before the HTTP observation stops. A scrape reads running aggregates, not a transactionally consistent snapshot of all meters."
+  },
+  {
+   "q": "A dashboard first adds cumulative HTTP counts across replicas, then uses a recording rule to calculate the rate of that total. One replica restarts while the others keep serving. What change fixes the calculation?",
+   "options": [
+    "Keep the aggregate counter and lengthen the rate window to smooth over the restart.",
+    "Calculate the rate for each original series, then sum those rates across replicas.",
+    "Calculate bucket rates per replica, but keep the request count aggregated before its rate.",
+    "Use the increase of the aggregate counter, then divide by the window duration in seconds."
+   ],
+   "answer": 1,
+   "explanation": "Counter resets happen independently. Adding counts first can hide a reset or make one replica's reset look like a reset of the whole total. Calculating rates per series preserves the information needed to handle resets."
+  },
+  {
+   "q": "The 5xx panel uses `or vector(0)` on its ungrouped numerator. The route series have enough scrape samples, but none of their counts increased during the window. How should the panel represent the percentage?",
+   "options": [
+    "As a measured zero percent, because the fallback makes the numerator zero.",
+    "As the last nonzero percentage, because existing series keep the previous rate active.",
+    "As missing scrape data, because a zero request rate means no samples arrived.",
+    "As undefined, because zero recorded errors divided by zero completed requests has no percentage."
+   ],
+   "answer": 3,
+   "explanation": "A zero numerator shows no measured server errors, but a zero denominator means there were no completed requests in the population. Successful scrapes of unchanged counters are not missing data."
+  },
+  {
+   "q": "You split the 5xx panel by `instance`. One busy replica has no `5xx` series, and its percentage is absent. Which fallback preserves the intended per-instance result?",
+   "options": [
+    "Use `or vector(0)` after grouping the numerator so Prometheus copies zero to each instance.",
+    "Use zero times the per-instance request rate as the numerator fallback, keeping the instance labels.",
+    "Use only instances with existing `5xx` series in the denominator, then fill gaps in Grafana.",
+    "Remove `instance` from the denominator so every grouped numerator can use the same fleet rate."
+   ],
+   "answer": 1,
+   "explanation": "Multiplying the grouped denominator by zero creates a zero-valued series for each instance with request-rate data. The `or` operation can match those labeled series; `vector(0)` has no instance label."
+  },
+  {
+   "q": "One replica serves ten requests and another serves a thousand. You need the fleet-wide p95 from their classic histograms. Which aggregation answers that question?",
+   "options": [
+    "Compute each instance's p95, then average with each instance weighted by its request rate.",
+    "Sum cumulative bucket counts by `le`, compute their rates, then estimate p95.",
+    "Compute the rate of each bucket series, sum rates by `le`, then estimate p95.",
+    "Compute each instance's p95, then choose the p95 of those values across instances."
+   ],
+   "answer": 2,
+   "explanation": "Summing bucket rates by boundary combines the distributions before the percentile is estimated. A fleet percentile cannot be reconstructed by averaging instance percentiles, even with traffic weights."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Topics, Partitions and Offsets Quiz",
+ "questions": [
+  {
+   "q": "A trace shows CREATED at partition 0, offset 84 and PAID at partition 2, offset 6. The consumer prints PAID first. What does this trace establish?",
+   "options": [
+    "PAID was appended first because its offset is smaller.",
+    "CREATED was appended first because its partition number is smaller.",
+    "The consumer saw PAID first, but the append order is unknown.",
+    "PAID was appended first because the consumer printed it first."
+   ],
+   "answer": 2,
+   "explanation": "Offsets order records only within one partition. The print order shows what the reader saw first, not which append happened first across partitions."
+  },
+  {
+   "q": "Two services publish changes for the same order with identical key bytes. Kafka appends PAID before CREATED in the same partition. What must change to make the log reflect the intended business order?",
+   "options": [
+    "Coordinate publication so CREATED is appended before PAID.",
+    "Set `acks=all` on both producers to order their independent sends.",
+    "Put each service on a separate partition to preserve the order.",
+    "Read from the earliest retained offset to restore the order."
+   ],
+   "answer": 0,
+   "explanation": "A shared key puts the changes in the same partition under stable routing, but the partition records append order. The application must coordinate publication to get the intended business sequence."
+  },
+  {
+   "q": "The writer's `send(record)` call returns a future, and the next line blocks on `get()`. While `get()` is still waiting, what can the writer conclude?",
+   "options": [
+    "The leader has assigned an offset but has not acknowledged the append.",
+    "The leader has acknowledged the append but has not returned the offset.",
+    "The sender has transmitted the batch but the leader has not appended it.",
+    "The client accepted the send but has not yet reported its outcome."
+   ],
+   "answer": 3,
+   "explanation": "The producer can return a future after buffering the record. A pending future does not reveal whether the batch is still buffered, in flight, or already appended."
+  },
+  {
+   "q": "The writer uses a topic with a replication factor of one and waits for `send(record).get()` with `acks=all`. What does a successful return confirm?",
+   "options": [
+    "A follower has copied the record even though the topic has one replica.",
+    "The leader has acknowledged the append under the topic's one-copy setup.",
+    "The producer has queued the record locally but the broker has not acknowledged it.",
+    "The reader has fetched the record, advancing the partition's readable end."
+   ],
+   "answer": 1,
+   "explanation": "`acks=all` waits for the required in-sync replicas. With a replication factor of one, the leader is the only replica, so success does not imply a backup copy."
+  },
+  {
+   "q": "The manual reader captures `stop = 2`. Its next poll returns offsets 0, 1, and 2 from that partition because another record became readable before the poll. What does the code do?",
+   "options": [
+    "It prints offsets 0 and 1 and reports `nextPosition=3`.",
+    "It prints offsets 0, 1, and 2 and reports `nextPosition=3`.",
+    "It prints offsets 0 and 1 and reports `nextPosition=2`.",
+    "It prints offsets 0, 1, and 2 and reports `nextPosition=2`."
+   ],
+   "answer": 0,
+   "explanation": "`poll` advances the position past all records it returns. The `record.offset() < stop` check only controls printing, so it skips offset 2 without rewinding the position."
+  },
+  {
+   "q": "The manual reader finishes at `nextPosition=2` with auto-commit disabled. You close it and run it again with the same arguments while both records are still retained. What happens?",
+   "options": [
+    "It prints neither record because the first read removed the records.",
+    "It prints neither record because Kafka resumes the reader at position 2.",
+    "It prints both records again because it explicitly seeks to the beginning.",
+    "It prints only PAID because seeking to the beginning skips that offset."
+   ],
+   "answer": 2,
+   "explanation": "Each run queries the earliest retained offset and explicitly seeks there. The first reader's local position is not a group checkpoint, and reading does not remove records."
+  },
+  {
+   "q": "A refactor supplies an explicit partition derived from the worker ID when building each `ProducerRecord`, but still sets the key to the order ID. Updates for one order now appear in multiple partitions. What explains the split?",
+   "options": [
+    "The producer hashes the record value after a worker ID is supplied.",
+    "The explicit partition overrides the default routing based on the key.",
+    "The consumer's partition assignment changes how producers route subsequent updates.",
+    "The broker reassigns keyed records to whichever partition has the least work."
+   ],
+   "answer": 1,
+   "explanation": "The producer honors an explicitly supplied partition. Keeping the same key does not preserve order routing if different calls supply different partitions."
+  },
+  {
+   "q": "A deployment changes how order IDs are serialized. The logical ID, topic, and partition count are unchanged, and no record specifies a partition. Why might new updates land in a different partition?",
+   "options": [
+    "The producer hashes the Java object's identity, which changes across deployments.",
+    "The producer hashes the leader address, which can change across deployments.",
+    "The producer hashes the value bytes whenever the logical key remains unchanged.",
+    "The producer hashes the serialized key bytes, which can change with the encoding."
+   ],
+   "answer": 3,
+   "explanation": "The default keyed route uses the serialized bytes, not the application's notion of the ID. An encoding change can alter the hash and therefore the destination."
+  },
+  {
+   "q": "One merchant generates half the traffic, and order IDs are unique only within a merchant. Updates must stay ordered per order, not per merchant. Which key best fits the workload?",
+   "options": [
+    "The merchant ID alone, encoded consistently across all producers.",
+    "A stable, unambiguous combination of merchant ID and order ID.",
+    "The order ID alone, encoded identically when merchants reuse it.",
+    "A stable combination of merchant ID, order ID, and event status."
+   ],
+   "answer": 1,
+   "explanation": "The composite key distinguishes orders that share a local ID and stays constant across updates to one order. A merchant-only key groups too much traffic, while adding status can split an order's updates."
+  },
+  {
+   "q": "A team needs more partitions, and its consumers must finish applying every old update before they apply any update from the new routing scheme. Which migration satisfies that requirement?",
+   "options": [
+    "Expand the existing topic and seek every consumer to the earliest retained offsets.",
+    "Start writing to the new topic and drain both topics concurrently using the same keys.",
+    "Stop writes to the old topic, finish processing it, then start writing to a new topic.",
+    "Pause the old consumers, move producers to the new topic, then restart all consumers."
+   ],
+   "answer": 2,
+   "explanation": "Draining the old stream before publishing to the new one creates a clear ordering boundary. Keeping the same keys or replaying from the beginning does not order records across partitions."
+  }
+ ]
+}

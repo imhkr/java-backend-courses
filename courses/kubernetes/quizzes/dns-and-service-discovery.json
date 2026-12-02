@@ -1,0 +1,115 @@
+{
+ "title": "DNS and Service Discovery Quiz",
+ "questions": [
+  {
+   "q": "After checkout moves from retail to frontend, its URL still uses the short host inventory. DNS and networking are healthy, and only retail has an inventory Service. What explains the failure?",
+   "options": [
+    "The resolver searches both namespaces but needs an AAAA record before returning an A record.",
+    "The resolver finds the retail Service but hides its record from callers in frontend.",
+    "The resolver tries the caller's namespace and does not enumerate other namespaces.",
+    "The resolver uses the Service port to choose a namespace, and port 8080 is ambiguous."
+   ],
+   "answer": 2,
+   "explanation": "The Pod's search list expands inventory using the caller's namespace and other configured suffixes. It does not try every namespace, so the short name does not lead to the retail Service."
+  },
+  {
+   "q": "A packet trace shows queries with search suffixes appended when checkout uses inventory.retail.svc.cluster.local as its host. What explains this under the lesson's ndots:5 configuration?",
+   "options": [
+    "The name has four dots and no trailing dot, so search candidates can be tried first.",
+    "The name ends with the cluster domain, so the resolver appends the caller's namespace.",
+    "The name has five labels, so the resolver tries both forms before returning any answer.",
+    "The name includes a namespace, so the resolver searches for endpoint records before Service records."
+   ],
+   "answer": 0,
+   "explanation": "The threshold counts dots, not labels. The name has four dots and is not written as absolute. A trailing dot makes it absolute and avoids search-list expansion."
+  },
+  {
+   "q": "Every ready inventory replica can answer the same stock query. Checkout should not track endpoint membership or choose a replica. Which design meets that requirement?",
+   "options": [
+    "Use a headless Service and let address ordering select a ready replica for each request.",
+    "Use a headless Service and cache the first returned address until checkout is restarted.",
+    "Read EndpointSlices at startup and configure checkout with the first ready endpoint it sees.",
+    "Use a ClusterIP Service and let Service routing select a backend for each new connection."
+   ],
+   "answer": 3,
+   "explanation": "A ClusterIP Service gives checkout a stable virtual address and leaves backend selection to Service routing. Headless DNS exposes endpoint addresses and does not make a per-request routing decision."
+  },
+  {
+   "q": "Immediately after applying the inventory manifest, checkout gets the expected A record for the ClusterIP, but its TCP connection fails. The EndpointSlices contain no ready endpoints. What should you investigate first?",
+   "options": [
+    "Whether the Service DNS record expires before the Java client attempts its connection.",
+    "Whether the selector matches inventory Pods and whether those Pods pass their readiness checks.",
+    "Whether the IPv6 lookup must succeed before the IPv4 Service address can accept traffic.",
+    "Whether the Java address cache is retaining the ClusterIP rather than the endpoint addresses."
+   ],
+   "answer": 1,
+   "explanation": "An ordinary Service can publish its cluster IP without ready backends. Check the selector and readiness to explain the missing endpoints; refreshing the address does not create a backend."
+  },
+  {
+   "q": "A developer builds the RestClient and later calls client.get().uri(\"/stock/{sku}\", sku).retrieve() but does not extract a body or entity. With no custom code making a call, when does the lesson's client send the request?",
+   "options": [
+    "When a terminal operation such as body(Stock.class) drives the exchange.",
+    "When retrieve() sends the request and stores the raw response for later decoding.",
+    "When uri(...) expands the SKU and opens a connection to the configured host.",
+    "When build() establishes a connection and get() assigns it an HTTP method."
+   ],
+   "answer": 0,
+   "explanation": "Building the RestClient only configures it. The request spec and retrieve() prepare the operation; extracting the body drives the exchange."
+  },
+  {
+   "q": "Inventory starts listening on 9090 instead of 8080. Its Pods are ready, but the Service still has port: 8080 and targetPort: 8080. What fixes the mismatch without changing checkout's URL?",
+   "options": [
+    "Set port to 9090 and keep targetPort at 8080 so the Service advertises the new listener.",
+    "Set port and targetPort to 9090 so the Service forwards directly to the new listener.",
+    "Keep port at 8080 and set targetPort to 9090 so routing reaches the new listener.",
+    "Keep both ports at 8080 and rename the port so routing detects the new listener."
+   ],
+   "answer": 2,
+   "explanation": "Checkout dials the Service port. Service routing forwards the connection to the target port on the selected endpoint, so only targetPort needs to change."
+  },
+  {
+   "q": "Which sequence describes a successful cold stock call through the ClusterIP Service when kube-proxy uses iptables and neither an address nor a connection is cached?",
+   "options": [
+    "CoreDNS returns a ready endpoint address; the JDK connects directly while keeping the Service host in the HTTP request.",
+    "CoreDNS returns the Service IP; Service rules translate the new connection's destination to an eligible endpoint.",
+    "CoreDNS returns the Service IP; the JDK queries EndpointSlices to choose a backend before opening its connection.",
+    "CoreDNS returns the Service IP; Service rules wait for the HTTP path before choosing an eligible endpoint."
+   ],
+   "answer": 1,
+   "explanation": "CoreDNS provides the virtual IP. In the iptables example, node networking translates the connection's destination to the selected endpoint before the HTTP request is sent."
+  },
+  {
+   "q": "After a first stock call, checkout closes its connection. On the next call, a trace confirms a fresh TCP handshake and an InetAddress cache hit for the Service host. What does the cache hit avoid?",
+   "options": [
+    "It avoids a resolver query and keeps the new connection pinned to the prior inventory Pod.",
+    "It avoids Service routing by making the JDK connect straight to the prior inventory Pod.",
+    "It avoids the TCP handshake but still requires a resolver query for the Service name.",
+    "It avoids a resolver query, but the new connection still goes through Service routing."
+   ],
+   "answer": 3,
+   "explanation": "The cache stores the resolved Service address, not the backend selected for an earlier connection. A fresh TCP connection can use the cached address while still going through backend selection."
+  },
+  {
+   "q": "A rollout removes an old inventory Pod from normal selection for new connections. A fresh curl process reaches a replacement, but checkout's next stock request uses an already-open connection to the old Pod. Why can both observations be true?",
+   "options": [
+    "The JVM caches the previous Pod address; curl gets a different Pod address from ClusterIP DNS.",
+    "Connection tracking keeps the old flow's backend mapping; the fresh flow gets a new selection.",
+    "EndpointSlice readiness applies to command-line clients before it applies to JVM HTTP clients.",
+    "Service rules choose by HTTP client type and leave existing Java callers on the retired endpoint."
+   ],
+   "answer": 1,
+   "explanation": "Updating Service routing changes which backends can be selected for new connections. It does not retarget an established connection, so fresh curl requests do not test checkout's reused connections."
+  },
+  {
+   "q": "From the caller's namespace, an absolute lookup returns the expected IPv4 ClusterIP for A and no answer for AAAA. Nobody has tested the API port yet. What is the strongest conclusion?",
+   "options": [
+    "The Service is unreachable on IPv4 until the resolver returns an IPv6 address as well.",
+    "The Service has a ready endpoint because the A lookup returned the expected address.",
+    "IPv4 name resolution works for that query, but the connection and HTTP exchange remain untested.",
+    "The API port is reachable on IPv4, but the lookup says nothing about the stock response."
+   ],
+   "answer": 2,
+   "explanation": "An IPv4-only Service can return an A record with no AAAA record. The successful A lookup tests address discovery, not endpoint readiness or reachability on port 8080."
+  }
+ ]
+}

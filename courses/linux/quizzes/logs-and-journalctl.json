@@ -1,0 +1,115 @@
+{
+ "title": "Logs and journalctl Quiz",
+ "questions": [
+  {
+   "q": "The gateway first returns HTTP 503 at 10:02 UTC. The orders host has not rebooted, and its journal contains a 09:41 listening event. Which query gives the best first view of the failed deployment?",
+   "options": [
+    "Read all priorities on the gateway during the incident window, then search for the orders service name.",
+    "Read error priorities for the orders unit on its host, in the current boot without a time window.",
+    "Read all priorities for the orders unit on its host, in the current boot and the incident window.",
+    "Read all priorities for the orders unit on its host, in the previous boot and the incident window."
+   ],
+   "answer": 2,
+   "explanation": "The orders host recorded the service's startup. Selecting the current boot, unit, and incident window excludes the earlier success while preserving context from every priority."
+  },
+  {
+   "q": "Java exits before writing to either output stream. A query matching `_SYSTEMD_UNIT=orders-api.service` returns no records in the incident window. Which change can reveal the service manager's account of the exit?",
+   "options": [
+    "Replace the field match with `-u orders-api.service` and keep the same boot and time bounds.",
+    "Keep the field match and add `-p err` to include manager records about failed processes.",
+    "Replace the field match with `SYSLOG_IDENTIFIER=orders-api` to include messages describing the unit.",
+    "Keep the field match and switch to verbose output to include records written by the service manager."
+   ],
+   "answer": 0,
+   "explanation": "The `-u` selector includes records related to a unit, including relevant manager messages that need not carry that unit's `_SYSTEMD_UNIT` value."
+  },
+  {
+   "q": "The gateway's incident timestamps are in UTC, but the host uses local time. Which command fragment makes both the query bounds and the displayed timestamps explicitly UTC?",
+   "options": [
+    "`--since '2026-11-18 09:58:00' --until '2026-11-18 10:06:00 UTC' --utc`",
+    "`--since '2026-11-18 09:58:00 UTC' --until '2026-11-18 10:06:00 UTC' --no-pager`",
+    "`--since '2026-11-18 09:58:00 UTC' --until '2026-11-18 10:06:00' --utc`",
+    "`--since '2026-11-18 09:58:00 UTC' --until '2026-11-18 10:06:00 UTC' --utc`"
+   ],
+   "answer": 3,
+   "explanation": "The `UTC` suffix makes each input bound unambiguous. The separate `--utc` flag controls how timestamps are displayed."
+  },
+  {
+   "q": "In the lab unit, `SyslogLevel=info` and `SyslogLevelPrefix=yes`. A `BindException` handler prints `event=server_bind_failed port=8080` to `System.err` without a prefix. If journald accepts the line, what happens?",
+   "options": [
+    "The entry gets priority 3 and appears in `-p err` because the line came from standard error.",
+    "The entry gets priority 6 and is excluded by `-p err` because no prefix overrides the default.",
+    "The entry gets priority 3 and appears in `-p err` because the handler reports a `BindException`.",
+    "The entry gets priority 6 and appears in `-p err` because the failure event is named in `MESSAGE`."
+   ],
+   "answer": 1,
+   "explanation": "Standard error is a stream, not a severity. Without a recognized prefix, the configured informational priority applies, and `-p err` excludes it."
+  },
+  {
+   "q": "A foreground Java process already holds `127.0.0.1:8080`. The lab unit uses `Type=exec`, and `systemctl start` reports success before Java's bind attempt. Which conclusion is justified?",
+   "options": [
+    "The executable launched, but Java could still fail before claiming the port or serving `/health`.",
+    "The executable launched and systemd reserved the port, but Java had not registered `/health` yet.",
+    "The executable launched and Java bound the port, but the listening event might still be buffered.",
+    "The executable launched and Java answered `/health`, but the gateway might still be returning `503`."
+   ],
+   "answer": 0,
+   "explanation": "`Type=exec` confirms that the executable launched. It does not wait for the bind, so Java can subsequently log a `BindException` and exit with status 1."
+  },
+  {
+   "q": "A developer replaces the single-line bind event with a stack trace printed to `System.err`. The unit's output configuration is unchanged. Why can one call that prints the stack trace produce several journal entries?",
+   "options": [
+    "Each socket read forms one entry, so the number of records depends on how the kernel batches writes.",
+    "Each Java logging call forms one entry, and `journalctl` splits that entry when formatting the output.",
+    "The stream carries bytes, and journald forms entries at line boundaries rather than Java call boundaries.",
+    "The stream carries one exception record, and the journal reader turns stack frames into entries during selection."
+   ],
+   "answer": 2,
+   "explanation": "The Unix stream socket does not preserve write boundaries. Journald splits the incoming text at line boundaries, so a multiline trace can become multiple stored records."
+  },
+  {
+   "q": "Within one boot, the orders unit has two starts. One starts a child that inherits the unit's output stream. Which field, when present, best distinguishes the two runtime cycles without assuming that the recorded PID identifies the writer?",
+   "options": [
+    "Use `_PID`, which identifies the child that wrote each line through the inherited stream.",
+    "Use `_SYSTEMD_INVOCATION_ID`, which identifies a runtime cycle rather than an individual writer.",
+    "Use `SYSLOG_IDENTIFIER`, which changes each time systemd opens a new stream for the unit.",
+    "Use `_BOOT_ID`, which changes each time the service is restarted without rebooting the host."
+   ],
+   "answer": 1,
+   "explanation": "`_SYSTEMD_INVOCATION_ID` can distinguish starts of the same unit within a boot. The PID attached to a stream record can refer to the process that opened the stream, even if a child wrote the line."
+  },
+  {
+   "q": "The orders host's wall clock was corrected during the incident. You need to compare the order of two local journal entries and align them approximately with the gateway timeline. Which approach fits those two tasks?",
+   "options": [
+    "Use wall-clock timestamps for local ordering and monotonic timestamps for matching the gateway timeline.",
+    "Use monotonic timestamps for both tasks because they are unaffected by host wall-clock corrections.",
+    "Use displayed UTC timestamps for both tasks because UTC conversion removes jumps from clock corrections.",
+    "Use monotonic timestamps within the boot and wall-clock timestamps for approximate comparison with the gateway."
+   ],
+   "answer": 3,
+   "explanation": "Monotonic timestamps give a stable time base within one boot. Wall-clock timestamps can be compared across hosts, but clock differences and collection delay limit their precision."
+  },
+  {
+   "q": "You open verbose journal output after a bind failure. Which sequence correctly describes how the error became a stored record before `journalctl` displayed it?",
+   "options": [
+    "The launcher connects the streams, Java builds a journal record, journald stores it, and `journalctl` adds unit metadata.",
+    "The launcher connects the streams, Java writes bytes, journald forms and stores an entry, and `journalctl` reads it.",
+    "The launcher connects the streams, Java writes a journal file, journald indexes it, and `journalctl` formats the entry.",
+    "The launcher connects the streams, Java writes bytes, journald keeps them, and `journalctl` creates the entry on demand."
+   ],
+   "answer": 1,
+   "explanation": "The launcher supplies the output descriptors, and the JVM writes ordinary bytes. Journald creates the entry and attaches metadata; `journalctl` reads and formats the stored record."
+  },
+  {
+   "q": "The lab unit logs an error as `<3>event=server_bind_failed host=127.0.0.1 port=8080`. Which statement describes both the stored entry and the behavior of `journalctl -p err`?",
+   "options": [
+    "`MESSAGE` keeps `<3>` as text, `PRIORITY` is 3, and the query includes errors and more urgent entries.",
+    "`MESSAGE` omits `<3>`, `PRIORITY` is 3, and the query includes only entries at exactly priority 3.",
+    "`MESSAGE` omits `<3>`, `PRIORITY` is 3, and the query includes errors and more urgent entries.",
+    "`MESSAGE` omits `<3>`, `PRIORITY` is 6, and the query selects the line because it came from standard error."
+   ],
+   "answer": 2,
+   "explanation": "With prefix parsing enabled, journald strips `<3>` from the message and stores the priority separately. `-p err` is a threshold that also includes priorities more urgent than error."
+  }
+ ]
+}

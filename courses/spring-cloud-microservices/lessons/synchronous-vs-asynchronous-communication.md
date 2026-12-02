@@ -1,322 +1,597 @@
 # Synchronous vs Asynchronous Communication
 
-A customer places an order. The order service needs to coordinate payment, inventory, and notifications, but those capabilities belong to other services. A network call between services is not like calling a method in the same process: it can be slow, fail, or time out.
+A customer clicks **Check availability** for two units of `MUG-42`. The Order API asks Inventory whether two units are available. It needs the result before it can give a stock answer. If Inventory takes 800 milliseconds and Order is still waiting, the customer waits at least that long. If Order times out first, it can report that availability is unknown.
 
-If checkout calls all three services over HTTP before responding, the customer waits for every call. That can be a reasonable choice when each response is required before the order can proceed. It is a poor choice when a delayed email should not prevent checkout.
+The team used the same approach for **Place order**. After saving the order, the API called the service that sends confirmation email and waited for it to reply. When that service slowed down, customers stared at a spinner even though their orders were already saved.
 
-A different design returns after accepting the order and hands later work to background consumers. That can reduce how long the customer waits, but it changes what “accepted” means: processing may not be complete, and the system must handle messages that are delayed or retried.
+The team changed the order flow. The Order API still waits for the database to confirm the save, but it records the need to send a confirmation in the same database transaction. A transaction makes those two writes succeed or fail together. The API returns an order ID without waiting for email.
 
-Neither choice is automatically better. The right choice depends on what the caller needs to know now, what may happen later, and what guarantees the business requires.
+A separate process now reads that saved work and sends it through Apache Kafka, a service that stores messages for other processes to read. The email service can be down when the order is placed. When it comes back, it can read messages that are still stored. An order being accepted and its email being sent are now two distinct outcomes.
 
-**Synchronous communication makes the caller wait for a response; asynchronous communication lets the caller continue after handing work to another component, without waiting for that work to finish.**
+**Communication is synchronous when the caller needs the other side’s result before it can continue, and asynchronous when the caller can continue after handing off work without waiting for that work’s result.**
 
-## The Coupling Trap in Distributed Systems
+## Decide What Has to Wait
 
-A synchronous HTTP request creates temporal coupling: the caller needs the receiver to be reachable and responsive while the request is in progress. If the order service needs successful responses from payment and inventory before it can confirm an order, trouble in either dependency can prevent confirmation. A slow dependency can also keep the caller’s request, connection, and other resources occupied.
+Start with the promise you make to the caller. `GET /availability/MUG-42?quantity=2` promises an answer about two mugs. In this design, Inventory owns that answer, so Order calls Inventory before it can finish the request. If Inventory cannot answer, the right result is “availability unknown,” not “out of stock.” A failed lookup gives you no evidence about the stock count.
 
-The dependencies matter only if the operation requires them. An optional notification service should not usually be part of the critical checkout path. If all services in a chain must succeed, and their failures are independent, the chain’s availability is approximately the product of their individual availabilities. Real failures are not always independent, so treat this as a model for reasoning, not a prediction.
-
-```mermaid
-flowchart LR
-    C["Checkout request"] --> O["Order service"]
-    O --> P["Payment service"]
-    O --> I["Inventory service"]
-    O --> N["Notification service"]
-```
-
-This flow shows why a synchronous dependency should be on the critical path only when its answer is needed to make the current decision.
-
-An asynchronous design can reduce temporal coupling between a producer and its consumers. The order service hands a message to a broker; consumers can process it later, including after a temporary outage. That does not remove every dependency: the producer still needs the broker to accept the message, and consumers still need their own dependencies. Nor does publishing an event guarantee that every consumer has finished when the producer responds.
-
-There is also a difference in topology coupling. An HTTP caller targets a service endpoint, often through a stable name or load balancer rather than a particular machine. A message producer targets a broker destination such as a topic or queue. Consumers may be hidden from the producer, but the message schema, destination, and delivery expectations are still part of the contract.
-
-## How the Two Models Work
-
-### Synchronous request and response
-
-In a typical synchronous HTTP exchange, the caller sends a request and waits for a response or an error. With Spring’s `RestClient`, the call is synchronous from the caller’s perspective. A timeout limits how long the caller waits; it does not prove that the remote operation stopped. The remote service may still be processing the request after the caller has timed out.
+`POST /orders` makes a different promise in this example: it creates an order in the `ACCEPTED` state and records that a confirmation is owed. It does not promise that the mugs are reserved or that an email has arrived. Because the order resource exists when the request finishes, `201 Created` with a `Location` header is appropriate. Use `202 Accepted` when the request has been accepted for processing but the operation it requests has not finished. Neither status code proves that work was saved; the implementation must earn that promise.
 
 ```mermaid
-sequenceDiagram
-    participant C as Order service
-    participant P as Payment service
-    C->>P: POST payment request
-    Note over C: Waits for a response or timeout
-    P-->>C: Payment result
-    Note over C: Continues using the result
+flowchart TD
+    Start["What does the response promise?"]
+    Stock["A current availability answer"]
+    Ask["Ask Inventory and wait"]
+    Order["An accepted order"]
+    Save["Save the order and owed work"]
+    Reply["Return the order ID"]
+    Start --> Stock
+    Start --> Order
+    Stock --> Ask
+    Order --> Save
+    Save --> Reply
+```
+1. **What does the response promise?** Start with what the caller needs to know after this request, not with the transport you want to use.
+2. **A current availability answer** requires a result from the service that owns the stock count.
+3. **Ask Inventory and wait** makes the Inventory result part of the customer’s request. Even a successful check describes stock at the time of the check; it does not reserve it.
+4. **An accepted order** requires a saved order and a saved obligation to send confirmation, not a successful email.
+5. **Save the order and owed work** commits both records together so a restart cannot leave a successful order without its corresponding work record.
+6. **Return the order ID** lets the customer proceed after that commit, without waiting for any downstream email processing.
+
+The transport does not decide which design you have. An HTTP call can start asynchronous work if the endpoint returns after recording the request. A Kafka message can be part of a synchronous exchange if the caller sends it and waits for a reply message before responding. Ask what the response depends on. The operations that have to finish before the response form its *critical path*.
+
+Asynchronous work also needs a contract. An *event* is a message about something that already happened, such as `OrderAccepted`. A *command* asks a recipient to do something, such as `SendConfirmation`. In this lesson, Order publishes the fact that it accepted an order. The notification service decides that this fact calls for an email. If Order instead needed a named service to perform a specific action and report its outcome, a command would express that intent more clearly.
+
+**Key points**
+- Put work on the critical path only when the response depends on its result.
+- Treat “unknown” as a different outcome from “no.”
+- State exactly what has finished when you return `201 Created` or `202 Accepted`.
+
+## Build Both Paths in Spring
+
+Both applications use Spring Boot’s `spring-boot-starter-jdbc` and `spring-boot-starter-kafka`, plus the PostgreSQL JDBC driver. Add `spring-boot-starter-webmvc` and `spring-boot-starter-restclient` to Order, which hosts the Inventory HTTP client and order endpoint. Run the notification listener in a separate application with its own data source. Jakarta types are not needed for this example.
+
+These are the essential Order configuration values. `inventory.base-url` is an application-defined setting. The HTTP example uses an explicitly configured JDK client rather than relying on whichever HTTP client library happens to be on the classpath. The Kafka example assumes that `orders.accepted` has already been created. For a local single-broker setup, `acks: all` still means only one broker can acknowledge the write; it does not make a one-broker cluster redundant.
+
+```yaml
+inventory:
+  base-url: http://localhost:8081
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/orders
+    username: ${ORDERS_DB_USER}
+    password: ${ORDERS_DB_PASSWORD}
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
 ```
 
-The caller waits for the payment service’s response before deciding what to do next.
+### Ask Inventory for an Answer
 
-A timeout is important, but it is not a complete failure strategy. Retrying a payment request can create a second charge if the first request succeeded but its response was lost. Operations that may be retried need an appropriate idempotency strategy, and retries should be limited and considered alongside the dependency’s capacity.
-
-### Asynchronous handoff
-
-In asynchronous messaging, the producer sends a message to an intermediary or local dispatcher and does not wait for the consumer’s business processing to finish. A broker can buffer work while a consumer is unavailable, but whether a message is durable depends on the broker, its configuration, and the acknowledgement and persistence settings.
-
-```mermaid
-sequenceDiagram
-    participant O as Order service
-    participant B as Message broker
-    participant I as Inventory consumer
-    O->>B: Publish order event
-    B-->>O: Acknowledgement
-    Note over O: Returns without waiting for inventory
-    B->>I: Deliver event later
-    I-->>B: Acknowledge processing
-```
-
-The broker acknowledgement represents the broker’s configured acceptance guarantee, not proof that inventory processing has completed.
-
-Messages can be delivered more than once, arrive later than expected, or fail repeatedly. Consumers should be designed for those possibilities. An asynchronous workflow also needs a way for clients or other services to learn the eventual outcome, such as a status resource or a later notification.
-
-## Implementing Both Approaches in Spring
-
-The example below uses `RestClient` for a synchronous payment call. For the asynchronous path, it uses Spring application events with an `@Async` listener. This illustrates asynchronous handoff inside one application; it is **not** a message broker and does not provide durable delivery. A production broker adapter would need to meet the system’s delivery and persistence requirements.
-
-The examples use the `spring-boot-starter-webmvc` and `spring-boot-starter-restclient` starters. Each Java block is a separate source file in the same package.
+This class expects Inventory to return JSON such as `{"available":true}`. Use a positive quantity and a valid SKU at the API boundary. For the normal `200` response, the client returns the decoded answer. An HTTP error, I/O failure, or missing response body is not equivalent to `available: false`.
 
 ```java
 package com.example.orders;
 
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.scheduling.annotation.EnableAsync;
-
-@SpringBootApplication
-@EnableAsync
-public class OrderApplication {
-
-    public static void main(String[] args) {
-        SpringApplication.run(OrderApplication.class, args);
-    }
-}
-```
-
-`@EnableAsync` allows Spring to run the annotated event listener on a task executor rather than on the publishing thread.
-
-```java
-package com.example.orders;
-
-import java.math.BigDecimal;
-import java.util.UUID;
-
-public record CreateOrderRequest(String customerId, BigDecimal amount) {
-}
-
-record PaymentRequest(UUID orderId, String customerId, BigDecimal amount) {
-}
-
-record PaymentResponse(String paymentId, String status) {
-}
-
-record OrderResponse(UUID orderId, String status, BigDecimal amount) {
-}
-
-record OrderSubmittedEvent(UUID orderId, String customerId, BigDecimal amount) {
-}
-```
-
-The records keep the example’s request, response, and event data explicit. In a larger application, give externally exchanged messages deliberate schema and compatibility rules.
-
-```java
-package com.example.orders;
-
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
-public class PaymentClient {
+public class InventoryClient {
 
     private final RestClient restClient;
 
-    public PaymentClient(
+    public InventoryClient(
             RestClient.Builder builder,
-            @Value("${services.payment.url}") String paymentUrl) {
-        this.restClient = builder.baseUrl(paymentUrl).build();
+            @Value("${inventory.base-url}") String baseUrl) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(150))
+                .build();
+        JdkClientHttpRequestFactory requestFactory =
+                new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofMillis(400));
+        this.restClient = builder.baseUrl(baseUrl)
+                .requestFactory(requestFactory)
+                .build();
     }
 
-    public PaymentResponse process(PaymentRequest request) {
-        PaymentResponse response = this.restClient.post()
-                .uri("/payments")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(request)
+    public Availability check(String sku, int quantity) {
+        return Objects.requireNonNull(restClient.get()
+                .uri("/availability/{sku}?quantity={quantity}", sku, quantity)
                 .retrieve()
-                .body(PaymentResponse.class);
-
-        return Objects.requireNonNull(response, "Payment service returned an empty body");
+                .onStatus(status -> status.value() != 200 && !status.isError(),
+                        (request, response) -> {
+                            throw new IllegalStateException(
+                                    "Unexpected Inventory status: " + response.getStatusCode());
+                        })
+                .body(Availability.class));
     }
+
+    public record Availability(boolean available) {}
 }
 ```
 
-`RestClient` makes a synchronous request here. Configure suitable connection and response timeouts for the chosen request factory in a real application; a timeout is part of the dependency’s failure policy, not a guarantee that remote work has stopped.
+The 150 and 400 millisecond settings are illustrative, not a measured recommendation or a complete end-to-end deadline. Decide how the caller should see a failed check: for example, translate a dependency timeout into a `504 Gateway Timeout` rather than manufacturing an availability answer. Keep the exception-to-HTTP mapping at the boundary that owns that public contract.
+
+### Save the Order Before Promising Success
+
+An *outbox* is a database table that durably records messages to publish and can retain rows after publication. Here the row stores the event ID and an order reference. The relay joins to `orders` to get the customer ID. If that value can change, store its event-time value in the outbox so retries publish the same event data. Run this schema as a database migration before serving traffic. The example’s `orders` table is deliberately small; it models acceptance, not pricing, payment, or fulfillment.
+
+```sql
+CREATE TABLE orders (
+    order_id uuid PRIMARY KEY,
+    customer_id uuid NOT NULL,
+    status text NOT NULL
+);
+
+CREATE TABLE order_outbox (
+    event_id uuid PRIMARY KEY,
+    order_id uuid NOT NULL REFERENCES orders (order_id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    published_at timestamptz
+);
+
+CREATE INDEX order_outbox_pending_idx
+    ON order_outbox (created_at, event_id)
+    WHERE published_at IS NULL;
+```
+
+The wrong way is to save the order and start a best-effort publish without storing a record of that publish. This comparison class is not registered as a Spring bean. Assume `accept` runs without an enclosing transaction: if PostgreSQL commits the insert and the process exits before Kafka accepts the message, the order survives but the confirmation work can vanish.
 
 ```java
 package com.example.orders;
 
 import java.util.UUID;
 
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.core.KafkaTemplate;
+
+public class DirectPublishOrderAcceptance {
+
+    private final JdbcClient jdbc;
+    private final KafkaTemplate<String, String> kafka;
+
+    public DirectPublishOrderAcceptance(
+            JdbcClient jdbc, KafkaTemplate<String, String> kafka) {
+        this.jdbc = jdbc;
+        this.kafka = kafka;
+    }
+
+    public UUID accept(UUID customerId) {
+        UUID orderId = UUID.randomUUID();
+        jdbc.sql("""
+                INSERT INTO orders (order_id, customer_id, status)
+                VALUES (:orderId, :customerId, 'ACCEPTED')
+                """)
+                .param("orderId", orderId)
+                .param("customerId", customerId)
+                .update();
+
+        // A process exit here can leave a saved order with no event.
+        UUID eventId = UUID.randomUUID();
+        kafka.send("orders.accepted", orderId.toString(),
+                eventId + "," + orderId + "," + customerId);
+        return orderId;
+    }
+}
+```
+
+The right way for this promise is to insert both rows in one transaction. The controller calls a separate Spring bean, so the call crosses the transaction proxy. A *proxy* is an object Spring puts in front of the service to begin and finish the transaction around the call.
+
+```java
+package com.example.orders;
+
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class OrderService {
+public class OrderAcceptance {
 
-    private final PaymentClient paymentClient;
-    private final ApplicationEventPublisher eventPublisher;
+    private final JdbcClient jdbc;
 
-    public OrderService(
-            PaymentClient paymentClient,
-            ApplicationEventPublisher eventPublisher) {
-        this.paymentClient = paymentClient;
-        this.eventPublisher = eventPublisher;
+    public OrderAcceptance(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
-    public OrderResponse createSynchronously(CreateOrderRequest request) {
+    @Transactional
+    public UUID accept(UUID customerId) {
         UUID orderId = UUID.randomUUID();
-        PaymentResponse payment = this.paymentClient.process(
-                new PaymentRequest(orderId, request.customerId(), request.amount()));
 
-        String status = "CONFIRMED".equalsIgnoreCase(payment.status())
-                ? "PAYMENT_CONFIRMED"
-                : "PAYMENT_DECLINED";
+        jdbc.sql("""
+                INSERT INTO orders (order_id, customer_id, status)
+                VALUES (:orderId, :customerId, 'ACCEPTED')
+                """)
+                .param("orderId", orderId)
+                .param("customerId", customerId)
+                .update();
 
-        return new OrderResponse(orderId, status, request.amount());
-    }
+        // Save the publication obligation in the same transaction.
+        jdbc.sql("""
+                INSERT INTO order_outbox (event_id, order_id)
+                VALUES (:eventId, :orderId)
+                """)
+                .param("eventId", UUID.randomUUID())
+                .param("orderId", orderId)
+                .update();
 
-    public OrderResponse submitAsynchronously(CreateOrderRequest request) {
-        UUID orderId = UUID.randomUUID();
-        this.eventPublisher.publishEvent(
-                new OrderSubmittedEvent(orderId, request.customerId(), request.amount()));
-
-        return new OrderResponse(orderId, "PENDING", request.amount());
+        return orderId;
     }
 }
 ```
 
-The synchronous method uses the payment result before returning. The asynchronous method returns a pending response after publishing an in-process event; this example does not save the order or provide a status lookup.
-
 ```java
 package com.example.orders;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Component;
-import org.springframework.context.event.EventListener;
+import java.net.URI;
+import java.util.UUID;
 
-@Component
-public class OrderSubmittedListener {
-
-    private static final Logger log =
-            LoggerFactory.getLogger(OrderSubmittedListener.class);
-
-    @Async
-    @EventListener
-    public void handle(OrderSubmittedEvent event) {
-        log.info("Handling submitted order {}", event.orderId());
-    }
-}
-```
-
-The listener runs asynchronously relative to the publisher, but a log statement is only a demonstration of handling. It does not stand in for durable broker delivery or actual inventory processing.
-
-```java
-package com.example.orders;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/orders")
 public class OrderController {
 
-    private final OrderService orderService;
+    private final OrderAcceptance acceptance;
 
-    public OrderController(OrderService orderService) {
-        this.orderService = orderService;
+    public OrderController(OrderAcceptance acceptance) {
+        this.acceptance = acceptance;
     }
 
-    @PostMapping("/sync")
-    public ResponseEntity<OrderResponse> createSynchronously(
-            @RequestBody CreateOrderRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(this.orderService.createSynchronously(request));
+    @PostMapping("/orders")
+    public ResponseEntity<AcceptedOrder> place(@RequestBody PlaceOrder request) {
+        UUID orderId = acceptance.accept(request.customerId());
+        return ResponseEntity.created(URI.create("/orders/" + orderId))
+                .body(new AcceptedOrder(orderId, "ACCEPTED"));
     }
 
-    @PostMapping("/async")
-    public ResponseEntity<OrderResponse> submitAsynchronously(
-            @RequestBody CreateOrderRequest request) {
-        return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(this.orderService.submitAsynchronously(request));
+    public record PlaceOrder(UUID customerId) {}
+
+    public record AcceptedOrder(UUID orderId, String status) {}
+}
+```
+
+A successful response includes the order ID and `ACCEPTED`. A constraint failure on either insert prevents both rows from committing. The example omits the order lookup endpoint, request validation, and authentication; in a real service, implement the resource named by `Location` and obtain or authorize the customer identity rather than trusting an arbitrary ID from the request.
+
+```mermaid
+flowchart TD
+    Request["POST /orders"]
+    Service["OrderAcceptance"]
+    InsertOrder["Insert orders row"]
+    InsertEvent["Insert order_outbox row"]
+    Commit["Commit in PostgreSQL"]
+    Created["201 Created"]
+    Request --> Service
+    Service --> InsertOrder
+    InsertOrder --> InsertEvent
+    InsertEvent --> Commit
+    Commit --> Created
+```
+1. **POST /orders** enters the controller, which extracts the customer ID and calls **OrderAcceptance**.
+2. **OrderAcceptance** runs inside the transaction started by Spring for that service call.
+3. **Insert orders row** stores the new order and its `ACCEPTED` state.
+4. **Insert order_outbox row** saves a stable event ID and links it to the order. Both writes still belong to the same transaction.
+5. **Commit in PostgreSQL** makes the two rows visible to other transactions together. If the service fails before commit, the success path in the diagram stops.
+6. **201 Created** is built by the controller after the service call returns through the proxy. No Kafka call is needed on this path.
+
+**Key points**
+- A synchronous availability check returns a result or exposes a failure; it never guesses.
+- The order and outbox row must commit together before the endpoint reports success.
+- Scheduling a send or ignoring its future does not create a recoverable handoff.
+
+## Under the Hood
+
+### From `body` to the Availability Result
+
+At application startup, Spring creates `InventoryClient`. Its constructor builds a `RestClient` with a `JdkClientHttpRequestFactory`, which adapts the JDK’s `HttpClient` to Spring’s HTTP client API. The resulting client can be reused for many requests. Constructing it does not ask Inventory about a product.
+
+At run time, `get()` and `uri(...)` describe the request. `retrieve()` gives the caller a response specification; `.body(Availability.class)` is the terminal operation that needs the actual response. The request factory creates a Spring `ClientHttpRequest` backed by the JDK client. It is the request execution, not constructing the URI, that starts network I/O.
+
+```mermaid
+sequenceDiagram
+    participant Order as InventoryClient
+    participant Rest as RestClient
+    participant Req as ClientHttpRequest
+    participant Jdk as HttpClient
+    participant Inv as Inventory
+    Order->>Rest: Read body as Availability
+    Rest->>Req: Execute request
+    Req->>Jdk: Send HTTP request
+    Jdk->>Inv: GET availability
+    Inv-->>Jdk: HTTP status and body
+    Jdk-->>Req: Return HTTP response
+    Req-->>Rest: Expose status and body
+    Rest-->>Order: Return Availability
+```
+1. **InventoryClient** calls **RestClient** to read the body as `Availability`. On this path, the calling thread cannot return an answer until it gets a result or an error.
+2. **RestClient** asks **ClientHttpRequest** to execute the request through Spring’s HTTP abstraction.
+3. **ClientHttpRequest** uses **HttpClient** to send the configured HTTP request.
+4. **HttpClient** sends the availability GET to **Inventory**, reusing a suitable connection when possible or establishing one as needed. Inventory performs its own request handling.
+5. **Inventory** writes an HTTP status and body back to **HttpClient**. The status says whether the request succeeded; a successful body carries the availability answer.
+6. **HttpClient** returns an HTTP response to **ClientHttpRequest**. The body can still need to be read from its stream.
+7. **ClientHttpRequest** exposes the response status and body to **RestClient**. `retrieve()` uses status handling that treats HTTP error responses as exceptions by default.
+8. **RestClient** uses an HTTP message converter to decode the successful JSON response and returns `Availability` to **InventoryClient**. Network failures, status errors, and decoding failures take exception paths instead.
+
+A parked thread need not burn CPU while it waits. It can still represent an unfinished request, a connection, and memory retained until the request completes. Virtual threads make many waiting Java threads cheaper; they do not make Inventory answer sooner or remove limits on sockets, database connections, and downstream capacity.
+
+### From the Committed Row to the Listener
+
+For the asynchronous path, assume Boot configures a JDBC transaction manager for the Order data source. At startup, Spring builds a service proxy using transaction metadata from `@Transactional`. When the controller calls `accept`, Spring’s `TransactionInterceptor` starts a transaction through the manager. The manager makes the transaction’s JDBC connection available to the request thread. `JdbcClient` uses Spring’s JDBC infrastructure to execute both parameterized statements on that connection. On success, the transaction manager commits before the proxy returns the order ID to the controller. With Spring’s default rollback rules, an unchecked `DataAccessException` from a failed statement rolls the transaction back.
+
+A *relay* is the process that reads committed outbox rows and publishes them. This minimal relay processes one row per scheduled run and runs as a single instance. Enable Spring scheduling with `@EnableScheduling` in the application that hosts it. It uses a bounded wait for the send future *on the relay thread*. That is deliberate: the relay can act as soon as the outbox row commits, whether or not the HTTP response has been sent. The relay needs a broker acknowledgment before it can mark the row published; the HTTP request does not.
+
+```java
+package com.example.orders;
+
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+@Component
+public class OrderOutboxRelay {
+
+    private final JdbcClient jdbc;
+    private final KafkaTemplate<String, String> kafka;
+
+    public OrderOutboxRelay(JdbcClient jdbc, KafkaTemplate<String, String> kafka) {
+        this.jdbc = jdbc;
+        this.kafka = kafka;
+    }
+
+    @Scheduled(fixedDelay = 250)
+    public void publishNext()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        var pending = jdbc.sql("""
+                SELECT outbox.event_id, outbox.order_id, orders.customer_id
+                FROM order_outbox outbox
+                JOIN orders ON orders.order_id = outbox.order_id
+                WHERE outbox.published_at IS NULL
+                ORDER BY outbox.created_at, outbox.event_id
+                LIMIT 1
+                """)
+                .query((row, rowNumber) -> new PendingOrder(
+                        row.getObject("event_id", UUID.class),
+                        row.getObject("order_id", UUID.class),
+                        row.getObject("customer_id", UUID.class)))
+                .optional();
+
+        if (pending.isEmpty()) {
+            return;
+        }
+
+        PendingOrder event = pending.orElseThrow();
+        String payload = event.eventId() + "," + event.orderId()
+                + "," + event.customerId();
+
+        // Mark published only after the broker acknowledges the send.
+        kafka.send("orders.accepted", event.orderId().toString(), payload)
+                .get(2, TimeUnit.SECONDS);
+
+        jdbc.sql("""
+                UPDATE order_outbox
+                SET published_at = now()
+                WHERE event_id = :eventId
+                """)
+                .param("eventId", event.eventId())
+                .update();
+    }
+
+    private record PendingOrder(UUID eventId, UUID orderId, UUID customerId) {}
+}
+```
+
+A Kafka *topic* is a named stream of records. A *partition* is one ordered log within a topic; an *offset* is a record’s position within that partition. With the default partitioning behavior and an unchanged partition count, using the order ID as the key routes records for that order to the same partition. This gives you an ordering scope, not an ordering guarantee across all orders or a fix for publishers that send events in the wrong order.
+
+The notification application uses a *consumer group*, a set of consumers that share the work of reading a topic. Give it its own database. The following listener writes to a persistent `confirmation_jobs` table in that database. The table is a queue of work to perform, not proof that email was delivered.
+
+```yaml
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+```
+
+```sql
+CREATE TABLE confirmation_jobs (
+    event_id uuid PRIMARY KEY,
+    order_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    queued_at timestamptz NOT NULL DEFAULT now()
+);
+```
+
+```java
+package com.example.notifications;
+
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+
+@Component
+public class OrderAcceptedListener {
+
+    private final JdbcClient jdbc;
+
+    public OrderAcceptedListener(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @KafkaListener(topics = "orders.accepted", groupId = "notifications")
+    public void receive(String payload) {
+        String[] fields = payload.split(",", -1);
+        if (fields.length != 3) {
+            throw new IllegalArgumentException("Expected three order event fields");
+        }
+
+        jdbc.sql("""
+                INSERT INTO confirmation_jobs (event_id, order_id, customer_id)
+                VALUES (:eventId, :orderId, :customerId)
+                ON CONFLICT (event_id) DO NOTHING
+                """)
+                .param("eventId", UUID.fromString(fields[0]))
+                .param("orderId", UUID.fromString(fields[1]))
+                .param("customerId", UUID.fromString(fields[2]))
+                .update();
     }
 }
 ```
 
-A `202 Accepted` response says the request was accepted for processing; it does not say processing succeeded. For the in-process demonstration, even acceptance is not durable across a process crash.
-
-```yaml
-server:
-  port: 8080
-
-spring:
-  application:
-    name: order-service
-
-services:
-  payment:
-    url: http://localhost:8081
-```
-
-## Production Concerns and Choosing a Model
-
-Use synchronous communication when the caller needs an answer before it can take the next step: for example, when checkout must show whether payment was authorized. Keep the critical path small, set timeouts, and decide how errors and safe retries should work.
-
-Use asynchronous communication when work can finish later, when consumers should be able to catch up after an outage, or when one event needs to trigger independent downstream work. A broker can smooth bursts only within its capacity and configured retention. Monitor queue depth and processing delay so that “accepted” does not conceal a backlog that is growing without bound.
-
-A major risk in a real asynchronous workflow is the dual-write problem. If a service commits an order to its database and then publishes an event, a crash between those actions can leave the database updated without the event, or the event published without the intended database change. A transactional outbox is one way to coordinate reliable publication with a local database transaction; it is a separate production pattern, not something the in-process example implements.
-
-Consumers also need to handle duplicate delivery safely. If processing fails, redelivery may be appropriate, but endless retries can block progress or create a growing backlog. Define what happens to messages that cannot be processed, and make the resulting failures visible to operators.
+The three comma-separated UUIDs keep the mechanics visible. A shared production contract should give fields names and define which changes old readers can tolerate. This listener assumes a normal auto-commit JDBC data source and no surrounding database transaction, so a successful insert is committed before it returns.
 
 ```mermaid
-flowchart LR
-    U["Client"] -->|"Submit order"| O["Order service"]
-    O -->|"202 Accepted"| U
-    O -.->|"Later event handling"| W["Background consumer"]
-    W -.->|"Updates order state"| D["Order database"]
-    U -->|"Check status later"| O
+sequenceDiagram
+    participant Db as Order DB
+    participant Relay as Relay
+    participant Kafka as Kafka
+    participant Listener as Listener container and method
+    participant Jobs as Notification DB
+    par Relay publication
+        Relay->>Db: Find pending row
+        Db-->>Relay: Return event fields
+        Relay->>Kafka: Send keyed record
+        Kafka-->>Relay: Acknowledge write
+        Relay->>Db: Mark row published
+    and Independent consumption
+        Listener->>Kafka: Fetch records through KafkaConsumer
+        Note over Kafka,Listener: This event can be fetched once it is readable in Kafka.
+        Kafka-->>Listener: Supply readable record
+        Listener->>Jobs: Insert job if absent
+        Jobs-->>Listener: Confirm committed insert or no-op
+        Listener->>Kafka: Container commits next offset after method returns
+    end
+```
+1. **Relay** queries **Order DB** for one pending row. The scheduled thread is independent of the servlet request thread.
+2. **Order DB** returns the committed event fields, including the stable ID used on every publication attempt.
+3. **Relay** passes a keyed record to **Kafka** through `KafkaTemplate`. The underlying `KafkaProducer` serializes the fields into bytes and can batch records for its background sender. The send call itself can also block while waiting for metadata or buffer space; the two-second future wait only starts after `send` returns.
+4. **Kafka** appends the record to a partition log and acknowledges the write according to the producer’s acknowledgment setting. That completes the publish future successfully, not the notification job.
+5. **Relay** marks the row published in **Order DB**. If it stops after the append but before the update, another attempt can send the same event ID again.
+6. **Listener** represents the Spring Kafka listener container and the method it calls. The container’s consumer thread polls **Kafka** using `KafkaConsumer.poll(...)`. This can happen independently of the relay’s database update.
+7. **Kafka** returns a record to **Listener**. Spring calls `receive` with its string value.
+8. **Listener** asks **Notification DB** to insert a job, or do nothing if that event ID already exists. The primary key makes the check and insert one database operation.
+9. **Notification DB** confirms SQL success to **Listener**. The method can now return; an eventual mail sender is outside this sample.
+10. **Listener** commits the next offset to **Kafka** on the normal success path with record acknowledgment mode. If the job commit succeeds but the offset commit does not, the record can be read again without creating another job.
+
+### See It Yourself
+
+Set breakpoints in `JdkClientHttpRequestFactory.createRequest`, `TransactionInterceptor.invoke`, and the two application methods `OrderOutboxRelay.publishNext` and `OrderAcceptedListener.receive`. First, use a test or temporary Order endpoint to invoke `InventoryClient.check(...)` against a running Inventory service or stub. The sample does not include an Order availability endpoint. Then stop the relay before it sends and submit an order while using a debugger suspension policy that pauses only the relay thread. The order request can still return `201`.
+
+```sql
+SELECT event_id, order_id, created_at, published_at
+FROM order_outbox
+ORDER BY created_at DESC
+LIMIT 5;
 ```
 
-The client receives an acknowledgement before background processing finishes, so the application needs a way to report the later status.
+The new row has a null `published_at` while the relay is paused. After the relay marks it published, look up the same `event_id` in `confirmation_jobs` on the notification database. The two changes need not appear at the same time. To watch a repeat publication, stop the relay after the future returns but before the update, then restart it. The same event ID may appear again in Kafka; the job table still permits only one row for that ID.
 
-Choose based on the business contract, not on a blanket rule that all writes should be asynchronous. A synchronous call is simpler when immediate feedback is necessary. An asynchronous workflow can isolate downstream processing, but it adds eventual consistency, delivery concerns, and a need to communicate progress or failure.
+**Key points**
+- Constructing the HTTP client is startup work; executing the request and reading the response are run-time work.
+- The transaction proxy commits before the controller reports that the order exists.
+- Broker acknowledgment, job insertion, and offset commit are three distinct operations.
 
-## What Synchronous vs Asynchronous Communication Is NOT
+## What Asynchronous Communication Is NOT
 
-### It Is Not Platform Threads vs Virtual Threads
+### Not a Threading Annotation
 
-A virtual thread can make blocking work more economical for the calling application, but it does not change the request’s meaning. A synchronous HTTP call still waits for a remote response and still depends on the remote service being reachable.
+Changing a Java method to run on an executor can let the caller proceed. An *executor* is a local facility for scheduling tasks on threads. Its in-memory queue is not a record of obligations that survives a process exit. Use local scheduling for work you can safely lose, or have it pick up work already saved somewhere persistent, as the relay does here.
 
-### It Is Not Fast vs Slow
+The design does not require every operation to be nonblocking. The order request waits for PostgreSQL. The relay waits for Kafka. The listener waits for its own database. The benefit is that the *customer’s request* does not wait for those last two operations.
 
-A broker adds a hop and processing overhead; it is not automatically faster than HTTP. Asynchronous communication is useful when the caller need not wait for completion, not because every message will be processed sooner.
+### Not Unlimited Capacity
 
-### It Is Not an All-or-Nothing Choice
+A queue moves waiting from the customer request into stored work. A *backlog* is work that has arrived but has not yet been processed. If orders arrive faster than the relay publishes or faster than notifications can handle them, some customers will wait longer for confirmation. Increasing Kafka capacity does not fix a slow relay whose pending rows are still in PostgreSQL.
 
-A system can use synchronous calls for decisions that require immediate answers and asynchronous messages for later work. Keep each interaction’s completion contract clear: what has happened when the caller gets a response, and what may still be pending?
+```mermaid
+flowchart TD
+    Intake["Accepted orders"]
+    Pending["Pending outbox rows"]
+    Broker["Kafka records"]
+    Jobs["Confirmation jobs"]
+    Delivery["Email delivery"]
+    Intake --> Pending
+    Pending --> Broker
+    Broker --> Jobs
+    Jobs --> Delivery
+```
+1. **Accepted orders** add new work whenever a customer’s order commits.
+2. **Pending outbox rows** accumulate if the relay cannot publish at the arrival rate. Measure how long the oldest row has remained unmarked using its `created_at`, which this schema sets to the transaction start time. An unmarked row may already be in Kafka if the relay has not recorded publication.
+3. **Kafka records** accumulate unread work when the notification group falls behind. *Consumer lag* is the distance, measured in offsets, between the group’s committed read position and the partition’s end.
+4. **Confirmation jobs** accumulate if the system saves jobs faster than the mail sender handles them. Kafka lag can look healthy while these jobs pile up.
+5. **Email delivery** depends on the sender and its provider. If the provider slows down or throttles requests, adding consumers upstream does not make delivery faster.
+
+The one-row relay makes the cost concrete: every run waits for the previous run to finish, pauses 250 milliseconds, and then handles at most one more row. It is for learning, not high traffic. Do not deploy multiple copies of this relay unchanged: they can all select the same row. A production relay needs a way to assign work exclusively, bound the amount of work in progress, and retry or quarantine rows that keep failing. In this sample, a failing oldest row can delay every row behind it. Monitor the age of pending work instead of waiting for a support ticket.
+
+### Not Exactly-Once Business Effects
+
+A relay can time out waiting for an acknowledgment after Kafka has already stored the record. It cannot tell “nothing was written” from “the write succeeded but I did not get the reply.” Retrying preserves the chance of delivery, but can repeat the event. *Idempotency* means repeating an operation with the same identity does not create another business effect. Here, the unique `event_id` makes inserting a job idempotent; a new event ID on each retry would defeat it.
+
+The guarantee stops at the table. A mail worker can send a message and crash before recording that it sent it. The unique job row alone cannot prevent a second email; use a stable provider idempotency key if the provider offers that guarantee, or design for possible duplicates. The same ambiguity exists on the synchronous side: if the order commits but the HTTP response is lost, resubmitting `POST /orders` creates a second order in this sample. To handle that case, store a client-supplied request identity with the order and return the existing outcome on a matching retry.
+
+**Key points**
+- Running work on another thread does not make the handoff durable.
+- Watch the age and size of work at each stage, including stages outside Kafka.
+- Deduplicate a specific business effect with a stable identity; do not promise exactly-once email.
 
 ## Putting It All Together
 
-Synchronous communication is a direct request-and-response interaction. It is useful when the caller needs the result now, but it ties the current operation to the downstream service’s response time and availability.
+Use synchronous communication for the availability screen because its answer depends on Inventory. Set a time budget that leaves room for your own service to respond. If Inventory keeps missing that budget, avoid treating retries as free: each repeat adds traffic to a service already struggling. Decide how much concurrent downstream work you can afford, and return a clear failure rather than making every customer wait indefinitely.
 
-Asynchronous communication separates the producer’s handoff from the consumer’s completion. It can let consumers process work later, but it does not by itself guarantee durable delivery, successful processing, or immediate consistency. Those guarantees depend on the messaging infrastructure and the application’s design.
+Use asynchronous communication for confirmation because the order can be accepted before the email is sent. The Order database is the first durable handoff; Kafka may be unavailable while it happens. That does not mean Order should keep accepting traffic indefinitely during an outage. If pending work grows beyond what you can recover within your delivery commitments, you need an explicit intake policy rather than an ever-growing table.
 
-For each service interaction, ask what decision the caller must make, what it means to accept the work, and how the system will expose eventual outcomes. Then choose the communication model—and the delivery guarantees—that match those answers.
+```mermaid
+flowchart TD
+    Check["Check availability"]
+    Inventory["Wait for Inventory"]
+    Answer["Answer or report unknown"]
+    Place["Place order"]
+    Commit["Commit order and outbox"]
+    Accepted["Return 201 Created"]
+    Notify["Process confirmation separately"]
+    Check --> Inventory
+    Inventory --> Answer
+    Place --> Commit
+    Commit --> Accepted
+    Commit --> Notify
+```
+1. **Check availability** is a request for information that the Order service does not own.
+2. **Wait for Inventory** puts the remote answer on that request’s critical path, so the call needs a time budget.
+3. **Answer or report unknown** distinguishes an actual stock result from a dependency that failed to answer.
+4. **Place order** is a request to create an order, not a request to prove that email was delivered.
+5. **Commit order and outbox** establishes both the order state and the obligation to notify. If the commit fails, neither successful branch follows.
+6. **Return 201 Created** tells the caller which order now exists. It does not signal anything about the notification pipeline.
+7. **Process confirmation separately** starts from the same committed state, not from delivery of the HTTP response. The relay may see the row before the customer receives `201`, or much later.
+
+Verify the promises at the failure boundaries. Slow Inventory and confirm that the API does not return `available: false` for a timeout. Stop Kafka and confirm Order still saves a pending row with each accepted order as long as PostgreSQL can commit. Restore Kafka and check that pending rows drain. Deliver the same event twice and verify that the notification database contains one job for that event ID. These checks tell you more about the design than a successful end-to-end run alone.
+
+Do not add Kafka simply to avoid a short function call or to make a design look distributed. If the operation needs a remote result immediately, a bounded synchronous call is often the clearest starting point. If only one application needs to process deferred work, a persistent database queue may be enough. A broker earns its place when independent services need to consume work at their own pace, and when your team is prepared to operate the storage, delivery, and recovery paths that come with it.
+
+**Key points**
+- Wait for results that the response must contain; durably hand off work it need not wait for.
+- Document what each success response proves and what it leaves unfinished.
+- Test slow dependencies, interrupted publication, and repeated delivery before relying on the design.

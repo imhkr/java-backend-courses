@@ -1,0 +1,115 @@
+{
+ "title": "Building and Testing a Java Project Quiz",
+ "questions": [
+  {
+   "q": "With the POM shown in the lesson, what changes when CI moves from `mvn -B package` to `mvn -B verify`?",
+   "options": [
+    "Maven runs the same two tests, but `verify` stops before creating the JAR.",
+    "Maven creates the same JAR, but `verify` runs the boundary tests after packaging.",
+    "Maven runs the same two tests and reaches later phases with no extra checks configured.",
+    "Maven creates the same JAR and runs the two tests again during `verify`."
+   ],
+   "answer": 2,
+   "explanation": "Both commands reach the `test` and `package` phases. `verify` continues through later phases, but this POM has no additional checks bound to them."
+  },
+  {
+   "q": "A developer changes `MAX_ITEMS` to `25` and also adds an invalid import to `OrderLimitTest`. What happens when CI runs `mvn -B -DskipTests package`?",
+   "options": [
+    "Maven fails during test compilation without evaluating the twenty-five-item assertion.",
+    "Maven compiles the test source but reports the invalid import only during execution.",
+    "Maven fails during production compilation because the test import cannot be resolved.",
+    "Maven skips test compilation and execution, so it packages the changed rule."
+   ],
+   "answer": 0,
+   "explanation": "`-DskipTests` skips test execution in this build, not test compilation. The invalid import stops the build before Surefire can run any assertion."
+  },
+  {
+   "q": "A developer moves one boundary test into a class whose name does not match Surefire's discovery patterns. The other test still runs and passes. What does `<failIfNoTests>true</failIfNoTests>` do?",
+   "options": [
+    "It fails verification because the test count dropped from the previous run.",
+    "It fails verification because one compiled test class was not selected.",
+    "It discovers the renamed class because its method still carries `@Test`.",
+    "It allows verification to pass because Surefire still runs one passing test."
+   ],
+   "answer": 3,
+   "explanation": "The setting guards against running zero tests. It does not compare counts across runs or require every intended test to be discovered."
+  },
+  {
+   "q": "Suppose the upper-bound condition changes from `itemCount > MAX_ITEMS` to `itemCount >= MAX_ITEMS`, with `MAX_ITEMS` still set to `24`. What do the two tests report?",
+   "options": [
+    "`acceptsTwentyFourItems` passes, but `rejectsTwentyFiveItems` fails.",
+    "`acceptsTwentyFourItems` fails, but `rejectsTwentyFiveItems` passes.",
+    "Both tests pass because neither input falls below the lower limit.",
+    "Both tests fail because the comparison changed at the upper limit."
+   ],
+   "answer": 1,
+   "explanation": "The new condition rejects both 24 and 25. Rejection is wrong for 24 and still correct for 25, so only the acceptance test fails."
+  },
+  {
+   "q": "Mina's branch passes locally. She opens a normal, mergeable pull request into `main`, which contains changes absent from her branch. What should she check first before blaming Maven for a CI failure?",
+   "options": [
+    "Whether CI tested a proposed merge that differs from her local branch.",
+    "Whether CI tested the latest commit on `main` without including her change.",
+    "Whether CI tested her branch tip because the branch filter selects the source.",
+    "Whether CI reused the revision from the last successful push to `main`."
+   ],
+   "answer": 0,
+   "explanation": "For the pull request described in the lesson, checkout uses GitHub's proposed merge revision. The `main` filter selects the destination branch; it does not make checkout use the contributor's branch tip."
+  },
+  {
+   "q": "Verification is the final workflow step. Someone changes it to `run: mvn -B clean verify || echo 'Build failed'`. A test fails, and `echo` succeeds. What does the job report if all earlier steps passed?",
+   "options": [
+    "Failure, because a nonzero Maven status remains the status of the whole shell command.",
+    "Failure, because the runner reads the Surefire report and overrides the shell status.",
+    "Success, because the successful fallback makes the shell command exit successfully.",
+    "Failure, because printing `Build failed` makes the runner mark the step as failed."
+   ],
+   "answer": 2,
+   "explanation": "The `||` fallback runs after Maven fails. If `echo` succeeds, the overall shell command returns zero, masking the test failure from the runner."
+  },
+  {
+   "q": "The runner's `mvn --version` output shows Java 24, but the POM sets `maven.compiler.release` to `25`. Which change addresses the mismatch while keeping the intended compile target?",
+   "options": [
+    "Set the compiler release to 24 and leave Maven running on JDK 24.",
+    "Set up JDK 25 before Maven runs and leave the compiler release at 25.",
+    "Pin the compiler plugin and let the release setting select the installed JDK.",
+    "Switch to `./mvnw` and let its Maven distribution select the JDK."
+   ],
+   "answer": 1,
+   "explanation": "The release property sets the compiler target, not the installed JDK. The workflow must make JDK 25 available before launching Maven."
+  },
+  {
+   "q": "The team wants developers and CI to use the same Maven distribution without dropping the explicit compiler and Surefire versions. Which design meets both goals?",
+   "options": [
+    "Log `mvn --version` in both environments and keep the plugin versions in the POM.",
+    "Use `./mvnw` in both environments and let the wrapper choose the plugin versions.",
+    "Pin the JDK patch in both environments and let each machine provide its own Maven.",
+    "Use a checked-in Maven Wrapper in both environments and retain the POM's plugin pins."
+   ],
+   "answer": 3,
+   "explanation": "The wrapper selects the Maven distribution. The plugin declarations in the POM still control which compiler and Surefire versions the project uses."
+  },
+  {
+   "q": "After `MAX_ITEMS` is raised to `25`, Maven compiles both sets of sources and `rejectsTwentyFiveItems` fails. What should a developer expect after that `clean verify` run?",
+   "options": [
+    "A fresh JAR and a Surefire report, because test failures stop the build at `verify`.",
+    "A Surefire report but no fresh JAR, because the test failure stops the build before `package`.",
+    "A fresh JAR but no Surefire report, because Maven writes reports only after successful tests.",
+    "Neither a JAR nor a Surefire report, because Maven discards all output when a test fails."
+   ],
+   "answer": 1,
+   "explanation": "`clean` removes old project build output. Surefire writes the test report and fails its goal during `test`, so Maven never reaches the phase that creates a new JAR."
+  },
+  {
+   "q": "Which sequence correctly traces a failed JUnit assertion from the test method to the pull request check?",
+   "options": [
+    "JUnit returns events to Maven; Maven writes the reports; Surefire sends the job conclusion to GitHub.",
+    "Surefire sends events to JUnit; JUnit fails the Maven goal; Maven sends the job conclusion to GitHub.",
+    "JUnit returns events to Surefire; Surefire fails the goal; Maven exits nonzero and the runner reports failure.",
+    "JUnit writes the reports for the runner; the runner sends the failure to Surefire; Surefire stops Maven."
+   ],
+   "answer": 2,
+   "explanation": "Surefire receives test outcomes from JUnit and reports the failed goal to Maven. The runner uses the command's exit status to determine step failure and reports the job conclusion to GitHub."
+  }
+ ]
+}

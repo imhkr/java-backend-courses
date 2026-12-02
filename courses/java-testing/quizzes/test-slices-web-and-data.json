@@ -1,0 +1,115 @@
+{
+ "title": "Test Slices: Web and Data Quiz",
+ "questions": [
+  {
+   "q": "The controller mapping changes from `/products/{sku}` to `/product/{sku}`. No other code changes. Which existing test must fail?",
+   "options": [
+    "`inspectsTheJavaReturnValueOnly`, which calls the controller directly",
+    "`returnsNotFoundForAnUnknownSku`, which checks only the response status",
+    "`returnsTheRequestedProductAsJson`, which requests the original URL",
+    "`findsOnlyTheProductWithTheRequestedSku`, which queries the repository directly"
+   ],
+   "answer": 2,
+   "explanation": "The known-SKU request no longer reaches the controller at the original URL, so it cannot get the expected 200 response. The unknown-SKU test can still pass because it only checks for 404, which a missing route can also produce."
+  },
+  {
+   "q": "A response exposes `id` alongside the correct `sku` and `name`. Which change makes the web slice catch that regression?",
+   "options": [
+    "Use a strict JSON comparison against exactly the two public fields.",
+    "Keep the lenient JSON comparison and require a JSON content type.",
+    "Keep the lenient JSON comparison and verify the catalog call arguments.",
+    "Compare the controller's Java return value with the expected `ProductView`."
+   ],
+   "answer": 0,
+   "explanation": "The lenient comparison allows extra fields. A strict comparison checks the serialized response and rejects an unexpected `id` field."
+  },
+  {
+   "q": "The MVC slice fails to start after a controller gains a `ProductCatalog` constructor parameter. The team wants to test MVC behavior without involving storage. What should it do?",
+   "options": [
+    "Import the real catalog and repository so Spring resolves the entire chain.",
+    "Build the controller directly and assert the status on its return value.",
+    "Switch to a full context test and replace just the database with H2.",
+    "Declare a `@MockitoBean` for the catalog and program its lookup results."
+   ],
+   "answer": 3,
+   "explanation": "`@MockitoBean` can register a mock even when no matching bean exists. Spring injects it into the controller, keeping MVC real without bringing the catalog implementation or storage into the slice."
+  },
+  {
+   "q": "Which sequence explains how `MUG-42` reaches the catalog in the successful MVC slice test?",
+   "options": [
+    "The handler adapter selects the route, then Jackson converts the URI value.",
+    "The handler mapping matches the route, then an argument resolver reads the path variable.",
+    "The argument resolver selects the route, then the handler mapping reads the path variable.",
+    "The message converter matches the route, then the handler adapter reads the request body."
+   ],
+   "answer": 1,
+   "explanation": "`RequestMappingHandlerMapping` matches the GET request to the controller method. During invocation, `PathVariableMethodArgumentResolver` supplies the extracted SKU as a string."
+  },
+  {
+   "q": "The MVC test gets 200, but the JSON field names are wrong. Which component handles the controller's return value and delegates body writing to a converter?",
+   "options": [
+    "`HttpEntityMethodProcessor`, which handles the controller's `ResponseEntity`",
+    "`RequestMappingHandlerMapping`, which registers the controller's route metadata",
+    "`PathVariableMethodArgumentResolver`, which supplies the controller's SKU argument",
+    "`BeanOverrideBeanFactoryPostProcessor`, which registers the catalog test double"
+   ],
+   "answer": 0,
+   "explanation": "`HttpEntityMethodProcessor` handles the `ResponseEntity` status and passes body writing to an `HttpMessageConverter`. In this lesson, the JSON converter uses Jackson 3."
+  },
+  {
+   "q": "A developer removes `entityManager.clear()` from the repository lookup test but leaves `products.flush()` in place. What evidence does the test lose?",
+   "options": [
+    "That the SKU reaches the query as a value bound during execution",
+    "That the database receives the inserts before the lookup is executed",
+    "That Hibernate reconstructs the result without reusing a managed product",
+    "That the test framework rolls back the writes after the method finishes"
+   ],
+   "answer": 2,
+   "explanation": "The derived query can still send a select with a populated persistence context. Clearing the context prevents Hibernate from reusing the managed product when it maps the matching row."
+  },
+  {
+   "q": "The lookup test still saves two different SKUs, but `findBySku` is broken and now selects every product. Why is the second row useful?",
+   "options": [
+    "It forces Hibernate to allocate a new sequence value for every call to `save`.",
+    "It makes the known-SKU lookup expose a query that fails to narrow the result.",
+    "It makes Hibernate commit the inserts before executing the known-SKU lookup.",
+    "It makes the first product detach when the repository saves the second product."
+   ],
+   "answer": 1,
+   "explanation": "With just the requested product present, a query that selects every row can appear correct on the known-SKU lookup. An unrelated row gives the SKU predicate something to exclude."
+  },
+  {
+   "q": "The disabled duplicate test is enabled. It saves two products with the same SKU, checks that their sequence-generated IDs differ, and returns without querying or flushing. Why can it pass?",
+   "options": [
+    "The two distinct IDs satisfy the SKU constraint even though both SKU values are equal.",
+    "The second `save` merges into the original row rather than creating a second entity.",
+    "The test transaction delays checking every uniqueness constraint until a real commit.",
+    "The sequence can assign both IDs while the inserts remain pending until test rollback."
+   ],
+   "answer": 3,
+   "explanation": "An ID supplied by a sequence is not evidence of an insert. Hibernate can schedule both inserts, and the test can roll back before H2 evaluates either row against the SKU constraint."
+  },
+  {
+   "q": "After the first valid product is saved and flushed, which action belongs inside the exception assertion for the H2 uniqueness test?",
+   "options": [
+    "Save the duplicate without flushing, then let the test infrastructure roll back.",
+    "Call `saveAndFlush` for the duplicate and assert `DataIntegrityViolationException`.",
+    "Clear the persistence context, then save the duplicate without flushing it.",
+    "Read the original SKU, then assert that a duplicate would return the same result."
+   ],
+   "answer": 1,
+   "explanation": "`saveAndFlush` makes the duplicate insert reach the database inside the assertion, where Spring's translated integrity exception can be observed. The test does not need to commit to check this immediate constraint."
+  },
+  {
+   "q": "The duplicate test passes on H2, but a new PostgreSQL migration may have omitted the unique constraint. Which check directly addresses that risk?",
+   "options": [
+    "Run the JPA slice on H2 with Hibernate still generating the schema from the mappings.",
+    "Run a full context startup check on PostgreSQL without attempting a duplicate insert.",
+    "Run the JPA slice on disposable PostgreSQL initialized with the production migrations.",
+    "Run the JPA slice on PostgreSQL with Hibernate generating the schema from the mappings."
+   ],
+   "answer": 2,
+   "explanation": "Schema generation from `unique = true` can supply a constraint that the migration omitted. Exercising the duplicate insert on PostgreSQL with the migrated schema checks what the deployment actually enforces."
+  }
+ ]
+}

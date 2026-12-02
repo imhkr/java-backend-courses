@@ -1,0 +1,115 @@
+{
+ "title": "Resources and Resource Loading Quiz",
+ "questions": [
+  {
+   "q": "The bundled catalog works from the IDE. After someone replaces the stream-based reader with Files.readString(resource.getFile().toPath()), the same catalog fails to load from the executable JAR. The JAR listing confirms the entry is present. What explains the difference?",
+   "options": [
+    "The launcher exposes the entry as a file only after the web server starts.",
+    "The YAML value must include BOOT-INF/classes when the catalog is read as a file.",
+    "The class loader can open the entry as a stream without exposing a filesystem path.",
+    "The archive entry becomes a file once the resource handle is resolved a second time."
+   ],
+   "answer": 2,
+   "explanation": "Classpath lookup can read bytes directly from an archive entry. An entry in an executable JAR is not a standalone filesystem file, so getFile() cannot provide the path that Files.readString(...) needs."
+  },
+  {
+   "q": "A deployment overrides the bundled location with a classpath: name that contains a typo. The property is present, and getResource(...) returns a non-null handle. Where does this startup attempt first fail because of the typo?",
+   "options": [
+    "When ShippingCatalog.load(...) opens the handle and the class loader finds no entry.",
+    "When the bean factory resolves the ResourceLoader argument for shippingCatalog(...).",
+    "When getResource(...) resolves the classpath prefix and verifies that the entry exists.",
+    "When Boot reads the override and checks it against the entries in the executable JAR."
+   ],
+   "answer": 0,
+   "explanation": "Constructing a ClassPathResource does not check that the named entry exists. The missing entry is reported when getInputStream() cannot obtain a stream."
+  },
+  {
+   "q": "A deployment template emits /opt/shipping/fees.txt. The operator intends to select an external file and wants that intent to stay clear if the application context changes. Which revision meets that requirement?",
+   "options": [
+    "Use opt/shipping/fees.txt so the context resolves the location as an external deployment path.",
+    "Keep /opt/shipping/fees.txt so the leading slash explicitly selects the operating-system root.",
+    "Use classpath:/opt/shipping/fees.txt so the prefix explicitly selects the operating-system root.",
+    "Use file:///opt/shipping/fees.txt so the location explicitly names an absolute local file."
+   ],
+   "answer": 3,
+   "explanation": "An explicit file: URI selects a local file. A bare path, even one starting with a slash, leaves interpretation to the loader; classpath: selects a classpath entry instead."
+  },
+  {
+   "q": "The catalog contains these lines in order: LOCAL=0, an empty line, REMOTE=1400, and LOCAL=0 again. What does the supplied parser do?",
+   "options": [
+    "It publishes both zones because the repeated LOCAL row preserves the original fee.",
+    "It rejects the fourth row as a duplicate, even though the two LOCAL fees agree.",
+    "It rejects the first row because a zero fee is reserved for an unknown zone.",
+    "It rejects the third row as a duplicate because blank lines do not count toward row numbers."
+   ],
+   "answer": 1,
+   "explanation": "The parser accepts zero, counts physical lines before skipping blanks, and rejects any repeated zone. The duplicate is on line 4, and no snapshot is returned."
+  },
+  {
+   "q": "A valid catalog contains LOCAL=0 and has no entry for EXPRESS. How do requests to /shipping/fee/LOCAL and /shipping/fee/EXPRESS differ?",
+   "options": [
+    "LOCAL succeeds with a response body of 0; EXPRESS returns HTTP 404.",
+    "LOCAL returns HTTP 404; EXPRESS succeeds with a response body of 0.",
+    "Both requests succeed with a response body of 0; neither reports an unknown zone.",
+    "Both requests return HTTP 404; neither zone has a strictly positive configured fee."
+   ],
+   "answer": 0,
+   "explanation": "The map lookup returns a present OptionalInt for a configured zero and an empty OptionalInt for a missing zone. The controller maps only the empty result to HTTP 404."
+  },
+  {
+   "q": "Which account correctly separates Boot's configuration work from creation of the shippingCatalog bean?",
+   "options": [
+    "Boot prepares the effective property and opens the catalog; the factory method validates the stream Boot provides.",
+    "Boot registers application.yml as a Resource; the factory method parses it again to identify the effective location.",
+    "Boot prepares the effective property before refresh; during refresh the factory method resolves and reads the resource.",
+    "Boot records the property name during configuration; the bean factory defers source selection until the first quote."
+   ],
+   "answer": 2,
+   "explanation": "Boot prepares the Environment before context refresh. During eager bean creation, Spring supplies the Environment and the context-backed ResourceLoader, and the factory method uses them to select and read the catalog."
+  },
+  {
+   "q": "The catalog read blocks during eager startup with the lesson's embedded Tomcat setup. What is true while the read is still blocked?",
+   "options": [
+    "Tomcat has not been created because embedded server creation waits until the singleton catalog is fully initialized.",
+    "Tomcat has been created, but its listening port has not opened because web server lifecycle startup has not run.",
+    "Tomcat's listening port is open, but quote requests wait for the catalog singleton to finish initializing.",
+    "Tomcat's listening port is open, and quote requests use the bundled catalog until the selected read finishes."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates Tomcat during onRefresh() but removes its connectors at that stage. The listening port opens when WebServerStartStopLifecycle starts during finishRefresh(), after eager singleton creation."
+  },
+  {
+   "q": "Two dependency JARs each include META-INF/shipping/fees.txt. A plugin feature needs both files for its own conflict checks. Which lookup provides the required inputs?",
+   "options": [
+    "Call getResource(...) with classpath: and inspect the returned handle for every matching archive entry.",
+    "Call getResources(...) with an exact classpath: name and treat its array as one handle per dependency.",
+    "Call getResource(...) with classpath*: and open the returned handle as a stream of contributions.",
+    "Call getResources(...) with an exact classpath*: name and treat its results as separate handles."
+   ],
+   "answer": 3,
+   "explanation": "ResourcePatternResolver.getResources(...) with an exact classpath*: name discovers multiple matching resources. The handles remain separate, and the caller supplies any conflict policy."
+  },
+  {
+   "q": "A team replaces exact contribution names with a wildcard to support several catalog filenames. What should it do to make discovery reliable in a packaged deployment?",
+   "options": [
+    "Start the wildcard at the archive root and use the first match to resolve duplicate zones.",
+    "Anchor the wildcard under a named directory and verify results from the executable JAR.",
+    "Treat success from the IDE as sufficient because archive entries use the same matching roots as directories.",
+    "Use classpath: instead of classpath*: and rely on wildcard matching to search every dependency."
+   ],
+   "answer": 1,
+   "explanation": "Wildcard resolution first locates non-wildcard roots and then matches resource paths below them. Archive and directory discovery can differ, so test the packaged form and keep conflict handling independent of result order."
+  },
+  {
+   "q": "Two replicas start with LOCAL=450 from the same external file. Operations replaces that file with a valid LOCAL=475 catalog and restarts only one replica. What do direct requests to each healthy replica return?",
+   "options": [
+    "Both replicas return 475 because their resource handles refer to the same external file.",
+    "Both replicas return 450 because the external override cannot change without rebuilding the JAR.",
+    "The restarted replica returns 475; the other replica continues returning 450 from memory.",
+    "The restarted replica returns 450; the other replica returns 475 when it next reads the source."
+   ],
+   "answer": 2,
+   "explanation": "Each replica builds its own snapshot at startup. The restarted replica reads the replacement file, while the running replica continues to serve its original immutable map."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Working with Multiple Databases Quiz",
+ "questions": [
+  {
+   "q": "A teammate proposes keeping both PostgreSQL database names but replacing the two DataSources with one Hikari pool pointed at Orders. Why does this not preserve the database boundary?",
+   "options": [
+    "PostgreSQL fixes the transaction manager when the pool creates each connection.",
+    "PostgreSQL connections select their database from the persistence unit name.",
+    "Each pooled connection targets the database selected by its JDBC URL.",
+    "Each entity manager changes the connection's database when it flushes."
+   ],
+   "answer": 2,
+   "explanation": "A connection from the Orders pool connects to the Orders database. A different entity manager or persistence unit name cannot make that connection access the separate Ledger database."
+  },
+  {
+   "q": "Ledger repository scanning stays unchanged, but ledgerEntityManagerFactory now scans the Orders entity package. What is the underlying wiring bug?",
+   "options": [
+    "The Ledger repository still binds to its factory, but that factory does not manage LedgerEntry.",
+    "The Ledger repository switches to the Orders factory because entity scanning chooses the repository binding.",
+    "The Ledger factory infers LedgerEntry from the repository type, but starts using the Orders transaction manager.",
+    "The Ledger factory uses its configured pool for reads, but the Orders entity package switches where it writes."
+   ],
+   "answer": 0,
+   "explanation": "Repository scanning and entity scanning are separate. The explicit factory reference still binds LedgerRepository to the Ledger factory, but that factory needs LedgerEntry in its managed entity set."
+  },
+  {
+   "q": "A service starts an Orders transaction and calls ledger.insertOnce on the same thread. Why can the Ledger insert commit before the service returns?",
+   "options": [
+    "Ledger inherits the Orders transaction, but a native insert commits before the surrounding method returns.",
+    "Ledger uses the Orders connection, but PostgreSQL commits writes to each database on that connection separately.",
+    "Ledger suspends Orders until the service returns, and both managers then commit their resources together.",
+    "Ledger starts a local transaction through its own manager, which does not join the Orders transaction."
+   ],
+   "answer": 3,
+   "explanation": "The managers control different entity manager factories and database resources. The Ledger repository call starts and commits its own local transaction even while the Orders transaction remains open."
+  },
+  {
+   "q": "In the lesson's configuration, what happens if you remove both reference attributes from Ledger's @EnableJpaRepositories and leave all bean names and @Primary annotations unchanged?",
+   "options": [
+    "Spring Data binds both references to Orders because its factory and manager are primary.",
+    "Spring Data falls back to entityManagerFactory and transactionManager, which are not the configured bean names.",
+    "Spring Data infers Ledger's factory from its package and binds the manager to the primary Orders bean.",
+    "Spring Data binds both references to Ledger by matching the repository package to the persistence unit name."
+   ],
+   "answer": 1,
+   "explanation": "The repository attributes default to literal bean names. @Primary resolves an otherwise ambiguous by-type choice; it does not create aliases for those names."
+  },
+  {
+   "q": "Both @EnableJpaRepositories declarations are changed to scan com.example.multidb, while their factory references and entity scans remain distinct. What is the resulting bug?",
+   "options": [
+    "Both scans discover the same repository interfaces and attempt to register overlapping repository beans.",
+    "The first scan owns the Orders repositories, and the second scan takes the remaining Ledger repositories.",
+    "Each scan finds only the repositories whose entities are managed by the corresponding factory.",
+    "Both scans create uniquely named repository proxies, leaving only by-type injection ambiguous."
+   ],
+   "answer": 0,
+   "explanation": "Repository discovery follows the configured base packages, not each factory's entity mappings. Scanning the common parent twice makes both configurations try to register the same repositories."
+  },
+  {
+   "q": "A new service has an unqualified @Transactional method and calls only ledger.existsById. Under the shown configuration, which manager does the service advice select?",
+   "options": [
+    "Ledger, because the repository's manager reference also applies to its transactional callers.",
+    "Ledger, because Spring selects the service manager from the first repository the method calls.",
+    "Orders, because its manager is primary; the Ledger annotation applies to the repository call.",
+    "Neither, because multiple managers require all service transaction annotations to name a bean."
+   ],
+   "answer": 2,
+   "explanation": "The service advice selects a manager before executing the body and falls back to the primary Orders manager here. The Ledger repository's transaction metadata governs its own invocation."
+  },
+  {
+   "q": "Orders and Ledger need separate namespaces, but the business now requires both writes to commit locally as one unit. Which layout meets that requirement?",
+   "options": [
+    "Two databases on one PostgreSQL server, accessed through a pool that owns both connection URLs.",
+    "Two schemas in one PostgreSQL database, with both writes made in one permitted connection transaction.",
+    "Two schemas in one PostgreSQL database, with each write committed by an independent local transaction.",
+    "Two databases on one PostgreSQL server, with both repository calls made on the same Java thread."
+   ],
+   "answer": 1,
+   "explanation": "A PostgreSQL connection can update tables in multiple schemas of the same database in one transaction if its role has permission. Sharing a server or thread does not combine separate database transactions."
+  },
+  {
+   "q": "An operator removes hibernate.hbm2ddl.auto from JpaUnits and sets only spring.jpa.hibernate.ddl-auto=validate. What has the operator overlooked?",
+   "options": [
+    "Validation runs only for the primary factory when both units use the same persistence provider.",
+    "Schema validation is deferred until a repository first borrows a connection from each pool.",
+    "Schema validation applies only to tables first created by Hibernate rather than by Flyway.",
+    "The manually constructed factories do not automatically inherit Boot's JPA properties."
+   ],
+   "answer": 3,
+   "explanation": "The lesson configures validation directly on each manually constructed factory. Setting the Boot property does not automatically pass it to either factory."
+  },
+  {
+   "q": "A developer rebuilds ordersJdbc with a separate HikariDataSource that has the same Orders URL and credentials. Why can that break the outbox invariant?",
+   "options": [
+    "The outbox insert stays transactional because Spring associates connection holders by JDBC URL and database role.",
+    "The outbox insert can use a different connection because Spring binds the transactional JDBC resource by data source.",
+    "The outbox insert joins the session because Spring associates connection holders by the persistence unit name.",
+    "The outbox insert cannot run because a PostgreSQL database accepts connections from only one application pool."
+   ],
+   "answer": 1,
+   "explanation": "The JDBC client must obtain the connection bound by the Orders transaction manager. A new pool with the same destination is a different resource, so its write need not roll back with the JPA write."
+  },
+  {
+   "q": "The JDBC outbox insert succeeds, but Hibernate's order insert fails during the commit-time flush. The external caller entered place through its proxy with no existing transaction. What does the caller observe?",
+   "options": [
+    "The call returns the UUID, and the outbox row survives for later delivery.",
+    "The call returns the UUID, but neither of the database writes survives.",
+    "The call throws an exception, and the outbox row rolls back with the order.",
+    "The call throws an exception, but the executed outbox insert remains committed."
+   ],
+   "answer": 2,
+   "explanation": "The service proxy attempts the commit before returning the UUID. The flush failure prevents the Orders commit, so the earlier JDBC insert on that same transaction rolls back too."
+  }
+ ]
+}

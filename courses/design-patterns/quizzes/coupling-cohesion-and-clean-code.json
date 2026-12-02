@@ -1,0 +1,115 @@
+{
+ "title": "Coupling, Cohesion and Clean Code Quiz",
+ "questions": [
+  {
+   "q": "A refactor moves the HTTP call behind an interface, but `CheckoutService` still checks the returned status for `409`. What knowledge has the interface failed to hide?",
+   "options": [
+    "How the warehouse client is constructed from the configured address.",
+    "How the checkout controller chooses a status for the customer.",
+    "How the warehouse protocol represents a rejection for insufficient stock.",
+    "How the adapter serializes the quantity in the outbound request."
+   ],
+   "answer": 2,
+   "explanation": "The service still interprets a warehouse status. If the warehouse switches to `422`, the service must change even though it no longer sends the HTTP request."
+  },
+  {
+   "q": "A new batch entry point calls `CheckoutService` without going through MVC. Checkout must enforce a one-to-five-unit limit in one place, even if the reservation implementation is replaced. Where should the check go?",
+   "options": [
+    "In `CheckoutService`, before it calls the reservation dependency.",
+    "In `CheckoutController`, directly after MVC binds the quantity.",
+    "In `HttpStockReservations`, before it builds the outbound request.",
+    "In the warehouse, before it applies the requested reservation."
+   ],
+   "answer": 0,
+   "explanation": "The limit is checkout policy. Both entry points use the service, so it can enforce the rule before calling any reservation implementation."
+  },
+  {
+   "q": "During a rolling warehouse deployment, old instances return `409` and new instances return `422`. Each code unambiguously means out of stock on the instances that use it. Checkout must keep returning its existing `409` for stock rejection. What should change during the rollout?",
+   "options": [
+    "Recognize both codes in the controller and leave the warehouse mapping unchanged.",
+    "Recognize only `422` in the adapter and leave the checkout response unchanged.",
+    "Recognize both codes in the adapter and return the matching warehouse status to customers.",
+    "Recognize both codes in the adapter and leave the checkout response unchanged."
+   ],
+   "answer": 3,
+   "explanation": "The adapter can translate both documented warehouse responses into `OUT_OF_STOCK` during the overlap. The controller still maps that checkout result to its own `409`."
+  },
+  {
+   "q": "After startup, you send two checkout requests with a valid SKU: one with `quantity=abc` and one with `quantity=0`. Which requests hit breakpoints in `CheckoutService.checkout` and `HttpStockReservations.reserve`?",
+   "options": [
+    "Both reach the service; only the zero request reaches the adapter.",
+    "Only the zero request reaches the service; neither reaches the adapter.",
+    "Neither reaches the service; MVC rejects both during request binding.",
+    "Both reach the service; neither request reaches the reservation adapter."
+   ],
+   "answer": 1,
+   "explanation": "MVC cannot bind `abc` to an `int`, so the controller method never runs for that request. Zero binds successfully, then the service rejects it before calling the adapter."
+  },
+  {
+   "q": "The warehouse changes its API to return `202 Accepted` when a reservation is only queued. For a valid checkout request, what does the unchanged replacement code actually do?",
+   "options": [
+    "The adapter returns `RESERVED`; the controller responds with `200`.",
+    "The adapter returns `RESERVED`; the controller responds with `202`.",
+    "The adapter returns `OUT_OF_STOCK`; the controller responds with `409`.",
+    "The adapter throws an exception; no normal checkout result is returned."
+   ],
+   "answer": 0,
+   "explanation": "The adapter treats every `2xx` as a completed reservation, so it incorrectly returns `RESERVED` for queued work. The controller maps that result to its own `200`, not to the upstream status."
+  },
+  {
+   "q": "The `stockReservations` factory method breakpoint is hit at startup, and `javap` shows `invokeinterface` for the reservation call. What explains both observations in the shown application?",
+   "options": [
+    "Spring injects the factory result, but the interface call must go through a generated proxy.",
+    "Spring registers the factory result, but the interface call asks Spring to resolve it again.",
+    "Spring injects the factory result, and the JVM dispatches the interface call on that object.",
+    "Spring injects a reference to the factory method, and the JVM calls it for each reservation."
+   ],
+   "answer": 2,
+   "explanation": "The factory method creates the adapter bean, and the service stores the injected reference. `invokeinterface` dispatches to the implementation on the actual receiver without a new bean lookup or a proxy required by the interface."
+  },
+  {
+   "q": "Under load, slow warehouse responses cause even otherwise fast checkout requests to queue. Which explanation fits the synchronous application in the lesson?",
+   "options": [
+    "Slow calls fill a worker pool introduced by the reservation interface.",
+    "Slow calls occupy servlet threads and can exhaust available outbound connections.",
+    "Slow calls hold a lock that Spring places on each singleton service.",
+    "Slow calls occupy outbound connections but release servlet threads while waiting."
+   ],
+   "answer": 1,
+   "explanation": "The servlet thread waits for the outbound call to finish. Slow calls can tie up both request threads and outbound connections, leaving less capacity for incoming requests."
+  },
+  {
+   "q": "A developer replaces the adapter's catch block with `catch (RestClientException exception) { return Outcome.OUT_OF_STOCK; }`. What happens when the warehouse returns `503` for a valid checkout request?",
+   "options": [
+    "Checkout returns `503` because the controller preserves the warehouse status.",
+    "The call fails without a normal result because `503` is not a documented rejection.",
+    "Checkout returns `400` because the service treats the failed reservation as invalid input.",
+    "Checkout returns `409` because the adapter converts the failure to a stock rejection."
+   ],
+   "answer": 3,
+   "explanation": "`RestClient` throws for the `503`, but the broad catch converts that exception to `OUT_OF_STOCK`. The service and controller then handle it as a normal stock rejection."
+  },
+  {
+   "q": "A refactor calls `reservations.reserve` before validating quantity, but still returns `INVALID_QUANTITY` for zero if the dependency call completes normally. Why does the lesson's zero-quantity unit test fail?",
+   "options": [
+    "The test lambda returns a stock rejection that replaces the invalid-quantity result.",
+    "The test lambda fails immediately when the service calls the reservation dependency.",
+    "JUnit checks the order of calls before comparing the expected checkout result.",
+    "The constructor creates a warehouse client when the service first needs a reservation."
+   ],
+   "answer": 1,
+   "explanation": "The lambda deliberately calls `fail` whenever it is invoked. The test checks that invalid input never reaches the dependency, not just that the final result is `INVALID_QUANTITY`."
+  },
+  {
+   "q": "A refactor stores each request's SKU in a shared `CheckoutService` field named `currentSku`, then calls `reservations.reserve(currentSku, quantity)`. The quantity is still a method parameter. If a second request overwrites the field before the first reads it, what incorrect pair can the first request send?",
+   "options": [
+    "The second request's SKU and the second request's quantity.",
+    "The first request's SKU and the second request's quantity.",
+    "The second request's SKU and the first request's quantity.",
+    "The first request's SKU and a quantity reset to zero."
+   ],
+   "answer": 2,
+   "explanation": "Both requests can write the same field, so the first can read the second request's SKU. The quantity is still local to the first invocation."
+  }
+ ]
+}

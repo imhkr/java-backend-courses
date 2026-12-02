@@ -1,0 +1,115 @@
+{
+ "title": "Architecture Tests with ArchUnit Quiz",
+ "questions": [
+  {
+   "q": "IssueInvoice receives an InMemoryInvoiceStore at runtime, but its constructor and field are both typed as InvoiceStore. Why does the application rule accept IssueInvoice?",
+   "options": [
+    "The rule checks constructor parameter types but ignores the targets named by method calls.",
+    "The adapter also depends on InvoiceStore, which makes the dependency legal in both directions.",
+    "The compiled use case names InvoiceStore; the runtime receiver does not add an adapter dependency.",
+    "The bootstrap package constructs the receiver, so ArchUnit skips dependencies from the use case."
+   ],
+   "answer": 2,
+   "explanation": "The constructor, field, and call site name the application-owned interface. Runtime dispatch to an adapter does not create a compiled reference from IssueInvoice to that adapter."
+  },
+  {
+   "q": "A developer removes every adapter call from DirectIssueInvoice but leaves its final field and constructor parameter typed as InMemoryInvoiceStore. What happens when the shared billing rule checks the fixture?",
+   "options": [
+    "The rule fails because the field and parameter still name the adapter in compiled code.",
+    "The rule passes because the remaining adapter references are confined to object construction.",
+    "The rule fails only if another imported class constructs DirectIssueInvoice with the adapter.",
+    "The rule passes because assigning a constructor parameter to a field does not call the adapter."
+   ],
+   "answer": 0,
+   "explanation": "A field type and a constructor parameter are structural dependencies in their own right. The rule does not require a method call or evidence that the constructor runs."
+  },
+  {
+   "q": "An imported class in com.example.billing.invoice.application.jobs has a field typed as a class in com.example.billing.adapter. What does the lesson's application rule report?",
+   "options": [
+    "A violation only if a method also invokes an operation on the field's declared type.",
+    "No violation, because the target package needs a feature segment before the adapter segment.",
+    "No violation, because the origin must end at application rather than include a subpackage.",
+    "A violation, because both packages match and the field type creates a direct dependency."
+   ],
+   "answer": 3,
+   "explanation": "The `..` pattern spans zero or more package segments. It covers the jobs subpackage on the origin side and allows adapter to sit directly under com.example.billing on the target side."
+  },
+  {
+   "q": "In the lesson's standard Maven layout, what keeps DirectIssueInvoice out of BillingArchitectureTest while still letting the sensitivity test inspect it?",
+   "options": [
+    "The production scan skips unannotated classes, while explicit imports include them by class name.",
+    "The production scan filters test output locations, while the sensitivity test imports the fixture explicitly.",
+    "The production scan skips fixture class names, while explicit imports bypass that naming convention.",
+    "The production scan limits imports to public classes, while the sensitivity test ignores class visibility."
+   ],
+   "answer": 1,
+   "explanation": "DoNotIncludeTests filters locations such as Maven's test output directory, not packages or class names. The sensitivity test uses a separate importer to select the fixture directly."
+  },
+  {
+   "q": "A teammate accidentally replaces the rule's adapter target pattern with one that matches no package. The application origin pattern still matches classes in both scans. What happens?",
+   "options": [
+    "The production check passes, but the sensitivity test fails because the fixture no longer causes an assertion error.",
+    "The production check fails for an empty target selection, and the sensitivity test accepts that failure.",
+    "Both checks pass because a noClasses rule treats an empty target match as a verified boundary.",
+    "Both checks fail because ArchUnit requires every package pattern to match at least one imported class."
+   ],
+   "answer": 0,
+   "explanation": "The rule still selects application origins, so the empty-origin safeguard does not apply. With no matching adapter target, the rule accepts even the bad fixture, causing assertThrows to fail."
+  },
+  {
+   "q": "Why does the sensitivity test check that the assertion message contains both fixture class names rather than just checking for an AssertionError?",
+   "options": [
+    "It verifies that ArchUnit loaded both classes before it evaluated the rule's package predicates.",
+    "It verifies that every reference from the origin to the target appears in the failure report.",
+    "It verifies that the report identifies the intended origin and target without relying on formatting.",
+    "It verifies that the reported dependency came from a field declaration rather than a method call."
+   ],
+   "answer": 2,
+   "explanation": "An AssertionError alone could come from an unrelated failure, such as an empty origin selection. Checking the names ties the failure to the intended classes without asserting line numbers or report layout."
+  },
+  {
+   "q": "An application class names a billing helper outside any application or adapter package. The helper names an adapter. Neither class has any other relevant references. What does the application-to-adapter rule do?",
+   "options": [
+    "It reports the application class because a path to an adapter is enough to violate the rule.",
+    "It passes because no selected application origin directly names a type in an adapter package.",
+    "It reports both classes because the two references together cross the protected package boundary.",
+    "It reports the helper because every class in the billing import scope is a restricted origin."
+   ],
+   "answer": 1,
+   "explanation": "The rule checks direct outgoing dependencies from selected application origins. It neither follows the path through the helper nor treats the helper as an origin just because it was imported."
+  },
+  {
+   "q": "What change should javap show inside issue when comparing the direct fixture with the port-based use case?",
+   "options": [
+    "An invokevirtual targeting InMemoryInvoiceStore.save becomes an invokeinterface targeting InMemoryInvoiceStore.save.",
+    "An invokeinterface targeting InvoiceStore.save becomes an invokevirtual targeting InMemoryInvoiceStore.save.",
+    "An invokevirtual targeting InMemoryInvoiceStore.save becomes an invokevirtual targeting InvoiceStore.save.",
+    "An invokevirtual targeting InMemoryInvoiceStore.save becomes an invokeinterface targeting InvoiceStore.save."
+   ],
+   "answer": 3,
+   "explanation": "The fixture calls through a concrete class reference, while the port-based use case calls through an interface reference. The symbolic target names the declared type at the call site, not the runtime receiver."
+  },
+  {
+   "q": "ArchUnit cannot resolve a dependency target beyond its fully qualified name. Which check can still use the information it has?",
+   "options": [
+    "A check that the target implements InvoiceStore, because interface relationships follow from the target's name.",
+    "A check that the target resides in an adapter package, because its qualified name identifies the package.",
+    "A check that the target declares a save method, because method declarations follow from the dependency edge.",
+    "A check that the target inherits an annotated interface, because the origin's metadata supplies its hierarchy."
+   ],
+   "answer": 1,
+   "explanation": "A package predicate can use the qualified type name. Checks involving declarations, annotations, or hierarchy need metadata that an unresolved target may not have."
+  },
+  {
+   "q": "A team adds a reminder module to its Maven build. The architecture test still imports invoice classes and passes, but the reminder module is absent from its test classpath. What addresses the gap?",
+   "options": [
+    "Widen the package pattern so the importer can discover reminder without adding a test dependency.",
+    "Rely on the default empty-selection failure to flag reminder even when invoice origins match.",
+    "Run cross-module rules from a test module whose classpath includes both invoice and reminder.",
+    "Add the reminder module to the reactor before invoice so its classes enter the test classpath."
+   ],
+   "answer": 2,
+   "explanation": "A nonempty invoice selection does not prove that reminder was included. Maven reactor membership and build order do not by themselves put another module's classes on the architecture test's classpath."
+  }
+ ]
+}

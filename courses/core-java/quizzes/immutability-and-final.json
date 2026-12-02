@@ -1,0 +1,115 @@
+{
+ "title": "Immutability and final Quiz",
+ "questions": [
+  {
+   "q": "Two AliasedPlan instances are constructed from the same two-stop ArrayList. A caller removes the first stop through the first plan's stops() accessor, then reassigns its original list variable to a new list. What do the plans contain?",
+   "options": [
+    "Both plans contain the entries from the newly assigned list.",
+    "The first plan contains one stop; the second still contains two.",
+    "Both plans contain only the second stop from the original list.",
+    "The first plan contains the new entries; the second contains one stop."
+   ],
+   "answer": 2,
+   "explanation": "The removal changes the ArrayList shared by both plans. Reassigning the caller's variable does not change either plan's reference to that original list."
+  },
+  {
+   "q": "A class is final, and its private final ArrayList is never returned to callers. A public method sorts that list in place, and another method returns the first entry. What follows?",
+   "options": [
+    "The class is not immutable because sorting can change the first entry callers read.",
+    "The class is immutable because callers never receive the mutable list.",
+    "The class is immutable because sorting preserves the list's identity and size.",
+    "The class is not immutable because a final class cannot safely retain an ArrayList."
+   ],
+   "answer": 0,
+   "explanation": "Callers do not need access to the list itself to observe a change. If sorting moves a different entry to the front, the public read method returns a different result."
+  },
+  {
+   "q": "Why does DeliveryPlan call List.copyOf before checking the stop count and stop names?",
+   "options": [
+    "It makes copying safe even if another thread edits the input during construction.",
+    "It makes the copy independent of changes to any mutable element in the input.",
+    "It ensures a distinct list instance even if the input is already unmodifiable.",
+    "It lets the constructor check the exact list the plan will retain."
+   ],
+   "answer": 3,
+   "explanation": "The constructor validates the captured list and stores that same list. Copying first does not make concurrent mutation of the input safe; the caller must still keep the input stable during capture."
+  },
+  {
+   "q": "A constructor rejects an empty list but accepts a list with one blank string. A caller supplies a nonempty list containing only \" \". What would the lesson's DeliveryPlan constructor do differently?",
+   "options": [
+    "It would capture the list successfully because the list contains one non-null stop.",
+    "It would capture the list, then throw IllegalArgumentException when checking the stop.",
+    "It would throw NullPointerException while copying because blank strings are not allowed.",
+    "It would trim the string and return a plan containing one empty stop."
+   ],
+   "answer": 1,
+   "explanation": "List.copyOf accepts the non-null string. The constructor then checks the captured stop with isBlank() and throws IllegalArgumentException."
+  },
+  {
+   "q": "A plan captures its stops with Collections.unmodifiableList(new ArrayList<>(incoming)), where incoming is a stable List<String>. It keeps no other reference to the backing copy and never modifies it. What happens if the caller later clears incoming?",
+   "options": [
+    "The plan keeps its stops because the wrapper reads from the private backing copy.",
+    "The plan keeps its stops, but callers can remove them through the returned wrapper.",
+    "The plan reads an empty list because an unmodifiable wrapper always follows the caller's list.",
+    "The plan reads an empty list because the backing copy shares the original strings."
+   ],
+   "answer": 0,
+   "explanation": "The wrapper is a live view of its backing list, but that backing list is the private copy, not incoming. Sharing String elements is safe because their values cannot change."
+  },
+  {
+   "q": "A caller takes List.copyOf(incoming) when incoming contains one StopDraft named \"North Hub\". The caller replaces the entry in incoming with a new draft, then renames the original draft to \"East Hub\". What name does the captured list now report?",
+   "options": [
+    "The replacement draft's name, because the captured entry follows the source position.",
+    "\"North Hub\", because copying the list captured the original draft's name.",
+    "\"East Hub\", because the captured entry still refers to the original draft.",
+    "No name, because replacing the source entry invalidates the captured reference."
+   ],
+   "answer": 2,
+   "explanation": "List.copyOf captures element references, so replacing a source entry does not change the captured entry. Renaming the original draft still changes the object the captured entry refers to."
+  },
+  {
+   "q": "A revised LabelBytes constructor clones its input, but toByteArray() returns the internal array directly. Which action can still change a byte that a later call to toByteArray() reads?",
+   "options": [
+    "Reassigning the original input variable to another array of the same length.",
+    "Writing to the array returned by an earlier call to the accessor.",
+    "Writing to a separate clone of the array returned by the accessor.",
+    "Writing to the original input array after the constructor has returned."
+   ],
+   "answer": 1,
+   "explanation": "Cloning the input prevents the caller from mutating the retained array through the original reference. Returning the retained array directly creates a new alias through which the caller can write."
+  },
+  {
+   "q": "A constructor for a class with a blank final stops field has two branches. One throws before assigning stops; the other assigns stops once and completes normally. What do Java's definite assignment rules require here?",
+   "options": [
+    "Both branches must assign stops because both paths exit the constructor.",
+    "The throwing branch can assign stops later if an accessor checks for null first.",
+    "The normal branch can leave stops unassigned because its default value is null.",
+    "The throwing branch can leave stops unassigned, but the normal branch must assign it."
+   ],
+   "answer": 3,
+   "explanation": "A blank final field must be assigned on every path that completes the constructor normally. A path that exits by throwing an exception does not need to finish initializing it."
+  },
+  {
+   "q": "In javap output for DeliveryPlan, which two observations identify where the list is protected and what the accessor actually does?",
+   "options": [
+    "The constructor stores the caller's list, and stops() calls List.copyOf.",
+    "The constructor calls List.copyOf, and stops() reads the stored field.",
+    "The constructor validates the caller's list, and stops() wraps it on each read.",
+    "The constructor stores a list reference, and stops() takes a lock before reading it."
+   ],
+   "answer": 1,
+   "explanation": "The constructor calls List.copyOf before storing the result. The accessor uses getfield and returns that reference without copying it or taking a lock."
+  },
+  {
+   "q": "A producer fully initializes a mutable job, puts it on a BlockingQueue, then edits the job again without coordinating with the worker. What does the queue guarantee?",
+   "options": [
+    "It publishes the initial writes and prevents the worker from observing any later edits.",
+    "It publishes only the writes to fields declared final before the job was enqueued.",
+    "It publishes the writes before put() but does not order the later edits against worker reads.",
+    "It publishes writes through the moment of take(), even those made after put()."
+   ],
+   "answer": 2,
+   "explanation": "Actions before the producer enqueues the job happen-before actions after the worker takes it. The queue transfers a reference, not a snapshot, and does not coordinate edits made after enqueueing."
+  }
+ ]
+}

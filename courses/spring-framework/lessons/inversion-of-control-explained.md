@@ -1,399 +1,601 @@
 # Inversion of Control Explained
 
-You are asked to add one test to a checkout service. The test should prove that a receipt is sent after an order is saved. It sounds like ten minutes of work.
+Your checkout service charges 500 cents to ship an order. It creates the flat-rate rule itself, which works as long as every storefront charges the same price.
 
-Then you open the class. Its constructor builds a database repository and an SMTP mail client with `new`. Running your test means running a database and a mail server, or editing the class you were only supposed to test.
+Then a second storefront starts charging 450 cents per parcel. Two parcels should cost 900 cents there and still cost 500 cents at the original storefront. The service knows how to produce a quote, but it has also taken on a decision that belongs to the storefront: which rule to use.
 
-So you change the class to accept both collaborators as constructor parameters. The test now passes in fakes and finishes without a network. Nothing about the checkout logic changed.
+You change the service to accept a rule in its constructor. It still checks the parcel count and returns a price. Now the original storefront can give it the flat rule and the new storefront can give it the per-parcel rule.
 
-What changed is who decides which objects the service works with. Before, the service decided. After, whoever creates the service decides.
+You can connect these objects yourself in `main`, the program’s entry point. In a Spring application, you can describe the connections and let Spring make them at startup. The quote calculation stays the same either way.
 
-**Inversion of Control means your code gives up control over creating, wiring or calling parts of the program, and something outside it takes that control over.**
+**Inversion of control (IoC) means giving an outside caller or framework control over work your code would otherwise do itself, such as choosing and assembling the objects it needs.**
 
-## Who Is in Control?
+## Who Chooses the Shipping Rate?
 
-"Control" is vague until you name what is being controlled. In ordinary code, a class controls three things about its collaborators:
-
-- which concrete class gets used
-- when it is created, and with what settings
-- how long it lives and who shares it
-
-Here is a service that holds all three.
+A *dependency* is something an object needs to do its job. The quote service needs a rule that accepts a parcel count and returns a fee in cents. A Java interface gives the two storefront rules a common contract.
 
 ```java
-package com.example.ioc;
+package com.example.shipping;
 
-import java.util.ArrayList;
-import java.util.List;
+public interface ShippingRate {
+    long feeInCents(int parcelCount);
+}
+```
 
-public class TightlyCoupledCheckout {
+```java
+package com.example.shipping;
 
-    static final class PostgresOrderRepository {
-        private final List<String> rows = new ArrayList<>();
-
-        void save(String orderId) {
-            rows.add(orderId); // stands in for a real INSERT
-        }
-    }
-
-    static final class SmtpReceiptSender {
-        void send(String email, String orderId) {
-            System.out.println("Receipt sent to " + email + " for order " + orderId);
-        }
-    }
-
-    static final class CheckoutService {
-        private final PostgresOrderRepository orders = new PostgresOrderRepository();
-        private final SmtpReceiptSender receipts = new SmtpReceiptSender();
-
-        void checkout(String orderId, String email) {
-            orders.save(orderId);
-            receipts.send(email, orderId);
-        }
-    }
-
-    public static void main(String[] args) {
-        new CheckoutService().checkout("A-1", "ana@example.com");
+public class FlatShipmentRate implements ShippingRate {
+    @Override
+    public long feeInCents(int parcelCount) {
+        return 500L;
     }
 }
 ```
 
-`CheckoutService` is supposed to know how checkout works. It also knows that orders live in PostgreSQL and that email goes over SMTP. Switching either one means editing the checkout class, and a test cannot substitute anything because there is no opening to put a substitute into.
-
-### The same service, with control inverted
-
-Define what the service needs as interfaces, and ask for them in the constructor.
-
 ```java
-package com.example.ioc;
+package com.example.shipping;
 
-public class InvertedCheckout {
-
-    interface OrderRepository {
-        void save(String orderId);
-    }
-
-    interface ReceiptSender {
-        void send(String email, String orderId);
-    }
-
-    static final class CheckoutService {
-        private final OrderRepository orders;
-        private final ReceiptSender receipts;
-
-        CheckoutService(OrderRepository orders, ReceiptSender receipts) {
-            this.orders = orders;
-            this.receipts = receipts;
-        }
-
-        void checkout(String orderId, String email) {
-            orders.save(orderId);
-            receipts.send(email, orderId);
-        }
-    }
-
-    public static void main(String[] args) {
-        OrderRepository orders = orderId -> System.out.println("Saved " + orderId);
-        ReceiptSender receipts = (email, orderId) ->
-                System.out.println("Receipt sent to " + email + " for order " + orderId);
-
-        new CheckoutService(orders, receipts).checkout("A-1", "ana@example.com");
+public final class PerParcelRate implements ShippingRate {
+    @Override
+    public long feeInCents(int parcelCount) {
+        return 450L * parcelCount;
     }
 }
 ```
 
-```text
-Saved A-1
-Receipt sent to ana@example.com for order A-1
-```
-
-The service now states what it needs and says nothing about where it comes from. Handing a class its collaborators like this is called dependency injection. It is the most common way to invert control over object creation, and it gets its own lesson next.
-
-### The Hollywood principle
-
-Inversion of Control is older than Spring and wider than object creation. The usual nickname is the Hollywood principle: "don't call us, we'll call you."
-
-With a library, your code is in charge. You call `List.of` or `Files.readString` when you want to. With a framework, the framework runs the program and calls your code when it decides the time has come.
+*Coupling* describes what one piece of code depends on in another. This service declares its field as `ShippingRate`, but it still depends on the concrete `FlatShipmentRate` class because it constructs one. Moving that `new` into a private method would move the line, not the decision.
 
 ```java
-package com.example.ioc;
+package com.example.shipping;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+public final class HardwiredQuoteService {
+    private final ShippingRate rate = new FlatShipmentRate(); // The service chooses.
 
-public class Callbacks {
-
-    public static void main(String[] args) {
-        var names = new ArrayList<>(List.of("Mira", "Bo", "Alexander"));
-
-        // You write the comparison. sort() decides when and how often to run it.
-        names.sort(Comparator.comparingInt(String::length));
-
-        System.out.println(names);
+    public long quoteInCents(int parcelCount) {
+        if (parcelCount < 1) {
+            throw new IllegalArgumentException("At least one parcel is required");
+        }
+        return rate.feeInCents(parcelCount);
     }
 }
 ```
 
-```text
-[Bo, Mira, Alexander]
+Inheritance introduces *is-a* coupling: Java lets you use the subclass wherever its parent type is expected. Extending `FlatShipmentRate` to reuse a calculation makes the quote service itself a rate. A caller can then invoke the inherited `feeInCents` method directly, bypassing `quoteInCents` and its validation.
+
+```java
+package com.example.shipping;
+
+public final class InheritedQuoteService extends FlatShipmentRate { // Exposes the rate API.
+    public long quoteInCents(int parcelCount) {
+        if (parcelCount < 1) {
+            throw new IllegalArgumentException("At least one parcel is required");
+        }
+        return feeInCents(parcelCount);
+    }
+}
 ```
 
-You never call the comparison yourself. You hand it over and the sorting algorithm calls it. That is a small inversion of control over flow.
+The relationship you want is *has-a*: the quote service holds a rate and asks it to calculate the fee. Building an object from collaborators this way is *composition*. Supplying a collaborator from outside is *dependency injection* (DI). Here it’s *constructor injection* because the service receives the rate through its constructor.
 
-You meet larger versions all the time. A servlet container calls your request handler. JUnit finds your `@Test` methods and invokes them. A message listener runs when a message arrives. In each case you supply the behaviour and someone else owns the schedule.
+```java
+package com.example.shipping;
 
-Spring does both kinds. It calls your controllers and listeners (flow), and it creates and connects your objects (creation). When Spring developers say "IoC", they usually mean the second.
+import java.util.Objects;
+
+public final class QuoteService {
+    private final ShippingRate rate;
+
+    public QuoteService(ShippingRate rate) {
+        this.rate = Objects.requireNonNull(rate, "rate"); // The caller chooses.
+    }
+
+    public long quoteInCents(int parcelCount) {
+        if (parcelCount < 1) {
+            throw new IllegalArgumentException("At least one parcel is required");
+        }
+        return rate.feeInCents(parcelCount);
+    }
+}
+```
 
 ```mermaid
-flowchart TD
-    A["CheckoutService creates its own dependencies"] --> B["new PostgresOrderRepository()"]
-    A --> C["new SmtpReceiptSender()"]
-    D["Test or container creates the service"] --> E["CheckoutService receives OrderRepository and ReceiptSender"]
+classDiagram
+    ShippingRate <|.. FlatShipmentRate
+    ShippingRate <|.. PerParcelRate
+    FlatShipmentRate <|-- InheritedQuoteService
+    QuoteService --> ShippingRate : holds
 ```
 
-The top branch shows a class that controls its own collaborators, while the bottom branch shows control moved to whoever constructs the service.
+1. `FlatShipmentRate` implements `ShippingRate`. Callers can use it through the rate interface without knowing that it always returns 500 cents.
+2. `PerParcelRate` also implements `ShippingRate`. It accepts the same input and returns the same unit, but calculates the fee per parcel.
+3. `InheritedQuoteService` extends `FlatShipmentRate`. Java treats it as a flat rate even though its intended job is to validate and quote a shipment.
+4. `QuoteService` holds a `ShippingRate`. It delegates the calculation without exposing the rate’s methods as part of its own interface.
 
-## Moving the Wiring Somewhere Else
+The goal isn’t to remove all coupling. `QuoteService` still relies on a rate accepting a parcel count and returning cents. That’s a useful dependency. It no longer relies on the flat-rate implementation or needs to know what the second storefront charges.
 
-Inverting control does not remove the work of creating objects. It moves it. Something still has to call `new`.
+**Key points**
+- *Is-a* makes a type usable in place of another; *has-a* lets an object delegate to a collaborator.
+- An interface doesn’t remove a concrete dependency if the consumer still creates the implementation.
+- Constructor injection makes the dependency visible and moves the choice outside the consumer.
 
-The place where an application assembles its objects is often called the composition root. In the example above it is `main`. For a program with five classes, that is a fine answer and you need no framework.
+## Wire by Hand or with Spring
 
-It gets tedious as the program grows. You have to create objects in dependency order, make sure shared things such as a connection pool are created once, and close resources on shutdown. Every new constructor parameter means editing the wiring code.
-
-### A container in a few lines
-
-You can automate part of this yourself. A container holds recipes for building objects and hands out the results.
+*Wiring* means creating objects and connecting them to their dependencies. In plain Java, `main` can wire both versions of the quote service. It chooses the rate once for each service, not once for each quote.
 
 ```java
-package com.example.ioc;
+package com.example.shipping;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Function;
-
-public class TinyContainer {
-
-    private final Map<Class<?>, Function<TinyContainer, ?>> recipes = new HashMap<>();
-    private final Map<Class<?>, Object> instances = new HashMap<>();
-
-    public <T> void register(Class<T> type, Function<TinyContainer, T> recipe) {
-        recipes.put(type, recipe);
-    }
-
-    public <T> T get(Class<T> type) {
-        Object existing = instances.get(type);
-        if (existing == null) {
-            var recipe = recipes.get(type);
-            if (recipe == null) {
-                throw new IllegalStateException("No recipe for " + type.getName());
-            }
-            existing = recipe.apply(this);
-            instances.put(type, existing);
-        }
-        return type.cast(existing);
-    }
-
-    interface Greeting {
-        String text();
-    }
-
-    record Greeter(Greeting greeting) {
-        String greet(String name) {
-            return greeting.text() + ", " + name;
-        }
-    }
-
+public final class ManualQuoteDemo {
     public static void main(String[] args) {
-        var container = new TinyContainer();
-        container.register(Greeter.class, c -> new Greeter(c.get(Greeting.class)));
-        container.register(Greeting.class, c -> () -> "Hello");
+        QuoteService original = new QuoteService(new FlatShipmentRate());
+        QuoteService parcel = new QuoteService(new PerParcelRate());
 
-        System.out.println(container.get(Greeter.class).greet("Ana"));
+        System.out.println(original.quoteInCents(2));
+        System.out.println(parcel.quoteInCents(2));
     }
 }
 ```
 
-```text
-Hello, Ana
+This prints `500` and then `900`. The service gets its dependency through its constructor, so this is DI even though there’s no Spring code. For a small program with a few connections, manual wiring may be all you need.
+
+An *IoC container* reads configuration, assembles objects, and manages their creation and cleanup. Spring calls an object it manages a *bean*. A *bean definition* is the recipe for obtaining and managing a bean, not the object itself. `@Configuration` marks a class that supplies configuration, and `@Bean` marks a method Spring can call to produce a bean.
+
+```java
+package com.example.shipping;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+public class QuoteConfiguration {
+    @Bean
+    public QuoteService quoteService(ShippingRate rate) { // Spring supplies the argument.
+        return new QuoteService(rate);
+    }
+
+    @Bean
+    public ShippingRate shippingRate() {
+        return new PerParcelRate();
+    }
+}
 ```
 
-Notice that `Greeter` is registered before `Greeting`, and it still works. The container resolves the dependency when someone asks for it, so you no longer order the construction by hand. Each object is also created once and reused.
+`AnnotationConfigApplicationContext` is a Spring container you can start with annotation-based Java configuration. The example registers only `QuoteConfiguration`, so Spring has one rate to choose from. The entry point retrieves the assembled service and calls it. The quote prints `900`, and the `try` closes the context when the demo finishes.
 
-This toy lacks a lot: it does not read constructors for you, detect cycles, or shut anything down, and it is not thread-safe. Those are the jobs a real container does.
+```java
+package com.example.shipping;
 
-## How Spring Does It
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
-Spring's container is called the IoC container. The objects it creates and manages are called beans. You give it configuration metadata, which says what should exist, and it works out how to build it.
+public final class SpringQuoteDemo {
+    public static void main(String[] args) {
+        try (var context = new AnnotationConfigApplicationContext(QuoteConfiguration.class)) {
+            QuoteService service = context.getBean(QuoteService.class);
+            System.out.println(service.quoteInCents(2));
+        }
+    }
+}
+```
 
 ```mermaid
 flowchart LR
-    A["Your classes"] --> C["Spring IoC container"]
-    B["Configuration metadata"] --> C
-    C --> D["Wired, ready-to-use beans"]
+    Manual["Manual main"] --> New["Explicit construction"]
+    New --> Service["QuoteService"]
+    Spring["Spring main"] --> Context["Application context"]
+    Context --> Methods["QuoteConfiguration methods"]
+    Methods --> Service
 ```
 
-The diagram shows the two inputs: plain classes and a description of which ones to manage. The output is a set of connected objects.
+1. `Manual main` uses `Explicit construction`: it calls `new` for the rate and supplies it to the service constructor.
+2. `Explicit construction` produces a ready `QuoteService`. There’s no container involved.
+3. `Spring main` starts an `Application context` instead of making the rate itself.
+4. `Application context` reads the `QuoteConfiguration methods` and calls them with the dependencies they declare.
+5. `QuoteConfiguration methods` produce the same `QuoteService` type. The programs create separate instances, but neither needs a different service class.
 
-Add one dependency to a Maven project.
+`BeanFactory` is Spring’s core interface for obtaining beans, including through `getBean`. `ApplicationContext` extends that capability with application events, resource loading, and localized messages. The context used here also coordinates startup: it discovers and runs configuration processors and creates the shared beans that aren’t deferred. A raw `DefaultListableBeanFactory` can create and initialize beans, but doesn’t set up that same startup process on its own.
 
-```xml
-<dependency>
-    <groupId>org.springframework</groupId>
-    <artifactId>spring-context</artifactId>
-    <version>7.1.0</version>
-</dependency>
-```
+If infrastructure code only needs bean lookup, `BeanFactory` is the smaller interface. If it also needs to publish an application event or load a resource, `ApplicationContext` offers those operations. `QuoteService` needs neither interface. Its constructor asks for the thing it uses: a `ShippingRate`.
 
-Now mark the classes and let the container wire them.
+**Key points**
+- DI supplies collaborators; an IoC container can also assemble, share, and clean up beans.
+- `BeanFactory` provides core bean access; `ApplicationContext` adds application services and coordinates container startup.
+- A service that only needs a rate should accept a rate, not a container.
 
-```java
-package com.example.ioc;
+## Under the Hood
 
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.stereotype.Component;
-
-public class SpringCheckout {
-
-    interface OrderRepository {
-        void save(String orderId);
-    }
-
-    interface ReceiptSender {
-        void send(String email, String orderId);
-    }
-
-    @Component
-    static class LoggingOrderRepository implements OrderRepository {
-        @Override
-        public void save(String orderId) {
-            System.out.println("Saved " + orderId);
-        }
-    }
-
-    @Component
-    static class ConsoleReceiptSender implements ReceiptSender {
-        @Override
-        public void send(String email, String orderId) {
-            System.out.println("Receipt sent to " + email + " for order " + orderId);
-        }
-    }
-
-    @Component
-    static class CheckoutService {
-        private final OrderRepository orders;
-        private final ReceiptSender receipts;
-
-        CheckoutService(OrderRepository orders, ReceiptSender receipts) {
-            this.orders = orders;
-            this.receipts = receipts;
-        }
-
-        void checkout(String orderId, String email) {
-            orders.save(orderId);
-            receipts.send(email, orderId);
-        }
-    }
-
-    public static void main(String[] args) {
-        try (var context = new AnnotationConfigApplicationContext(
-                CheckoutService.class,
-                LoggingOrderRepository.class,
-                ConsoleReceiptSender.class)) {
-
-            context.getBean(CheckoutService.class).checkout("A-1", "ana@example.com");
-        }
-    }
-}
-```
-
-```text
-Saved A-1
-Receipt sent to ana@example.com for order A-1
-```
-
-Look at `CheckoutService`. Apart from `@Component`, it is the same class you wired by hand. The container sees a single constructor, looks for a bean matching each parameter type, and passes them in. No `@Autowired` is needed when there is only one constructor.
-
-The classes are listed explicitly here so you can see exactly what the container knows about. Real applications usually let Spring find them by scanning packages.
-
-### What happens at startup
+The important change happens before the first quote. The context turns the `@Bean` methods into definitions, then uses those definitions to create the service and its rate. In this command-line demo, `main` does the startup work on its own thread; there is no web server.
 
 ```mermaid
 sequenceDiagram
-    participant M as main
-    participant C as Container
-    participant S as CheckoutService
-    M->>C: create context with 3 classes
-    C->>C: record a definition per class
-    C->>C: create repository and sender
-    C->>S: call constructor with both
-    M->>C: getBean(CheckoutService.class)
-    C-->>M: the ready instance
+    participant Main as Main
+    participant Ctx as Context
+    participant Proc as Processor
+    participant Fac as Factory
+    participant Config as Quote config
+    Main->>Ctx: Construct context
+    Ctx->>Fac: Register config
+    Ctx->>Proc: Process config
+    Proc->>Fac: Register bean definitions
+    Ctx->>Fac: Create eager singletons
+    opt Rate not yet cached
+        Fac->>Config: Call shippingRate
+        Config-->>Fac: PerParcelRate
+    end
+    Fac->>Config: Call quoteService with rate
+    Config-->>Fac: QuoteService
+    Ctx-->>Main: Context ready
+    Main->>Ctx: Get QuoteService
+    Ctx->>Fac: Find bean by type
+    Fac-->>Ctx: Shared QuoteService
+    Ctx-->>Main: Shared QuoteService
 ```
 
-The sequence shows that beans are normally built while the context starts, before you ask for them. A missing dependency therefore fails at startup and not in the middle of a customer's checkout. Remove `ConsoleReceiptSender.class` from the list and the application refuses to start, with an error naming the type it could not find.
+1. `Main` constructs `Context`. Its `GenericApplicationContext` superclass creates the `DefaultListableBeanFactory` shown as `Factory`.
+2. `Context` registers the `QuoteConfiguration` class with `Factory`, then calls `refresh()`, the startup procedure. This context uses the factory it already created.
+3. During refresh, `Context` runs `Processor`, the `ConfigurationClassPostProcessor`, to read the registered configuration. No component scan is needed for this example.
+4. `Processor` uses `ConfigurationClassBeanDefinitionReader` to register the two method recipes with `Factory`. The factory’s `beanDefinitionMap` indexes definitions by bean name.
+5. `Context` calls `preInstantiateSingletons()` on `Factory`. A *singleton* here is one shared instance for a bean definition in this container. *Eager* means it is built at startup, not on its first use.
+6. To call `quoteService`, `Factory` uses `resolveDependency()` to find a `ShippingRate`. If the rate isn’t cached yet, `Factory` calls `shippingRate` on `Quote config`, which returns a `PerParcelRate`. Otherwise it reuses the rate already created in this startup pass.
+7. `Factory` passes the rate to `quoteService` on `Quote config`. Your method calls `new QuoteService(rate)` and returns the result. Spring supplies the factory method argument; your Java code calls the service constructor.
+8. `Factory` keeps the initialized service in the singleton registry’s `singletonObjects` map. `Context` returns control to `Main` when refresh completes.
+9. `Main` calls `getBean` on `Context`, which asks `Factory` to find the bean by type. `Factory` returns the existing `QuoteService` through `Context` to `Main`.
 
-## What You Gain and What It Costs
+When `main` calls `quoteInCents(2)`, Java follows the stored rate reference. Spring doesn’t search for a rate again. Putting `shippingRate()` below `quoteService()` in the file is also harmless: the parameter declares what must be available before the method can run.
 
-The gains come from the inversion itself more than from Spring:
+### When Initialization and Cleanup Run
 
-- you can test a class by passing in fakes
-- you can swap an implementation without editing the classes that use it
-- shared objects are created in one place
-- the container can wrap your objects to add behaviour such as transactions
-
-That last point matters later. Because Spring hands out the objects, it can hand out a wrapper around your object. An object you create yourself with `new` gets none of that.
-
-The costs are real too. Reading `CheckoutService` no longer tells you which `ReceiptSender` runs; you have to check the configuration or ask your IDE. Wiring mistakes show up when the application starts instead of when it compiles. Stack traces get deeper.
-
-A test, meanwhile, does not need the container at all.
+A *lifecycle callback* is a method the container calls at a stage in a bean’s life. After constructing a bean and applying dependency injection, Spring’s `CommonAnnotationBeanPostProcessor` invokes its Jakarta `@PostConstruct` method, if it has one. If the bean implements `InitializingBean`, Spring calls `afterPropertiesSet()` after any separate `@PostConstruct` callback. If `afterPropertiesSet()` itself is annotated with `@PostConstruct`, Spring invokes it only once. Both are initialization callbacks, not constructor calls. The plain arithmetic rates need neither; this wrapper prints the order so you can observe it.
 
 ```java
-package com.example.ioc;
+package com.example.shipping;
 
-import java.util.ArrayList;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.InitializingBean;
 
-public class CheckoutCheck {
+public final class LifecycleTracingRate implements ShippingRate, InitializingBean, AutoCloseable {
+    private final ShippingRate delegate;
 
-    public static void main(String[] args) {
-        var sent = new ArrayList<String>();
-        var service = new InvertedCheckout.CheckoutService(
-                orderId -> { },
-                (email, orderId) -> sent.add(email + " " + orderId));
+    public LifecycleTracingRate(ShippingRate delegate) {
+        this.delegate = delegate;
+    }
 
-        service.checkout("A-1", "ana@example.com");
+    @PostConstruct
+    public void afterInjection() {
+        System.out.println("rate: @PostConstruct");
+    }
 
-        if (!sent.contains("ana@example.com A-1")) {
-            throw new AssertionError("receipt was not sent");
-        }
-        System.out.println("ok");
+    @Override
+    public void afterPropertiesSet() {
+        System.out.println("rate: afterPropertiesSet");
+    }
+
+    @Override
+    public long feeInCents(int parcelCount) {
+        return delegate.feeInCents(parcelCount);
+    }
+
+    @Override
+    public void close() {
+        System.out.println("rate: close");
     }
 }
 ```
 
+The storefront configuration below registers `close` as the bean’s destruction method. Closing that context calls it for the managed rate. If you construct the same rate yourself and never register it, Spring runs neither initialization callback and won’t close it. The creating code owns any setup and cleanup; the manual check uses `try`-with-resources to call `close()`. Giving a manual object to a managed service does not make the object a bean.
+
+### See It Yourself
+
+Break in `QuoteConfiguration.shippingRate`, `QuoteConfiguration.quoteService`, and `QuoteService.quoteInCents`. Run `SpringQuoteDemo`. The rate factory runs before the service factory, and both run before the context constructor returns. At the quote breakpoint, the call stack leads back to `SpringQuoteDemo.main`, not to a rate lookup. For the callback order, run `StorefrontQuoteCheck` at the end of the lesson and compare its manual and managed runs.
+
+**Key points**
+- Refresh registers recipes and creates eager singletons; the recipe and instance maps hold different things.
+- A factory method’s parameters drive dependency order, not its position in the source file.
+- `@PostConstruct` runs after injection and before `afterPropertiesSet()`; cleanup belongs to the code or container that owns the instance.
+
+## Choose a Rate at the Right Time
+
+When both storefronts share a context, Spring needs to distinguish two beans with the same `ShippingRate` type. An *injection point* is a place where Spring supplies a dependency, such as a factory method parameter. A *candidate* is a bean eligible for that point. Here the standard quote service uses the preferred rate for an unqualified request, while the parcel quote service asks for one specific candidate.
+
+```java
+package com.example.shipping;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+
+@Configuration(proxyBeanMethods = false)
+public class StorefrontQuoteConfiguration {
+    @Bean
+    @Primary
+    public ShippingRate flatRate() {
+        return new FlatShipmentRate();
+    }
+
+    @Bean(destroyMethod = "close")
+    public LifecycleTracingRate perParcelRate() {
+        return new LifecycleTracingRate(new PerParcelRate());
+    }
+
+    @Bean
+    public QuoteService standardQuotes(ShippingRate rate) {
+        return new QuoteService(rate);
+    }
+
+    @Bean
+    public QuoteService parcelQuotes(@Qualifier("perParcelRate") ShippingRate rate) {
+        return new QuoteService(rate); // Only this injection point asks for the parcel rate.
+    }
+
+    @Bean
+    public StorefrontQuotes storefrontQuotes(
+            @Qualifier("standardQuotes") QuoteService standard,
+            @Qualifier("parcelQuotes") QuoteService parcel) {
+        return new StorefrontQuotes(standard, parcel);
+    }
+}
+```
+
+`@Qualifier` narrows the type-matched candidates. Here `perParcelRate` matches the bean name, so `flatRate` isn’t a candidate for `parcelQuotes`, even though it’s marked `@Primary`. `@Primary` prefers one eligible bean when Spring needs a single value; it doesn’t override an explicit qualifier. That’s how you choose the parcel rate for this service without making it the default elsewhere.
+
+Try removing `@Primary` and starting this configuration again. Both rates now qualify for the unqualified `standardQuotes(ShippingRate rate)` parameter, with no winner. Look for `NoUniqueBeanDefinitionException` in the startup error. Start your diagnosis with the required type, qualifiers, and registered candidates, not with the parameter name.
+
+- **Default eligibility:** With `@Primary` still removed, change the parcel annotation to `@Bean(defaultCandidate = false, destroyMethod = "close")`. The parcel bean no longer participates in plain type-only injection. `standardQuotes` gets the flat rate, while the explicitly qualified `parcelQuotes` still gets the parcel rate.
+- **Name matching:** Restore the original parcel annotation but leave `@Primary` off. Rename the parameter of `standardQuotes` from `rate` to `flatRate`, including its use in the method body. With parameter names retained by `-parameters`, Spring can match the eligible bean by name when no stronger selection decides the choice. Use a qualifier when a particular implementation is a requirement, not just a naming convention.
+
+With `proxyBeanMethods = false`, calling `perParcelRate()` yourself inside another factory method would be an ordinary Java call. It would create a separate rate that Spring does not manage. The qualified parameter asks for the managed instance instead, so its initialization and cleanup belong to the context.
+
+The qualifiers choose what goes into each service **at startup**. They do not choose a service for a customer **at request time**. For that second decision, pass the storefront into the method and select between the two services already wired.
+
+```java
+package com.example.shipping;
+
+public final class StorefrontQuotes {
+    public enum Storefront {
+        ORIGINAL, PARCEL
+    }
+
+    private final QuoteService standard;
+    private final QuoteService parcel;
+
+    public StorefrontQuotes(QuoteService standard, QuoteService parcel) {
+        this.standard = standard;
+        this.parcel = parcel;
+    }
+
+    public long quoteInCents(Storefront storefront, int parcelCount) {
+        QuoteService selected = switch (storefront) { // The choice belongs to this call.
+            case ORIGINAL -> standard;
+            case PARCEL -> parcel;
+        };
+        return selected.quoteInCents(parcelCount);
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    Request["Storefront and parcel count"] --> Router["StorefrontQuotes"]
+    Router -->|ORIGINAL| Standard["standardQuotes"]
+    Router -->|PARCEL| Parcel["parcelQuotes"]
+    Standard --> Flat["500 cents for two parcels"]
+    Parcel --> Per["900 cents for two parcels"]
+```
+
+1. `Storefront and parcel count` arrive together as method arguments. The caller supplies the facts for this quote.
+2. `StorefrontQuotes` sends `ORIGINAL` to `standardQuotes`, using the reference injected at startup.
+3. `StorefrontQuotes` sends `PARCEL` to `parcelQuotes`, using the other reference. Neither branch asks Spring to find a rate.
+4. `standardQuotes` uses the flat rule, so the result is `500 cents for two parcels`.
+5. `parcelQuotes` uses the per-parcel rule, so the result is `900 cents for two parcels`.
+
+The demos run one call at a time. In a deployed web application, requests can overlap on the same singleton. The following version stores the request’s storefront in a shared field instead of passing it straight through.
+
+```java
+package com.example.shipping;
+
+import com.example.shipping.StorefrontQuotes.Storefront;
+
+public final class StatefulStorefrontQuotes {
+    private final StorefrontQuotes quotes;
+    private Storefront currentStorefront;
+
+    public StatefulStorefrontQuotes(StorefrontQuotes quotes) {
+        this.quotes = quotes;
+    }
+
+    public long quoteInCents(Storefront storefront, int parcelCount) {
+        currentStorefront = storefront; // An overlapping request can replace this value.
+        return quotes.quoteInCents(currentStorefront, parcelCount);
+    }
+}
+```
+
+Request A writes `ORIGINAL`. Request B writes `PARCEL` before A reads the field. A can now quote 900 cents instead of 500. In `StorefrontQuotes`, the method parameter and local variable belong to each call, while the fields contain only stable service references. That avoids this race without serializing requests. It does not make a stateful collaborator thread-safe or stop a slow carrier call from holding up the thread that makes it.
+
+**Key points**
+- Use `@Qualifier` for a local choice and `@Primary` for a preferred eligible bean.
+- `defaultCandidate = false` keeps a bean out of plain type-only injection; it can still match a qualifier.
+- Wire the available services at startup and pass the storefront as data on each call.
+- A singleton shares its fields across callers; don’t put the current request in one.
+
 ## What Inversion of Control Is NOT
 
-### It is not the same thing as dependency injection
+### Not Another Name for Dependency Injection
 
-Inversion of Control is the general idea of handing control to something outside your code. Dependency injection is one specific form of it, focused on how an object gets its collaborators. A sort callback is IoC without any injection of services.
+IoC answers *who controls the work?* DI answers *how does the dependency reach the object?* Both demos invert the choice from `QuoteService`’s perspective: something outside the service supplies its rate. Only the Spring demo delegates assembly to a container. Sharing instances and invoking cleanup callbacks are container responsibilities, not features of a Java constructor.
 
-### It is not something only Spring provides
+### Not a Requirement to Look Up Every Dependency
 
-You inverted control with a constructor parameter and a `main` method. Spring automates the wiring and adds features on top. If you can explain your design without Spring, that is a good sign.
+A *service locator* is a registry a consumer calls to find its collaborators. This version receives an `ApplicationContext` through its constructor, but its real pricing dependency is hidden in the method body.
 
-### It is not "put everything in the container"
+```java
+package com.example.shipping;
 
-Short-lived data such as an order, a request payload or a value object should be created with `new`. Beans are normally the long-lived parts that do work: services, repositories, clients, controllers.
+import org.springframework.context.ApplicationContext;
 
-### It is not the Service Locator pattern
+public final class LookupQuoteService {
+    private final ApplicationContext context;
 
-A class that calls `context.getBean(...)` inside its own methods is still in charge of fetching what it needs, and now it also depends on the container. With injection, the class declares its needs and receives them. Keep `getBean` for bootstrapping code like the `main` above.
+    public LookupQuoteService(ApplicationContext context) {
+        this.context = context;
+    }
+
+    public long quoteInCents(int parcelCount) {
+        if (parcelCount < 1) {
+            throw new IllegalArgumentException("At least one parcel is required");
+        }
+        ShippingRate rate = context.getBean(ShippingRate.class); // Selection waits for a quote.
+        return rate.feeInCents(parcelCount);
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    Entry["Entry point"] --> Ready["Ready QuoteService"]
+    Ready --> Injected["Injected ShippingRate"]
+    Hidden["LookupQuoteService"] -->|Valid parcel count| Lookup["Lookup after validation"]
+    Hidden -->|Invalid parcel count| Invalid["IllegalArgumentException"]
+    Lookup --> Result["Rate found or lookup fails"]
+```
+
+1. `Entry point` retrieves a `Ready QuoteService` after the context has started. The entry point knows about Spring so the service doesn’t have to.
+2. `Ready QuoteService` calls its `Injected ShippingRate` through a stored reference; its constructor already declares that dependency.
+3. `LookupQuoteService` throws `IllegalArgumentException` for counts below one. For valid counts, it performs `Lookup after validation` on every call. Its constructor requires a registry but doesn’t tell you a rate must be registered.
+4. `Lookup after validation` leads to `Rate found or lookup fails`. If no other bean requires the missing rate, startup can succeed and the first call with a valid count can fail at lookup.
+
+### Not a Ban on `new`
+
+The working configuration calls `new QuoteService(rate)`. That line is in the right place because configuration owns assembly. The service still calls `new IllegalArgumentException(...)` for an invalid parcel count. That decision belongs to the service, and the exception doesn’t need to be a bean. Use the container for objects whose wiring or lifecycle it needs to manage, not for every value your program creates.
+
+**Key points**
+- DI can implement IoC without using Spring.
+- Look up the assembled service at the application boundary, not its required dependencies inside business logic.
+- Ask who should own a construction decision, not whether the code contains `new`.
 
 ## Putting It All Together
 
-When you open a class in a Spring codebase, ask what it controls. If it creates its own repository, HTTP client or clock, you have found something a test cannot replace. Move that into a constructor parameter and let the caller decide.
+Check the service with a rate that returns a distinctive result. This verifies that the service uses the supplied collaborator and passes it the parcel count. It doesn’t verify that Spring selects the intended rule.
 
-Then decide who the caller is. In a unit test, it is your test method, passing in fakes. In the running application, it is the container, reading your configuration. The class in the middle does not know the difference, and that is the whole point.
+```java
+package com.example.shipping;
 
-Resist the urge to introduce an interface for every class on the way. A concrete class injected through a constructor already inverts control over creation. Add an interface when you have a second implementation, or when the boundary, such as a payment provider or a mail server, is one you want to fake.
+public final class QuoteServiceCheck {
+    public static void main(String[] args) {
+        ShippingRate testRate = parcelCount -> {
+            if (parcelCount != 2) {
+                throw new AssertionError("Unexpected parcel count: " + parcelCount);
+            }
+            return 700L;
+        };
+
+        long actual = new QuoteService(testRate).quoteInCents(2);
+        if (actual != 700L) {
+            throw new AssertionError("Expected 700 cents, got " + actual);
+        }
+    }
+}
+```
+
+Check the storefront configuration separately. The first `try` creates the tracing rate by hand: it prints `manual: 900` and then `rate: close`, with no initialization messages. The second `try` starts Spring: `@PostConstruct` prints first, then `afterPropertiesSet`, then `managed: 500 / 900`. The managed `rate: close` prints when the context closes.
+
+```java
+package com.example.shipping;
+
+import com.example.shipping.StorefrontQuotes.Storefront;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+public final class StorefrontQuoteCheck {
+    public static void main(String[] args) {
+        try (var rate = new LifecycleTracingRate(new PerParcelRate())) {
+            System.out.println("manual: " + new QuoteService(rate).quoteInCents(2));
+        }
+
+        try (var context = new AnnotationConfigApplicationContext(StorefrontQuoteConfiguration.class)) {
+            StorefrontQuotes quotes = context.getBean(StorefrontQuotes.class);
+            long original = quotes.quoteInCents(Storefront.ORIGINAL, 2);
+            long parcel = quotes.quoteInCents(Storefront.PARCEL, 2);
+            if (original != 500L || parcel != 900L) {
+                throw new AssertionError("Unexpected quotes: " + original + " / " + parcel);
+            }
+            System.out.println("managed: " + original + " / " + parcel);
+        }
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    Check["QuoteServiceCheck"] --> Demo["SpringQuoteDemo"]
+    Demo --> Stores["StorefrontQuoteCheck"]
+```
+
+1. `QuoteServiceCheck` verifies that the service delegates to an injected rate without starting Spring.
+2. `SpringQuoteDemo` exercises one rate and one service in a container. It should print `900`.
+3. `StorefrontQuoteCheck` exercises both storefronts in one context and shows who invokes the lifecycle callbacks. The arrows indicate the order to run the checks, not calls between the programs.
+
+Put each public top-level type in a matching file under `src/main/java/com/example/shipping`. This `pom.xml` pins Spring Framework 7.1.0 as the course baseline and retains Java parameter names for the name-matching exercise. No `application.yml` is needed: all wiring is in Java, and the demo doesn’t start a server.
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>shipping-quotes</artifactId>
+    <version>1.0.0</version>
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <maven.compiler.parameters>true</maven.compiler.parameters>
+        <spring-framework.version>7.1.0</spring-framework.version>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>${spring-framework.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <version>3.0.0</version>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.14.1</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+```
+
+Run these commands from the project directory in Bash. Use Maven 3.9 or newer and check that both `mvn -v` and `java -version` report Java 25 before debugging the code. If Maven uses a different JDK, point `JAVA_HOME` at JDK 25 and put its `bin` directory first on `PATH`. A dependency resolution error is separate: check that your Maven repository can serve the pinned patch, or set `spring-framework.version` to the 7.1 patch provided by your course environment.
+
+```bash
+mvn -v
+java -version
+mvn -q compile dependency:copy-dependencies
+java -cp target/classes com.example.shipping.QuoteServiceCheck
+java -cp target/classes com.example.shipping.ManualQuoteDemo
+java -cp 'target/classes:target/dependency/*' com.example.shipping.SpringQuoteDemo
+java -cp 'target/classes:target/dependency/*' com.example.shipping.StorefrontQuoteCheck
+```
+
+If you don’t have JDK 25 yet, you can still run the plain Java exercise with JDK 17 or 21. This bypasses Maven and Spring; it verifies the design, not the container wiring.
+
+```bash
+mkdir -p target/plain
+javac -d target/plain src/main/java/com/example/shipping/{ShippingRate,FlatShipmentRate,PerParcelRate,QuoteService,ManualQuoteDemo,QuoteServiceCheck}.java
+java -cp target/plain com.example.shipping.ManualQuoteDemo
+java -cp target/plain com.example.shipping.QuoteServiceCheck
+```
+
+Finally, change `QuoteConfiguration.shippingRate()` to return `new FlatShipmentRate()`. Recompile and run `SpringQuoteDemo` again: two parcels now cost `500` instead of `900`. That change selects a different existing rule, so it belongs in the wiring. If the price per parcel changes from 450 to 475 cents, change `PerParcelRate` instead. Neither change requires editing `QuoteService`.
+
+**Key points**
+- Check service behavior without Spring, then start the real configuration to verify bean selection.
+- Choose an existing rule in the wiring; change a formula in the rule implementation.
+- Keep the quote service responsible for using the rule, not choosing it.

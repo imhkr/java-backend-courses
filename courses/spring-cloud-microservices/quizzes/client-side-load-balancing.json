@@ -1,0 +1,115 @@
+{
+ "title": "Client-Side Load Balancing Quiz",
+ "questions": [
+  {
+   "q": "The order service reuses one RestClient for six sequential quotes. Both catalog instances stay visible, and no other traffic triggers catalog selections. What should alternate?",
+   "options": [
+    "The TCP connections alternate, with a new connection opened for every quote.",
+    "The logical request URLs alternate, while the destination port stays fixed.",
+    "The selected destination ports alternate, even if the transport reuses connections.",
+    "The Eureka servers queried alternate, while the selected instance stays fixed."
+   ],
+   "answer": 2,
+   "explanation": "Round robin selects a destination per request. The logical URL remains unchanged, and the transport can reuse an existing connection to the selected destination."
+  },
+  {
+   "q": "A developer keeps the @LoadBalanced builder bean but replaces the client construction with RestClient.create(\"http://catalog-service\"). Quotes still succeed in one environment. What explains that success?",
+   "options": [
+    "The environment resolves catalog-service as an ordinary hostname without Eureka selection.",
+    "The Eureka client intercepts outgoing requests whose hosts match registered service IDs.",
+    "The first request copies the managed builder's interceptors into the new client.",
+    "The builder qualifier also configures clients created inside the same component."
+   ],
+   "answer": 0,
+   "explanation": "RestClient.create does not use the managed load-balanced builder. Its transport can still reach the host if ordinary name resolution supplies an address."
+  },
+  {
+   "q": "A caller alternates between successful quotes and connection failures. Failed calls select a catalog instance that advertises localhost from another container. What should you change?",
+   "options": [
+    "Make the order service register itself so Eureka can translate the loopback address.",
+    "Set the catalog instance ID to a hostname that the order container can resolve.",
+    "Give the two catalog containers different service IDs and keep the existing base URL.",
+    "Advertise a host and port for that instance that the order container can reach."
+   ],
+   "answer": 3,
+   "explanation": "The selected instance supplies the connection address. From the order container, localhost refers to the order container itself; changing an instance ID does not change the advertised address."
+  },
+  {
+   "q": "The order service starts successfully, but its first quote pays an initialization cost before any catalog HTTP request. Which event normally happens on that first use?",
+   "options": [
+    "The interceptor is installed on the managed builder after the first request arrives.",
+    "The load-balancer factory initializes the child context for the requested service ID.",
+    "The existing RestClient is rebuilt with the chosen instance as its permanent base URL.",
+    "The Eureka client downloads a fresh registry snapshot before allowing selection."
+   ],
+   "answer": 1,
+   "explanation": "LoadBalancerClientFactory normally creates the per-service child context lazily and reuses it. The interceptor is wired at startup, and each selection uses locally available registry data."
+  },
+  {
+   "q": "A quote fails with an IllegalStateException after the blocking load-balancer path finds no instance. Where should you investigate first?",
+   "options": [
+    "Check the requested service ID and the registrations visible to this order process.",
+    "Inspect the catalog response handling for an unexpected HTTP status or missing body.",
+    "Measure the connection time to the host and port recorded for the failed attempt.",
+    "Inspect the selected catalog instance for requests that exceeded the read timeout."
+   ],
+   "answer": 0,
+   "explanation": "An empty candidate list prevents selection, so the caller has no destination and has not invoked the catalog HTTP transport."
+  },
+  {
+   "q": "Catalog on port 8081 is killed abruptly. A quote selects it and fails to connect. Without retries or a separate health-check policy, what can happen on later quotes?",
+   "options": [
+    "The transport removes 8081 from the candidates after the first connection failure.",
+    "The selector skips 8081 until a request to that same instance succeeds again.",
+    "The selector can choose 8081 again while it remains in the caller's registry view.",
+    "The caller refreshes its Eureka view synchronously before the next selection."
+   ],
+   "answer": 2,
+   "explanation": "A connection failure does not remove a registration from the caller's candidate list. Later selections can still use the stale address until that list changes."
+  },
+  {
+   "q": "Port 8081 responds in two seconds and port 8082 in twenty milliseconds. With a stable two-instance list and overlapping traffic, which observation fits the default policy?",
+   "options": [
+    "The faster instance gets more selections because it finishes its requests sooner.",
+    "Both instances get roughly equal selections, but more requests can be waiting on 8081.",
+    "The slower instance gets fewer selections once its requests begin to pile up.",
+    "Both instances have roughly equal requests in flight, but 8082 gets more selections."
+   ],
+   "answer": 1,
+   "explanation": "Round robin rotates through candidates without consulting response time or requests in flight. Equal selection counts can still leave more outstanding requests on the slower instance."
+  },
+  {
+   "q": "Two order replicas use round robin and see the same stable list of two catalog instances. Each replica handles five quotes with no other catalog selections. What outcome is possible?",
+   "options": [
+    "Each catalog receives five requests because round robin assigns opposite starting positions to the replicas.",
+    "Each catalog receives five requests because the replicas share advancement of the selection counter.",
+    "One catalog receives seven requests and the other three because the two counters advance independently.",
+    "One catalog receives six requests and the other four because both replicas start on the same instance."
+   ],
+   "answer": 3,
+   "explanation": "Each caller sends three requests to its first choice and two to the other instance. The callers do not coordinate starting positions, so both can favor the same instance by one request."
+  },
+  {
+   "q": "The order service must call both catalog-service in Eureka and a public payment provider by its DNS hostname. How should it configure the clients?",
+   "options": [
+    "Build both from the load-balanced builder so HTTPS sends the payment request through DNS.",
+    "Use a load-balanced builder for catalog and a plain builder for the payment provider.",
+    "Build both from plain builders so catalog requests can use Eureka if DNS resolution fails.",
+    "Use a plain builder for catalog and qualify the payment client with @LoadBalanced."
+   ],
+   "answer": 1,
+   "explanation": "The catalog URL's host must be interpreted as a service ID. The payment host needs ordinary hostname resolution, which a plain client leaves to its transport."
+  },
+  {
+   "q": "The order application sets register-with-eureka to false and disables the Spring Cloud LoadBalancer list cache. With the rest of the demo configuration unchanged, how does it find catalog instances?",
+   "options": [
+    "It queries the Eureka server for each quote because the LoadBalancer cache is disabled.",
+    "It reads a startup snapshot because Eureka refreshes only clients that register themselves.",
+    "It reads the local Eureka view, which can refresh without the order service registering itself.",
+    "It resolves the service ID through DNS because disabling registration also disables registry fetching."
+   ],
+   "answer": 2,
+   "explanation": "Registering the order service and fetching the registry are separate operations. Disabling the additional LoadBalancer cache leaves the Eureka client's locally maintained registry copy in place."
+  }
+ ]
+}

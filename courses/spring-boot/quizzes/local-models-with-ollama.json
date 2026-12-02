@@ -1,0 +1,115 @@
+{
+ "title": "Local Models with Ollama Quiz",
+ "questions": [
+  {
+   "q": "On a fresh laptop with Ollama installed but no server or model running, which sequence lets you distinguish a download failure from a generation failure before starting Spring?",
+   "options": [
+    "Start `ollama serve`, run `ollama run llama3.2:3b`, then pull the tag if the chat fails.",
+    "Start `ollama serve`, run `ollama list`, then open a chat with `ollama run llama3.2:3b`.",
+    "Start `ollama serve`, complete `ollama pull llama3.2:3b`, then test with `ollama run llama3.2:3b`.",
+    "Start `ollama serve`, complete `ollama pull llama3.2:3b`, then use `ollama list` to verify generation."
+   ],
+   "answer": 2,
+   "explanation": "An explicit pull gives the download its own pass or fail result. Only after it succeeds do you ask the model to generate text through the interactive client."
+  },
+  {
+   "q": "A developer types `/bye` after a successful CLI chat. Spring can still generate a summary, but a later call reports a much longer `load_duration`. What best explains both observations?",
+   "options": [
+    "The CLI session ended, the server stayed up, and the runner may have unloaded before the later call.",
+    "The CLI session ended, Spring kept a copy of the runner, and its HTTP client later reloaded the weights.",
+    "The CLI session ended, the server stayed up, and `/bye` removed the downloaded model from disk.",
+    "The CLI session ended, the server stayed up, and a longer note increased the recorded model-loading time."
+   ],
+   "answer": 0,
+   "explanation": "`/bye` closes the interactive client, not the service or the model store. Ollama can reuse a loaded runner or load it again from disk after it has been unloaded."
+  },
+  {
+   "q": "A project imports the Spring AI BOM and uses the MVC starter. Which change supplies the Ollama integration without pinning a separate version for that dependency?",
+   "options": [
+    "Set `spring.ai.model.chat: ollama`; the BOM places the selected provider on the runtime classpath.",
+    "Add `spring-ai-starter-model-ollama` under dependency management; that section activates the provider starter.",
+    "Add `spring-ai-starter-model-openai` under dependencies; the Ollama base URL switches its provider implementation.",
+    "Add `spring-ai-starter-model-ollama` under dependencies; the imported BOM supplies the managed version."
+   ],
+   "answer": 3,
+   "explanation": "The BOM manages Spring AI versions but does not add libraries to the classpath. Declaring the Ollama starter as a dependency brings in the provider integration."
+  },
+  {
+   "q": "A direct request to `http://localhost:11434/api/chat` works. Spring runs on the same host, but its configured Ollama base URL is that full endpoint and the app call fails. What should you change first?",
+   "options": [
+    "Set the base URL to `http://localhost:11434/api` and keep the model tag unchanged.",
+    "Set the base URL to `http://localhost:11434` and keep the model tag unchanged.",
+    "Keep the full endpoint as the base URL and replace the model tag with its model ID.",
+    "Keep the full endpoint as the base URL and shorten the configured output-token limit."
+   ],
+   "answer": 1,
+   "explanation": "The base URL identifies the server, not the chat operation. Spring AI appends `/api/chat` itself, so the operation path should not appear in the base URL."
+  },
+  {
+   "q": "With the lesson's configuration, Boot starts successfully while Ollama is stopped. A blank note returns `400`. What has been verified?",
+   "options": [
+    "Boot built the Java clients, and the blank request was rejected without testing Ollama or the tag.",
+    "Boot built the Java clients, and the blank request confirmed Spring can reach Ollama without loading weights.",
+    "Boot verified the tag during startup, and the blank request confirmed that validation runs before inference.",
+    "Boot loaded the model metadata, and the blank request verified the provider's output-token configuration."
+   ],
+   "answer": 0,
+   "explanation": "Creating the client beans does not require pulling the model or running inference. The controller rejects a blank note before making a provider call, so neither observation establishes provider readiness."
+  },
+  {
+   "q": "Which trace correctly follows an accepted note from the controller's synchronous `ChatClient` chain to the final JSON response?",
+   "options": [
+    "`content()` obtains a response through `OllamaApi`, which delegates HTTP execution to `OllamaChatModel`.",
+    "`call()` obtains a response through `OllamaChatModel` and `OllamaApi`; `content()` reads the already completed call.",
+    "`content()` obtains a response through `OllamaChatModel` and `OllamaApi`; the controller wraps the extracted text.",
+    "`content()` obtains a response through `OllamaChatModel` and `OllamaApi`; MVC forwards the provider's JSON unchanged."
+   ],
+   "answer": 2,
+   "explanation": "`call()` selects the synchronous path, and `content()` is the terminal operation that obtains the result. `OllamaChatModel` delegates the HTTP request to `OllamaApi`, and the controller returns the extracted text in a `Summary` record."
+  },
+  {
+   "q": "A long JSON body consumes resources before being rejected, and some accepted notes produce summaries cut off mid-sentence. Which response addresses both problems at the right layer?",
+   "options": [
+    "Lower `MAX_NOTE_LENGTH` to protect body decoding, and treat `num-predict` as the output-token cap.",
+    "Set a request-body limit before decoding, and review whether the output-token cap allows complete summaries.",
+    "Set a request-body limit before decoding, and lower `temperature` to ensure each summary ends naturally.",
+    "Set a request-body limit before decoding, and use `num-predict` to cap input and output tokens together."
+   ],
+   "answer": 1,
+   "explanation": "The controller's UTF-16 length check happens after decoding. An earlier body limit protects that step, while a separate output-token cap governs generation and can cut a sentence short."
+  },
+  {
+   "q": "Two calls use the same prompt and have similar generation counts. The second is faster: `load_duration` drops sharply, while `prompt_eval_duration` and `eval_duration` barely change. What does the evidence most strongly suggest?",
+   "options": [
+    "The second request did less prefill because the runner reused attention state for the identical prompt.",
+    "The second request reused the finished summary because the key-value cache stores generated responses.",
+    "The second request decoded tokens faster because its output-token cap was reached sooner.",
+    "The second request spent less time preparing the model, consistent with reusing a loaded runner."
+   ],
+   "answer": 3,
+   "explanation": "The reduction is concentrated in the loading phase, not in prompt processing or decoding. That pattern is consistent with a warm runner; it does not establish that any prompt state or completed text was reused."
+  },
+  {
+   "q": "On a warm runner, a longer note increases `prompt_eval_duration`, but it produces about the same number of output tokens. Which explanation fits the inference pipeline?",
+   "options": [
+    "The runner loads more weights for longer notes, then generates a similar number of tokens during decoding.",
+    "The runner processes more input tokens during prefill and builds attention state before decoding the summary.",
+    "The runner loads the same weights but caches the complete summary before the first output token is decoded.",
+    "The runner measures output generation as prompt evaluation whenever the note contains more text than the summary."
+   ],
+   "answer": 1,
+   "explanation": "Prefill processes the input and builds attention state. Decoding generates the continuation one token at a time, so comparable output lengths do not imply comparable prefill costs."
+  },
+  {
+   "q": "A teammate estimates roughly 1.5 GB for three billion four-bit weights and concludes the model will run entirely on an accelerator with 2 GB of free memory. What is missing from that conclusion?",
+   "options": [
+    "The estimate covers packed weights and attention state, but it leaves out the model's files on disk.",
+    "The estimate covers one active request, but every concurrent request necessarily loads a separate copy of the weights.",
+    "The estimate covers packed weights alone; mixed-precision tensors, attention state, and working memory also matter.",
+    "The estimate covers weights on disk, but inference necessarily expands every tensor to full precision in memory."
+   ],
+   "answer": 2,
+   "explanation": "The calculation is an intuition for raw packed weights, not a serving-memory budget. The actual representation and runtime allocations can change whether execution fits on the accelerator or uses the CPU as well."
+  }
+ ]
+}

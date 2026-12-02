@@ -1,0 +1,115 @@
+{
+ "title": "Debugging a Failing Container Quiz",
+ "questions": [
+  {
+   "q": "A second rollout has reused the `orders-api` name. Which step best identifies the container that served the original 503s?",
+   "options": [
+    "Inspect the current `orders-api` name and use its recorded image ID as the failed instance's identity.",
+    "List running containers on the deployer's Docker context and select the oldest instance using the expected tag.",
+    "List all containers on the deployer's Docker context and match their IDs and timestamps to the failed rollout.",
+    "Inspect the expected image tag and use the image's creation timestamp to identify the failed instance."
+   ],
+   "answer": 2,
+   "explanation": "A service name can point to a replacement, and several containers can share an image. Deployment records and timestamps help identify the original container ID, including a stopped instance."
+  },
+  {
+   "q": "A deployment reports a startup failure. You find no matching container record on the Docker context you usually use. What should you do next?",
+   "options": [
+    "Confirm which daemon the deployment targeted and read the error from the original deployment command.",
+    "Search that context's recent events and treat an empty result as proof that creation was never requested.",
+    "Start the same image locally and treat a successful launch as proof that deployment configuration was correct.",
+    "Inspect the image defaults and treat an invalid entry point as the leading explanation for the missing record."
+   ],
+   "answer": 0,
+   "explanation": "No matching record on the current daemon does not establish what happened. Confirm the deployment target and use the deployment command's error to investigate creation or startup."
+  },
+  {
+   "q": "A running container is `unhealthy`. Its health log says the executable `curl` could not be found. Which conclusion is supported?",
+   "options": [
+    "The probe reached the HTTP server, but Docker discarded the status when it recorded the failed check.",
+    "The probe reached the container's HTTP port, but Tomcat closed the connection without returning a status.",
+    "The probe reached `/ready`, but the controller could not borrow a connection from the database pool.",
+    "The probe failed before it sent an HTTP request, so its result does not show what `/ready` would return."
+   ],
+   "answer": 3,
+   "explanation": "Docker could not launch the configured probe executable. This check did not exercise Tomcat, the readiness controller, or the database."
+  },
+  {
+   "q": "Someone proposes replacing `127.0.0.1` with `postgres` in both the HTTP probe URL and the JDBC URL. What is the correct change in this setup?",
+   "options": [
+    "Switch the HTTP probe to `postgres:8080` and keep JDBC on application loopback at port `5432`.",
+    "Keep the HTTP probe on application loopback at port `8080` and point JDBC to `postgres:5432`.",
+    "Switch both URLs to `postgres`, retaining port `8080` for HTTP and `5432` for JDBC.",
+    "Move the HTTP probe to application loopback at port `18080` and point JDBC to `postgres:5432`."
+   ],
+   "answer": 1,
+   "explanation": "The probe runs inside `orders-api`, where its HTTP server listens on port `8080`. PostgreSQL is a peer on the shared network. Port `18080` is the published host port, not the application's in-container listener."
+  },
+  {
+   "q": "The readiness endpoint spends 1.2 seconds borrowing a connection before it calls `isValid(1)`. Why can the endpoint take more than one second to respond?",
+   "options": [
+    "The one-second validation limit applies after the borrow; pool acquisition has its own timeout.",
+    "The one-second validation limit starts at HTTP request arrival but pauses while Hikari waits for a connection.",
+    "The one-second validation limit starts when Hikari begins its next background connection attempt.",
+    "The one-second validation limit applies to new connections; borrowed connections use the HTTP probe timeout."
+   ],
+   "answer": 0,
+   "explanation": "`isValid(1)` supplies a timeout for JDBC connection validation only. That call occurs after `getConnection()` returns, and time spent waiting for the pool counts separately."
+  },
+  {
+   "q": "A database migration that requires a live connection is added to application startup. What does `initialization-fail-timeout: -1` guarantee if PostgreSQL is unreachable?",
+   "options": [
+    "Spring defers the migration until the first successful call to the readiness endpoint.",
+    "Hikari makes each pool borrow wait indefinitely so that the migration cannot fail on a timeout.",
+    "Hikari can start without an initial connection, but the migration can still prevent application startup.",
+    "Tomcat opens its port before the migration completes so that `/ready` can report its failure."
+   ],
+   "answer": 2,
+   "explanation": "The setting relaxes Hikari's initialization requirement. It does not change what other startup steps require or how they handle a failed connection."
+  },
+  {
+   "q": "An operator fixes `ORDERS_DB_URL` in `compose.yaml` and runs `docker compose restart orders-api`. Why does the old address remain in use?",
+   "options": [
+    "Restarting reloads the environment, but the PostgreSQL container must also restart to refresh the client's address.",
+    "Restarting reuses the existing container's environment; recreating `orders-api` applies the edited configuration.",
+    "Restarting reloads Compose settings, but the JDBC URL is stored in the JAR and requires an image rebuild.",
+    "Restarting applies the new environment only after Docker clears the previous container health history."
+   ],
+   "answer": 1,
+   "explanation": "The environment is stored in the container's configuration at creation time. Compose can recreate just `orders-api` with the corrected environment and the same image."
+  },
+  {
+   "q": "The replacement is healthy and returns 200 on `/ready` through the published port, but clients still get 503 through the reverse proxy. What should you check next?",
+   "options": [
+    "Increase the Docker probe's start period and check whether the reverse proxy begins returning successful responses.",
+    "Raise Hikari's pool timeout and repeat `/ready` from inside the replacement to confirm the change.",
+    "Recreate the replacement with a wider host binding before checking which upstream the proxy is configured to use.",
+    "Trace a safe request to the affected route along the original client and proxy path, checking each hop."
+   ],
+   "answer": 3,
+   "explanation": "A successful readiness check through a local published port does not validate proxy routing, client authentication, or the affected application route. Tracing the original path finds the first boundary that fails."
+  },
+  {
+   "q": "Docker reports `running`, Spring Boot has created its embedded Tomcat object, and ordinary singleton creation is still underway. Why might an early probe get a connection error?",
+   "options": [
+    "Tomcat accepts the socket but delays the response until the readiness controller can borrow a database connection.",
+    "Tomcat's listener opens when its web server lifecycle starts, after the regular singletons have been built.",
+    "Docker publishes the host port only after Spring Boot finishes building the application context.",
+    "Docker blocks new probe connections until the first health check succeeds and the start period has ended."
+   ],
+   "answer": 1,
+   "explanation": "Creating the embedded Tomcat object does not open its listener. A probe that runs before the web server lifecycle starts can fail to connect without reaching Spring MVC."
+  },
+  {
+   "q": "The array-form `ENTRYPOINT` starts Java as PID 1. A separate `curl -fsS` health check receives a 503. What state can Docker report after repeated failures?",
+   "options": [
+    "The JVM as restarting and health as starting; the restart policy responds to counted probe failures.",
+    "The JVM as exited and the container as unhealthy; Docker uses the probe's exit status for PID 1.",
+    "The JVM as running and the container as unhealthy; the failed exit status belongs to `curl`.",
+    "The JVM as running and the container as healthy; Docker counts only failures to establish a connection."
+   ],
+   "answer": 2,
+   "explanation": "The probe runs as a separate process. With `-f`, an HTTP 503 causes `curl` to fail, which affects health without terminating the JVM or triggering a standalone restart policy."
+  }
+ ]
+}

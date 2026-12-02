@@ -1,0 +1,115 @@
+{
+ "title": "systemd Services Quiz",
+ "questions": [
+  {
+   "q": "Ledger is enabled and running. An operator stops it for maintenance without disabling it. What should happen on the current boot and on the next boot that reaches multi-user.target?",
+   "options": [
+    "Ledger keeps running now and is pulled in again at the next boot.",
+    "Ledger stops now and is skipped at the next boot unless re-enabled.",
+    "Ledger stops now and is pulled in again at the next boot.",
+    "Ledger restarts after five seconds and is skipped at the next boot."
+   ],
+   "answer": 2,
+   "explanation": "An explicit stop ends the current run without triggering automatic recovery. It leaves the enablement link in place, so the next boot can still pull in the service."
+  },
+  {
+   "q": "Compare two otherwise identical starts of the Type=exec unit: one is missing /usr/bin/java, and the other is missing only /opt/ledger/ledger.jar. What is the difference?",
+   "options": [
+    "Missing Java prevents execution; missing the jar lets Java execute and then fail.",
+    "Missing Java triggers a JVM exit; missing the jar prevents execution from succeeding.",
+    "Both failures prevent execution because the manager checks every ExecStart path first.",
+    "Both failures happen after execution because the manager only checks the working directory."
+   ],
+   "answer": 0,
+   "explanation": "Type=exec waits for the configured executable to run successfully. The jar is an argument to Java, so Java discovers and reports a missing jar after it has started."
+  },
+  {
+   "q": "During startup, a client gets a successful response from /version while Actuator still reports that Ledger is not ready. Which explanation fits the lesson?",
+   "options": [
+    "Tomcat can serve requests before Spring runs its application runners, but readiness defaults to checking a database.",
+    "Tomcat can serve requests before Java opens the jar, but readiness waits for the application classes to load.",
+    "Tomcat waits for the application runners to finish, but readiness waits for systemctl to collect the start job result.",
+    "Tomcat can serve requests before the application runners finish, but Boot does not mark readiness as accepting until they do."
+   ],
+   "answer": 3,
+   "explanation": "The server starts during context refresh. Boot marks the application ready after startup completes, including any application runners, so a working route does not by itself prove readiness."
+  },
+  {
+   "q": "Java launches a helper process that stays in Ledger's cgroup. During an explicit stop, Java exits promptly, but the helper ignores SIGTERM. What does the shown unit do by default if the helper outlasts the stop timeout?",
+   "options": [
+    "It leaves the helper running because the main JVM has already exited.",
+    "It sends SIGKILL to the helper because the helper remains in the service cgroup.",
+    "It launches a replacement JVM because the helper did not stop cleanly.",
+    "It sends SIGTERM again and leaves the helper running until it exits."
+   ],
+   "answer": 1,
+   "explanation": "KillMode=control-group makes shutdown apply to the workload, not just the main PID. By default, systemd sends SIGKILL to processes still present after the stop timeout."
+  },
+  {
+   "q": "Ledger hits its start limit after repeated failures. You repair the jar while the rate limit still applies and want to try again immediately. Which sequence should you use?",
+   "options": [
+    "Reset the unit's failed state, then request a manual start.",
+    "Disable boot activation, then enable the unit without starting it.",
+    "Reload the manager definitions, then request a manual start.",
+    "Wait for the interval to end so the manager schedules another attempt."
+   ],
+   "answer": 0,
+   "explanation": "A manual start is also subject to the start limit. Resetting the failed state clears the start-rate counter, but you still need to request a start; expiration alone does not schedule one."
+  },
+  {
+   "q": "The manager starts Ledger with MemoryHigh=768M, MemoryMax=1G, and -Xmx512m. Under load the service slows down well below 1G without the JVM exiting. Which mechanism could explain that?",
+   "options": [
+    "MemoryMax can shrink the Java heap automatically before the cgroup reaches MemoryHigh.",
+    "Restart=on-failure can throttle request threads while waiting for a JVM exit.",
+    "MemoryHigh can put the cgroup under reclaim pressure while the JVM stays alive.",
+    "The JVM heap cap can reserve half the cgroup limit from non-heap allocations."
+   ],
+   "answer": 2,
+   "explanation": "MemoryHigh can slow a workload through reclaim before it reaches the hard limit. The cgroup accounts for more than the Java heap, and latency can rise without any process exiting."
+  },
+  {
+   "q": "An engineer argues that TimeoutStopSec=35s guarantees a clean stop because Spring's timeout is 25s. What is wrong with that argument?",
+   "options": [
+    "Spring gets 25 seconds per HTTP request, and systemd extends its deadline for each request.",
+    "Spring gets up to 25 seconds per shutdown phase, and the full shutdown can exceed 35 seconds.",
+    "Spring gets 25 seconds total, but systemd subtracts RestartSec before sending the first signal.",
+    "Spring gets 25 seconds after SIGKILL, but systemd starts timing when it queues the stop job."
+   ],
+   "answer": 1,
+   "explanation": "The Spring setting applies per shutdown phase, not to the whole JVM shutdown. Multiple phases and other shutdown hooks can outlast the manager's stop deadline."
+  },
+  {
+   "q": "A new Ledger version needs to write a durable checkpoint file. Which design works with the existing service restrictions and keeps the deployment protected?",
+   "options": [
+    "Write under /opt/ledger and give the service account ownership of that directory.",
+    "Write under /tmp and rely on PrivateTmp to preserve the checkpoint between runs.",
+    "Write beside the jar and make only the checkpoint file owned by the service account.",
+    "Write under /var/lib/ledger and leave the jar and application directory root-owned."
+   ],
+   "answer": 3,
+   "explanation": "StateDirectory=ledger gives the service a designated writable directory under /var/lib. It is exempt from the read-only restriction, so the deployment directory can stay protected."
+  },
+  {
+   "q": "A modified service adds After=network-online.target, expecting that line alone to pull in the target and wait for it. What does the line actually do?",
+   "options": [
+    "It pulls the target into the transaction and waits for a remote dependency to answer.",
+    "It orders the service after the target if both are scheduled, without pulling the target in.",
+    "It pulls the target into the transaction but lets the service start before the target finishes.",
+    "It orders the service after the target and stops the service if networking later goes down."
+   ],
+   "answer": 1,
+   "explanation": "After= specifies ordering; it does not create a dependency that pulls in the target. Wants= can pull in the target, but the target still does not prove a remote dependency is healthy."
+  },
+  {
+   "q": "After deployment, curl gets a successful readiness response on port 8080, but /version returns the previous release's identifier. What can you conclude?",
+   "options": [
+    "The new release is ready because Actuator responds only after the newest jar starts.",
+    "The previous release is shutting down because old version responses indicate traffic draining.",
+    "The readiness check passed, but the version response does not verify the intended release.",
+    "The unit definition is stale because a jar-only update requires daemon-reload."
+   ],
+   "answer": 2,
+   "explanation": "Readiness checks whether the responding application considers itself ready. The version request checks which release answered; success on one check does not substitute for the other."
+  }
+ ]
+}

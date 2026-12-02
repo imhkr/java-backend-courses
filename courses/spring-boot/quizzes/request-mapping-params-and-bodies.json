@@ -1,0 +1,115 @@
+{
+ "title": "Request Mapping, Params, and Bodies Quiz",
+ "questions": [
+  {
+   "q": "The list method keeps its existing default value, but its mapping changes from `@GetMapping` to `@GetMapping(params = \"limit\")`. What happens to `GET /orders` with no query string?",
+   "options": [
+    "The list route matches, but binding rejects the missing parameter.",
+    "The list route matches, and binding supplies the default of `10`.",
+    "The list route does not match, so the default is never applied.",
+    "The list route matches, but the controller rejects the default."
+   ],
+   "answer": 2,
+   "explanation": "The `params` condition requires `limit` to be present when Spring selects the handler. The argument default only applies after handler selection."
+  },
+  {
+   "q": "With the original list endpoint, which requests invoke `OrdersController.list` with `limit` equal to `10`?",
+   "options": [
+    "`GET /orders` and `GET /orders?limit=`",
+    "`GET /orders` and `GET /orders?limit=ten`",
+    "`GET /orders?limit=` and `GET /orders?limit=ten`",
+    "`GET /orders?limit=0` and `GET /orders?limit=10`"
+   ],
+   "answer": 0,
+   "explanation": "The default fills in an omitted or empty parameter. `ten` fails integer conversion, while `0` reaches the controller as zero and fails the range check."
+  },
+  {
+   "q": "Assume order `999` does not exist. Which statement correctly distinguishes `GET /orders/abc` from `GET /orders/999`?",
+   "options": [
+    "The first fails route selection; the second fails argument conversion.",
+    "The first fails route selection; the second reaches the store lookup.",
+    "Both reach the controller; only the second reaches the store lookup.",
+    "The first fails argument conversion; the second reaches the store lookup."
+   ],
+   "answer": 3,
+   "explanation": "Both paths match `/orders/{id}`. Binding cannot convert `abc` to a `long`, while `999` binds successfully and the controller returns `404` after an empty store lookup."
+  },
+  {
+   "q": "A client sends valid order JSON to `POST /orders` with `Content-Type: application/json` and `Accept: application/xml`. What happens in the example?",
+   "options": [
+    "The input media condition fails; Spring returns `415` before reading the body.",
+    "The output media condition fails; Spring returns `406` before reading the body.",
+    "The output media condition fails; Spring returns `406` after saving the order.",
+    "The input media condition passes; Spring saves the order and returns `201` with JSON."
+   ],
+   "answer": 1,
+   "explanation": "`Content-Type` satisfies `consumes`, but `Accept` is incompatible with `produces`. Spring rejects the request during handler selection, before decoding JSON or saving an order."
+  },
+  {
+   "q": "Two `POST /orders` requests have matching media headers. One body ends at `{\"sku\":`; the other is `{\"sku\":\"PEN-BLUE\",\"quantity\":0}`. Which reaches `OrdersController.create`?",
+   "options": [
+    "Only the zero-quantity request reaches it; the controller rejects the quantity.",
+    "Neither reaches it; the converter rejects both syntax and quantity.",
+    "Both reach it; the controller checks both JSON syntax and quantity.",
+    "Only the truncated request reaches it; the controller rejects the syntax."
+   ],
+   "answer": 0,
+   "explanation": "Truncated JSON fails during message conversion. Zero is a readable `int`, so Spring constructs the record and the controller's quantity check returns `400`."
+  },
+  {
+   "q": "A developer adds `@GetMapping(\"/{sku}\")` alongside `@GetMapping(\"/{id}\")` under `/orders`, with otherwise identical route conditions. What happens on `GET /orders/42`?",
+   "options": [
+    "The registry prefers the first mapping because it was registered for the path earlier.",
+    "The registry rejects the second mapping at startup because the patterns overlap.",
+    "Both mappings match with equal specificity, so request handling reports ambiguity.",
+    "Both mappings match, but binding prefers the handler whose parameter is numeric."
+   ],
+   "answer": 2,
+   "explanation": "The two patterns are distinct registrations but equally specific matches. Variable names and Java parameter types do not break the tie, because handler selection happens before argument binding."
+  },
+  {
+   "q": "A developer adds `@GetMapping(\"/latest\")` under `/orders` without removing `@GetMapping(\"/{id}\")`. Both offer JSON. Which handler receives `GET /orders/latest`?",
+   "options": [
+    "The variable handler, because it already owns single-segment order paths.",
+    "The literal handler, selected before any attempt to convert a path variable.",
+    "The variable handler first, with the literal handler used if conversion fails.",
+    "Neither handler, because both patterns match the same incoming path."
+   ],
+   "answer": 1,
+   "explanation": "The literal mapping is more specific and its direct path matches. Spring does not try to convert `latest` to a `long` as part of choosing a handler."
+  },
+  {
+   "q": "The same list handler receives `GET /orders?limit=1` and then `GET /orders?limit=2`. What does `HandlerMethodArgumentResolverComposite` reuse?",
+   "options": [
+    "It reuses the first raw parameter string, then converts it for the second request.",
+    "It reuses the default value, then converts it instead of reading the second query.",
+    "It reuses the first converted integer, then gives it to the second invocation.",
+    "It reuses the resolver choice, then reads and converts the second request's value."
+   ],
+   "answer": 3,
+   "explanation": "The cache records which resolver handles the method parameter, not the input. The second request independently supplies the value `2`."
+  },
+  {
+   "q": "A trace shows that the create handler has been selected. Which sequence correctly describes how the order body is read and how the successful response is written?",
+   "options": [
+    "`WebDataBinder` reads the JSON; `HttpEntityMethodProcessor` applies `201` and `Location`.",
+    "`RequestResponseBodyMethodProcessor` delegates the JSON read; `HttpEntityMethodProcessor` applies `201` and `Location`.",
+    "`HttpEntityMethodProcessor` reads the JSON; the argument resolver applies `201` and `Location`.",
+    "`RequestResponseBodyMethodProcessor` delegates the JSON read; the JSON converter applies `201` and `Location`."
+   ],
+   "answer": 1,
+   "explanation": "The body argument resolver uses the JSON converter to construct `CreateOrderRequest`. On return, `HttpEntityMethodProcessor` applies the status and headers from `ResponseEntity` and delegates serialization of the `Order`."
+  },
+  {
+   "q": "A client sends `POST /orders?sku=PEN-BLUE&quantity=3` with `Content-Type: application/json` but no body. What happens?",
+   "options": [
+    "The route matches, and `create` receives a record with null and zero components.",
+    "The route matches, and Spring builds the request record from the query string.",
+    "The route matches, but the missing body prevents Spring from invoking `create`.",
+    "The route fails its media check because the submitted values are in the query string."
+   ],
+   "answer": 2,
+   "explanation": "The JSON header satisfies the route's `consumes` condition, but the required `@RequestBody` has no content to read. Spring does not substitute query parameters for JSON fields."
+  }
+ ]
+}

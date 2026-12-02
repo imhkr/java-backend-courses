@@ -1,0 +1,115 @@
+{
+ "title": "Namespaces Quiz",
+ "questions": [
+  {
+   "q": "Staging already has a Service named checkout-api. A release script creates a Deployment named checkout-api, then tries to create a second Deployment with that name and a different selector. What happens, assuming all other checks pass?",
+   "options": [
+    "Both Deployment creates fail because the Service already owns the name.",
+    "Both Deployment creates succeed because their selectors distinguish them.",
+    "The first Deployment create succeeds, but the second conflicts with it.",
+    "The first Deployment create succeeds, and the second replaces its selector."
+   ],
+   "answer": 2,
+   "explanation": "Name uniqueness is scoped by resource type and namespace. The Service and Deployment can share a name, but a create cannot add a second Deployment under the same name in staging."
+  },
+  {
+   "q": "An audit record contains the name and UID of checkout-stage. After the Namespace is fully deleted and recreated under the same name, which comparison distinguishes the replacement from the original?",
+   "options": [
+    "The names match, but the Namespace UIDs differ.",
+    "The UIDs match, but the Namespace names differ.",
+    "Both match because the replacement uses the original name.",
+    "Both differ because the API assigns a new name and UID."
+   ],
+   "answer": 0,
+   "explanation": "The replacement can reuse the original name, but it receives a new metadata.uid. The name locates the current object; it does not identify the same object across deletion and recreation."
+  },
+  {
+   "q": "A copy of checkout.yaml explicitly declares metadata.namespace: checkout-dev on both objects. An engineer runs kubectl --context checkout-lab -n checkout-stage apply -f checkout.yaml. What happens?",
+   "options": [
+    "Kubectl rewrites both manifest namespaces and applies the objects to staging.",
+    "Kubectl honors both manifest namespaces and applies the objects to development.",
+    "Kubectl applies the Deployment to development and the Service to staging.",
+    "Kubectl rejects the namespace mismatch instead of moving either object."
+   ],
+   "answer": 3,
+   "explanation": "An explicit namespace flag and a namespace declared in a manifest must agree. To reuse the file unchanged across environments, omit metadata.namespace and select the destination on the command line."
+  },
+  {
+   "q": "The staging Deployment has been stored and its Pod has been assigned to a Node. The required checkout-config ConfigMap exists only in development. What happens next?",
+   "options": [
+    "The kubelet uses the development ConfigMap because its name and key match.",
+    "The kubelet cannot configure the container and retries; Java has not started.",
+    "The kubelet starts Java without the variable, and the application rejects it.",
+    "The scheduler withdraws the assignment and waits for a Node with the ConfigMap."
+   ],
+   "answer": 1,
+   "explanation": "The kubelet resolves the required ConfigMap reference in the Pod's own namespace. A missing ConfigMap prevents container setup before the Java process can check its environment."
+  },
+  {
+   "q": "Both namespaces have running Pods labeled app.kubernetes.io/name=checkout-api. What prevents the staging Service from selecting development Pods, and what does that not guarantee?",
+   "options": [
+    "Namespace-local selector matching excludes development Pods, but it does not block development clients.",
+    "Namespace-local DNS excludes development Pods, but it does not block development clients.",
+    "The Deployment's replica selector excludes development Pods and also blocks development clients.",
+    "The container's ConfigMap reference excludes development Pods and also blocks development clients."
+   ],
+   "answer": 0,
+   "explanation": "The staging Service matches Pods only within staging. Backend selection does not control which clients may open connections to those backends."
+  },
+  {
+   "q": "A caller sends an authenticated POST to /api/v1/namespaces/checkout-stage/configmaps with metadata.namespace set to checkout-dev in the body. The caller has create permission only in development. What happens?",
+   "options": [
+    "Authorization checks development, then admission changes the target to staging.",
+    "Authorization checks development, then storage creates the ConfigMap in development.",
+    "Authorization checks staging, so the request is denied before admission.",
+    "Authorization accepts both namespaces, then admission resolves the conflict."
+   ],
+   "answer": 2,
+   "explanation": "The request path fixes the namespace used for authorization. Development permissions do not authorize a staging create, and the body cannot redirect the request."
+  },
+  {
+   "q": "Two clients concurrently submit valid creates for checkout-config in staging, while a third submits a valid create for checkout-config in development. None of the objects exists initially. Which outcome does the storage design allow?",
+   "options": [
+    "Both staging creates succeed, but the development create conflicts with them.",
+    "Exactly one staging create succeeds, and the development create can also succeed.",
+    "Exactly one create across both namespaces succeeds because the resource names match.",
+    "Both staging creates succeed, and the later commit replaces the earlier object."
+   ],
+   "answer": 1,
+   "explanation": "Creation is atomic for a storage key, so only one create can win for the staging key. The development key includes a different namespace and does not conflict with it."
+  },
+  {
+   "q": "NamespaceLifecycle does not find checkout-stage in its local cache just before a ConfigMap create arrives. Why is it incorrect to assume that the plugin must reject the create immediately?",
+   "options": [
+    "The plugin can create the missing Namespace as part of handling the write.",
+    "The plugin can skip namespace validation when the caller already has permission.",
+    "The plugin can infer that the Namespace exists from a valid request path.",
+    "The plugin can check the live Namespace when its local cache has no entry."
+   ],
+   "answer": 3,
+   "explanation": "NamespaceLifecycle normally uses a list-and-watch cache, but a miss can prompt a live lookup. The cache alone does not establish that the Namespace is absent."
+  },
+  {
+   "q": "A trace shows that the staging Pod has been assigned to a Node. An engineer says the scheduler must now fetch checkout-config and send CHECKOUT_BANNER to the worker. Which description is accurate?",
+   "options": [
+    "The scheduler fetches the value, and the kubelet reads it from the Pod assignment.",
+    "The scheduler records the assignment, and the kubelet resolves the value during setup.",
+    "The ReplicaSet controller fetches the value before recording the Node assignment.",
+    "The scheduler starts the container, and the Java process fetches the value at startup."
+   ],
+   "answer": 1,
+   "explanation": "The scheduler records the Node assignment through the API server. The kubelet observes the assigned Pod and resolves the ConfigMap reference before starting the container."
+  },
+  {
+   "q": "The staging ConfigMap changes from staging-v1 to staging-v2. An engineer reapplies the unchanged checkout.yaml and verifies that the original Java container never restarted. What should /banner return from that container?",
+   "options": [
+    "staging-v2, because the kubelet refreshes environment variables when the ConfigMap changes.",
+    "staging-v2, because reapplying the manifest reloads configuration without replacing the container.",
+    "staging-v1, because the process still uses the value it read at startup.",
+    "An error, because the Java process detects that its configuration version is stale."
+   ],
+   "answer": 2,
+   "explanation": "The application builds its response from the environment at startup. Updating the ConfigMap does not rewrite that environment, and reapplying an unchanged Pod template does not trigger a rollout."
+  }
+ ]
+}

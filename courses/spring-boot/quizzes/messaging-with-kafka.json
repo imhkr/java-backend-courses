@@ -1,0 +1,115 @@
+{
+ "title": "Messaging with Kafka Quiz",
+ "questions": [
+  {
+   "q": "Checkout commits the order and its outbox row while Kafka is unavailable. What can checkout accurately tell the customer?",
+   "options": [
+    "The order was accepted and Kafka has stored the announcement.",
+    "The order was accepted and the warehouse has reserved stock.",
+    "The order was accepted and the announcement is pending.",
+    "The order is pending and Kafka has stored the announcement."
+   ],
+   "answer": 2,
+   "explanation": "The checkout transaction makes acceptance durable and preserves the work of publishing. It does not establish that Kafka received the event or that the warehouse acted on it."
+  },
+  {
+   "q": "Which choice lets reporting read every order event without sharing the warehouse's reading position?",
+   "options": [
+    "Read the same topic using a different group ID.",
+    "Read the same topic using the same group ID.",
+    "Read the same topic using a different client ID.",
+    "Read the same topic using a different reset policy."
+   ],
+   "answer": 0,
+   "explanation": "Kafka tracks assignments and committed offsets by consumer group. A different client ID or reset policy does not create a separate reading position within the same group."
+  },
+  {
+   "q": "A relay publishes two events about the same order to the same topic, but sends the later business change first. Both use the same key and the partition count is stable. What does Kafka preserve?",
+   "options": [
+    "Business order within the partition because both records share a key.",
+    "Creation-time order within the partition because both events have timestamps.",
+    "Event ID order within the partition because both events have distinct IDs.",
+    "Log append order within the partition because the key determines placement."
+   ],
+   "answer": 3,
+   "explanation": "The shared key routes both records to the same partition. Kafka preserves the order in which they are appended; it does not infer the intended business sequence."
+  },
+  {
+   "q": "A three-partition topic has four warehouse consumers in one group. One partition falls behind while the others keep up. Why won't adding a fifth consumer help that partition?",
+   "options": [
+    "A group assigns extra consumers only after its lag reaches zero.",
+    "A group cannot split one partition's assignment across those consumers.",
+    "A group cannot assign more consumers than there are brokers.",
+    "A group shares progress across partitions, so lag cannot be isolated."
+   ],
+   "answer": 1,
+   "explanation": "Within a group, one partition is assigned to at most one active member at a time. An idle consumer cannot take over part of a hot partition's workload."
+  },
+  {
+   "q": "The demo runs twice with the same fixed event ID, and both sends succeed. After the warehouse processes both records, what should you observe?",
+   "options": [
+    "Two Kafka records, with one warehouse row for the event ID.",
+    "One Kafka record, with one warehouse row for the event ID.",
+    "Two Kafka records, with two warehouse rows for the event ID.",
+    "One Kafka record, with two warehouse rows for the event ID."
+   ],
+   "answer": 0,
+   "explanation": "The sends are separate application calls, so producer idempotence does not combine them. The database primary key and conflict handling prevent the second record from creating another row."
+  },
+  {
+   "q": "The demo runner times out waiting on the future returned by `publish`. What does that timeout establish?",
+   "options": [
+    "The broker rejected the record before assigning it an offset.",
+    "The producer could not queue the record within the wait period.",
+    "The runner did not observe send completion within the wait period.",
+    "The listener did not commit its offset within the wait period."
+   ],
+   "answer": 2,
+   "explanation": "The timeout applies to the runner's wait on the returned future. The send may still complete, and Kafka may already have stored the record."
+  },
+  {
+   "q": "In the one-broker lab, the send future succeeds with `acks=all`. What does that result establish?",
+   "options": [
+    "A follower replicated the record before the leader acknowledged it.",
+    "The leader acknowledged the write under the single-replica setup.",
+    "The leader flushed the record to disk specifically for this send.",
+    "The warehouse committed the record's offset before the future completed."
+   ],
+   "answer": 1,
+   "explanation": "The lab has one replica and no followers. The broker acknowledgment confirms the configured write requirement was met, not that another broker has a copy or that a per-record disk flush occurred."
+  },
+  {
+   "q": "A poll returns offsets `42`, `43`, and `44` from one partition. The listener finishes handling `42`, and its record-mode commit succeeds before the others are handled. What committed position should the group have?",
+   "options": [
+    "`42`, because that is the offset the listener just handled.",
+    "`44`, because that is the last offset the poll returned.",
+    "`45`, because that is the client's position after polling.",
+    "`43`, because that is the next offset the group should read."
+   ],
+   "answer": 3,
+   "explanation": "The committed offset names the next position to read on resume. Polling can move the client's local position ahead of the group's committed progress."
+  },
+  {
+   "q": "The listener inserts the row for offset `42` and then crashes before committing the offset. The group's last committed position is `42`, and the record is still retained. What happens when processing resumes?",
+   "options": [
+    "The group resumes at `43` because the successful insert advances its offset.",
+    "The group retries `42`, and the insert leaves the existing row unchanged.",
+    "The group retries `42`, and the insert replaces the existing row's values.",
+    "The group retries `42`, and the primary key makes the listener fail."
+   ],
+   "answer": 1,
+   "explanation": "The database commit does not advance Kafka's group position. On redelivery, `ON CONFLICT (event_id) DO NOTHING` leaves the existing row intact and lets the listener return normally."
+  },
+  {
+   "q": "A developer submits `jdbc.update` to an executor and returns normally from `WarehouseListener.accept`. What failure does this change introduce?",
+   "options": [
+    "The group may roll back the database insert when its commit fails.",
+    "The group may wait for the executor before polling another batch.",
+    "The group may commit the offset before the database insert succeeds.",
+    "The group may reject the insert because a different thread runs it."
+   ],
+   "answer": 2,
+   "explanation": "The listener container sees the method return, not the executor task finish. If the offset commits and the task later fails, normal restart does not replay that record."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Contract and End-to-End Tests Quiz",
+ "questions": [
+  {
+   "q": "Shipping replaces feeCents with priceCents but keeps the same route, status, and numeric value. Checkout and the shared agreement are unchanged. Which result best isolates the breaking change?",
+   "options": [
+    "The consumer check fails while the provider check passes, because the client detects the new field.",
+    "Both contract checks pass, because the route, status, and numeric value are unchanged.",
+    "The consumer check passes while the provider check fails, because only the provider serves the renamed field.",
+    "Both contract checks fail, because they each read the provider's actual response body."
+   ],
+   "answer": 2,
+   "explanation": "The consumer still receives the agreed fixture containing feeCents. The provider check reads Shipping's actual response and fails when it cannot find that field."
+  },
+  {
+   "q": "The provider returns HTTP 200 with application/json and the body {\"feeCents\":599,\"currency\":\"USD\"}. Checkout uses only the fee. How should the lesson's contract verdict be separated from the journey verdict?",
+   "options": [
+    "The contract passes on the fee, but the unchanged journey fails if Checkout returns 2,599 cents.",
+    "The contract fails on the extra field, but the journey passes if Checkout ignores that field.",
+    "The contract passes on the fee, and the journey passes because any valid fee satisfies its assertion.",
+    "The contract fails on the changed fee, but the journey passes if the response status is 200."
+   ],
+   "answer": 0,
+   "explanation": "The provider contract checks the fee's presence, type, and range, not the example price. The journey checks a specific outcome of 2,499 cents and would need its expected outcome updated if the new price were intentional."
+  },
+  {
+   "q": "A refactor makes ShippingClient send GET /quotes/94107?source=checkout. Shipping happens to ignore the query parameter. What happens when readsAgreedResponseWithAnExtraField runs?",
+   "options": [
+    "The stub returns 404, and the client's fee validation rejects the empty body.",
+    "The stub returns 200, and RestClient removes the query before decoding the fee.",
+    "The stub returns 200, and the fee assertion fails because the query changes the fixture.",
+    "The stub returns 404, and RestClient throws before the fee can be parsed."
+   ],
+   "answer": 3,
+   "explanation": "The stub compares the complete request target, not just its path. The added query triggers a 404, which RestClient treats as an error before ShippingClient reaches its JSON validation."
+  },
+  {
+   "q": "Assume ShippingClient receives HTTP 200 with application/json. Which feeCents value passes its checks?",
+   "options": [
+    "499.0, encoded as a decimal JSON number",
+    "2147483647, encoded as an integer JSON number",
+    "\"499\", encoded as a JSON string",
+    "2147483648, encoded as an integer JSON number"
+   ],
+   "answer": 1,
+   "explanation": "The client requires an integral JSON number that fits in a Java int and is nonnegative. The largest signed int meets those conditions; the next integer, a decimal, and a string do not."
+  },
+  {
+   "q": "A regression makes the consumer send requests to the wrong path. In rejectsMissingFeeInsteadOfReturningZero, what prevents that routing error from counting as a successful malformed-body test?",
+   "options": [
+    "The stub returns 404, and RestClient throws a different exception from the one asserted.",
+    "The stub checks the response body before selecting a status, so a routing error produces a valid fee.",
+    "The stub writes a missing-fee response on every path, and the test compares the exception's message.",
+    "The stub returns 404, and the test separately asserts which request target the server recorded."
+   ],
+   "answer": 0,
+   "explanation": "The test expects IllegalStateException from fee validation. A 404 triggers RestClient's HTTP error handling instead, so the test fails rather than treating the wrong route as evidence of correct validation."
+  },
+  {
+   "q": "A test utility tries to publish Shipping's address as soon as Boot creates embedded Tomcat during onRefresh(). Which change fixes the lifecycle mistake?",
+   "options": [
+    "Publish it after onRefresh() returns, because the connectors are already serving at that point.",
+    "Publish it when MVC registers the quote mapping, because that step binds the connector.",
+    "Publish it after run() returns, because finishRefresh() starts the web server lifecycle.",
+    "Publish it when the last singleton is constructed, because that step starts the server."
+   ],
+   "answer": 2,
+   "explanation": "Tomcat is created during onRefresh(), but its connectors are removed at that stage. WebServerStartStopLifecycle starts the server during finishRefresh(), so the test reads the usable port after run() returns."
+  },
+  {
+   "q": "Checkout starts successfully with a syntactically valid Shipping URL pointing to an unused local port. What does that successful startup establish?",
+   "options": [
+    "The constructor reached Shipping and opened a socket; the first quote request can still fail validation.",
+    "Spring supplied the URL and the client was built; the first quote request can still fail.",
+    "Boot verified the TCP connection but not the quote route; the first request can still receive a 404.",
+    "MVC verified that Shipping serves the quote route; the first request can still time out reading it."
+   ],
+   "answer": 1,
+   "explanation": "ShippingClient constructs and configures RestClient without sending a request. Startup therefore does not prove that anything is listening at the configured address."
+  },
+  {
+   "q": "A parallel CI run occasionally fails to bind Checkout after a helper finds a free port with ServerSocket(0) and closes the probe. Which replacement removes the race and preserves correct wiring?",
+   "options": [
+    "Keep each probe open until the corresponding Boot server has bound the same port.",
+    "Close the Shipping probe only after passing its reserved port to the Checkout startup arguments.",
+    "Start both on port 0, then change Checkout's base URL after both application contexts have started.",
+    "Start Shipping on port 0, read its bound address, and start Checkout on port 0 with that address."
+   ],
+   "answer": 3,
+   "explanation": "Letting each server bind port 0 avoids any gap between choosing and claiming a port. Reading Shipping's address first also ensures that Checkout constructs its client with the right URL."
+  },
+  {
+   "q": "A journey test seeds a quote row inside an uncommitted test transaction, then calls Checkout over HTTP. Shipping cannot find the row. Which change addresses both visibility and cleanup?",
+   "options": [
+    "Flush the row before calling Checkout, then roll back the test transaction after the response.",
+    "Commit a test-owned row before calling Checkout, then clean up using its unique identifier.",
+    "Keep the transaction open until Checkout responds, then commit the fixture and delete it.",
+    "Move the fixture to a shared staging row, then roll back the test transaction after each call."
+   ],
+   "answer": 1,
+   "explanation": "The real HTTP request runs outside the test thread's transaction. Committing the fixture makes it visible to the provider, and explicit cleanup avoids relying on a rollback that cannot undo work committed on a server thread."
+  },
+  {
+   "q": "Both contract checks pass, but the journey receives HTTP 200 with totalCents equal to 2,000. Which investigation best fits that evidence?",
+   "options": [
+    "Investigate whether Shipping added currency, because an extra quote field changes the checkout total.",
+    "Investigate whether the journey caller sent Accept, because omitting it selects the subtotal-only route.",
+    "Investigate whether Checkout applied the real fee or returned a fallback after a downstream failure.",
+    "Investigate whether the provider assertion permits fees below 499, because it should fix the price."
+   ],
+   "answer": 2,
+   "explanation": "A 2,000-cent result is exactly the subtotal. The passing contract checks do not show that this journey reached Shipping or used the returned fee, so trace Checkout's downstream call and total calculation."
+  }
+ ]
+}

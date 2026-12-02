@@ -1,0 +1,115 @@
+{
+ "title": "Partition Sizing and Throughput Quiz",
+ "questions": [
+  {
+   "q": "New events arrive at 18,000 per second. The warehouse must also clear a backlog of 3.6 million events within ten minutes. There are twelve partitions, each with a reader that sustains 2,200 completions per second. If the busiest partition's share of the recovery workload is 12% above average, what does its reader need to sustain?",
+   "options": [
+    "1,680 completions per second, below the measured limit.",
+    "2,000 completions per second, below the measured limit.",
+    "2,240 completions per second, above the measured limit.",
+    "2,200 completions per second, exactly at the measured limit."
+   ],
+   "answer": 2,
+   "explanation": "Clearing the backlog in 600 seconds adds 6,000 completions per second to the 18,000 new arrivals. The average across twelve partitions is 2,000 per second, and 12% above that is 2,240, which exceeds the reader's measured limit."
+  },
+  {
+   "q": "A six-partition topic has a replication factor of three. Twelve warehouse readers subscribe to it in one consumer group, but only six hold assignments. Which change makes it possible for all twelve readers to hold assignments in that same group?",
+   "options": [
+    "Use a twelve-partition topic with the same replication factor and keep one warehouse group.",
+    "Keep six partitions, raise the replication factor, and keep all readers in one warehouse group.",
+    "Spread the six partition leaders across more brokers and keep all readers in one warehouse group.",
+    "Keep the topic and warehouse group unchanged and deploy a second group that reads it independently."
+   ],
+   "answer": 0,
+   "explanation": "Each partition supplies at most one assignment within a group. Replicas and leader placement do not create extra assignments, and an independent group does not divide the original group's work."
+  },
+  {
+   "q": "One merchant saturates its assigned reader, but the warehouse must apply all of that merchant's changes in sequence. The team cannot add a cross-partition sequencing protocol. Which change can reduce database round trips without weakening the ordering requirement?",
+   "options": [
+    "Use order IDs as keys and apply each order's updates in sequence within its assigned partition.",
+    "Add a rotating suffix to each merchant key and process the updates for each suffix in sequence.",
+    "Keep the merchant key and split its partition's updates across the idle readers in the group.",
+    "Keep the merchant key and apply consecutive updates in one database transaction where semantics permit."
+   ],
+   "answer": 3,
+   "explanation": "Applying consecutive updates in a single transaction can reduce database round trips without splitting the merchant's ordered stream. Rekeying changes what Kafka keeps together, and idle readers cannot share the partition's assignment."
+  },
+  {
+   "q": "A benchmark calls `publisher.publish(orderId, json).get()` inside its send loop. A teammate removes `get()` and counts every returned future as a successful write. How should the benchmark measure acknowledged throughput without waiting after each send?",
+   "options": [
+    "Send continuously and count calls that return futures without throwing an exception.",
+    "Bound the number of outstanding sends and count only futures that complete successfully.",
+    "Keep waiting after each send and run the same acknowledgment measurement for longer.",
+    "Submit a batch of sends and count the whole batch when its first future succeeds."
+   ],
+   "answer": 1,
+   "explanation": "Waiting after each send limits the run to one outstanding write. A returned future does not establish success, so the benchmark should keep a bounded number of writes in flight and count only successful completions."
+  },
+  {
+   "q": "Two versions of `OrderKeyPublisher` publish the same logical order ID to the same twelve-partition topic using Kafka's built-in keyed routing. Which rollout change can make later records for that order land in a different partition?",
+   "options": [
+    "The new publisher serializes the same order ID to a different sequence of key bytes.",
+    "The new publisher changes how the fields in the record value are serialized.",
+    "A replica move puts the partition's leader on a different broker without changing the partition count.",
+    "A group rebalance assigns the partition to a different warehouse reader without changing the partition count."
+   ],
+   "answer": 0,
+   "explanation": "The producer hashes serialized key bytes and uses the partition count to select a partition. Different key bytes can change the result. Changing the value, leader, or assigned reader does not change that routing calculation."
+  },
+  {
+   "q": "A partition has three replicas, all still in the in-sync replica set. The leader has appended a batch, one follower has confirmed replication, and the other has not fetched the batch yet. With `acks=all` and `min.insync.replicas=2`, what must happen for a successful acknowledgment if the set remains unchanged?",
+   "options": [
+    "The leader can reply after its local append because three replicas are in sync.",
+    "The leader can reply after the first follower confirms because two copies hold the batch.",
+    "The leader must wait until the second follower has also replicated the batch.",
+    "The leader must wait for the second follower to request the batch, but not to replicate it."
+   ],
+   "answer": 2,
+   "explanation": "`min.insync.replicas` sets the minimum acceptable size of the in-sync set. It does not let the leader stop waiting after two copies when all three replicas are still in sync."
+  },
+  {
+   "q": "During a run against a slow broker, producer futures first take longer to complete. Later, calls to `KafkaTemplate.send` themselves start taking longer, even though topic metadata is available. What explains the second symptom?",
+   "options": [
+    "Pending acknowledgments make every new `send` wait for the preceding record to succeed.",
+    "Pending batches can exhaust buffer space, making the calling thread wait for an allocation.",
+    "The configured `linger.ms` makes the calling thread wait until the current batch is full.",
+    "The configured `max.block.ms` makes the broker delay its response until replication finishes."
+   ],
+   "answer": 1,
+   "explanation": "Slower broker progress can leave the producer without space for another batch buffer. Even with metadata available, a send can block waiting for buffer space under `max.block.ms`. That wait is separate from the time until acknowledgment."
+  },
+  {
+   "q": "A team doubles the partition count on a fresh topic. Total input stays fixed, but records now spread evenly across more partitions. With no changes to producer settings, batches get smaller and compression gets weaker. Which mechanism explains this result?",
+   "options": [
+    "The producer creates more I/O threads, so each thread builds batches from fewer incoming records.",
+    "The producer switches to batching by broker, so records for different partitions are compressed separately.",
+    "The producer divides the configured batch size among more partitions, reducing each batch's capacity.",
+    "Each partition's batch fills more slowly, so more batches can be sent before they fill."
+   ],
+   "answer": 3,
+   "explanation": "The producer accumulates records into batches by partition. Spreading a fixed rate across more partitions can leave fewer records in each batch when it becomes eligible to send, which can weaken compression without changing the configured batch size."
+  },
+  {
+   "q": "All old-topic publishers are gated and outstanding sends have settled. An old partition's final log-end offset is 870, and the warehouse group reports committed offset 870. The listener commits when it puts records into an in-memory queue. What should the team require before cutting over?",
+   "options": [
+    "Accept committed offset 870 as proof that all earlier records were durably processed.",
+    "Verify durable completion of the records below offset 870 independently of the group offset.",
+    "Wait for the listener to poll the partition again and receive no additional records.",
+    "Wait for committed offset 871 to show that the record at offset 870 was processed."
+   ],
+   "answer": 1,
+   "explanation": "Offset 870 is the next position after the old history, so the team must verify completion of the records before it. The group offset is only a resume position here because the listener commits before the database work is durable."
+  },
+  {
+   "q": "The team increases a live topic from six partitions to twelve with `kafka-topics.sh --alter`. Multiple publishers use the same order key and Kafka's built-in routing. Which behavior makes this unsafe for order history that spans the change?",
+   "options": [
+    "Old records move to new partitions as each publisher refreshes its metadata.",
+    "Old records stay put, and a key remaps only after consumers finish its existing records.",
+    "Old records stay put, and publishers can start remapping the same key at different times.",
+    "A key keeps its original partition unless that partition's leader moves to a different broker."
+   ],
+   "answer": 2,
+   "explanation": "Expansion leaves existing records where they are but changes the divisor in the routing calculation. Publishers can discover the new partition count at different times, so the same key can be routed using both counts during the transition."
+  }
+ ]
+}

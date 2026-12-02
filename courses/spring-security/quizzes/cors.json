@@ -1,0 +1,115 @@
+{
+ "title": "CORS Quiz",
+ "questions": [
+  {
+   "q": "The dashboard adds `credentials: \"include\"` to a cross-origin GET with no custom headers. What can change without introducing a preflight?",
+   "options": [
+    "The GET can carry the API session cookie if the response first confirms that credentials are allowed.",
+    "The GET can carry the API session cookie even when the browser's cookie rules deem it ineligible.",
+    "The GET can carry an eligible API session cookie, and sharing its response now requires credential permission.",
+    "The GET can carry an eligible API session cookie, and a wildcard allowed origin now suffices for sharing."
+   ],
+   "answer": 2,
+   "explanation": "The credentials setting lets the browser attach an eligible cookie without independently triggering a preflight. To share the response, the browser still needs an exact allowed origin and `Access-Control-Allow-Credentials: true`."
+  },
+  {
+   "q": "The desk sends a JSON POST with `X-CSRF-TOKEN`. Why can its preflight succeed even though `setAllowedMethods` lists only `GET` and `POST`?",
+   "options": [
+    "Spring checks the `POST` named in `Access-Control-Request-Method` against the configured methods.",
+    "Spring treats `OPTIONS` as an implicit allowed method and checks `POST` only on the actual request.",
+    "Spring checks the HTTP method of the preflight but skips that check when credentials are enabled.",
+    "Spring checks `POST` against the controller mappings rather than against the configured CORS methods."
+   ],
+   "answer": 0,
+   "explanation": "For a preflight, the allowed-method list applies to the intended actual method. `OPTIONS` carries the permission check; it is not the method for which the browser is requesting permission."
+  },
+  {
+   "q": "The CORS policy runs unchanged, but the desk replaces `X-CSRF-TOKEN` with `X-DESK-TOKEN` on its JSON POST. What happens on an uncached attempt?",
+   "options": [
+    "The preflight succeeds, but the actual request is rejected because CSRF cannot find the expected header.",
+    "The preflight succeeds, but the browser removes the unlisted header before sending the actual request.",
+    "The preflight fails because it carries the CSRF header name without the corresponding token value.",
+    "The preflight fails because it requests permission for a header absent from the configured allowlist."
+   ],
+   "answer": 3,
+   "explanation": "The browser lists `X-DESK-TOKEN` in `Access-Control-Request-Headers`. Spring rejects the unlisted header during preflight, so the actual request never reaches CSRF validation."
+  },
+  {
+   "q": "An allowed desk origin sends a valid preflight. The subsequent POST has an eligible session cookie but an invalid CSRF token. Why can the dashboard read a `403`?",
+   "options": [
+    "The browser uses the successful preflight to expose the later `403` even if it lacks sharing headers.",
+    "The CORS filter writes sharing headers on the actual response before the CSRF check generates the `403`.",
+    "The CSRF filter supplies sharing headers itself when the POST carries a valid authenticated session cookie.",
+    "The browser exposes security error statuses from allowed routes even when it hides their response bodies."
+   ],
+   "answer": 1,
+   "explanation": "Spring's CORS filter processes the actual request before CSRF validation. The CSRF check can then reject the write, while the sharing headers already present let JavaScript read that rejection."
+  },
+  {
+   "q": "A route still serves authenticated requests, but no CORS policy matches its URL. Assuming both requests reach the same Spring CORS filter, how do an actual cross-origin GET and a preflight differ?",
+   "options": [
+    "The GET can continue without sharing headers, while the preflight is rejected before the handler.",
+    "The GET is rejected before the handler, while the preflight continues without sharing headers.",
+    "Both requests are rejected before the handler because a missing policy is an explicit origin denial.",
+    "Both requests continue without sharing headers because only a matching policy can reject a request."
+   ],
+   "answer": 0,
+   "explanation": "With no matching policy, the default processor can let an actual request proceed without permitting the browser to read its response. It rejects a preflight because there is no policy granting the requested permission."
+  },
+  {
+   "q": "A new security chain matches `/orders/**` before the original catch-all chain. Only the catch-all chain enables CORS. What change restores the intended handling without relaxing authentication?",
+   "options": [
+    "Keep CORS in the catch-all chain and permit `OPTIONS` in the chain for `/orders/**`.",
+    "Keep CORS in the catch-all chain and add the `OPTIONS` method to its CORS allowlist.",
+    "Configure the order CORS source in the chain for `/orders/**` that matches those requests first.",
+    "Move the catch-all chain ahead of the order chain so both chains run in the intended order."
+   ],
+   "answer": 2,
+   "explanation": "`FilterChainProxy` runs only the first matching security chain. The chain that handles `/orders/**` must run the CORS filter; permitting `OPTIONS` alone does not generate the permission headers."
+  },
+  {
+   "q": "With the sample policy, an `OPTIONS /orders/42` request arrives with the allowed `Origin` but no `Access-Control-Request-Method`. Why can the Spring CORS filter reject it?",
+   "options": [
+    "The filter treats it as a preflight and assumes `OPTIONS` is the intended actual method.",
+    "The filter treats it as an actual request and finds that `OPTIONS` is not an allowed method.",
+    "The filter treats it as an actual request but requires a session cookie before checking the method.",
+    "The filter treats it as a preflight but requires requested header names for every permission check."
+   ],
+   "answer": 1,
+   "explanation": "`OPTIONS` with `Origin` alone is not a preflight. Without `Access-Control-Request-Method`, the processor checks it as an actual cross-origin `OPTIONS` request, which the sample method list does not allow."
+  },
+  {
+   "q": "Local testing shows one correct `Access-Control-Allow-Origin` header. At the public hostname, the actual response has two because both the app and the gateway add one. What is the most direct fix?",
+   "options": [
+    "Have the gateway append only an origin identical to the one the application already sends.",
+    "Have the gateway reorder the two origin headers so the application's value always comes first.",
+    "Have the gateway add its origin only to credentialed responses that already include an allowed origin.",
+    "Have the gateway forward the application's sharing headers without appending its own on that route."
+   ],
+   "answer": 3,
+   "explanation": "One layer should own CORS headers for a route. A duplicate `Access-Control-Allow-Origin` can make the response unreadable even when both layers intend to allow the same origin."
+  },
+  {
+   "q": "Preview deployments need credentialed access to a staging API. Which policy grants access to approved previews without trusting arbitrary origins?",
+   "options": [
+    "Allow `*` with credentials on staging, and rely on API authentication to distinguish approved preview sites.",
+    "Set a staging-specific allowlist of approved preview origins, and keep session and CSRF checks in place.",
+    "Keep the production desk origin configured, and let each preview send that origin in its fetch headers.",
+    "Use an origin pattern that matches every host, and rely on the browser to filter unapproved preview sites."
+   ],
+   "answer": 1,
+   "explanation": "An explicit staging allowlist limits which pages can read credentialed responses. A literal wildcard is invalid for credentialed sharing, and a match-all pattern that echoes origins does not enforce that trust boundary."
+  },
+  {
+   "q": "Monitoring shows repeated writes to `/orders/42/notes` rarely preflight, but first writes to `/orders/43/notes` often do. Both URLs match `/orders/**` and use the same headers. What explains this?",
+   "options": [
+    "Spring keeps a separate permission record for each order ID and returns it only to the instance that created it.",
+    "The browser reuses preflights across the same server path pattern only while the related order responses remain cached.",
+    "The browser can reuse a preflight result for one URL without reusing it for another URL under the same server policy.",
+    "Spring's requested max age applies across the route, but the browser restarts it whenever the request body changes."
+   ],
+   "answer": 2,
+   "explanation": "The browser's preflight cache is separate from its response cache, and a result for one URL need not cover another. Spring's `/orders/**` mapping selects a policy; it does not define the scope of the browser's cached permission."
+  }
+ ]
+}

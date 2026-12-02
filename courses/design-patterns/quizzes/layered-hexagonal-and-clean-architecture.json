@@ -1,0 +1,115 @@
+{
+ "title": "Layered, Hexagonal and Clean Architecture Quiz",
+ "questions": [
+  {
+   "q": "When ReserveStockService calls JdbcStockStore at runtime through StockStore, which source-code dependencies preserve the lesson's design?",
+   "options": [
+    "The service imports JdbcStockStore, and the adapter imports StockStore from the application.",
+    "The service imports StockStore, and the interface imports JdbcStockStore as its default implementation.",
+    "The service imports StockStore, and the adapter imports that same application-owned interface.",
+    "The service imports an adapter-owned interface, and the adapter imports the application's Stock type."
+   ],
+   "answer": 2,
+   "explanation": "Both the service and the JDBC adapter depend on the application-owned StockStore port. The runtime call reaches the concrete adapter, but the service does not need its type to compile."
+  },
+  {
+   "q": "A warehouse import must reserve stock and distinguish an insufficient quantity from a stale write. Where should it enter the application?",
+   "options": [
+    "Call the wired ReserveStock port and branch on its application result.",
+    "Call Stock.afterReservation and persist the returned snapshot via JdbcTemplate.",
+    "Call StockStore directly and translate every failed write into insufficient stock.",
+    "Call the HTTP endpoint and treat any 409 as a stale write."
+   ],
+   "answer": 0,
+   "explanation": "The wired port gives the import the same use case and transaction wrapper as HTTP. Its result preserves a distinction that the minimal HTTP contract hides behind a shared 409."
+  },
+  {
+   "q": "A store returns a snapshot with two units at version seven. The command requests exactly two units. What does the service pass to saveIfUnchanged before any database write occurs?",
+   "options": [
+    "No snapshot, because reserving the entire available quantity violates the stock rule.",
+    "A new snapshot for the same ID, with zero units and version eight.",
+    "The original snapshot for the same ID, with two units and version seven.",
+    "A new snapshot for the same ID, with zero units and version seven."
+   ],
+   "answer": 3,
+   "explanation": "Zero available units is valid. The replacement retains the version that was read so the adapter can match it in the update predicate. The database advances the version if the write succeeds."
+  },
+  {
+   "q": "A batch adjustment changes available stock from three units to one without advancing version seven. A reservation had already read three units at version seven and proposed leaving two. What can happen when it saves?",
+   "options": [
+    "The reservation is rejected because PostgreSQL compares the old availability with the current value.",
+    "The reservation succeeds because the version still matches, overwriting the adjustment with two units.",
+    "The reservation reports a conflict because PostgreSQL automatically advances the application's version column.",
+    "The reservation is rejected because the nonnegative constraint also forbids increases during reservation."
+   ],
+   "answer": 1,
+   "explanation": "The SQL predicate checks the ID and version, not the previous quantity. Leaving the version unchanged lets the stale write pass, and the nonnegative constraint accepts two."
+  },
+  {
+   "q": "On the HTTP path, saveIfUnchanged updates one row and the service returns RESERVED, but the transaction manager throws during commit. What happens to the normal response path?",
+   "options": [
+    "The controller skips the normal 204 mapping because the wrapper throws instead of returning RESERVED.",
+    "The controller returns 204 because a successful update count settles the HTTP result.",
+    "The controller returns 409 because the wrapper converts commit failures to CONFLICT.",
+    "The controller still receives RESERVED because the callback completes before the commit begins."
+   ],
+   "answer": 0,
+   "explanation": "The callback's result is provisional. The transaction template must complete successfully before the controller receives RESERVED and maps it to 204."
+  },
+  {
+   "q": "An import calls the wired ReserveStock bean while already inside a transaction managed with the same DataSource and a compatible transaction manager. What does a returned RESERVED establish?",
+   "options": [
+    "The update was deferred, so the version predicate will first be checked at outer commit.",
+    "The wrapper committed independently, so rolling back the import cannot undo the reservation.",
+    "The update matched, but the outer transaction still determines whether it commits.",
+    "The wrapper released its connection, so the import can no longer roll back the update."
+   ],
+   "answer": 2,
+   "explanation": "The default transaction template can join an existing transaction. JDBC executes the update during the call, but the outer transaction controls the final commit or rollback."
+  },
+  {
+   "q": "A developer submits only saveIfUnchanged to an executor and immediately waits for its result. What assumption from the original request flow no longer holds?",
+   "options": [
+    "The immutable replacement snapshot can be read by the code executing the update.",
+    "JdbcTemplate on the worker can reuse the connection bound to the calling thread.",
+    "The calling thread can receive the update result before leaving the transaction callback.",
+    "The SQL statement can compare the supplied version with the current row version."
+   ],
+   "answer": 1,
+   "explanation": "Spring binds the JDBC connection to the transaction's thread. Waiting for the worker does not transfer that connection binding, so the worker does not automatically participate in the same transaction."
+  },
+  {
+   "q": "Which startup trace matches the lesson's embedded Tomcat application?",
+   "options": [
+    "The context creates its bean factory during refresh, then opens Tomcat's port before constructing the reservation beans.",
+    "The context builds its singleton graph during refresh, but Tomcat opens its port before MVC registers the route.",
+    "The context already has its bean factory; Tomcat's port opens during server creation, before reservation wiring finishes.",
+    "The context already has its bean factory; Tomcat is created during refresh, and its port opens after singleton creation."
+   ],
+   "answer": 3,
+   "explanation": "The bean factory exists before refresh. Boot creates Tomcat during refresh, but the lifecycle component opens the port only after the singleton creation phase, by which point MVC has registered the route."
+  },
+  {
+   "q": "Under READ COMMITTED, two requests read version seven. The first updates the row to version eight but has not committed when the second sends its update for version seven. What happens if the first commits?",
+   "options": [
+    "The second updates from its original snapshot because the earlier read fixes its view for the transaction.",
+    "The second waits, then updates zero rows because PostgreSQL rechecks the predicate against version eight.",
+    "The second receives a zero-row result immediately because the uncommitted version is already visible to it.",
+    "The second waits, then updates one row because its predicate matched before it began waiting."
+   ],
+   "answer": 1,
+   "explanation": "The second update waits for the transaction holding the row lock. After the first commits, PostgreSQL rechecks the predicate against the updated row, which no longer has version seven."
+  },
+  {
+   "q": "A developer replaces saveIfUnchanged with a single SQL decrement guarded by available >= requested, while still incrementing version. Why is this not a drop-in replacement for the port?",
+   "options": [
+    "Incrementing the version makes the availability check depend on a separate read.",
+    "Using a relative decrement prevents the database from reporting an updated row count.",
+    "The write can accept a changed row if it still has enough stock, despite the stale snapshot.",
+    "Checking available units in SQL requires dropping the nonnegative database constraint."
+   ],
+   "answer": 2,
+   "explanation": "The alternate SQL checks current availability, not whether the row still matches the version originally read. It can suit a different operation, but it does not provide the conditional replacement guarantee."
+  }
+ ]
+}

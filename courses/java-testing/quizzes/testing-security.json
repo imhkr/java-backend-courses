@@ -1,0 +1,115 @@
+{
+ "title": "Testing Security Quiz",
+ "questions": [
+  {
+   "q": "A guest sends a plain POST to /invoices/42/cancel. Which pair of results should you expect when the only change is adding a valid CSRF token?",
+   "options": [
+    "Without the token: 401; with the token: 403; neither calls cancel.",
+    "Without the token: 403; with the token: 403; neither calls cancel.",
+    "Without the token: 403; with the token: 401; neither calls cancel.",
+    "Without the token: 401; with the token: 401; neither calls cancel."
+   ],
+   "answer": 2,
+   "explanation": "The missing token stops the request before authorization. With a valid token, the guest reaches the cancellation rule, and HTTP Basic challenges the guest rather than letting the request reach MVC."
+  },
+  {
+   "q": "A customer cancellation test gets 403 and verifies that cancel was never called, but it supplies no CSRF token. Which change makes the test detect an accidental grant of cancellation access to customers?",
+   "options": [
+    "Supply a valid CSRF token and keep the customer identity and denial assertions.",
+    "Supply a valid CSRF token and replace the customer identity with a guest.",
+    "Keep the token absent and verify that no ownership lookup took place.",
+    "Supply an invalid CSRF token and keep the customer identity and denial assertions."
+   ],
+   "answer": 0,
+   "explanation": "The request must pass CSRF validation for the cancellation role rule to decide it. If customers are mistakenly granted access, the request can reach the controller and invoke cancel."
+  },
+  {
+   "q": "Alice's successful read test passes with ROLE_CUSTOMER and an ownership lookup that returns true. Which companion test best catches a regression that grants every customer access to every invoice?",
+   "options": [
+    "Send an administrator to the same invoice; deny ownership and verify no lookup.",
+    "Send Bob with no invoice role to the same invoice; deny ownership and verify no read.",
+    "Send a guest to the same invoice; deny ownership and verify the Basic challenge.",
+    "Send Bob with the same role to the same invoice; deny ownership and verify no read."
+   ],
+   "answer": 3,
+   "explanation": "Keeping the role and invoice fixed isolates the ownership relationship. A guest or someone without the customer role can still be denied even if the customer ownership check is broken."
+  },
+  {
+   "q": "Both Alice and an administrator send GET /invoices/not-a-number. What happens with the lesson's configuration?",
+   "options": [
+    "Both get 400 because MVC converts the path variable before the read rule runs.",
+    "Alice gets 403 from the read rule; the administrator gets 400 from MVC conversion.",
+    "Both get 403 because the read rule parses the invoice ID before checking roles.",
+    "Alice gets 400 from MVC conversion; the administrator gets 403 from the read rule."
+   ],
+   "answer": 1,
+   "explanation": "The read rule grants administrators access before parsing the ID. For a customer, parsing fails inside the authorization manager; for an administrator, it fails later during MVC argument conversion."
+  },
+  {
+   "q": "The administrator cancellation test supplies a valid CSRF token but replaces roles(\"ADMIN\") with authorities(new SimpleGrantedAuthority(\"ADMIN\")). What should it observe?",
+   "options": [
+    "403 and no cancel call, because hasRole expects the ROLE_ADMIN authority.",
+    "204 and one cancel call, because hasRole accepts an exact ADMIN authority.",
+    "204 and one cancel call, because authorities adds the same prefix as roles.",
+    "401 and no cancel call, because the unprefixed authority makes the identity anonymous."
+   ],
+   "answer": 0,
+   "explanation": "The authorities helper uses the supplied string as-is. The caller is authenticated, but ADMIN does not satisfy a rule that checks for ROLE_ADMIN."
+  },
+  {
+   "q": "A higher-priority security filter chain is added, and its chain matcher also matches GET /invoices/42. The rules inside invoiceFilterChain are unchanged. Which statement describes what happens?",
+   "options": [
+    "The higher-priority chain runs first, then the invoice chain checks ownership if access is granted.",
+    "The invoice chain handles the request because its read rule names a more specific path.",
+    "The higher-priority chain handles the request; the invoice chain's rules are not consulted.",
+    "The two chains' route rules are merged, and the first matching rule in that list applies."
+   ],
+   "answer": 2,
+   "explanation": "FilterChainProxy selects the first matching chain. Only after that selection does Spring Security choose a matching authorization rule within the selected chain."
+  },
+  {
+   "q": "Within invoiceFilterChain, a developer inserts a GET /invoices/** rule requiring only authentication before the existing ownership rule. What happens when authenticated customer Bob reads invoice 42?",
+   "options": [
+    "The ownership rule wins because its path is more specific, so Bob is denied.",
+    "The broad rule grants access first, so the controller can run without an ownership lookup.",
+    "The broad rule checks identity and then delegates to the ownership rule, so Bob is denied.",
+    "The catch-all rule denies access because two route matchers apply to the same request."
+   ],
+   "answer": 1,
+   "explanation": "Within a chain, the first matching authorization rule decides the request. The broader rule now matches first and permits Bob without invoking the custom ownership manager."
+  },
+  {
+   "q": "Bob's ownership lookup returns false. Which trace explains why MockMvcTester sees 403 without a call to InvoiceController.read?",
+   "options": [
+    "CsrfFilter invokes its access-denied handler after the ownership lookup returns false.",
+    "BasicAuthenticationFilter challenges Bob because the ownership decision invalidates his identity.",
+    "DispatcherServlet invokes a response handler after the controller rejects the ownership lookup.",
+    "AuthorizationFilter throws an access-denied exception, which ExceptionTranslationFilter handles."
+   ],
+   "answer": 3,
+   "explanation": "The negative decision stops the chain before MVC dispatch. ExceptionTranslationFilter handles the downstream exception and uses an AccessDeniedHandler for the authenticated caller."
+  },
+  {
+   "q": "An administrator POST without a CSRF token and a customer POST with a valid token both return 403. Which breakpoint pattern distinguishes the causes in the lesson's configuration?",
+   "options": [
+    "Both reach AuthorizationFilter; only the customer's request reaches CsrfFilter.",
+    "Both reach CsrfFilter; only the customer's request reaches AuthorizationFilter.",
+    "Both reach CsrfFilter; only the administrator's request reaches AuthorizationFilter.",
+    "Both reach AuthorizationFilter; neither reaches CsrfFilter before the denial."
+   ],
+   "answer": 1,
+   "explanation": "CsrfFilter runs before AuthorizationFilter. It rejects the administrator's tokenless request but lets the customer's valid-token request continue to the role check."
+  },
+  {
+   "q": "A reviewer wants the MVC slice to catch changes to the real invoice policy without loading the invoice database. Which setup meets that goal?",
+   "options": [
+    "Mock InvoiceService and the read AuthorizationManager; keep the configured filters enabled.",
+    "Import InvoiceSecurity and mock InvoiceService; disable filters when configuring MockMvc.",
+    "Import InvoiceSecurity and mock InvoiceService; leave the configured servlet filters enabled.",
+    "Load Boot's default security chain and mock InvoiceService; leave servlet filters enabled."
+   ],
+   "answer": 2,
+   "explanation": "Importing InvoiceSecurity loads the actual policy, and leaving filters enabled makes requests run through it. Mocking InvoiceService replaces the data collaborator without replacing either authorization rule."
+  }
+ ]
+}

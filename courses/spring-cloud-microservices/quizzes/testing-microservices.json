@@ -1,0 +1,115 @@
+{
+ "title": "Testing Microservices Quiz",
+ "questions": [
+  {
+   "q": "Orders replicas sometimes create conflicting results for the same key. Which is the smallest test boundary that can check both the database arbitration and the replies callers receive?",
+   "options": [
+    "A controller test with a repository stub that returns a different result on each call.",
+    "A PostgreSQL test that executes both inserts directly and checks the resulting update counts.",
+    "A random-port Orders test with real PostgreSQL that checks both HTTP replies and the stored row.",
+    "A deployed gateway test with real PostgreSQL, service discovery, and a payment provider."
+   ],
+   "answer": 2,
+   "explanation": "The random-port test exercises the real database constraint and the controller's translation of database outcomes into HTTP replies. Direct SQL misses the HTTP contract, while the gateway and other services are unnecessary for this failure."
+  },
+  {
+   "q": "Where should you put a gate to make the old check-then-insert bug reproducible, rather than merely making simultaneous requests more likely?",
+   "options": [
+    "Immediately after each SELECT reports no row, so neither thread inserts before both observe absence.",
+    "Immediately after connection acquisition, so both threads hold connections before querying.",
+    "Immediately after the INSERT, so neither thread can return before the other attempts its write.",
+    "Immediately before the initial SELECT, so both server threads start their lookup together."
+   ],
+   "answer": 0,
+   "explanation": "The bug requires both requests to act on an observation that the key is absent. Waiting after that observation and before either insert forces the stale-read interleaving."
+  },
+  {
+   "q": "Two valid requests with the same fresh key race, but their quantities differ. Under the corrected controller, which outcome should the test accept?",
+   "options": [
+    "One request gets 201 and the other gets 200; the row keeps the quantity from the 201 request.",
+    "One request gets 200 and the other gets 409; the row keeps the quantity from the 200 request.",
+    "One request gets 201 and the other gets 409; the row takes the quantity from the 409 request.",
+    "One request gets 201 and the other gets 409; the row keeps the quantity from the 201 request."
+   ],
+   "answer": 3,
+   "explanation": "The successful insert returns 201 and fixes the stored quantity. The losing insert does nothing, then the controller reads the row and returns 409 because the quantity differs."
+  },
+  {
+   "q": "In a manual reproduction, one PostgreSQL session holds an uncommitted insert for a previously unused key. A second session attempts the same key with ON CONFLICT DO NOTHING and waits. What can happen if the first session rolls back?",
+   "options": [
+    "The waiting insert reports zero because PostgreSQL classified the key as a conflict before the rollback.",
+    "The waiting insert can proceed and report one inserted row because the competing claim disappeared.",
+    "The waiting insert raises a duplicate-key error because the other transaction reached the index first.",
+    "The waiting insert reports zero, but a later SELECT can still read the first session's rolled-back row."
+   ],
+   "answer": 1,
+   "explanation": "An uncommitted claim is not a permanent conflict. If the competing transaction rolls back, PostgreSQL can let the waiting insert claim the key instead."
+  },
+  {
+   "q": "A reviewer proposes combining the insert and fallback read into one SQL statement and assumes the fallback can always read the winning row. Why is that assumption unsafe?",
+   "options": [
+    "Conflict detection can account for a newly committed row that a read in the same statement cannot see.",
+    "The conflict clause commits the winning transaction only when the losing request issues a second statement.",
+    "A fallback read in the same statement sees the row only when both requests use the same pooled connection.",
+    "A named parameter shared by an insert and a read is rebound after a conflict is detected."
+   ],
+   "answer": 0,
+   "explanation": "A competing row can commit while the insert waits. The conflict check can account for that row even when a read in the same statement cannot see it. A separate SELECT under the example's auto-commit settings can see the committed row."
+  },
+  {
+   "q": "A parallel suite shares one PostgreSQL database. The team adds @Transactional to each random-port test and removes cleanup. What is the correct fix for the rows that remain?",
+   "options": [
+    "Increase the test transaction's isolation so it also covers requests carrying the test's idempotency key.",
+    "Truncate the shared orders table after each test so every worker starts with an empty table.",
+    "Isolate workers by database or schema, or explicitly delete only the rows owned by each test.",
+    "Roll back on the test thread after both HTTP futures complete so their commits are included."
+   ],
+   "answer": 2,
+   "explanation": "Tomcat request threads perform the writes outside the test thread's transaction. Isolating state or cleaning up by owned keys avoids both leaked rows and interference with parallel workers."
+  },
+  {
+   "q": "Which timeline correctly explains how the database and HTTP ports become usable in OrdersRaceTest?",
+   "options": [
+    "Boot binds Tomcat in onRefresh(), then DynamicPropertySource registers the database mapping after singleton creation.",
+    "Testcontainers supplies the mapped database endpoint for property resolution; Tomcat binds during finishRefresh(), after singleton creation.",
+    "Testcontainers starts PostgreSQL after singleton creation; @LocalServerPort then starts Tomcat on an available port.",
+    "Boot uses the mapped database port to start Tomcat in onRefresh(), then resolves a separate database port in finishRefresh()."
+   ],
+   "answer": 1,
+   "explanation": "Spring uses the container's mapped endpoint when configuring the data source. Boot creates embedded Tomcat earlier, but its connectors do not open the HTTP port until the web server lifecycle starts during finishRefresh()."
+  },
+  {
+   "q": "The gate is still armed when the test sends its final, single request with the same key and a different quantity. No other request is in flight. What happens before the controller can compare quantities?",
+   "options": [
+    "The request bypasses the gate because its quantity differs from the two requests that originally met there.",
+    "The request reaches the controller, which returns 409 before the interceptor checks the idempotency key.",
+    "The request passes immediately because a CyclicBarrier stays open after its first pair of arrivals.",
+    "The request enters a new barrier cycle and waits for a second arrival until the deadline expires."
+   ],
+   "answer": 3,
+   "explanation": "The interceptor matches the header, not the quantity, and runs before controller invocation. A CyclicBarrier is reusable, so the lone request waits in the next cycle. Disarming the gate lets the request exercise the 409 path."
+  },
+  {
+   "q": "A revised test asserts exactly one stored row for the key, one 201, and one 200, but never inspects either response body. Which regression could still pass?",
+   "options": [
+    "Both requests return 201 even though only one insert actually creates a database row.",
+    "The replay returns the losing request's candidate identifier instead of the stored order identifier.",
+    "The replay returns 409 for the matching quantity while leaving the original order unchanged.",
+    "Both requests store separate rows under the same key while returning the expected statuses."
+   ],
+   "answer": 1,
+   "explanation": "The statuses and row count do not establish which identifiers the callers received. Comparing both response identifiers with the stored identifier catches a reply that uses an unsaved candidate."
+  },
+  {
+   "q": "The local race test passes, but the deployed smoke script gets 404 on its first call through the gateway. What should the team investigate first?",
+   "options": [
+    "The database statement budget, because an insert lock wait can prevent a request from reaching the route.",
+    "The random-port test's database image, because a passing local insert can conceal a missing gateway route.",
+    "The deployed route, rollout, and gateway configuration, because the local test did not exercise that path.",
+    "The order quantity comparison, because the first deployed call may be interpreted as a changed replay."
+   ],
+   "answer": 2,
+   "explanation": "The local test calls embedded Tomcat directly. Passing it does not establish that the deployed gateway forwards the request to the intended service or that the rollout made the endpoint available."
+  }
+ ]
+}

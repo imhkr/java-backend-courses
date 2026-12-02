@@ -1,0 +1,115 @@
+{
+ "title": "synchronized, volatile and happens-before Quiz",
+ "questions": [
+  {
+   "q": "Two threads call VolatileSlots.tryReserve() on the same one-slot pool, and both return true. How can this happen without either volatile read seeing a stale value?",
+   "options": [
+    "The second thread reads 1 after the first stores 0 because volatile writes are visible only after the method returns.",
+    "Each thread reads 1 from its own copy of the field because volatile ordering applies to writes but not reads.",
+    "Both threads read 1 before either stores 0, and each computes its write from its own local value.",
+    "The first thread stores 0, but that store does not count as a volatile write until another thread reads it."
+   ],
+   "answer": 2,
+   "explanation": "Both reads can legitimately observe 1 because both occur before either write. The race is in the compound decision: neither thread must verify that its earlier observation is still valid before reporting success."
+  },
+  {
+   "q": "Suppose VolatileSlots keeps its separate zero check but replaces the assignment with a hypothetical indivisible decrement of the current count. What failure is still possible with one slot and two callers?",
+   "options": [
+    "Both callers pass the check, then their two decrements take the count from 1 to 0 to -1.",
+    "Both callers pass the check, then each decrement changes the current count from 1 to 0.",
+    "Only one caller passes the check because the later indivisible decrement also protects the earlier read.",
+    "Both callers pass the check, but the decrement at zero automatically rejects the second reservation."
+   ],
+   "answer": 0,
+   "explanation": "Making the decrement indivisible does not bind it to the earlier availability check. Both callers can pass that check before either decrement runs, and the second decrement can take the count below zero."
+  },
+  {
+   "q": "Request A stores 0 inside LockedSlots.tryReserve(). Request B is the next thread to acquire the same guard and read the count. Which chain explains why B must see 0?",
+   "options": [
+    "A's write precedes A's unlock; A's write synchronizes-with B's lock; B's lock precedes B's read.",
+    "A's write precedes A's unlock; A's unlock synchronizes-with B's read; B's read precedes B's unlock.",
+    "A's unlock precedes A's write; A's write synchronizes-with B's lock; B's lock precedes B's read.",
+    "A's write precedes A's unlock; A's unlock synchronizes-with B's lock; B's lock precedes B's read."
+   ],
+   "answer": 3,
+   "explanation": "The two outer links follow program order. The cross-thread link is from the unlock to the subsequent acquisition of the same monitor. Transitivity puts A's write before B's read, and there is no intervening write."
+  },
+  {
+   "q": "SplitGuardSlots writes remaining inside synchronized (guard), but its getter is a synchronized instance method. With no other coordination between the callers, why can these accesses form a data race?",
+   "options": [
+    "The getter acquires the declaring class's monitor, while the writer acquires the receiver's monitor.",
+    "The getter acquires this, while the writer acquires guard, so the two accesses lack a shared-monitor ordering edge.",
+    "The getter and writer acquire the same monitor, but a getter must write the field to establish ordering.",
+    "The getter and writer acquire guard, but a method flag cannot synchronize with an explicit monitor instruction."
+   ],
+   "answer": 1,
+   "explanation": "A synchronized instance method locks the receiver, not the private guard. The two monitors neither exclude each other's owners nor order the conflicting accesses to remaining through a monitor handoff."
+  },
+  {
+   "q": "A JVM serves two HTTP endpoints that must share one pickup capacity. Each endpoint currently constructs its own LockedSlots(10). What change enforces one ten-slot limit without changing LockedSlots?",
+   "options": [
+    "Give both endpoints the same LockedSlots instance so they share the count and its monitor.",
+    "Keep separate instances but serialize calls on one external monitor so each count is updated in turn.",
+    "Keep separate instances but use one request thread so the two endpoint methods cannot overlap.",
+    "Publish both instances together through a volatile reference so both endpoints see their initial counts."
+   ],
+   "answer": 0,
+   "explanation": "The two instances contain independent counts. Even serializing every call would still let each instance spend ten slots. Sharing one instance gives both endpoints one count protected by one guard."
+  },
+  {
+   "q": "Consider a synchronized block whose body can throw, a synchronized static method, and the volatile field PickupPolicy.current. Which description matches their class-file representation?",
+   "options": [
+    "The block uses explicit monitor instructions; the static method carries ACC_SYNCHRONIZED and locks the receiver; current carries ACC_VOLATILE and is read with getfield.",
+    "The block uses explicit monitor instructions; the static method carries ACC_SYNCHRONIZED and locks the declaring Class object; current is read with a dedicated volatile opcode.",
+    "The block uses explicit monitor instructions; the static method carries ACC_SYNCHRONIZED and locks the declaring Class object; current carries ACC_VOLATILE and is read with getfield.",
+    "The block uses explicit monitor instructions; the static method emits the same instructions for its own lock; current carries ACC_VOLATILE and is read with getfield."
+   ],
+   "answer": 2,
+   "explanation": "The block has explicit monitor instructions and an exceptional exit path that releases the monitor. The JVM honors the static method's flag by locking the declaring Class object. Volatility is recorded on the field, not encoded as a special read opcode."
+  },
+  {
+   "q": "A thread holding guard calls a helper that also synchronizes on guard. The helper throws, and the caller catches the exception while still inside the outer block. When can another thread acquire guard?",
+   "options": [
+    "When the helper throws, because exceptional exit releases every acquisition of that monitor.",
+    "When the outer block exits, because the helper's exceptional exit releases only its own acquisition.",
+    "When the catch clause begins, because catching the exception releases the outer acquisition.",
+    "When the calling method returns, even if it exits the outer block earlier and continues with other work."
+   ],
+   "answer": 1,
+   "explanation": "The monitor is reentrant, so the helper acquires it again without blocking. Unwinding the helper releases that acquisition, but the outer block still owns the monitor until it exits."
+  },
+  {
+   "q": "An administrator constructs a policy object, assigns it to a volatile reference, and later mutates an ordinary field on that same object without further coordination. What does a request's read of the volatile reference guarantee?",
+   "options": [
+    "It orders both initialization and any later mutation that has already occurred when the request reads the reference.",
+    "It orders only the reference value itself; the object's initialization needs a separate volatile store for each field.",
+    "It orders later mutations made by the publishing thread, but not mutations made by a different administrator thread.",
+    "It orders the object's initialization before the request's later accesses, but does not by itself order the later mutation."
+   ],
+   "answer": 3,
+   "explanation": "Initialization precedes the publishing store and is covered by the happens-before chain through the volatile read. An ordinary write performed after that store is outside the chain and needs its own coordination."
+  },
+  {
+   "q": "SplitPickupPolicy changes from accepting one parcel to accepting none, with a stored limit of three. Its writer stores 3 before storing false. Which sequence lets a two-parcel request succeed?",
+   "options": [
+    "The request reads true and 1, then the writer stores 3 and false before the request returns.",
+    "The writer stores 3, the request reads true and 3, then the writer stores false.",
+    "The writer stores 3 and false, then the request reads false and skips the remaining checks.",
+    "The request reads true, then reads 1 before the writer stores 3 and false."
+   ],
+   "answer": 1,
+   "explanation": "The request can combine the old acceptance flag with the new limit. Each read is consistent with its own volatile field, but the combination allows a booking that neither complete policy allows."
+  },
+  {
+   "q": "Two administrators concurrently run an operation that reads the current immutable Rules, adds one to maxParcels, and publishes a replacement. Both read a limit of 3. Which redesign guarantees that both increments count?",
+   "options": [
+    "Give each administrator a distinct Rules instance so their two volatile stores cannot overwrite the same version.",
+    "Read current again immediately before each store so any intervening replacement is visible to the next writer.",
+    "Have both administrators hold the same monitor from reading the old Rules through publishing the incremented replacement.",
+    "Make the Rules accessor synchronized while leaving each read, calculation, and replacement as separate steps."
+   ],
+   "answer": 2,
+   "explanation": "An increment depends on the current version, so the read and replacement must form one protected operation. A shared monitor makes the second administrator base the update on the first administrator's result."
+  }
+ ]
+}

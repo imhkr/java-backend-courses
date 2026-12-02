@@ -1,0 +1,115 @@
+{
+ "title": "Packaging: Jars and Layers Quiz",
+ "questions": [
+  {
+   "q": "Dispatch runs from the IDE, but `java -jar target/dispatch.jar` reports that there is no main manifest attribute. Inspection shows application classes at the archive root and no nested libraries. What should the team check first?",
+   "options": [
+    "Whether the Maven JAR plugin placed the launcher ahead of the dependencies",
+    "Whether Boot's layer index assigned the application's entry point to a group",
+    "Whether Boot's `repackage` goal ran against Maven's application archive",
+    "Whether the IDE selected the same Java main class as the endpoint test"
+   ],
+   "answer": 2,
+   "explanation": "The archive has the plain JAR layout, so verify that Boot repackaged the artifact being launched. The IDE can supply a main class and classpath without using that artifact."
+  },
+  {
+   "q": "A developer moves a library from `dependencies` to `application` in the layer metadata without changing the classpath index or the archive paths. What changes when they run the JAR directly and then extract it?",
+   "options": [
+    "Extraction assigns the library to a different group; direct classpath precedence stays the same.",
+    "Extraction preserves the library group; direct launch gives the library higher classpath precedence.",
+    "Extraction assigns the library to a different group; direct launch gives it lower classpath precedence.",
+    "Extraction preserves the library group; direct launch reads the library from an external file."
+   ],
+   "answer": 0,
+   "explanation": "`BOOT-INF/layers.idx` controls extraction groups. Direct launch still searches the same classpath locations in the same order."
+  },
+  {
+   "q": "A ZIP utility rewrites a working executable JAR. All entry names and manifest attributes survive, but the utility recompresses the nested JAR entries. Why can direct launch now fail?",
+   "options": [
+    "The manifest's `Start-Class` no longer resolves because its path includes the compression method.",
+    "Java's launcher cannot read compressed entries within any dependency JAR on the classpath.",
+    "The layer index no longer matches because its groups store compressed entry byte offsets.",
+    "Boot's nested archive reader relies on direct byte-range access to outer `STORED` entries."
+   ],
+   "answer": 3,
+   "explanation": "Boot stores nested JAR entries without outer compression so it can seek into their byte ranges. Entries inside those library JARs can still be compressed."
+  },
+  {
+   "q": "A developer runs `java -jar target/dispatch.jar -Djarmode=tools list-layers`. The service starts rather than printing the layer names. Which edit selects the intended operation?",
+   "options": [
+    "Move `list-layers` before `-jar` and leave `-Djarmode=tools` after the archive.",
+    "Move `-Djarmode=tools` before `-jar` and leave `list-layers` after the archive.",
+    "Replace `-Djarmode=tools` with `--jarmode=tools` and leave it after the archive.",
+    "Move `list-layers` before the archive path and leave `-Djarmode=tools` at the end."
+   ],
+   "answer": 1,
+   "explanation": "`-Djarmode=tools` is a JVM system property and belongs before `-jar`. The selected tools mode receives `list-layers` as an argument after the archive path."
+  },
+  {
+   "q": "A build engineer inspects `Main-Class`, `Start-Class`, and `Class-Path` in the original and extracted Dispatch manifests. Which result is consistent with the two launch layouts?",
+   "options": [
+    "The original names Boot's launcher as `Main-Class`; the extracted JAR names Dispatch and points to `lib/`.",
+    "The original names Boot's launcher as `Main-Class`; the extracted JAR retains it and points to `lib/`.",
+    "The original names Dispatch as `Main-Class`; the extracted JAR names Boot's launcher and points to `lib/`.",
+    "The original names Dispatch as `Main-Class`; the extracted JAR retains it and points to `BOOT-INF/lib/`."
+   ],
+   "answer": 0,
+   "explanation": "In the original JAR, Java starts Boot's launcher, which reads `Start-Class` to find Dispatch. In the extracted JAR, Java starts Dispatch directly and resolves dependencies through the manifest's relative `Class-Path` entries."
+  },
+  {
+   "q": "The extracted application runs as `/app/dispatch.jar` with `/app/lib/` beside it. A developer moves only the JAR to `/tmp` and launches it from the `/app` working directory. Why can startup still fail?",
+   "options": [
+    "Java resolves the manifest's relative library paths from `/app`, but omits libraries copied in earlier layers.",
+    "Boot resolves nested library paths from `/tmp`, where it expects a new `BOOT-INF/lib/` directory.",
+    "Java resolves the manifest's relative library paths from `/tmp`, where the moved JAR is located.",
+    "Boot resolves layered library paths from `/app`, where it expects the original extraction groups."
+   ],
+   "answer": 2,
+   "explanation": "Manifest `Class-Path` entries are relative to the extracted JAR's location, not the working directory. Moving only the JAR separates it from the libraries it references."
+  },
+  {
+   "q": "A Dockerfile replaces the four final-stage copies with `COPY --from=extract /build/extracted/ ./` and keeps `ENTRYPOINT [\"java\", \"-jar\", \"dispatch.jar\"]`. What does that change do?",
+   "options": [
+    "It merges the groups into `/app` and still produces four independently reusable image layers.",
+    "It keeps the group directories under `/app` and leaves no `dispatch.jar` at the entrypoint path.",
+    "It keeps the group directories under `/app` and lets Java locate the launch JAR through `layers.idx`.",
+    "It merges the groups into `/app` but puts their contents in one image copy layer."
+   ],
+   "answer": 1,
+   "explanation": "Copying the extraction root preserves the group subdirectories. The launch JAR stays in `/app/application/` instead of landing at `/app/dispatch.jar`."
+  },
+  {
+   "q": "Dispatch changes only its response from `open` to `closed`. The same builder has the previous cache, and the base image and all non-application copy inputs match. Which build log is consistent with the layered Dockerfile?",
+   "options": [
+    "The extraction step hits cache, while all final-stage copies rerun because the endpoint changed.",
+    "The extraction step hits cache, while only the final-stage application copy reads the new JAR.",
+    "The extraction step reruns, and every final-stage copy misses because the archive digest changed.",
+    "The extraction step reruns, while matching earlier copies can hit and the application copy misses."
+   ],
+   "answer": 3,
+   "explanation": "The extraction step takes the whole JAR as input, so it reruns when the JAR changes. Each final-stage copy uses a selected subset, allowing matching copies before the application copy to be reused."
+  },
+  {
+   "q": "An ephemeral CI worker reports no cache hits while building the next Dispatch image. The registry reports that the stable dependency blob already exists. What explains both observations?",
+   "options": [
+    "The worker reused the dependency copy, but the build log records reuse at the archive level.",
+    "The worker lacked build cache, but the registry already held a blob with the same digest.",
+    "The worker rebuilt the dependency blob, but the registry reused it because the image tag matched.",
+    "The worker recovered the missing build cache when the registry recognized the dependency blob."
+   ],
+   "answer": 1,
+   "explanation": "Build cache reuse requires the builder to have access to prior cache results. Registry blob reuse depends on whether the registry already stores the bytes identified by the resulting blob digest."
+  },
+  {
+   "q": "Two clean builds from the same revision produce different JAR bytes even though `project.build.outputTimestamp` is fixed. A generated resource embeds the current time, and one dependency is a snapshot. Which diagnosis is sound?",
+   "options": [
+    "The property can stabilize archive timestamps and snapshot bytes, but the generated content can still vary.",
+    "The property can stabilize archive timestamps and generated content, but the snapshot bytes can still vary.",
+    "The property can stabilize archive timestamps, but both the generated content and snapshot bytes can still vary.",
+    "The property can stabilize archive timestamps only for plain JARs, so Boot repackaging must explain the difference."
+   ],
+   "answer": 2,
+   "explanation": "Supporting plugins can use the property for archive timestamps. It neither rewrites timestamps embedded in resource contents nor freezes the bytes resolved for a mutable dependency version."
+  }
+ ]
+}

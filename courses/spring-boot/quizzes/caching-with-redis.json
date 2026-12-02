@@ -1,0 +1,115 @@
+{
+ "title": "Caching with Redis Quiz",
+ "questions": [
+  {
+   "q": "A summary now varies by product ID, requested language, and the caller's tenant. Which key allows safe reuse without splitting identical answers by caller?",
+   "options": [
+    "Product ID, tenant ID, and cache schema version",
+    "Product ID, requested language, and caller ID",
+    "Product ID, requested language, and tenant ID",
+    "Product ID, requested language, and cache schema version"
+   ],
+   "answer": 2,
+   "explanation": "The key must distinguish every input that changes the summary. Language changes the text and tenant changes the price; the individual caller does not change the answer within that combination."
+  },
+  {
+   "q": "A reader loads the old row, pauses, and writes it to Redis 10 seconds after a rename commits. With a 45-second TTL and no further puts or evictions, when does that copy expire?",
+   "options": [
+    "45 seconds after the delayed write to Redis",
+    "45 seconds after the rename commits in PostgreSQL",
+    "45 seconds after the reader loads the old row",
+    "45 seconds after the next hit on that entry"
+   ],
+   "answer": 0,
+   "explanation": "Redis measures the TTL from the cache write. A delayed fill can therefore leave an old copy available beyond 45 seconds after the database commit, and ordinary hits do not extend its lifetime."
+  },
+  {
+   "q": "A developer changes the JSON customizer to start from a fresh default Redis configuration instead of `builder.cacheDefaults()`. The cache name stays the same. What did the change put at risk?",
+   "options": [
+    "The cache may stop evaluating `#p0` against method arguments.",
+    "The cache may stop resolving `productSummaries` by its name.",
+    "The cache may stop serializing summaries as typed JSON.",
+    "The cache may stop honoring the configured TTL and prefix."
+   ],
+   "answer": 3,
+   "explanation": "Boot applies the YAML policy to the builder's defaults. Replacing that configuration with a fresh one can discard the TTL, prefix, and null policy even if the customizer still installs the typed serializer."
+  },
+  {
+   "q": "The running application calls `find(42)` through the proxy with the lesson's YAML unchanged. Which key should you inspect in Redis?",
+   "options": [
+    "catalog:v1:productSummaries:42",
+    "catalog:v1:productSummaries::42",
+    "catalog:v1::productSummaries:42",
+    "catalog:productSummaries:v1::42"
+   ],
+   "answer": 1,
+   "explanation": "The configured prefix is `catalog:v1:`. Spring appends the cache name, the `::` separator, and the text form of the key produced by `#p0`."
+  },
+  {
+   "q": "Two sequential requests target a nonexistent product. Redis is healthy, the key is absent before the first request, and no product is inserted between requests. What happens?",
+   "options": [
+    "Both requests return 404; each queries PostgreSQL without storing a cache value.",
+    "Both requests return 404; the first stores the exception that the second rethrows.",
+    "Both requests return 404; the first stores a null marker that the second rejects.",
+    "Both requests return 404; only the first queries PostgreSQL before Redis reports absence."
+   ],
+   "answer": 0,
+   "explanation": "On each miss, the query finds no row and the method throws. The interceptor does not put a value when the method throws, so the second request still misses."
+  },
+  {
+   "q": "A controller calls `find(42)` through the proxy and Redis has a warm entry. Which runtime trace fits the synchronous read path?",
+   "options": [
+    "The Lettuce event-loop thread deserializes the value and invokes the controller to return it.",
+    "The request thread waits for Redis, gets the value, and calls the target to validate it.",
+    "The request thread waits for Redis, deserializes the value, and skips the target method.",
+    "The request thread gets the value from the cache manager without performing Redis I/O."
+   ],
+   "answer": 2,
+   "explanation": "Lettuce handles socket I/O on its event-loop threads, but the servlet request thread waits for the reply and performs the value conversion on the calling path. A hit does not invoke `ProductQueries.find`."
+  },
+  {
+   "q": "A developer moves `@Cacheable` from `load` to `findForDisplay` in the self-invocation example, using the same cache name and key expression. The class is now a Spring bean and another bean calls `findForDisplay` twice. What happens if the initial key is absent and Redis stays healthy?",
+   "options": [
+    "Both calls execute `load` because the inner call still bypasses the proxy.",
+    "Only the first call executes `load` because the second hits at the outer method.",
+    "Only the second call executes `load` because the first call warms the proxy.",
+    "Both calls execute `load` because the cache cannot store a delegated result."
+   ],
+   "answer": 1,
+   "explanation": "The external call crosses the proxy at the now-annotated outer method. The first call runs its body and caches the returned summary. The second hits before that body runs, so it never reaches the inner call."
+  },
+  {
+   "q": "A rename deletes the key inside an open transaction. Before the rename commits, a reader misses and issues a plain `SELECT` under PostgreSQL `READ COMMITTED`. Which sequence explains an old name still being cached after the rename commits?",
+   "options": [
+    "The reader waits for the rename to commit, then reads and stores the new name.",
+    "The reader sees the old committed name, but the writer's commit removes the refill.",
+    "The reader sees the uncommitted name and stores it before the writer commits.",
+    "The reader sees the old committed name and stores it before the writer commits."
+   ],
+   "answer": 3,
+   "explanation": "The early delete exposes a miss while the old row is still the visible committed version. The reader can put that version back, and PostgreSQL's later commit does not delete the Redis entry."
+  },
+  {
+   "q": "The application evicts only after a successful rename commit, and Redis accepts the eviction. Which timeline can still leave the old name in Redis?",
+   "options": [
+    "A reader loads and stores the old row; the writer commits and then evicts.",
+    "A reader loads the old row; the writer commits and evicts; the reader then fills.",
+    "The writer commits and evicts; a reader then starts its query and fills the cache.",
+    "The writer commits; a reader hits the old entry; the writer then evicts it."
+   ],
+   "answer": 1,
+   "explanation": "Eviction removes what is present at the time of the delete. It does not cancel a put from an earlier reader that already loaded the old row."
+  },
+  {
+   "q": "A rename publishes its local event, but the surrounding transaction later rolls back. The old summary is still cached, and no other operation touches the key. What does the configured listener do?",
+   "options": [
+    "It evicts the cached summary once rollback restores the old database row.",
+    "It evicts the cached summary because the rename event was already published.",
+    "It leaves the cached summary alone because the transaction did not commit.",
+    "It rewrites the cached summary from PostgreSQL once the rollback completes."
+   ],
+   "answer": 2,
+   "explanation": "Publishing the event does not run the eviction immediately. The listener is bound to `AFTER_COMMIT`, so a rollback does not trigger it."
+  }
+ ]
+}

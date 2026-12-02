@@ -1,0 +1,115 @@
+{
+ "title": "HTTP/1.1, HTTP/2 and HTTP/3 Quiz",
+ "questions": [
+  {
+   "q": "A test client pipelines shipment and then events over one HTTP/1.1 connection. The events handler finishes before the shipment handler. What can the server send on that connection?",
+   "options": [
+    "Both final responses interleaved, as long as shipment headers come first.",
+    "The events final response first, if it has a known content length.",
+    "The shipment final response first, even though events finished processing first.",
+    "The events final response first, if both requests use the GET method."
+   ],
+   "answer": 2,
+   "explanation": "HTTP/1.1 pipelining allows requests to be sent ahead of responses, but final responses on the connection must follow request order. Handler completion order does not change that rule."
+  },
+  {
+   "q": "You run ObservedProtocolProbe with `1.1`. Both responses report `HTTP_1_1`, and events prints before shipment. What is the most defensible interpretation?",
+   "options": [
+    "The requests may have used separate TCP connections despite sharing one HttpClient.",
+    "The requests must have reused the warm-up connection because both used one HttpClient.",
+    "The responses may have been interleaved on the warm-up connection by sendAsync.",
+    "The warm-up may have enabled out-of-order responses on its persistent connection."
+   ],
+   "answer": 0,
+   "explanation": "A reusable client can use more than one connection. Neither the warm-up nor the completion lines identify which connection carried either request."
+  },
+  {
+   "q": "ConfigOnlyProtocolProbe prints `HTTP_2` after a successful request, but a teammate suspects HTTP/1.1 fallback. Which change directly tests that suspicion?",
+   "options": [
+    "Print the requested version from an explicit per-request HTTP/2 setting.",
+    "Print the client version after consuming the entire response body.",
+    "Print the application protocol header and treat it as the client-hop result.",
+    "Keep the returned HttpResponse and print its version for that exchange."
+   ],
+   "answer": 3,
+   "explanation": "HttpResponse.version() reports the version the client actually used. The client and request settings express preferences, while the application header describes the hop into the servlet container."
+  },
+  {
+   "q": "The dashboard and every API path are deployed unchanged behind a proxy that now accepts HTTP/3 from browsers. Which change does that rollout require from the Java controller?",
+   "options": [
+    "Change the response schema so HTTP/3 callers can identify the API version.",
+    "Make no contract change; keep the method, path, status, and body semantics.",
+    "Read the negotiated protocol from each request to choose its response schema.",
+    "Start returning a different success status when the browser uses QUIC."
+   ],
+   "answer": 1,
+   "explanation": "The HTTP version changes how an exchange is carried, not what the API means. A proxy can terminate HTTP/3 without requiring any change to the controller's contract."
+  },
+  {
+   "q": "A missing TCP segment contains shipment data on an HTTP/2 connection. A later segment containing complete events frames reaches the receiver. Why can events still stall?",
+   "options": [
+    "TCP withholds bytes beyond the gap before HTTP/2 can route the events frames.",
+    "HPACK blocks all response data until the shipment stream finishes updating its table.",
+    "HTTP/2 requires streams to complete in the order their request headers arrived.",
+    "The events stream loses its own flow-control credit when shipment data goes missing."
+   ],
+   "answer": 0,
+   "explanation": "TCP delivers one ordered byte stream for the connection. Even complete events frames cannot reach the HTTP/2 decoder while their bytes sit beyond a gap in that stream."
+  },
+  {
+   "q": "On an HTTP/3 connection, a lost packet contains only shipment stream data. A later packet contains events bytes contiguous with what the receiver already has. The events headers have no outstanding dependency. What can happen?",
+   "options": [
+    "Events must wait because both streams share the connection's congestion controller.",
+    "Events must wait because QUIC delivers application data in packet number order.",
+    "Events can deliver those bytes without waiting for the shipment bytes to be recovered.",
+    "Events can deliver those bytes only after moving to a different QUIC connection."
+   ],
+   "answer": 2,
+   "explanation": "QUIC reassembles bytes by stream and offset. The shipment gap does not prevent delivery of contiguous events bytes that have already arrived."
+  },
+  {
+   "q": "An HTTP/3 events response arrives with no missing bytes on its request stream, yet its header block cannot be decoded. The proxy trace shows a delay on a separate stream. Which explanation fits?",
+   "options": [
+    "The header block needs a TCP segment to restore connection-wide delivery order.",
+    "The header block refers to a QPACK dynamic table entry that has not arrived.",
+    "The header block needs more flow-control credit before already received bytes can be decoded.",
+    "The header block must wait for shipment because shipment opened its stream first."
+   ],
+   "answer": 1,
+   "explanation": "QPACK can reference dynamic table entries conveyed on a separate stream. Receiving the entire header block does not make a referenced entry available."
+  },
+  {
+   "q": "Tomcat sees shipment and events on different HTTP/2 streams, but the servlet executor has only one worker available to these requests. Shipment is already sleeping on that worker. What should you expect?",
+   "options": [
+    "The events handler can run on the same worker because the shipment thread is sleeping.",
+    "The events handler runs on a worker reserved by the HTTP/2 stream identifier.",
+    "The events stream cannot be established until the shipment handler returns its response.",
+    "The events stream can be established while its handler waits for a free worker."
+   ],
+   "answer": 3,
+   "explanation": "Tomcat can receive frames independently of request execution. Thread.sleep keeps the worker occupied, and multiplexing does not create another worker for events."
+  },
+  {
+   "q": "Boot starts with the lesson's HTTPS and HTTP/2 settings. The probe builds its HttpClient but has not sent the warm-up request. Which statement correctly separates setup from negotiation?",
+   "options": [
+    "Tomcat selects `h2` for every connection at startup, and the warm-up only opens a stream.",
+    "Boot prepares the connector and mappings; client and server select the protocol during TLS.",
+    "The client builder starts TLS immediately, and the warm-up only waits for the result.",
+    "Spring MVC selects the protocol after mapping the warm-up request to its controller method."
+   ],
+   "answer": 1,
+   "explanation": "Startup prepares the server to accept connections, and building the client does not connect it. The new HTTPS connection negotiates its HTTP version through ALPN during the TLS handshake."
+  },
+  {
+   "q": "You want evidence that the probe multiplexed shipment and events, rather than simply running two asynchronous requests in parallel. Which observation establishes that?",
+   "options": [
+    "Both responses report HTTP/2, and the events body finishes before the shipment body.",
+    "Both handlers run on different workers, and neither waits for the other to return.",
+    "Both exchanges are active on one connection under two different stream identifiers.",
+    "Both requests were submitted through one client after its warm-up response completed."
+   ],
+   "answer": 2,
+   "explanation": "Multiplexing means concurrent exchanges on distinct streams of the same connection. Response versions, worker activity, and completion order do not identify that connection."
+  }
+ ]
+}

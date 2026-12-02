@@ -1,0 +1,115 @@
+{
+ "title": "Blue-Green and Canary Releases Quiz",
+ "questions": [
+  {
+   "q": "At `100:0`, an authorized in-cluster probe gets the expected order and revision from `orders-green`. What has the probe established?",
+   "options": [
+    "The public Gateway can reach green, but its configured traffic share remains unverified.",
+    "Every ready green replica serves the expected revision, but its capacity remains untested.",
+    "One request through green's Service worked, but the public ingress path remains untested.",
+    "Green passes production authentication, but its behavior on other orders remains untested."
+   ],
+   "answer": 2,
+   "explanation": "The direct request validates a single application response through the green Service. It bypasses the public Gateway and does not exercise every ready replica."
+  },
+  {
+   "q": "The release job patches the route to `95:5`. The intended controller reports `Accepted` and `ResolvedRefs` for the current generation, but telemetry shows no requests assigned to green. What should the release owner do?",
+   "options": [
+    "Wait for production telemetry to confirm green traffic; investigate if it does not appear.",
+    "Start the comparison window at status update time and use direct probes as production samples.",
+    "Advance to the next weight because the current conditions establish that both backends are serving.",
+    "Start the comparison window at patch time and record the green error rate as zero."
+   ],
+   "answer": 0,
+   "explanation": "Fresh route status is evidence that the controller processed the configuration, not that the data plane is using it. Start measuring the canary when production observations confirm exposure."
+  },
+  {
+   "q": "A team replaces the per-pool Services with `orders-mixed`, which selects only `app: orders`. It runs nineteen blue Pods and one green Pod. Why is this not equivalent to a `95:5` route?",
+   "options": [
+    "The Service balances by Pod count, so it sends exactly one of every twenty requests to green.",
+    "The Service balances by Deployment, so blue and green each receive half of the matching requests.",
+    "The Service balances by revision, so it sends requests to green only after blue reaches capacity.",
+    "The Service mixes endpoint membership, so readiness and connection reuse can change green's effective share."
+   ],
+   "answer": 3,
+   "explanation": "The selector puts both pools into one endpoint set. Pod counts do not define an explicit route weight, and changes in readiness or connection reuse can alter the observed split."
+  },
+  {
+   "q": "A validated stage report shows 120 candidate requests, a candidate error rate of `0.05`, a null stable error rate, and a passing critical check. What does the lesson's gate return, and why?",
+   "options": [
+    "`hold`, because the gate checks for a stable baseline before comparing error rates.",
+    "`fail`, because the early error rule applies at 100 requests and includes equality.",
+    "`hold`, because the gate requires 1,000 candidate requests before any rate-based decision.",
+    "`pass`, because the passing critical check takes precedence over a missing baseline."
+   ],
+   "answer": 1,
+   "explanation": "The early-stop rule checks for at least 100 candidate requests and an error rate of at least five percent. It runs before the branch that holds for missing metrics or fewer than 1,000 requests."
+  },
+  {
+   "q": "A validated stage report shows 2,000 candidate requests, a candidate error rate of `0.009`, a stable error rate of `0.002`, and a passing critical check. What does the gate return?",
+   "options": [
+    "`fail`, because the difference between the pools exceeds the allowed 0.005.",
+    "`pass`, because the candidate remains below the absolute one-percent error ceiling.",
+    "`hold`, because a passing synthetic check cannot be combined with an error-rate comparison.",
+    "`fail`, because the candidate error rate reaches the early-stop threshold of five percent."
+   ],
+   "answer": 0,
+   "explanation": "The candidate is below the absolute ceiling, but its error rate exceeds the stable rate by 0.007, or 0.7 percentage points. The gate allows a difference of at most 0.005."
+  },
+  {
+   "q": "At `0:100`, blue remains warm but receives no production requests. How should the release owner adapt the HTTP error-rate gate for this stage?",
+   "options": [
+    "Set blue's error rate to zero and continue using the simultaneous comparison.",
+    "Reuse the previous blue rate and treat it as a same-window observation.",
+    "Evaluate green against an absolute target and compare it with a recent baseline.",
+    "Use blue's successful readiness checks to calculate a substitute HTTP error rate."
+   ],
+   "answer": 2,
+   "explanation": "A warm blue pool with no production requests has no same-window production error rate. Treat the recent baseline as historical evidence and retain an absolute target for green."
+  },
+  {
+   "q": "Ten minutes into a five-percent trial, green has handled about ten requests. None looked up a discounted order, the path that motivated the trial. What decision is justified?",
+   "options": [
+    "Promote one stage because green recorded no failures during the ten-minute window.",
+    "Hold promotion while seeking enough relevant evidence within the observation budget.",
+    "Fail the candidate because the absence of discounted-order traffic indicates a regression.",
+    "Promote one stage if blue also recorded zero errors during the same window."
+   ],
+   "answer": 1,
+   "explanation": "The trial lacks both volume and coverage. Zero observed failures in a small sample that misses the target behavior is a hold, not proof of either success or failure."
+  },
+  {
+   "q": "A green rollout has not passed readiness for one Pod. The route still stores `95:5`, and the green Service still has other ready Pods. Which statement describes what changed?",
+   "options": [
+    "The Deployment controller reduces green's configured weight in proportion to its ready replicas.",
+    "The Gateway divides green's configured share among both ready and unready green Pods.",
+    "The EndpointSlice controller removes green's backend reference until the rollout completes.",
+    "The unready Pod is ineligible for normal Service traffic; the configured route weights stay unchanged."
+   ],
+   "answer": 3,
+   "explanation": "Readiness affects the eligibility of individual endpoints. It does not cause Kubernetes to rewrite the HTTPRoute's relative weights."
+  },
+  {
+   "q": "Another operator updates the route object after the job reads it but before the job submits its merge patch. How does the lesson's workflow guard against overwriting that update?",
+   "options": [
+    "The GitHub Actions concurrency group blocks writes from other Kubernetes clients during the job.",
+    "The patch carries the original `resourceVersion`, so a stale write conflicts instead of replacing the update.",
+    "The Deployment rollout check refreshes the route and gives the job an exclusive write window.",
+    "The topology check makes Kubernetes re-evaluate the original backend weights when applying the patch."
+   ],
+   "answer": 1,
+   "explanation": "The saved `resourceVersion` is an optimistic concurrency guard for the route write. The Actions concurrency group only coordinates workflows that use the same group, not other cluster clients."
+  },
+  {
+   "q": "A route has one rule with the exact backend list checked by the workflow, but that rule now also has a path match and a request-header filter. What happens if the example merge patch succeeds?",
+   "options": [
+    "Kubernetes updates the weights and preserves the match and filter because the rule count stays the same.",
+    "The workflow stops at the topology check because it rejects rules with extra fields.",
+    "Kubernetes replaces the rules array, so the original match and filter are lost.",
+    "The Gateway keeps the match and filter because both Service names remain unchanged."
+   ],
+   "answer": 2,
+   "explanation": "The preflight check compares the rule count and selected backend fields; it does not check matches or filters. A JSON merge patch replaces the entire array with the supplied rule."
+  }
+ ]
+}

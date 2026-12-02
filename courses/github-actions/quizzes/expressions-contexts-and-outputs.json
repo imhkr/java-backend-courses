@@ -1,0 +1,115 @@
+{
+ "title": "Expressions, Contexts and Outputs Quiz",
+ "questions": [
+  {
+   "q": "A workflow moves its plan-only check from inside the Maven script to an `if` on the Maven step. Checkout and Java setup still come before that step. What happens on a plan-only run?",
+   "options": [
+    "GitHub skips the Maven job before assigning a runner, but the planner still runs.",
+    "The Maven job gets a runner to evaluate the condition, then skips all of its steps.",
+    "The Maven job gets a runner, checkout and Java setup run, and the Maven step is skipped.",
+    "Checkout runs, but the Java setup and Maven steps both inherit the Maven step's condition."
+   ],
+   "answer": 2,
+   "explanation": "A step condition controls only that step. A job-level condition is needed to skip the Maven job before it claims a runner."
+  },
+  {
+   "q": "A manual run leaves the Boolean `full_verify` input unchecked. In matching job conditions, one workflow reads `inputs.full_verify` directly and another reads `github.event.inputs.full_verify` directly. How do the conditions differ?",
+   "options": [
+    "The `inputs` condition is false, and the `github.event.inputs` condition is true.",
+    "Both conditions are true because submitting the input adds a value to both contexts.",
+    "The `inputs` condition is true, and the `github.event.inputs` condition is false.",
+    "Both conditions are false because the input declaration converts both values to Booleans."
+   ],
+   "answer": 0,
+   "explanation": "`inputs.full_verify` is the Boolean `false`. The event payload exposes the same input as the string `'false'`, which is truthy because it is nonempty."
+  },
+  {
+   "q": "A maintainer adds `if: ${{ matrix.goal == 'test' }}` at the job level to suppress the `verify` copy. Why is this not a valid way to filter the matrix?",
+   "options": [
+    "The job condition can read `matrix.goal`, but a matrix value cannot be compared with a string literal.",
+    "The job condition is evaluated once per copy, but `matrix.goal` holds the entire goal list there.",
+    "The job condition is evaluated after expansion, but matrix values are available only as shell variables.",
+    "The job condition is evaluated before matrix expansion, so `matrix` is unavailable in that field."
+   ],
+   "answer": 3,
+   "explanation": "GitHub checks the job condition before creating matrix copies. To avoid creating a copy, omit its goal from the producer's list."
+  },
+  {
+   "q": "The `choose` step prints `run_tests=true` to standard output and writes `lanes=[\"test\"]` to `GITHUB_OUTPUT`. The job still declares both outputs. With the original downstream gate, what happens?",
+   "options": [
+    "The test copy runs because the runner collects matching output records from the step log.",
+    "The test job is skipped because the permission was logged but never published as an output.",
+    "The planner fails because the runner requires a nonempty value for every declared job output.",
+    "Matrix expansion fails because a missing permission output makes the published lane list unreadable."
+   ],
+   "answer": 1,
+   "explanation": "Printing to standard output does not set a step output. The missing permission does not equal `'true'`, so the downstream job is skipped before matrix expansion."
+  },
+  {
+   "q": "`review_plan` declares `needs: plan`. After a refactor, `test_orders` declares only `needs: review_plan` but still reads `needs.plan.outputs.run_tests`. Both upstream jobs succeed. What change restores the original read while still requiring review?",
+   "options": [
+    "Declare both `plan` and `review_plan` in `test_orders.needs` and keep the existing output reference.",
+    "Keep only `review_plan` in `needs` and add `success()` to the existing condition.",
+    "Keep only `review_plan` in `needs` and move the existing output reference into the matrix.",
+    "Declare only `plan` in `needs` and keep the existing output reference and review job."
+   ],
+   "answer": 0,
+   "explanation": "`needs` exposes outputs only from direct dependencies. Declaring both jobs preserves access to `plan` and makes the Maven job wait for `review_plan`."
+  },
+  {
+   "q": "A successful planner publishes `run_tests=TRUE` and `lanes=not-json`. With the lesson's original condition and matrix expression, what happens?",
+   "options": [
+    "The job is skipped because the condition requires exactly the lowercase string `'true'`.",
+    "One job copy is queued with `not-json` as its goal and fails the shell allowlist.",
+    "The gate passes, but matrix configuration fails when `fromJSON` parses the lane output.",
+    "The planner fails while publishing `lanes` because job outputs must contain valid JSON."
+   ],
+   "answer": 2,
+   "explanation": "GitHub's string comparison ignores case, so `TRUE` passes the gate. Job outputs are strings, and the malformed lane value is rejected only when the consumer tries to decode it."
+  },
+  {
+   "q": "The planner publishes `run_tests=false` and accidentally emits no `lanes` value. It succeeds. What does the original workflow do with `test_orders`?",
+   "options": [
+    "It reports a matrix configuration error before checking the permission output.",
+    "It skips the job without evaluating the `fromJSON` call in the matrix.",
+    "It queues one job copy with an empty goal, which the Maven step rejects.",
+    "It expands an empty matrix and records the Maven job as successfully completed."
+   ],
+   "answer": 1,
+   "explanation": "GitHub evaluates the job condition before the matrix. The permission is not `'true'`, so the missing lane value never reaches `fromJSON`."
+  },
+  {
+   "q": "The `choose` script appends a valid `lanes` record to `GITHUB_OUTPUT`. When can a later step in `plan` first resolve `steps.choose.outputs.lanes`?",
+   "options": [
+    "As soon as the record is appended, while the `choose` script is still running.",
+    "After the planner's runner reports the declared job outputs back to GitHub.",
+    "When the planner first starts, because its job outputs declare the `lanes` name.",
+    "After `choose` finishes and the runner processes that step's output file."
+   ],
+   "answer": 3,
+   "explanation": "Appending the record does not update a live context. After the script exits, the runner reads the file and stores the value under the step ID for later steps."
+  },
+  {
+   "q": "Suppose GitHub receives `run_tests=true` and a valid lane list from `plan`, but the planner's final result is `failure`. What does the original `test_orders` condition do?",
+   "options": [
+    "It expands the matrix because the published permission takes precedence over the planner's result.",
+    "It skips the job because the implicit dependency success check still applies.",
+    "It queues one diagnostic copy because the planner supplied outputs before failing.",
+    "It evaluates the matrix and lets the Maven step decide whether the failure is relevant."
+   ],
+   "answer": 1,
+   "explanation": "The condition contains no status check function, so the default `success()` requirement still applies. Publishing a permission value does not override the planner's failure."
+  },
+  {
+   "q": "A workflow needs to print a pull request title exactly as data, even if it contains shell metacharacters. Which implementation keeps the title out of Bash source and preserves it as one argument?",
+   "options": [
+    "Interpolate the title directly into `run`, inside single quotes in the `printf` command.",
+    "Interpolate the title directly into `run`, inside double quotes in the `printf` command.",
+    "Set `PR_TITLE` through the step's `env`, then pass `\"$PR_TITLE\"` to `printf`.",
+    "Set `PR_TITLE` through the step's `env`, then pass `$PR_TITLE` unquoted to `printf`."
+   ],
+   "answer": 2,
+   "explanation": "Passing the title through `env` keeps the script source fixed. Quoted shell expansion passes the title as one argument without word splitting or pathname expansion."
+  }
+ ]
+}

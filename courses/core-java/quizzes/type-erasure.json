@@ -1,0 +1,115 @@
+{
+ "title": "Type Erasure Quiz",
+ "questions": [
+  {
+   "q": "Both `shipments` (`Slot<Shipment>`) and `labels` (`Slot<String>`) return the same `Class` object from `getClass()`. Why does `Slot<Object> alias = shipments;` still fail to compile?",
+   "options": [
+    "The assignment requires Java to widen both the slot reference and the value currently stored inside it.",
+    "The two slot types can share a runtime class only when neither is assigned to a wider type.",
+    "A `Slot<Object>` reference would allow writes that violate the original `Slot<Shipment>` contract.",
+    "The compiler allows widening the type argument for fields, but not for local variable assignments."
+   ],
+   "answer": 2,
+   "explanation": "Sharing a runtime class does not make parameterized types assignment-compatible. A `Slot<Object>` reference would let its caller put a `String` into the same slot the desk reads as a `Shipment`."
+  },
+  {
+   "q": "For `return slot.get().trackingId();` in `ShippingDesk.trackingId`, which instruction sequence does `javac` emit for the expression?",
+   "options": [
+    "Invoke `get()` returning `Object`, cast the result to `Shipment`, then invoke `trackingId()`.",
+    "Cast the receiver to `Slot<Shipment>`, invoke `get()` returning `Object`, then invoke `trackingId()`.",
+    "Invoke `get()` returning `Shipment`, cast the result to `Shipment`, then invoke `trackingId()`.",
+    "Invoke `get()` returning `Shipment`, cast the result to `Object`, then invoke `trackingId()`."
+   ],
+   "answer": 0,
+   "explanation": "The executable descriptor of `Slot.get()` returns `Object`. The compiler emits `checkcast Shipment` at the use site so the next instruction can invoke the shipment accessor."
+  },
+  {
+   "q": "A library changes `Ordering.earlier` from `<T extends CharSequence & Comparable<T>>` to `<T extends Comparable<T> & CharSequence>`. Why can a clean build pass while a previously compiled client fails?",
+   "options": [
+    "The old client retains the original bound in its generic metadata, which the JVM checks against the new metadata.",
+    "The rebuilt client finds the new compiler-generated bridge; the old client calls the original bridge without adapting its arguments.",
+    "The new library casts to a different bound, so a type accepted by the original method can fail the new cast.",
+    "The rebuilt client uses a descriptor erased to `Comparable`; the old client still links against the `CharSequence` descriptor."
+   ],
+   "answer": 3,
+   "explanation": "Reordering the interface bounds leaves the source-level requirements intact but changes the erasure of both parameters and the return type. The old symbolic reference can fail with `NoSuchMethodError` because its descriptor no longer exists."
+  },
+  {
+   "q": "Without changing the body of `Ordering.earlier`, suppose the declaration replaces `<T extends CharSequence & Comparable<T>>` with `<T extends CharSequence>`. What happens?",
+   "options": [
+    "Compilation succeeds because the compiler can recover the old `Comparable` bound from the method descriptor.",
+    "Compilation fails because `first` no longer has a bound that provides the `compareTo` method.",
+    "Compilation succeeds because generic calls can insert a cast to `Comparable` even without that bound.",
+    "Compilation fails because a method that returns `T` must declare at least two bounds for `T`."
+   ],
+   "answer": 1,
+   "explanation": "The second bound does not determine erasure, but it still matters for source type checking. Without `Comparable<T>`, the compiler cannot call `compareTo` on `first`."
+  },
+  {
+   "q": "Suppose `Handler raw = new ShipmentHandler(); raw.handle(\"label pending\");` is compiled with its unchecked-call warning and then run. Where does it fail?",
+   "options": [
+    "In the generated `handle(Object)` bridge, when it casts the argument before forwarding the call.",
+    "In the interface, when its erased declaration checks the string against the receiver's type argument.",
+    "In the caller, when it casts the string to match the implementation's typed parameter before dispatch.",
+    "In `handle(Shipment)`, when the method tries to invoke `trackingId()` on its incoming argument."
+   ],
+   "answer": 0,
+   "explanation": "The raw call uses the interface descriptor that accepts `Object`. The selected bridge casts the string to `Shipment`, throwing `ClassCastException` before the typed handler body runs."
+  },
+  {
+   "q": "What does `javap -v` reveal about the two `handle` methods in `ShipmentHandler.class`?",
+   "options": [
+    "`handle(Shipment)` is marked `ACC_BRIDGE` and `ACC_SYNTHETIC`; it widens the argument and forwards to `handle(Object)`.",
+    "`handle(Object)` is marked `ACC_BRIDGE` and `ACC_SYNTHETIC`; it forwards unchanged and casts the result to `String`.",
+    "`handle(Object)` is marked `ACC_BRIDGE` and `ACC_SYNTHETIC`; it casts the argument and forwards to `handle(Shipment)`.",
+    "`handle(Object)` is marked `ACC_SYNTHETIC` but not `ACC_BRIDGE`; it forwards through the interface method descriptor."
+   ],
+   "answer": 2,
+   "explanation": "The compiler emits the erased adapter with both flags and inserts an argument cast. Both methods already return `String`, so the bridge does not need a return cast."
+  },
+  {
+   "q": "What happens when `ShippingDesk.trackingId(new Slot<Shipment>(null))` runs?",
+   "options": [
+    "`checkcast` throws `ClassCastException` because null has no runtime class that matches `Shipment`.",
+    "`checkcast` accepts null, but invoking `trackingId()` on that reference throws `NullPointerException`.",
+    "`checkcast` accepts null, so the accessor call is skipped and the desk returns null.",
+    "`Slot.get()` throws `NullPointerException` because its generic return contract requires a non-null value."
+   ],
+   "answer": 1,
+   "explanation": "A JVM cast accepts a null reference without changing it. The subsequent instance method call needs a non-null receiver and throws `NullPointerException`."
+  },
+  {
+   "q": "For the field `private Slot<Shipment> pending;`, what is the difference between `Field.getType()` and `Field.getGenericType()`?",
+   "options": [
+    "`getType()` reports `Shipment.class`; `getGenericType()` reports the erased `Slot` field type.",
+    "`getType()` reports the field value's class; `getGenericType()` reports the type it was constructed with.",
+    "`getType()` reports `Slot.class`; `getGenericType()` needs a non-null field value to recover `Shipment`.",
+    "`getType()` reports `Slot.class`; `getGenericType()` can describe the declared type `Slot<Shipment>`."
+   ],
+   "answer": 3,
+   "explanation": "`getType()` reports the erased field type. `getGenericType()` reads declaration metadata, which can describe `Slot<Shipment>` without an instance of the declaring class."
+  },
+  {
+   "q": "`SlotChecks.holdsShipment(input)` returns `true` for an arbitrary `Object`. What has the code established?",
+   "options": [
+    "The input is a slot, and the type argument used to construct it was `Shipment`.",
+    "The input is a slot, and the particular value returned by this read was a `Shipment`.",
+    "The input is a slot, and all subsequent reads through `Slot<?>` will return shipments.",
+    "The input is a slot, and the wildcard's captured type has been narrowed to `Shipment`."
+   ],
+   "answer": 1,
+   "explanation": "The two `instanceof` checks establish the container's runtime class and the type of one observed value. They neither recover the slot's type argument nor constrain what another alias can write later."
+  },
+  {
+   "q": "Consider `Object[] alias = new Shipment[1]; alias[0] = \"label pending\";`. Why does this fail sooner than the analogous write through a raw `Slot`?",
+   "options": [
+    "The compiler rejects the assignment because it tracks the `Shipment[]` allocation through the `Object[]` alias.",
+    "The JVM rejects the array conversion before the assignment; a raw slot conversion is permitted with a warning.",
+    "The JVM checks the `Shipment` component type at the array store; erased `Slot.put(Object)` has no equivalent check.",
+    "The JVM checks the value on the next array read and attributes the failure to the earlier array assignment."
+   ],
+   "answer": 2,
+   "explanation": "Array covariance permits the alias, but the array retains its component type and throws `ArrayStoreException` at the incompatible write. The erased slot setter accepts the string, so the failure emerges only when a later operation requires a `Shipment`."
+  }
+ ]
+}

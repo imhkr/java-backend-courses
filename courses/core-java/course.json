@@ -1,0 +1,393 @@
+{
+ "slug": "core-java",
+ "title": "Core Java",
+ "description": "The language and the JVM from first principles to virtual threads, garbage collection and tuning.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Language Foundations",
+   "lessons": [
+    {
+     "slug": "how-java-runs-jdk-jre-and-jvm",
+     "title": "How Java Runs: JDK, JRE and JVM",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "primitives-wrappers-and-autoboxing",
+     "title": "Primitives, Wrappers and Autoboxing",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "strings-and-the-string-pool",
+     "title": "Strings and the String Pool",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "pass-by-value-and-references",
+     "title": "Pass-by-Value and References",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "variables-operators-and-control-flow",
+     "title": "Variables, Operators and Control Flow",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "arrays-and-methods",
+     "title": "Arrays and Methods",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "packages-access-modifiers-and-static",
+     "title": "Packages, Access Modifiers and static",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "numbers-math-and-bigdecimal",
+     "title": "Numbers, Math and BigDecimal",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Object-Oriented Java",
+   "lessons": [
+    {
+     "slug": "classes-constructors-and-initialisation-order",
+     "title": "Classes, Constructors and Initialisation Order",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "inheritance-and-polymorphism",
+     "title": "Inheritance and Polymorphism",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "interfaces-vs-abstract-classes",
+     "title": "Interfaces vs Abstract Classes",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "equals-hashcode-and-tostring",
+     "title": "equals, hashCode and toString",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "immutability-and-final",
+     "title": "Immutability and final",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "nested-inner-and-anonymous-classes",
+     "title": "Nested, Inner and Anonymous Classes",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "comparable-and-comparator",
+     "title": "Comparable and Comparator",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Generics and Types",
+   "lessons": [
+    {
+     "slug": "generics-fundamentals",
+     "title": "Generics Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "wildcards-and-pecs",
+     "title": "Wildcards and PECS",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "type-erasure",
+     "title": "Type Erasure",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "enums-and-annotations",
+     "title": "Enums and Annotations",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "reflection",
+     "title": "Reflection",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Collections",
+   "lessons": [
+    {
+     "slug": "the-collections-framework",
+     "title": "The Collections Framework",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "arraylist-vs-linkedlist",
+     "title": "ArrayList vs LinkedList",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "hashmap-internals",
+     "title": "HashMap Internals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "treemap-linkedhashmap-and-sets",
+     "title": "TreeMap, LinkedHashMap and Sets",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "queues-deques-and-priorityqueue",
+     "title": "Queues, Deques and PriorityQueue",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "iterators-and-fail-fast-behaviour",
+     "title": "Iterators and Fail-Fast Behaviour",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "concurrent-collections",
+     "title": "Concurrent Collections",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Functional Java",
+   "lessons": [
+    {
+     "slug": "lambdas-and-functional-interfaces",
+     "title": "Lambdas and Functional Interfaces",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "streams-fundamentals",
+     "title": "Streams Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "collectors-and-grouping",
+     "title": "Collectors and Grouping",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "optional",
+     "title": "Optional",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "parallel-streams",
+     "title": "Parallel Streams",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Errors and I/O",
+   "lessons": [
+    {
+     "slug": "exceptions-done-right",
+     "title": "Exceptions Done Right",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "try-with-resources",
+     "title": "try-with-resources",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "files-and-nio",
+     "title": "Files and NIO",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "serialization-and-its-risks",
+     "title": "Serialization and Its Risks",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-java-time-api",
+     "title": "The java.time API",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "regular-expressions",
+     "title": "Regular Expressions",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-java-http-client",
+     "title": "The Java HTTP Client",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "title": "Modern Java",
+   "lessons": [
+    {
+     "slug": "records",
+     "title": "Records",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "sealed-classes-and-interfaces",
+     "title": "Sealed Classes and Interfaces",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "pattern-matching-and-switch-expressions",
+     "title": "Pattern Matching and Switch Expressions",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "text-blocks-and-var",
+     "title": "Text Blocks and var",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "modules",
+     "title": "Modules",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "from-java-8-to-java-25",
+     "title": "From Java 8 to Java 25",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "title": "Concurrency",
+   "lessons": [
+    {
+     "slug": "threads-and-the-java-memory-model",
+     "title": "Threads and the Java Memory Model",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "synchronized-volatile-and-happens-before",
+     "title": "synchronized, volatile and happens-before",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "locks-and-atomics",
+     "title": "Locks and Atomics",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "executors-and-thread-pools",
+     "title": "Executors and Thread Pools",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "completablefuture",
+     "title": "CompletableFuture",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "deadlocks-races-and-thread-dumps",
+     "title": "Deadlocks, Races and Thread Dumps",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "virtual-threads",
+     "title": "Virtual Threads",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "structured-concurrency-and-scoped-values",
+     "title": "Structured Concurrency and Scoped Values",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "threadlocal-and-its-leaks",
+     "title": "ThreadLocal and Its Leaks",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "synchronizers-latches-semaphores-and-barriers",
+     "title": "Synchronizers: Latches, Semaphores and Barriers",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "fork-join-framework",
+     "title": "Fork/Join Framework",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "title": "JVM Internals",
+   "lessons": [
+    {
+     "slug": "class-loading",
+     "title": "Class Loading",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "heap-stack-and-metaspace",
+     "title": "Heap, Stack and Metaspace",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "garbage-collectors-g1-and-zgc",
+     "title": "Garbage Collectors: G1 and ZGC",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "the-jit-compiler",
+     "title": "The JIT Compiler",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "finding-memory-leaks",
+     "title": "Finding Memory Leaks",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "profiling-with-jfr",
+     "title": "Profiling with JFR",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "strong-soft-weak-and-phantom-references",
+     "title": "Strong, Soft, Weak and Phantom References",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "benchmarking-with-jmh",
+     "title": "Benchmarking with JMH",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

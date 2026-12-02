@@ -1,0 +1,115 @@
+{
+ "title": "Composite Primary Keys Quiz",
+ "questions": [
+  {
+   "q": "The database contains order lines (4100, 1) and (4200, 2). An adjustment is inserted for (4100, 2) with a nonzero quantity delta. What happens?",
+   "options": [
+    "The insert succeeds because order 4100 already has a line.",
+    "The insert succeeds because each key value exists in the parent table.",
+    "The insert fails because no parent row contains both values together.",
+    "The insert succeeds because its generated identifier makes it independent of the line."
+   ],
+   "answer": 2,
+   "explanation": "The composite foreign key requires a single parent row with both order_id = 4100 and line_no = 2. Matching the values in separate rows is not enough."
+  },
+  {
+   "q": "You replace EmbeddedOrderLine with FlatOrderLine in the persistence unit and keep the same table. Which repository change preserves both exact lookup and listing by order?",
+   "options": [
+    "Use FlatOrderLineId for exact lookup and query line.orderId for listing.",
+    "Use OrderLineId for exact lookup and query line.orderId for listing.",
+    "Use FlatOrderLineId for exact lookup and query line.id.orderId for listing.",
+    "Use orderId for exact lookup and query line.lineNo for listing."
+   ],
+   "answer": 0,
+   "explanation": "With @IdClass, exact lookup still takes a single key object, now FlatOrderLineId. The entity itself stores orderId directly, so JPQL uses line.orderId rather than navigating an embedded id."
+  },
+  {
+   "q": "FlatOrderLine declares @Id private int lineNo with @Column(name = \"line_no\"). FlatOrderLineId declares private int line_no. The constructors take the same parameter types. What fixes the scalar @IdClass mapping?",
+   "options": [
+    "Rename the key-class field's constructor parameter to lineNo.",
+    "Add @Column(name = \"line_no\") to the key-class field.",
+    "Move the line number to the same constructor position in both classes.",
+    "Rename the key-class field to lineNo and keep its type int."
+   ],
+   "answer": 3,
+   "explanation": "A scalar @IdClass attribute must match the corresponding @Id attribute's Java name and type. Neither the SQL column name nor the constructor signature establishes that match."
+  },
+  {
+   "q": "An importer adds (4100, 1), (4100, 2), and (4200, 1) to a HashSet of identifiers. A bug makes both equals() and hashCode() use only orderId. Which result should you expect?",
+   "options": [
+    "The set keeps three entries because the original pairs are all distinct.",
+    "The set keeps two entries because the two lines for order 4100 compare equal.",
+    "The set keeps two entries because the two lines numbered 1 compare equal.",
+    "The set keeps one entry because each new key shares a value with an earlier key."
+   ],
+   "answer": 1,
+   "explanation": "The faulty comparison treats every line within the same order as the same identifier. The importer can therefore lose a valid line before the database sees it."
+  },
+  {
+   "q": "A key class compares orderId and lineNo in equals(), but hashCode() uses only orderId. What is the precise problem with this implementation?",
+   "options": [
+    "It preserves the equality contract but creates hash collisions among lines of the same order.",
+    "It breaks the equality contract because different lines must have different hash codes.",
+    "It preserves the equality contract but makes same-order lines compare equal in a HashSet.",
+    "It breaks the equality contract because Hibernate binds only the fields used in the hash."
+   ],
+   "answer": 0,
+   "explanation": "Equal keys still produce equal hashes, so the contract holds. Unequal keys may share a hash, but using both fields distributes keys better when many lines belong to the same order."
+  },
+  {
+   "q": "Within one transaction, an empty persistence context runs two plain find() calls for the same existing line. Each call gets a newly constructed key with equal values. There are no lock options or usable second-level cache entries. What happens?",
+   "options": [
+    "Both calls select the row and return the same managed instance.",
+    "The first call selects the row and both calls return different instances.",
+    "The first call selects the row and both calls return the same instance.",
+    "Both calls select the row and return different managed instances."
+   ],
+   "answer": 2,
+   "explanation": "The first lookup loads and registers the entity in the persistence context. The second resolves the same entity identity by key value, so it returns the managed instance without a second select under these conditions."
+  },
+  {
+   "q": "A teammate argues that find() must bind one JDBC parameter because it accepts a single OrderLineId. Which description explains what Hibernate does on a lookup that needs SQL?",
+   "options": [
+    "It serializes the identifier into one value and lets PostgreSQL unpack it.",
+    "It uses the identifier mapping to bind one value for each mapped key column.",
+    "It combines the two key parts into a numeric value used by the primary-key index.",
+    "It binds one value for the order and filters by line number after loading."
+   ],
+   "answer": 1,
+   "explanation": "The identifier is one object at the Java API boundary, but its two mapped fields become separate JDBC parameters in the SQL predicate."
+  },
+  {
+   "q": "During a Hibernate startup inspection, which observation correctly distinguishes the two identifier mappings?",
+   "options": [
+    "EmbeddedIdentifierMapping links flat entity attributes to a separate lookup class.",
+    "NonAggregatedIdentifierMapping treats the key class as a single attribute on the entity.",
+    "EmbeddedIdentifierMapping obtains its column mappings from the database on the first lookup.",
+    "NonAggregatedIdentifierMapping links the lookup class to the entity's individual id attributes."
+   ],
+   "answer": 3,
+   "explanation": "Hibernate builds both mappings at startup. With @IdClass, it links the key object accepted by lookup APIs to the identifier attributes that live directly on the entity."
+  },
+  {
+   "q": "Transaction A inserts a line and leaves it uncommitted. Under PostgreSQL's default isolation level, transaction B inserts the same pair with ON CONFLICT DO NOTHING. A then rolls back. What can happen to B's insert?",
+   "options": [
+    "It skips the row because A had already attempted to claim the pair.",
+    "It waits for A to finish and then inserts because A left no conflicting row.",
+    "It skips the row because the other transaction was uncommitted when B started.",
+    "It waits for A to finish and then fails because A held the key first."
+   ],
+   "answer": 1,
+   "explanation": "Conflict handling can wait for a competing write to resolve. If the first writer rolls back, its row no longer conflicts and the second insert can proceed."
+  },
+  {
+   "q": "The importer should accept exact replays but reject a message that reuses a key with a different quantity. Which strategy implements that rule?",
+   "options": [
+    "Keep the unique pair, use DO NOTHING alone, and treat every skipped insert as an exact replay.",
+    "Keep the unique pair, use DO UPDATE to replace the quantity, and accept every changed payload.",
+    "Keep the unique pair, compare the stored payload on conflict, and reject any payload mismatch.",
+    "Keep the unique pair, reject every conflicting insert, and ask the sender to retry the message."
+   ],
+   "answer": 2,
+   "explanation": "The database constraint resolves competition for the key, but a key match is not proof of a payload match. The importer must check the stored payload before classifying a conflict as an acceptable replay."
+  }
+ ]
+}

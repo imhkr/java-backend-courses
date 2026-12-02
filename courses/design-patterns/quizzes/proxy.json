@@ -1,0 +1,115 @@
+{
+ "title": "Proxy Quiz",
+ "questions": [
+  {
+   "q": "From a fresh stock fixture, a caller invokes `reserveOne(\"AX-10\", 2)` through the Spring-managed `SelfInvokingReservations` bean. Which path does the call take?",
+   "options": [
+    "It bypasses advice because `reserveOne` calls an unannotated helper.",
+    "It bypasses advice because the annotation is on the implementation.",
+    "It enters transaction advice before the target calls the helper.",
+    "It enters transaction advice only when called from `reservePair`."
+   ],
+   "answer": 2,
+   "explanation": "An external call to `reserveOne` crosses the JDK proxy. Spring finds the annotation on the implementation and starts a transaction before invoking the target."
+  },
+  {
+   "q": "Both pair tests confirm that their bean is a JDK proxy, and both calls throw `InsufficientStockException`. What accounts for the different committed stock counts?",
+   "options": [
+    "Only the transactional bean has advice on the invoked pair method.",
+    "Only the self-invoking bean gets an exception from its second update.",
+    "Only the transactional bean sends the first update through `JdbcTemplate`.",
+    "Only the self-invoking bean has an annotation on its single-item method."
+   ],
+   "answer": 0,
+   "explanation": "A bean can be proxied even when a particular method has no matching advice. In the broken implementation, `reservePair` is unadvised and its internal calls to `reserveOne` bypass the proxy."
+  },
+  {
+   "q": "A caller must be denied before this request borrows a JDBC connection. The permission check does not need the database. How should you wire the call?",
+   "options": [
+    "Caller → transaction proxy → access proxy → stock target",
+    "Caller → transaction proxy → stock target → access proxy",
+    "Caller → access proxy → raw stock target → stock helper",
+    "Caller → access proxy → transaction proxy → stock target"
+   ],
+   "answer": 3,
+   "explanation": "The access proxy rejects unauthorized callers before transaction advice can borrow a connection. Authorized callers still cross the Spring transaction proxy before either write."
+  },
+  {
+   "q": "An outer service starts a transaction using the same manager, calls the unannotated `SelfInvokingReservations.reservePair`, and lets the stock exception escape. What are the committed counts afterward?",
+   "options": [
+    "8 units of AX-10 and 1 unit of BZ-20",
+    "10 units of AX-10 and 1 unit of BZ-20",
+    "8 units of AX-10 and 0 units of BZ-20",
+    "10 units of AX-10 and 0 units of BZ-20"
+   ],
+   "answer": 1,
+   "explanation": "Self-invocation does not start a transaction, but it does not prevent the SQL helper from using an existing one. Both updates run on the outer transaction's connection, and the escaping unchecked exception triggers rollback."
+  },
+  {
+   "q": "Suppose the transactional `reservePair` catches `InsufficientStockException` inside the method and returns normally without marking the transaction rollback-only. What does the caller observe?",
+   "options": [
+    "A normal return, with committed stock of 8 and 1.",
+    "A stock exception, with committed stock of 8 and 1.",
+    "A normal return, with committed stock of 10 and 1.",
+    "A stock exception, with committed stock of 10 and 1."
+   ],
+   "answer": 0,
+   "explanation": "Updating zero rows is not a database error. Once the target swallows the application exception, the interceptor sees a normal return and commits the successful first update."
+  },
+  {
+   "q": "Why would adding `@Transactional` to the integration test risk hiding the difference between the two pair implementations?",
+   "options": [
+    "It can make the stock helper use a separate transaction for each statement.",
+    "It can make the broken pair method inherit the annotation on `reserveOne`.",
+    "It can make the broken path use a transaction that the test already started.",
+    "It can make the stock exception cross a different proxy on each internal call."
+   ],
+   "answer": 2,
+   "explanation": "Both implementations can use the test-managed connection. An assertion inside that transaction no longer observes the independent commit that occurs on the broken path when no transaction exists."
+  },
+  {
+   "q": "What lets the second `JdbcTemplate` update reuse the first update's connection without either service method accepting a connection parameter?",
+   "options": [
+    "`JdbcTemplate` keeps a connection until both service methods have returned.",
+    "`DataSourceUtils` finds the connection bound to the current thread and `DataSource`.",
+    "The pool gives every call from the same thread its last borrowed connection.",
+    "The JDK invocation handler saves a connection alongside the method arguments."
+   ],
+   "answer": 1,
+   "explanation": "The transaction manager binds a `ConnectionHolder` to the current thread, keyed by the `DataSource`. `JdbcTemplate` obtains its connection through `DataSourceUtils`, which finds that holder."
+  },
+  {
+   "q": "A refactor sends the second update to a worker thread, waits for its result, and propagates any failure. Why is this no longer equivalent to the lesson's pair operation?",
+   "options": [
+    "Waiting for the worker commits the caller's transaction before the second update.",
+    "Propagating the worker's unchecked exception prevents rollback on the calling thread.",
+    "The worker cannot use the same `DataSource` after the first update succeeds.",
+    "The worker does not inherit the JDBC connection bound to the caller's thread."
+   ],
+   "answer": 3,
+   "explanation": "Waiting for a worker can carry its result or exception back, but it does not carry Spring's thread-bound JDBC transaction into the worker. The worker's database work does not automatically participate in the caller's transaction."
+  },
+  {
+   "q": "At `READ COMMITTED`, two requests each try to decrement the same row from three units by two. One update succeeds and commits while the other waits. What happens to the waiting conditional update?",
+   "options": [
+    "It uses the original quantity and overwrites the row with one unit remaining.",
+    "It rechecks the updated row and matches zero rows because one unit remains.",
+    "It subtracts from the new quantity and fails the nonnegative stock constraint.",
+    "It rejects the statement because a concurrent commit changed the row it targeted."
+   ],
+   "answer": 1,
+   "explanation": "After the first writer commits, PostgreSQL rechecks the waiting update's `WHERE` clause against the new row. With only one unit available, `available >= 2` is false, so the statement changes nothing."
+  },
+  {
+   "q": "Requests for an unrelated SKU start timing out before they issue any SQL. At the same time, many requests are waiting to update a hot SKU. What should you measure separately to test the lesson's explanation?",
+   "options": [
+    "Time in proxy dispatch and time spent resolving the target method",
+    "Time in stock validation and time spent constructing stock exceptions",
+    "Time borrowing a connection and time waiting for a row lock",
+    "Time checking permission and time spent committing successful reservations"
+   ],
+   "answer": 2,
+   "explanation": "Lock waiters already hold pooled connections. If they occupy the pool, unrelated requests can spend their time waiting to borrow a connection without ever reaching PostgreSQL."
+  }
+ ]
+}

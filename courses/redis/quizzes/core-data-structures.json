@@ -1,0 +1,115 @@
+{
+ "title": "Core Data Structures Quiz",
+ "questions": [
+  {
+   "q": "Two workers read the same serialized product, then one changes the name and the other changes the stock badge. Which change prevents their writes from erasing each other?",
+   "options": [
+    "Store the product as a hash and have each worker write all fields from its local copy.",
+    "Keep the product as a string and have each worker read it again immediately before writing.",
+    "Store the product as a hash and have each worker write only the field it changed.",
+    "Keep the product as a string and have each worker wrap only its final SET in a transaction."
+   ],
+   "answer": 2,
+   "explanation": "An HSET targeting one field leaves the other fields alone. Writing a whole value or all fields from a stale copy can still overwrite another worker's change."
+  },
+  {
+   "q": "A writer changes name and stockBadge together in one HSET. A reader needs to see both fields either before or after that update. Which read meets that requirement without fetching unrelated fields?",
+   "options": [
+    "Issue one HMGET call, requesting only the name and stock badge fields.",
+    "Issue two HGET calls from one Java thread, reading the badge before the name.",
+    "Issue one HGETALL call, then discard every field except the name and badge.",
+    "Issue two HGET calls on one connection, reading the name before the badge."
+   ],
+   "answer": 0,
+   "explanation": "HMGET reads the requested fields in a single command. Separate HGET calls can straddle the write, while HGETALL reads fields the caller does not need."
+  },
+  {
+   "q": "During a rolling deployment, a new instance uses HSET on a product key while an old instance still uses SET on that same key. Why should the new instance use a versioned key?",
+   "options": [
+    "HSET and SET both reject type changes, so whichever writer runs first owns the key.",
+    "HSET converts the old string into a hash, while SET rejects any existing hash.",
+    "HSET and SET both replace the existing value whenever its type does not match.",
+    "HSET rejects the old string, while SET can replace a hash with a string."
+   ],
+   "answer": 3,
+   "explanation": "HSET requires an existing value to be a hash. SET replaces an existing value regardless of its type, so an old writer can destroy the new hash unless the representations use separate keys."
+  },
+  {
+   "q": "Starting with an empty list, a worker uses RPUSH to append sku-42, sku-17, sku-42, sku-88, sku-05, and sku-31 in that order. What does LRANGE with bounds -5 and -1 return?",
+   "options": [
+    "sku-42, sku-17, sku-42, sku-88, sku-05",
+    "sku-17, sku-42, sku-88, sku-05, sku-31",
+    "sku-31, sku-05, sku-88, sku-42, sku-17",
+    "sku-42, sku-17, sku-88, sku-05, sku-31"
+   ],
+   "answer": 1,
+   "explanation": "The negative bounds select the last five positions, inclusive, without reversing them. A list also preserves duplicates, so the second occurrence of sku-42 remains in the slice."
+  },
+  {
+   "q": "A sorted set contains sku-17 at 12, sku-42 at 12, and sku-88 at 9. The worker then increments sku-88 by 3. What does ZRANGE with bounds 0 and 1 and the REV flag return?",
+   "options": [
+    "sku-88 followed by sku-42",
+    "sku-17 followed by sku-42",
+    "sku-42 followed by sku-88",
+    "sku-88 followed by sku-17"
+   ],
+   "answer": 0,
+   "explanation": "After the increment, all three scores are 12. REV reverses the byte order used to break ties, so sku-88 comes first and sku-42 comes second."
+  },
+  {
+   "q": "The storefront only needs to know whether a given SKU is giftable. An import may list that SKU more than once, and the storefront never displays the collection in import order. Which design fits?",
+   "options": [
+    "Append SKUs to a list with RPUSH and search the result of LRANGE.",
+    "Store the collection as a string with SET and search the decoded GET result.",
+    "Add SKUs to a set with SADD and check the target SKU with SISMEMBER.",
+    "Add SKUs to a sorted set with ZADD and search the result of a rank range."
+   ],
+   "answer": 2,
+   "explanation": "A set stores each SKU at most once. SISMEMBER answers the membership question without transferring the full collection or maintaining a score."
+  },
+  {
+   "q": "Assuming Boot's default Redis setup and a reachable server, shop:popular does not exist when the app starts. What happens when recordPopularity(\"sku-42\") runs for the first time?",
+   "options": [
+    "Boot creates an empty sorted set at startup, and the synchronous call waits for the reply.",
+    "ZINCRBY creates the sorted set at score 1, and the synchronous call waits for the reply.",
+    "ZINCRBY rejects the missing key, and the template retries after creating it with ZADD.",
+    "ZINCRBY creates the sorted set at score 1, but the method returns before the reply arrives."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates the connection factory and template, not the application keys. Redis treats a missing member's score as zero, and the synchronous template waits even though the method discards the result."
+  },
+  {
+   "q": "OBJECT ENCODING reports listpack for a small popularity ranking and skiplist after the ranking grows. What does that change mean for the Java caller?",
+   "options": [
+    "The value changes from a Redis list to a sorted set, so callers must switch range commands.",
+    "The value remains a sorted set, but the encoding change switches ties to insertion order.",
+    "The value remains a sorted set, but callers must switch score operations to hash operations.",
+    "The value remains a sorted set, and the same commands operate on a different memory layout."
+   ],
+   "answer": 3,
+   "explanation": "The encoding is Redis's internal storage layout. Changing it does not change the key's logical type, command interface, or ordering rules."
+  },
+  {
+   "q": "A top-ten widget switches from ZRANGE shop:popular 0 -1 REV to ZRANGE shop:popular 0 9 REV. What does this change bound by itself?",
+   "options": [
+    "It caps the stored ranking at ten members, without capping the length of each member.",
+    "It caps the reply at ten members, without capping stored members or each member's length.",
+    "It caps the reply at ten members and bounds its bytes regardless of each member's length.",
+    "It caps the stored ranking and reply at ten members, while leaving score updates unchanged."
+   ],
+   "answer": 1,
+   "explanation": "The range limits the number of returned members, not the size of the stored ranking. A bound on reply bytes also requires a bound on member lengths."
+  },
+  {
+   "q": "A recent-SKU list already contains 100 entries. Two clients can append concurrently, and readers must never see a list with more than 100 entries. How should each writer append?",
+   "options": [
+    "Run RPUSH and then LTRIM as separate commands on the same connection.",
+    "Run RPUSH and LTRIM in separate transactions so each command executes in isolation.",
+    "Queue RPUSH and then LTRIM in one transaction, trimming to 100 after appending.",
+    "Queue LTRIM and then RPUSH in one transaction, trimming to 100 before appending."
+   ],
+   "answer": 2,
+   "explanation": "With RPUSH and LTRIM in the same transaction, no reader can run between the append and the trim. Trimming first leaves room for no extra entry when the list is already at its limit."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Composite and Covering Indexes Quiz",
+ "questions": [
+  {
+   "q": "PostgreSQL intersects the separate shop_id and status indexes for shop 42, which has 30,000 visible open orders. It then uses a top-N sort. What does LIMIT 50 save in this plan?",
+   "options": [
+    "It lets the bitmap intersection stop after collecting 50 matching tuple locations.",
+    "It lets the heap scan stop after reading the first 50 visible matches.",
+    "It lets the sort retain 50 candidates while still examining every qualifying row.",
+    "It lets the sort skip rows on any heap page the bitmap marks all-visible."
+   ],
+   "answer": 2,
+   "explanation": "Bitmap heap visits do not arrive in the requested order. A top-N sort can retain only the best candidates, but it must examine every qualifying row because the newest order could arrive last."
+  },
+  {
+   "q": "An engineer reverses the first two keys to (status, shop_id, created_at DESC, id DESC). Which assessment best explains the trade-off?",
+   "options": [
+    "The dashboard still gets ordered access, but a shop-only filter loses its leading shop key.",
+    "The dashboard loses ordered access because the SQL lists shop_id before status in WHERE.",
+    "The dashboard still gets ordered access, and a shop-only filter keeps the same leading range.",
+    "The dashboard loses ordered access whenever more than one shop has orders with status OPEN."
+   ],
+   "answer": 0,
+   "explanation": "Both equalities fix a single group in either key order, leaving the timestamp and ID to supply the sort order. Reversing the keys makes status, rather than shop_id, the leading key for other queries."
+  },
+  {
+   "q": "A migration defines (shop_id, status, created_at DESC) INCLUDE (id, priority, summary). The query still orders by created_at DESC, id DESC. What did the migration get wrong?",
+   "options": [
+    "It prevents the executor from returning id without reading it through the primary-key index.",
+    "It prevents the planner from using created_at ordering when the query includes a tie-breaker.",
+    "It leaves the query without deterministic results because the requested tie-breaker is not a key.",
+    "It stores id for coverage but does not order entries by id within equal timestamps."
+   ],
+   "answer": 3,
+   "explanation": "Including id makes its value available but does not make it an ordering key. The SQL still defines a deterministic order; the index just cannot supply that full order on its own."
+  },
+  {
+   "q": "An all-shops report filters on status but not shop_id. A developer says the shop-first dashboard index cannot help at all. What is the best correction?",
+   "options": [
+    "The status predicate identifies one contiguous range because its equality collapses the shop groups.",
+    "Skip scan may search distinct shop groups when that is cheap, but the key order stays unchanged.",
+    "Skip scan can search status only when the report also requests newest-first order.",
+    "The planner can use the dashboard index only by scanning every entry from beginning to end."
+   ],
+   "answer": 1,
+   "explanation": "Skip scan can make repeated searches across distinct leading values to use a later-key predicate. It can pay off when there are few leading values, but it does not rearrange the index."
+  },
+  {
+   "q": "A second endpoint adds AND priority = 1. It uses an index-only scan on the original dashboard index, and priority 1 is rare. Why can it inspect far more than 50 entries?",
+   "options": [
+    "The scan can test priority in the index, but it cannot seek directly to priority 1.",
+    "The scan must sort matching priorities before it can apply the timestamp and ID order.",
+    "The scan must exhaust the group whenever the SQL filters on an included value.",
+    "The scan must fetch priority from the heap because included values cannot be used in predicates."
+   ],
+   "answer": 0,
+   "explanation": "An included value can be checked as a filter in an index-only scan, but it does not provide a search bound. The executor may pass many nonmatching entries before finding 50 visible matches."
+  },
+  {
+   "q": "A team moves priority into the key between status and created_at to help the priority-1 endpoint. Both endpoints still order by created_at DESC, id DESC. What changes?",
+   "options": [
+    "The priority-1 endpoint can seek to its group, but neither endpoint can use the requested order.",
+    "Both endpoints can read in order because shop_id and status still identify the same range.",
+    "The priority-1 endpoint can seek and read in order, but the original spans priority groups.",
+    "Both endpoints must filter priority after scanning because created_at follows it in the key."
+   ],
+   "answer": 2,
+   "explanation": "The new endpoint fixes priority as well as shop and status, leaving the timestamp and ID keys to supply order. The original endpoint does not fix priority, so it gets priority groups rather than one newest-first stream."
+  },
+  {
+   "q": "The Java method still builds the same four-field Row, but a refactor changes its SQL projection to SELECT * after internal_notes is added. What changes at the database?",
+   "options": [
+    "The dashboard index still covers the request because JDBC reads only four named columns.",
+    "The dashboard index can still supply order, but PostgreSQL needs the heap for missing values.",
+    "The dashboard index can still cover the request, but PostgreSQL must sort the extra columns.",
+    "The dashboard index can no longer help because coverage is required for ordered index access."
+   ],
+   "answer": 1,
+   "explanation": "Coverage depends on the columns the SQL requests, not the fields the Java mapper reads. A regular index scan can preserve the requested order while retrieving values the index does not store."
+  },
+  {
+   "q": "An executed plan shows Limit directly above Index Only Scan on work_order_dashboard_idx, with Heap Fetches: 47. Which interpretation is warranted?",
+   "options": [
+    "The index supplied the order, but PostgreSQL read 47 distinct heap pages from disk.",
+    "The index supplied the values, but PostgreSQL performed 47 heap fetches to finish sorting.",
+    "The index supplied the values, and the counter reports 47 candidates rejected as invisible.",
+    "The index supplied values and order, but some candidates still required heap visibility checks."
+   ],
+   "answer": 3,
+   "explanation": "An index-only scan can check tuple visibility in the heap when the page is not marked all-visible. Heap Fetches counts those accesses; it does not count distinct disk pages or tell you how many candidates were invisible."
+  },
+  {
+   "q": "A worker edits a summary. The dashboard later checks the heap for a different order on the same page even though that order has not changed. What explains this?",
+   "options": [
+    "The edit can make every older row version on the page invisible to new statements.",
+    "The edit can clear a page-level visibility bit shared by both orders.",
+    "The edit can remove all included values on the page until the next vacuum.",
+    "The edit can invalidate visibility for every order with the same shop and status."
+   ],
+   "answer": 1,
+   "explanation": "The visibility map tracks heap pages, not individual rows or index key groups. An update can clear the page's all-visible bit, so an unchanged neighbor may also require a heap check."
+  },
+  {
+   "q": "A scratch copy shows zero heap fetches after VACUUM (ANALYZE). During the afternoon rush, the same SQL uses the same index-only plan but shows many heap fetches. What best reconciles the two runs?",
+   "options": [
+    "The scratch run confirms coverage, but the production mapper must be requesting extra columns.",
+    "Vacuum makes the index visible to the executor only until the next statistics refresh.",
+    "Quiet pages can become all-visible, while frequent edits clear those bits on active pages.",
+    "Concurrent edits force the executor to read the matching heap range before returning any rows."
+   ],
+   "answer": 2,
+   "explanation": "Vacuum can set all-visible bits on eligible pages, and subsequent modifications can clear them. The scan can keep the same plan and ordering while doing more visibility work in the heap."
+  }
+ ]
+}

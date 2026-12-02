@@ -1,0 +1,115 @@
+{
+ "title": "Testing Strategy for Boot Apps Quiz",
+ "questions": [
+  {
+   "q": "A developer changes the upper-bound check from `count > 4` to `count >= 4`. Which existing test method catches the regression at the smallest boundary?",
+   "options": [
+    "`rejectsValuesJustOutsideTheBoundaries`, by checking that five seats are rejected.",
+    "`turnsQuantityFailureIntoAClientError`, by submitting an empty list through MVC.",
+    "`acceptsBothBoundaries`, by checking that four seats are still accepted.",
+    "`commitsTheSeatClaimBeforeReturningCreated`, by submitting a one-seat request."
+   ],
+   "answer": 2,
+   "explanation": "The change wrongly rejects four seats. The plain Java test explicitly checks that four is accepted, so it catches the regression without starting Spring."
+  },
+  {
+   "q": "The web slice still passes after someone removes the call to `policy.requireAllowedCount` from the real service. What explains that result?",
+   "options": [
+    "The mock throws for the empty list without running the service implementation.",
+    "MVC rejects the empty JSON array before calling the controller method.",
+    "The test context cache continues using the earlier service implementation.",
+    "The exception handler checks the list size before building the response."
+   ],
+   "answer": 0,
+   "explanation": "The slice replaces the service with a stubbed mock. It proves that MVC translates the exception into the expected response, not that the real service still calls the policy."
+  },
+  {
+   "q": "A developer replaces `MockMvcTester` in the web slice with a direct call to `invalidQuantity()` and keeps the assertion on the error code. What evidence does the replacement lose?",
+   "options": [
+    "That the returned map contains the stable `INVALID_QUANTITY` error code.",
+    "That PostgreSQL rejects an insert that duplicates an existing seat claim.",
+    "That the real service evaluates the seat count before issuing an insert.",
+    "That MVC resolves the thrown exception to an HTTP 400 JSON response."
+   ],
+   "answer": 3,
+   "explanation": "A direct method call can check the returned map, but it bypasses request dispatch, exception-handler selection, status mapping, and JSON serialization."
+  },
+  {
+   "q": "In the database test, why must the first insert succeed outside the `assertThrows` block?",
+   "options": [
+    "It tells `JdbcTemplate` to enable duplicate-key exception translation for the next insert.",
+    "It establishes that a claim already exists and ties the expected exception to the second insert.",
+    "It makes both inserts share one transaction so the second can see the first.",
+    "It causes PostgreSQL to defer checking the primary key until the next insert."
+   ],
+   "answer": 1,
+   "explanation": "The first insert establishes the precondition. If it were inside the assertion, a `DuplicateKeyException` from that insert could satisfy the assertion without the second insert ever running."
+  },
+  {
+   "q": "Seat 301 is already claimed and seat 302 is free. A live request submits `[302, 301]`. Which result should the test expect from the production code shown?",
+   "options": [
+    "HTTP 409; seat 301 remains claimed and seat 302 stays unclaimed.",
+    "HTTP 400; seat 301 remains claimed and seat 302 stays unclaimed.",
+    "HTTP 201; seat 301 remains claimed and seat 302 is newly claimed.",
+    "HTTP 409; seat 301 remains claimed and seat 302 is newly claimed."
+   ],
+   "answer": 0,
+   "explanation": "The count is valid, so both inserts are attempted in one transaction. The duplicate on seat 301 raises an unchecked exception, rolling back the insert for seat 302 before MVC returns a conflict."
+  },
+  {
+   "q": "Suppose `@Transactional` is accidentally removed from `ReservationService.reserve`. Which new regression test is most likely to expose the missing transaction?",
+   "options": [
+    "Submit one free seat over HTTP and verify that the request returns 201.",
+    "Submit five free seats over HTTP and verify that the request returns 400.",
+    "Submit a free seat followed by a claimed seat and verify no partial write remains.",
+    "Insert the same seat twice through JDBC and verify the second insert fails."
+   ],
+   "answer": 2,
+   "explanation": "Atomicity becomes observable when an earlier write succeeds and a later write fails. Checking only the conflict response would miss a partial write."
+  },
+  {
+   "q": "The live test uses an external PostgreSQL container but stops loading the test `application.yml`. The direct database test still passes, while the live request fails because `seat_claim` is missing. What best explains the difference?",
+   "options": [
+    "Only the direct database test registers PostgreSQL connection properties before startup.",
+    "Only the direct database test explicitly runs `schema.sql` without relying on Boot.",
+    "Only the direct database test starts its container before issuing a JDBC statement.",
+    "Only the direct database test uses a JDBC driver that supports the schema script."
+   ],
+   "answer": 1,
+   "explanation": "The direct test executes the script with `ResourceDatabasePopulator`. Boot does not run `schema.sql` against an external database by default; the test configuration opts in with `spring.sql.init.mode: always`."
+  },
+  {
+   "q": "Which startup event gives the random-port test a listening Tomcat server it can connect to?",
+   "options": [
+    "`@LocalServerPort` injects the assigned port while preparing the test instance.",
+    "The servlet context creates embedded Tomcat and its initial connectors in `onRefresh()`.",
+    "The datasource property suppliers are registered during Spring test context setup.",
+    "`WebServerStartStopLifecycle` starts during `finishRefresh()`, after singleton creation."
+   ],
+   "answer": 3,
+   "explanation": "Boot creates Tomcat during `onRefresh()` but removes its connectors at that stage. The server lifecycle starts the listener during `finishRefresh()`; injecting the port does not open it."
+  },
+  {
+   "q": "Two MVC test classes target the same controller in the same JVM. One declares an additional `@MockitoBean`. Why might Spring build a second context?",
+   "options": [
+    "The different test class names necessarily produce different context cache keys.",
+    "The additional bean override can change the merged configuration used as the cache key.",
+    "Each Mockito mock is created after lookup, forcing a context refresh before injection.",
+    "Each `MockMvcTester` instance reserves a different port in the cached context."
+   ],
+   "answer": 1,
+   "explanation": "Spring keys the cache by merged context configuration. Context customizers capture bean overrides, so adding one can change the key even when both classes target the same controller."
+  },
+  {
+   "q": "A cached live application context may be reused after its first test class finishes. Why is stopping its PostgreSQL container in that class's `@AfterAll` unsafe?",
+   "options": [
+    "Spring reevaluates dynamic properties after shutdown and assigns a new database port.",
+    "The cache closes the datasource first, requiring a fresh container for each test method.",
+    "The cached context may still hold a datasource configured for the stopped container.",
+    "The cleanup clears the context cache and forces unrelated unit tests to restart Spring."
+   ],
+   "answer": 2,
+   "explanation": "A cached context can outlive a class, and its datasource can still point to that class's database. The database must stay available for as long as the context can reuse it."
+  }
+ ]
+}

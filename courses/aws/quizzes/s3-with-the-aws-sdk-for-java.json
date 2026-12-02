@@ -1,0 +1,115 @@
+{
+ "title": "S3 with the AWS SDK for Java Quiz",
+ "questions": [
+  {
+   "q": "A caller supplies an export ID and a key under their own tenant prefix. The database record for that export belongs to another tenant. What should the service do?",
+   "options": [
+    "Sign the supplied key because its prefix matches the caller's tenant.",
+    "Check the stored object's metadata to decide which tenant owns it.",
+    "Reject the request before reading or signing anything in S3.",
+    "Sign the stored key and rely on S3 to check the caller's tenant."
+   ],
+   "answer": 2,
+   "explanation": "The database record governs access to the export. The prefix is not an application authorization check, and S3 evaluates the signing principal's permissions rather than the caller's tenant membership."
+  },
+  {
+   "q": "A conditional PUT succeeds, but the database update to ready fails. The ready record is required for application downloads. What state should a recovery worker expect?",
+   "options": [
+    "The object is readable in S3, but the application export remains unpublished.",
+    "The object is hidden in S3 until the database transaction commits.",
+    "The object is readable by key, but listings must wait for publication.",
+    "The object is removed from S3 when the database transaction rolls back."
+   ],
+   "answer": 0,
+   "explanation": "S3 makes a successful write visible to reads and listings. The database controls application publication separately; its rollback does not undo the S3 write."
+  },
+  {
+   "q": "After an ambiguous PUT result, a recovery worker receives HTTP 403 from HEAD. Its role can get known objects but lacks s3:ListBucket. How should it interpret the result?",
+   "options": [
+    "As proof that an object exists, though its contents remain unverified.",
+    "As proof that the PUT was denied, so reconciliation can stop.",
+    "As proof that no object exists, so the pending record can be deleted.",
+    "As inconclusive, so publication must wait for independent confirmation."
+   ],
+   "answer": 3,
+   "explanation": "Without s3:ListBucket, HEAD can return 403 for an absent object. The response does not establish whether the earlier PUT succeeded, so it cannot justify publishing or declaring the object absent."
+  },
+  {
+   "q": "After a timeout, HEAD returns the expected content type and byte count, but no suitable checksum. The pending record contains a SHA-256 digest of the intended CSV. What should the worker do before publishing?",
+   "options": [
+    "Publish after a second HEAD returns the same type and byte count.",
+    "Stream the object, compute its SHA-256 digest, and compare the digests.",
+    "Use the returned ETag as the object's SHA-256 digest and compare.",
+    "Repeat the conditional PUT and publish if it returns HTTP 412."
+   ],
+   "answer": 1,
+   "explanation": "Matching length and content type do not establish byte equality, and an ETag is not a SHA-256 digest. Hashing the streamed object lets the worker compare its bytes against the durable expectation."
+  },
+  {
+   "q": "A CSV generator rewrites its output path while uploadCsv is running. The first PUT attempt fails, and the SDK retries. Which change addresses the underlying bug?",
+   "options": [
+    "Finish the file before upload and keep it unchanged until the call returns.",
+    "Wait for the first attempt to open the file, then let the generator resume.",
+    "Read the file size before the call, then let the generator reuse the path.",
+    "Extend the SDK timeout so the first attempt has more time to finish."
+   ],
+   "answer": 0,
+   "explanation": "RequestBody.fromFile supplies a file-backed body that the SDK can reopen on retry. A recorded length does not preserve the bytes if the file changes between attempts."
+  },
+  {
+   "q": "A controller needs to stream a large export through Java. Its current code calls getObjectAsBytes(request).asByteArray() and writes that array in small chunks. Which change actually avoids whole-object buffering?",
+   "options": [
+    "Keep getObjectAsBytes and remove the asByteArray conversion.",
+    "Keep asByteArray and reduce the size of each response write.",
+    "Read from getObject and transfer directly to the response stream.",
+    "Run getObjectAsBytes on a virtual thread for each response."
+   ],
+   "answer": 2,
+   "explanation": "getObjectAsBytes already collects the full object in memory, and asByteArray adds a copy. Smaller writes or virtual threads do not remove that buffering; streaming from getObject does."
+  },
+  {
+   "q": "An application issues a presigned GET URL while the export key is absent. The intended object is uploaded before the browser uses the link. The URL is still valid and the signing principal has GET permission. What can happen?",
+   "options": [
+    "The URL remains unusable because the presigner checked that the key was absent.",
+    "The GET can succeed because S3 checks the signed request when it arrives.",
+    "The GET fails because the URL is bound to the object's ETag at signing time.",
+    "The GET succeeds only if the application forwards the object through its server."
+   ],
+   "answer": 1,
+   "explanation": "Presigning prepares the request without fetching or verifying the object. The browser sends the GET to S3, which evaluates access and looks up the key at that time."
+  },
+  {
+   "q": "The service generates a five-minute presigned URL using a role session that expires in two minutes. The browser first uses the URL three minutes later. What should the service expect?",
+   "options": [
+    "The request succeeds because the URL has two minutes left.",
+    "The request succeeds because S3 renews the signing session on demand.",
+    "The request succeeds if the export remained ready during those three minutes.",
+    "The request fails because the signing session has already expired."
+   ],
+   "answer": 3,
+   "explanation": "The requested URL duration is an upper bound. A presigned URL made with temporary credentials stops working when those credentials expire, even if the URL's own expiry is later."
+  },
+  {
+   "q": "Large proxy downloads run on virtual threads, and heap use stays low. During a burst, metadata requests using the same S3 client wait for an HTTP connection. Which change targets that bottleneck?",
+   "options": [
+    "Extend the metadata call deadline so requests can wait in the pool longer.",
+    "Cap active proxy downloads before they occupy all available connections.",
+    "Increase the virtual-thread limit so metadata requests start sooner.",
+    "Reduce the copy buffer so each proxy download allocates less heap."
+   ],
+   "answer": 1,
+   "explanation": "Each active proxy download can hold an upstream connection while it consumes the body. An admission limit preserves capacity for metadata requests; more threads, smaller buffers, and longer waits do not free connections."
+  },
+  {
+   "q": "The S3 client has a two-minute API call timeout. getObject returns a stream quickly, but transferTo is still writing to a slow browser three minutes later. What explains this?",
+   "options": [
+    "The attempt timeout takes over and restarts after each successful write.",
+    "The API call timeout starts only after the response body is consumed.",
+    "The API call timeout doesn't govern the subsequent copy to the browser.",
+    "The call timeout applies to uploads but is ignored for streamed GETs."
+   ],
+   "answer": 2,
+   "explanation": "getObject hands a response stream to the application. The SDK call timeout is not an end-to-end deadline for the application's subsequent writes to a browser; that path needs its own deadline."
+  }
+ ]
+}

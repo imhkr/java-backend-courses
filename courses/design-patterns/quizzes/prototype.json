@@ -1,0 +1,115 @@
+{
+ "title": "Prototype Quiz",
+ "questions": [
+  {
+   "q": "Both entries in `source` refer to the same mutable list, initially `[ISSUED]`. A job calls `ShallowExportCopy.isolated(source)` and adds `PAID` to the first inner list of the result. Where does `PAID` appear?",
+   "options": [
+    "In both draft lists, but in neither source list.",
+    "In the first draft list and in both source lists.",
+    "In the first draft list, but in neither source list.",
+    "In both draft lists and in both source lists."
+   ],
+   "answer": 2,
+   "explanation": "`isolated()` allocates a new inner list for each entry it visits. Even when two source entries point to the same list, their copies are separate."
+  },
+  {
+   "q": "Suppose `FilterRule` retains the loader's mutable `values` list instead of calling `List.copyOf`. The loader adds `VOID` to that list after the first draft is created but before the second. Which objects then report `VOID` for that rule?",
+   "options": [
+    "The template and second draft, but not the first draft.",
+    "Both the first and second drafts, but not the template.",
+    "The template and first draft, but not the second draft.",
+    "The template and both drafts report the added value."
+   ],
+   "answer": 0,
+   "explanation": "The template's rule now aliases the loader's list. Each draft still copies the values at construction, so only the later draft picks up the loader's edit."
+  },
+  {
+   "q": "A job saves `var saved = draft.columns()` before adding `tax` to a draft that did not contain it. It then tries `saved.add(\"debug\")`. What happens?",
+   "options": [
+    "`saved` contains `tax`, and adding `debug` succeeds.",
+    "`saved` omits `tax`, and adding `debug` succeeds.",
+    "`saved` contains `tax`, and adding `debug` throws.",
+    "`saved` omits `tax`, and adding `debug` throws."
+   ],
+   "answer": 3,
+   "explanation": "`columns()` returns an unmodifiable snapshot. It does not reflect later changes to the draft, and the caller cannot edit the snapshot itself."
+  },
+  {
+   "q": "A draft starts with two `status` rules in order: `[ISSUED]` and `[VOID]`. What does `filterValues(\"status\")` return after `allowValue(\"status\", \"PAID\")`?",
+   "options": [
+    "The result is `[ISSUED, VOID, PAID]`.",
+    "The result is `[ISSUED, PAID, VOID]`.",
+    "The result is `[ISSUED, PAID, VOID, PAID]`.",
+    "The result is `[ISSUED, PAID]`."
+   ],
+   "answer": 1,
+   "explanation": "`allowValue()` appends to the first matching rule and returns. `filterValues()` then concatenates the values from all matching rules in list order."
+  },
+  {
+   "q": "A maintainer replaces `values = new ArrayList<>(rule.values())` in `EditableFilter` with `values = rule.values()`. What happens when a job creates a draft and calls `allowValue()` with a known field and a non-null value?",
+   "options": [
+    "Draft creation succeeds, but the edit throws without changing either object.",
+    "Draft creation succeeds, and the edit changes both draft and template.",
+    "Draft creation succeeds, and the edit changes only the draft.",
+    "Draft creation throws before the job can attempt the edit."
+   ],
+   "answer": 0,
+   "explanation": "Assigning the rule's list succeeds, but that list is unmodifiable. The later `add` throws `UnsupportedOperationException` rather than changing the draft or template."
+  },
+  {
+   "q": "The lesson's test passes `List.of(...)` as the template's outer filter list. Which additional check would catch a regression that removes `filters = List.copyOf(filters)` but leaves everything else unchanged?",
+   "options": [
+    "Change the loader's value list and assert that the template's rule still has its original values.",
+    "Change one draft's accepted values and assert that another draft still has its original values.",
+    "Clear the loader's mutable rule list and assert that the template still has its original rule.",
+    "Add a column to one draft and assert that the template still has its original columns."
+   ],
+   "answer": 2,
+   "explanation": "Removing the outer snapshot makes the template retain the caller's rule list. Clearing a mutable input list exposes that alias without involving the rule's nested values."
+  },
+  {
+   "q": "A template replaces short accepted-value codes with much longer strings, without changing the number of columns, rules, or value entries. How does that affect the asymptotic cost of `newDraft()`?",
+   "options": [
+    "Time grows with character count, but additional storage depends on entry and rule counts.",
+    "Time and additional storage both still depend on entry and rule counts, not character count.",
+    "Additional storage grows with character count, but time depends on entry and rule counts.",
+    "Time and additional storage both grow with the total character count of the values."
+   ],
+   "answer": 1,
+   "explanation": "Draft construction allocates containers and editable rules, then copies references. It does not duplicate or scan the characters in the strings."
+  },
+  {
+   "q": "A worker reads `current` into `selected`. Before it calls `selected.newDraft()`, a refresh publishes a replacement with different columns and filters. Which settings will the worker copy?",
+   "options": [
+    "Replacement columns and filters, because construction begins after the refresh publishes them.",
+    "Selected columns and replacement filters, because the constructor copies the filters later.",
+    "Replacement columns and selected filters, because the constructor copies the columns first.",
+    "Selected columns and filters, because construction uses the reference the worker already captured."
+   ],
+   "answer": 3,
+   "explanation": "Publishing a replacement changes what a later read of `current` can return. It neither changes the local `selected` reference nor mutates the template that reference points to."
+  },
+  {
+   "q": "Queued jobs must honor the settings in effect when submitted. Some are canceled before a worker starts, and jobs without overrides can use the immutable template directly. Which strategy meets the timing requirement without allocating unnecessary drafts?",
+   "options": [
+    "Select the template at submission and create an editable draft before enqueueing each job.",
+    "Select the template at submission and create an editable draft at execution only when needed.",
+    "Select the template at execution and create an editable draft only for jobs with overrides.",
+    "Select the template at submission and share one editable draft across jobs with overrides."
+   ],
+   "answer": 1,
+   "explanation": "Capturing the immutable template at submission fixes the settings version. Deferring draft creation lets canceled jobs and jobs without overrides avoid the allocation."
+  },
+  {
+   "q": "A request thread submits a draft to an executor, then adds a final column while the worker may be reading. Which change ensures the worker sees the completed settings without adding locks?",
+   "options": [
+    "Keep editing after submission, but have the worker read only through snapshot accessors.",
+    "Publish the draft through a `volatile` field, then keep editing it after submission.",
+    "Finish all edits before submission, then stop mutating the draft after handing it off.",
+    "Keep editing after submission, but give the worker a `final` reference to the draft."
+   ],
+   "answer": 2,
+   "explanation": "Finishing edits before the handoff gives the worker a completed draft. Snapshot accessors can still race with edits while building their snapshots, and neither `volatile` nor `final` on a reference makes list mutations safe."
+  }
+ ]
+}

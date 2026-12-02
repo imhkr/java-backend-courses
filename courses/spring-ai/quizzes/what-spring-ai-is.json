@@ -1,0 +1,115 @@
+{
+ "title": "What Spring AI Is Quiz",
+ "questions": [
+  {
+   "q": "A support screen needs to show the verified delivery status and suggest a handoff from an agent's free-text note. Which design preserves the distinction between those two outputs?",
+   "options": [
+    "Show the status from the order system and generate the handoff from that status instead of the note.",
+    "Give the model the order status and the note, then display its proposed status and handoff together.",
+    "Show the status from the order system and generate a separate, reviewable draft from the note.",
+    "Ask the model for a handoff and use its wording as the status once an agent reviews it."
+   ],
+   "answer": 2,
+   "explanation": "The order system is the source for verified status. The model can help express what the note says without deciding whether the parcel was delivered."
+  },
+  {
+   "q": "The application starts successfully and the HandoffDrafter constructor finishes. Before the first draft request, what does that startup tell you about the hosted integration?",
+   "options": [
+    "Spring built the client, but startup did not establish that the credentials, model, or provider connection would work.",
+    "Spring built the client and verified the credentials, but startup did not establish access to the selected model.",
+    "Spring built the client and checked connectivity, but startup did not establish that the credentials would be accepted.",
+    "Spring built the client and verified model access, but startup did not establish that a request would return text."
+   ],
+   "answer": 0,
+   "explanation": "Building the reusable client is a startup operation. It does not send a handoff prompt, so successful startup is not an end-to-end provider check."
+  },
+  {
+   "q": "A developer starts a timer before chatClient.prompt() and stops it immediately after .call(), before invoking reply.content(). What is wrong with using that measurement as provider latency?",
+   "options": [
+    "It includes the provider exchange but omits the time spent extracting assistant text from the response.",
+    "It includes sending the provider request but omits the time spent waiting for the response body.",
+    "It includes waiting for the response headers but omits the time spent decoding the provider response.",
+    "It misses the provider exchange because content() triggers the synchronous invocation after the timer stops."
+   ],
+   "answer": 3,
+   "explanation": "The call() method selects the synchronous path. The terminal content() operation executes it and extracts the assistant text."
+  },
+  {
+   "q": "In one request, the provider body contains assistant text, but the ChatResponse already lacks it before ChatClient reads it. In another, DraftResponse contains reviewRequired=true, but the outgoing JSON omits that field. Where should you investigate first for each issue?",
+   "options": [
+    "ChatClient's assistant text extraction, then Spring MVC's request body conversion.",
+    "The provider ChatModel's response translation, then Spring MVC's response serialization.",
+    "The provider ChatModel's request translation, then the controller's response record construction.",
+    "ChatClient's prompt assembly, then the provider ChatModel's response translation."
+   ],
+   "answer": 1,
+   "explanation": "The provider integration translates the wire response into ChatResponse. Spring MVC separately writes the controller's DraftResponse as JSON."
+  },
+  {
+   "q": "One request mentions order 421. The next request contains only the note 'Still missing.' What does the unchanged service send in the second prompt?",
+   "options": [
+    "The current system instructions and the current note, with no messages from the earlier request.",
+    "The current note and the previous draft, with the system instructions omitted as already established.",
+    "The current system instructions and both notes, because the same ChatClient assembled each request.",
+    "The current system instructions, both notes, and no assistant text from the first request."
+   ],
+   "answer": 0,
+   "explanation": "Every draft starts a fresh request specification. Reusing the ChatClient does not add conversation history in this example."
+  },
+  {
+   "q": "A teammate removes the OpenAI starter from the supplied POM but keeps the Spring AI BOM import. Why is the BOM not a substitute for the removed dependency?",
+   "options": [
+    "The BOM adds the provider implementation, but the starter supplies the default model identifier.",
+    "The BOM adds the provider auto-configuration, but the starter supplies the version of ChatClient.",
+    "The BOM manages dependency versions, but it does not bring in the provider integration libraries.",
+    "The BOM brings in the provider integration, but it does not activate Spring Boot's dependency management."
+   ],
+   "answer": 2,
+   "explanation": "The BOM tells Maven which versions to use for managed Spring AI dependencies. The starter brings in libraries and configuration support for the OpenAI integration."
+  },
+  {
+   "q": "Instance A has eight drafts in flight and instance B has seven. Each receives one otherwise valid request while the existing calls remain in flight. What happens at admission?",
+   "options": [
+    "Both requests are rejected because instances running the same controller class share the eight-permit limit.",
+    "The request on A gets a 503, while the request on B can take its remaining permit.",
+    "Both requests are admitted because the deployment still has an unused permit when they arrive.",
+    "The request on A waits for a permit, while the request on B can start immediately."
+   ],
+   "answer": 1,
+   "explanation": "Each instance has its own semaphore. The nonblocking tryAcquire() call rejects work on the full instance rather than waiting or borrowing capacity."
+  },
+  {
+   "q": "A refactor removes the try/finally. After taking a permit, the controller now calls drafter.draft(note), releases the permit, and constructs DraftResponse in that order. The note is valid, but the model returns only spaces. What happens?",
+   "options": [
+    "The controller treats the blank model text as invalid input and responds with a 400.",
+    "The drafter returns an empty string, so the release runs and the response succeeds.",
+    "The drafter throws after the release runs, so the request fails without reducing future capacity.",
+    "The drafter throws before the release runs, leaving one fewer permit for future requests."
+   ],
+   "answer": 3,
+   "explanation": "HandoffDrafter throws on blank output before returning to the controller. Without finally, the exception skips the release and repeated failures can exhaust the permits."
+  },
+  {
+   "q": "Slow provider calls are holding draft permits for longer than the endpoint can afford. Which change bounds how long an admitted request waits on the provider without removing the concurrency cap?",
+   "options": [
+    "Lower the permit count and reject excess arrivals immediately, leaving the outbound call timing unchanged.",
+    "Give outbound work a deadline and fit provider attempts and retry delays within the remaining budget.",
+    "Add a per-instance request rate limit and let each admitted provider call finish on its own.",
+    "Cap the number of retries but give each attempt the full endpoint time budget independently."
+   ],
+   "answer": 1,
+   "explanation": "An admitted blocking call holds its permit while it waits. Admission limits how many calls can wait; an outbound time budget must separately account for attempts and delays."
+  },
+  {
+   "q": "A client sends a JSON request with a short note and several megabytes of whitespace outside the note field. Which change addresses the oversized body before the controller's note.length() check?",
+   "options": [
+    "Normalize the decoded note before applying the existing UTF-16 length check.",
+    "Set a smaller token limit for the prompt sent to the provider.",
+    "Enforce an HTTP request-body size limit upstream of MVC's JSON conversion.",
+    "Acquire a draft permit before checking the decoded note's character length."
+   ],
+   "answer": 2,
+   "explanation": "Spring MVC parses the body before invoking the controller. The length check measures the decoded note in UTF-16 code units, not the size of the HTTP body."
+  }
+ ]
+}

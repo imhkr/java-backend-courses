@@ -1,0 +1,115 @@
+{
+ "title": "MCP Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "A model requests shipment_status with a well-formed shipment ID, but the current conversation is not allowed to use shipping tools. Which component should stop the call before dispatch?",
+   "options": [
+    "The model, because it can infer permissions from the published input schema.",
+    "The MCP session, because it can derive permissions from the request ID.",
+    "The host, because a tool proposal does not authorize an invocation.",
+    "The transport, because it can derive permissions from the negotiated capabilities."
+   ],
+   "answer": 2,
+   "explanation": "The host decides whether the conversation may invoke a tool. That check happens before dispatch and does not replace the shipping server’s record-level authorization."
+  },
+  {
+   "q": "A host needs to read the delivery policy at shipping://policies/delivery and separately retrieve a reusable investigation checklist. Neither action should start a model request. Which mapping fits?",
+   "options": [
+    "Fetch the policy as a resource and retrieve the checklist as a prompt.",
+    "Fetch the policy as a tool and retrieve the checklist as a resource.",
+    "Fetch the policy as a resource and retrieve the checklist as a tool.",
+    "Fetch the policy as a prompt and retrieve the checklist as a resource."
+   ],
+   "answer": 0,
+   "explanation": "A resource exposes readable content identified by a URI. A prompt supplies a reusable message template. Neither operation automatically starts a model request."
+  },
+  {
+   "q": "A shipping server moves from a local stdio subprocess to Streamable HTTP without changing its published tool contract. Which host-side change follows from that move?",
+   "options": [
+    "Replace request ID matching with response arrival order on the HTTP connection.",
+    "Replace tools/call with an HTTP method named after the published shipping tool.",
+    "Replace the published input schema with HTTP query parameters for the shipment ID.",
+    "Replace the transport binding and retain the existing tool name and argument schema."
+   ],
+   "answer": 3,
+   "explanation": "The transport changes how messages travel. It does not change the tool contract or the JSON-RPC method used to invoke the tool."
+  },
+  {
+   "q": "A Spring-managed MCP client bean exists, initialization has succeeded, and the server declared tool support. No discovery has run. What can the host conclude about shipment_status?",
+   "options": [
+    "The tool is published because the server declared support for tools.",
+    "The tool's presence is unknown until the host discovers the catalog.",
+    "The tool is missing because initialization did not include its definition.",
+    "The tool is authorized because the server accepted the client's protocol version."
+   ],
+   "answer": 1,
+   "explanation": "Initialization establishes protocol state and supported capabilities. Tool discovery identifies individual published tools, and neither step grants record access."
+  },
+  {
+   "q": "The first tools/list response contains no shipment_status entry but does include nextCursor. How should the host continue discovery?",
+   "options": [
+    "Send another tools/list request with nextCursor unchanged as the cursor parameter.",
+    "Call shipment_status with nextCursor as an argument to resolve the missing definition.",
+    "Decode nextCursor and send its page number in a fresh tools/list request.",
+    "Repeat the original tools/list request without a cursor and merge the two pages."
+   ],
+   "answer": 0,
+   "explanation": "The server supplies an opaque continuation token. The client copies it into the next list request rather than interpreting it or fetching the first page again."
+  },
+  {
+   "q": "A Streamable HTTP call returns HTTP 200 and a JSON-RPC result with isError set to true. How should the host classify the lookup?",
+   "options": [
+    "The exchange failed at the transport layer before a tool outcome arrived.",
+    "The exchange returned a protocol error, so the tool outcome is unknown.",
+    "The exchange returned a valid response, but the tool reported failure.",
+    "The lookup succeeded, but the host cannot display the returned error content."
+   ],
+   "answer": 2,
+   "explanation": "The client received a JSON-RPC result, so this is not a missing exchange or a top-level JSON-RPC error. The result itself says that the tool failed."
+  },
+  {
+   "q": "ShipmentStatusProbe.lookup is invoked with an initialized McpSyncClient and no model starter. The server returns a valid CallToolResult with isError set to true. What does lookup do?",
+   "options": [
+    "It returns only the text blocks after discarding the result's error flag.",
+    "It returns the CallToolResult unchanged for its caller to inspect.",
+    "It converts the tool's error flag into a top-level JSON-RPC exception.",
+    "It waits for a model to turn the tool failure into a user-facing answer."
+   ],
+   "answer": 1,
+   "explanation": "The probe returns the result of callTool directly. It does not interpret the error flag, transform the content, or invoke a model."
+  },
+  {
+   "q": "Which proposed invocation reaches shippingClient.callTool in ReadOnlyShippingDispatcher, assuming the conversation is allowed to request shipping lookups?",
+   "options": [
+    "`shipment_status` with `{\"shipmentId\": \"SHP-1042\", \"tenantId\": \"T1\"}`",
+    "`shipment_status` with `{\"shipmentId\": \"shp-1042\"}`",
+    "`Shipment_Status` with `{\"shipmentId\": \"SHP-1042\"}`",
+    "`shipment_status` with `{\"shipmentId\": \"SHP-0042\"}`"
+   ],
+   "answer": 3,
+   "explanation": "The dispatcher requires an exact tool name and a map containing only shipmentId. The value must match SHP- followed by exactly four digits; leading zeroes are allowed."
+  },
+  {
+   "q": "A maintainer adds an exact tool-name check to UnrestrictedShippingDispatcher but still forwards the original argument map. What gap remains compared with ReadOnlyShippingDispatcher?",
+   "options": [
+    "The dispatcher still needs to finish protocol initialization before checking a tool name.",
+    "The dispatcher still accepts extra fields and malformed shipment IDs for the allowed tool.",
+    "The dispatcher still needs to use the shipment ID as the JSON-RPC request ID.",
+    "The dispatcher still needs to give the model the entire catalog before invoking a tool."
+   ],
+   "answer": 1,
+   "explanation": "An allowlist for names does not validate arguments. The narrow dispatcher checks the map shape and shipment ID format, then builds a fresh map with only the approved field."
+  },
+  {
+   "q": "Two MCP requests are outstanding, and the server replies to the second one first. Which mechanism delivers each reply to the correct waiting call?",
+   "options": [
+    "The async client matches the returned shipment ID to the submitted argument map.",
+    "The transport delivers each response to the caller that started waiting first.",
+    "The session matches the response ID to the pending request with that ID.",
+    "The host matches the model's tool-call ID to the inbound JSON-RPC response."
+   ],
+   "answer": 2,
+   "explanation": "The session correlates requests and responses by JSON-RPC ID, regardless of arrival order. The host tracks model tool-call correlation separately."
+  }
+ ]
+}

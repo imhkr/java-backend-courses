@@ -1,0 +1,115 @@
+{
+ "title": "Container Networking Quiz",
+ "questions": [
+  {
+   "q": "Orders is published with `127.0.0.1:8088:8080`, but its `INVENTORY_URL` is set to `http://inventory:8088`. Both applications have started with their original listener ports. What happens when the laptop calls `/orders/check`?",
+   "options": [
+    "The laptop reaches Orders, which forwards the call through the host mapping and returns `200`.",
+    "The laptop never reaches Orders because the published host and container ports are different.",
+    "The laptop reaches Orders, which resolves Inventory but calls the wrong port and returns `502`.",
+    "The laptop reaches Orders, which connects to Inventory on `8081` and returns `200`."
+   ],
+   "answer": 2,
+   "explanation": "The laptop uses the published host port, but Orders connects directly to the Inventory container. The alias supplies an address, not a port translation; Inventory listens on `8081`, not `8088`."
+  },
+  {
+   "q": "Inventory starts with `SERVER_ADDRESS=127.0.0.1` and `SERVER_PORT=8081`. It remains attached to `order-net` with the alias `inventory`. Which result should you expect?",
+   "options": [
+    "A peer resolves `inventory` to its bridge address, but only Inventory can reach its loopback listener.",
+    "A peer resolves `inventory` to `127.0.0.1`, and its request reaches the Inventory listener.",
+    "A peer resolves `inventory` to its bridge address, and its request reaches the Inventory listener.",
+    "A peer cannot resolve `inventory`, but a request inside Inventory to `127.0.0.1:8081` succeeds."
+   ],
+   "answer": 0,
+   "explanation": "Docker registers the alias independently of Tomcat's bind address. Connections to the bridge address do not reach a listener bound only to loopback."
+  },
+  {
+   "q": "A developer removes `EXPOSE 8080 8081` from the Dockerfile, rebuilds the image, and repeats the original run commands. Both applications start successfully. Which requests still work?",
+   "options": [
+    "Neither request, because the image no longer declares either Java listener port.",
+    "Only the laptop request to Orders, because Inventory has no declared container port.",
+    "Only the direct request to Inventory, because Docker cannot publish an undeclared container port.",
+    "Both the laptop request to Orders and the direct request from Orders to Inventory."
+   ],
+   "answer": 3,
+   "explanation": "`EXPOSE` documents intended ports. The explicit `--publish` flag still creates the host entry point, and same-bridge access still depends on the process listener, not image metadata."
+  },
+  {
+   "q": "The laptop gets `502` from Orders. A newly launched BusyBox peer immediately gets `in-stock` from `http://inventory:8081/stock/SKU-42`. What should you check next?",
+   "options": [
+    "Whether the host port for Orders forwards to the Inventory listener instead of the Orders listener.",
+    "Whether Orders uses the expected URL or still holds an old DNS answer or connection.",
+    "Whether publishing Inventory on the host would let bridge peers use its existing container port.",
+    "Whether the Inventory route is registered only after the BusyBox peer joins the bridge."
+   ],
+   "answer": 1,
+   "explanation": "The fresh probe confirms that the alias and route work from a new peer at that moment. It does not share Orders' configured URL, JVM DNS cache, or existing HTTP connections."
+  },
+  {
+   "q": "The practical lab keeps both roles and ports unchanged, but Inventory may be temporarily unavailable during Orders startup. What does the shown code do?",
+   "options": [
+    "Orders can start normally; a stock check during the outage can return `502`.",
+    "Orders defers starting Tomcat until the Inventory alias resolves and port `8081` accepts connections.",
+    "Orders starts, but its first failed downstream request permanently disables the stock-check route.",
+    "Orders fails during singleton creation because `RestClient.Builder` verifies the downstream route."
+   ],
+   "answer": 0,
+   "explanation": "Building the `RestClient` does not contact Inventory. Orders makes the downstream call only when handling `/orders/check`, and the controller turns a client exception into `502`."
+  },
+  {
+   "q": "Inventory is attached to `order-net` and its alias resolves while Spring Boot is still creating singletons. With the startup sequence described in the lesson, what can a peer conclude?",
+   "options": [
+    "Name resolution implies Tomcat is already accepting connections, but the controller might not be registered.",
+    "Tomcat accepts connections during `onRefresh()`, but Docker delays DNS until singleton creation finishes.",
+    "Name resolution can work before Tomcat accepts connections; its lifecycle starts the connectors later.",
+    "Docker waits for Tomcat to bind before assigning the bridge address that the alias resolves to."
+   ],
+   "answer": 2,
+   "explanation": "Docker sets up the network separately from application startup. Boot creates embedded Tomcat in `onRefresh()`, but `WebServerStartStopLifecycle` starts the connectors during `finishRefresh()`, after singletons are built."
+  },
+  {
+   "q": "A developer swaps the environment variables so that `inventory-v1` runs the `orders` profile and `orders` runs the `inventory` profile. All other run settings stay the same, and both apps start. What does the laptop get from `/orders/check`?",
+   "options": [
+    "`502`, because Orders receives the request but resolves the Inventory alias to the wrong process.",
+    "`404`, because the published port now reaches a process that registers only the stock route.",
+    "`200`, because each container name determines which controller Spring registers regardless of its profile.",
+    "No HTTP response, because swapping the profiles makes both processes listen on port `8081`."
+   ],
+   "answer": 1,
+   "explanation": "The published port still reaches the container named `orders` on `8080`, but that process now runs the `inventory` profile. Its listener is up, but `/orders/check` is no longer registered there."
+  },
+  {
+   "q": "Inventory is replaced with a new container that has the same alias but a different bridge IP. A fresh peer reaches it. Which statement best explains why Orders can still fail briefly?",
+   "options": [
+    "The alias is bound to the original IP until the user-defined bridge itself is recreated.",
+    "The published port on Orders still forwards downstream traffic to the previous Inventory IP.",
+    "Docker DNS updates the address but keeps advertising the previous listener port for the alias.",
+    "Orders may reuse an old connection or open a new one using a cached address."
+   ],
+   "answer": 3,
+   "explanation": "A stable alias makes the replacement discoverable, but it does not invalidate the JVM's DNS cache or move an established connection to the new container."
+  },
+  {
+   "q": "In the first-request trace, Orders has resolved Inventory to an address on the same IPv4 bridge subnet. Which path carries the downstream TCP connection?",
+   "options": [
+    "Orders sends traffic to the bridge gateway, which applies the published-port mapping before delivery.",
+    "Orders sends traffic through its virtual Ethernet link, across the bridge, to Inventory's link.",
+    "Orders sends traffic to the embedded DNS resolver, which relays the TCP stream to Inventory.",
+    "Orders sends traffic through host masquerading, which rewrites the destination to Inventory's address."
+   ],
+   "answer": 1,
+   "explanation": "After DNS supplies the address, same-subnet traffic crosses the virtual Ethernet links and software bridge directly. The host's published-port forwarding is not part of this hop."
+  },
+  {
+   "q": "Orders can call an external HTTP service even after its published port is removed. What explains why replies still reach Orders on the default IPv4 bridge?",
+   "options": [
+    "The external service replies through the container port listed in the image's `EXPOSE` metadata.",
+    "Docker's embedded DNS forwards response traffic over the same path it used for name resolution.",
+    "The host routes and masquerades the outbound connection, allowing replies through the existing flow.",
+    "The engine publishes a temporary host listener that the external service uses for its replies."
+   ],
+   "answer": 2,
+   "explanation": "Outbound traffic normally leaves a default IPv4 bridge through host routing and source address masquerading. Replies belong to the connection Orders initiated, so they do not require a published listener."
+  }
+ ]
+}

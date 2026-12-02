@@ -1,0 +1,115 @@
+{
+ "title": "SOLID Principles Quiz",
+ "questions": [
+  {
+   "q": "Product owns both the base price and the express surcharge. The carrier can change how it authenticates requests without changing either price. Which split best follows SRP?",
+   "options": [
+    "Separate base price from surcharge because each has its own value.",
+    "Group the express surcharge with carrier authentication because both affect express shipments.",
+    "Keep both pricing decisions together and put authentication in the carrier implementation.",
+    "Keep pricing and authentication together because both use the same shipment request."
+   ],
+   "answer": 2,
+   "explanation": "The base price and surcharge change as parts of the same pricing policy. Carrier authentication changes for a separate reason, even if both decisions apply to the same shipment."
+  },
+  {
+   "q": "A second carrier offers confirmed bookings under the existing contract. Operations wants to choose the carrier at startup. Which change applies OCP to `ShipmentBooking`?",
+   "options": [
+    "Implement `CarrierBooking` for the second provider and select it in `main`.",
+    "Add a carrier-specific booking method to `ShipmentBooking` and route calls from `main`.",
+    "Create a separate workflow for the second carrier and copy the existing booking logic.",
+    "Add a carrier-name switch inside `ShipmentBooking` and keep its public method unchanged."
+   ],
+   "answer": 0,
+   "explanation": "The provider is a known variation point. The composition root can choose a new implementation without changing the workflow that uses the contract."
+  },
+  {
+   "q": "A carrier throws `BookingFailedException` for every parcel above 10,000 grams, without contacting the provider. The shared contract says all valid requests up to 20,000 grams are eligible for an attempt. What is the substitution problem?",
+   "options": [
+    "The carrier leaves the outcome uncertain even though it knows no booking occurred.",
+    "The carrier reports failure before the workflow has a chance to validate the weight.",
+    "The carrier uses a checked exception for a failure detected entirely in local code.",
+    "The carrier imposes a stricter input rule than the shared contract allows."
+   ],
+   "answer": 3,
+   "explanation": "Using the agreed exception type does not make a stricter input rule compatible. The contract promises that those requests are eligible for an attempt, not that every attempt succeeds."
+  },
+  {
+   "q": "The booking workflow only books labels. A support tool also cancels labels, but only some carriers support cancellation. Which interface design best follows ISP?",
+   "options": [
+    "Add cancellation to `CarrierBooking` and report unsupported cancellation through the booking exception.",
+    "Keep `CarrierBooking` focused on booking and expose cancellation through a separate contract.",
+    "Add cancellation to `CarrierBooking` and require callers to check a capability flag first.",
+    "Replace `CarrierBooking` with provider-specific interfaces that each list every supported operation."
+   ],
+   "answer": 1,
+   "explanation": "Booking callers do not need cancellation. A separate cancellation contract lets the support tool ask for that capability without requiring every booking implementation to expose it."
+  },
+  {
+   "q": "A developer constructor-injects a vendor SDK client into `ShipmentBooking` and has the workflow interpret vendor response codes. Which change addresses the missing dependency inversion?",
+   "options": [
+    "Inject a workflow-owned booking contract implemented by code that interprets vendor responses.",
+    "Inject a factory that creates the SDK client when `ShipmentBooking` needs it.",
+    "Inject the vendor's client interface instead of its concrete SDK client.",
+    "Move SDK client construction to `main` but keep response interpretation in `ShipmentBooking`."
+   ],
+   "answer": 0,
+   "explanation": "Constructor injection supplies the client but does not determine who owns the contract. Inversion lets the workflow define the outcome it needs and leaves vendor-specific interpretation to the implementation."
+  },
+  {
+   "q": "Product changes the express surcharge from 300 to 400 cents. Weight still does not affect pricing. What is the smallest change that verifies the new behavior?",
+   "options": [
+    "Add a second pricing implementation and verify both implementations through a shared interface.",
+    "Apply the extra 100 cents in `ShipmentBooking` and verify it during an express booking.",
+    "Update `ShippingPrice` and verify that standard and express quotes are 500 and 900 cents.",
+    "Select a different pricing object in `main` and verify the combined demo output."
+   ],
+   "answer": 2,
+   "explanation": "This changes the existing pricing rule rather than introducing a new kind of pricing. Direct tests verify both totals without constructing a carrier or invoking the booking workflow."
+  },
+  {
+   "q": "The caller executes `booking.book(request).trackingNumber()` with a valid request and `NullReturningCarrierBooking` as the receiver. What happens in the lesson's code?",
+   "options": [
+    "`ShipmentBooking` converts the null result into `BookingFailedException` before returning.",
+    "`ShipmentBooking` returns null, and the caller gets a `NullPointerException` at `trackingNumber()`.",
+    "`invokeinterface` rejects the null return because the declared result type is `Label`.",
+    "The `Label` constructor rejects the null return before the caller reads the tracking number."
+   ],
+   "answer": 1,
+   "explanation": "The workflow forwards the result without checking it. No `Label` is constructed, and the JVM does not enforce the non-null promise; the exception occurs when the caller dereferences the result."
+  },
+  {
+   "q": "`ShippingDemo` is changed to construct `RejectingCarrierBooking` instead of `InMemoryCarrierBooking`. What happens to the call inside `ShipmentBooking.book`?",
+   "options": [
+    "The interface call selects the rejecting method; the workflow turns its checked exception into a null result.",
+    "The interface call still names the local carrier's method; the replacement is used only during construction.",
+    "The interface call is rewritten to name the rejecting class; the workflow catches and translates its exception.",
+    "The interface call still names `CarrierBooking.book`; the receiver's method throws and the exception propagates."
+   ],
+   "answer": 3,
+   "explanation": "The compiled workflow calls the interface method, and the JVM selects the implementation from the receiver at runtime. The workflow has no catch block, so the checked exception reaches the caller."
+  },
+  {
+   "q": "One `InMemoryCarrierBooking` receives `ShipmentRequest(\"S-42\", 1500, true)` twice as two separate objects, then receives `ShipmentRequest(\"S-42\", 1500, false)`. What happens?",
+   "options": [
+    "All three calls share one entry because the shipment ID alone identifies the booking.",
+    "The first two calls share one entry; the third creates an entry with `LOCAL-S-42-1500-S`.",
+    "The first two calls create separate entries; the third reuses the most recent entry for that ID.",
+    "All three calls create separate entries because the map uses request object identity."
+   ],
+   "answer": 1,
+   "explanation": "Record equality uses the ID, weight, and express flag. The first two requests are equal despite being separate objects, while the standard request differs and produces the `-S` suffix."
+  },
+  {
+   "q": "A developer puts a real carrier HTTP request inside the `computeIfAbsent` function, arguing that the map now prevents duplicate bookings. What is the most important flaw in that argument?",
+   "options": [
+    "The map persists successful labels across restarts, but it does not persist provider rejections.",
+    "Different keys protect against local blocking, but equal keys still trigger separate HTTP calls.",
+    "The call can block some map updates, and local caching cannot settle an uncertain external write.",
+    "The map prevents duplicate external writes, but only if callers share equal record keys."
+   ],
+   "answer": 2,
+   "explanation": "A network request is not the short local computation the map is meant to perform here. The carrier can create a label without the application receiving or caching it, and the process-local map cannot resolve that uncertainty."
+  }
+ ]
+}

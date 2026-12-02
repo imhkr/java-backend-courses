@@ -1,0 +1,115 @@
+{
+ "title": "Brokers, Replication and KRaft Quiz",
+ "questions": [
+  {
+   "q": "A topic was created with replication factor one. Two brokers join the original broker, but no replica assignments change. What is true of an existing partition?",
+   "options": [
+    "It has three assigned replicas, but only the original replica is in the ISR.",
+    "It has three assigned replicas, all in sync as soon as the brokers register.",
+    "It still has one assigned replica, even though three brokers are available.",
+    "It still has one assigned replica, but either new broker can take over immediately."
+   ],
+   "answer": 2,
+   "explanation": "Adding brokers creates places to put replicas. It does not change the partition's assignment or create another copy that can take over."
+  },
+  {
+   "q": "The same process is the active controller and leads partition 0. It crashes, leaving two healthy controller voters and two in-sync partition replicas. How does a new partition leader take over?",
+   "options": [
+    "The surviving voters elect an active controller, then the quorum commits a partition leadership change.",
+    "The surviving replicas elect a partition leader, which then becomes the active controller.",
+    "The surviving voters elect an active controller, and the same vote selects the partition leader.",
+    "The producer chooses a surviving replica, then the quorum records that choice as partition leader."
+   ],
+   "answer": 0,
+   "explanation": "Electing an active controller restores the quorum's ability to commit metadata changes. The controller then selects a partition leader in a separate decision."
+  },
+  {
+   "q": "A producer uses `acks=all` on a partition with `min.insync.replicas=2`. One follower falls briefly behind, and acknowledgment latency rises even though `Isr` still lists all three brokers. Why?",
+   "options": [
+    "The leader waits for two replicas, but its own append does not count toward the minimum.",
+    "The follower leaves the ISR as soon as it falls behind, but `Isr` lists assigned copies.",
+    "The two fastest copies meet the minimum, but every produce request also needs a controller commit.",
+    "The follower can remain in the ISR while lagging, so copying the record can delay acknowledgment."
+   ],
+   "answer": 3,
+   "explanation": "The minimum ISR is a threshold, not permission to wait for only the two fastest replicas. While all three remain in the ISR, the slow follower's progress still matters."
+  },
+  {
+   "q": "You edit `application-weak.yml` so it overrides only `acks` to `1`. The base configuration still explicitly enables producer idempotence. What happens when you activate the `weak` profile?",
+   "options": [
+    "The producer starts with `acks=1` and automatically disables idempotence for that client.",
+    "The producer rejects the configuration because explicitly enabled idempotence requires `acks=all`.",
+    "The producer preserves idempotence and silently changes the acknowledgment setting back to `acks=all`.",
+    "The producer accepts both settings, but the topic's minimum ISR causes the broker to reject writes."
+   ],
+   "answer": 1,
+   "explanation": "The profile overrides only the acknowledgment setting. Explicit idempotence stays enabled, and the Kafka client rejects that combination before it sends a record."
+  },
+  {
+   "q": "A producer on another machine can contact a seed broker, but Kafka tells it to reach the partition leader at `127.0.0.1`. The broker listeners already bind to reachable interfaces. Which change fixes the routing problem?",
+   "options": [
+    "Set `advertised.listeners` on the brokers to addresses that the producer can reach from its network.",
+    "Add every reachable broker address to the producer's bootstrap list and leave the advertised addresses unchanged.",
+    "Set `controller.quorum.bootstrap.servers` to addresses that the producer can reach from its network.",
+    "Change the broker listener bind addresses and keep the leader's advertised address on loopback."
+   ],
+   "answer": 0,
+   "explanation": "Bootstrap gets the producer into the cluster. For a write, it uses the leader's advertised address, and loopback points back to the producer's own machine."
+  },
+  {
+   "q": "A developer removes `get()` from the Java publisher and prints `accepted` immediately after `producer.send(record)`. The runner never inspects the returned future. What does the printout establish?",
+   "options": [
+    "The leader appended the record, but the client has not checked whether followers copied it.",
+    "Kafka met the configured acknowledgment policy, but the client has not reported the assigned offset.",
+    "The runner reached the print statement, but Kafka may not have acknowledged the record.",
+    "The send may still be pending, but Spring will report any send failure when it closes the producer."
+   ],
+   "answer": 2,
+   "explanation": "`send()` returns a future rather than waiting for an acknowledgment. Calling `get()` lets the runner observe the result or receive an exception before printing success."
+  },
+  {
+   "q": "The normal publisher reports a delivery timeout. Application code calls `send()` again with the same key and value. What outcome must the application account for?",
+   "options": [
+    "The first send cannot have appended, so the new send can create at most one record.",
+    "The first send may have appended, and the new send can create a second record.",
+    "The first send may have appended, but the producer treats the same key as a protocol retry.",
+    "The first send must have appended, so the new send can only return the original acknowledgment."
+   ],
+   "answer": 1,
+   "explanation": "A timeout does not establish whether the broker appended the record. Producer idempotence handles protocol retries of a send, not a separate application call with identical data."
+  },
+  {
+   "q": "Two of three dedicated controller voters go down. All brokers remain healthy, and an existing partition has a reachable leader and a stable ISR. What can you expect while the quorum lacks a majority?",
+   "options": [
+    "New topic creation can continue, but existing partitions cannot serve requests until a controller is elected.",
+    "Existing partitions can serve traffic and choose replacement leaders as long as their replicas stay in sync.",
+    "Existing partitions can serve reads, but each produce request requires a new metadata quorum commit.",
+    "Existing partitions may serve traffic that needs no metadata change, but new metadata decisions cannot commit."
+   ],
+   "answer": 3,
+   "explanation": "An established partition leader can use metadata it already has. Changes such as topic creation or new partition leadership need a functioning controller majority."
+  },
+  {
+   "q": "After stopping the lab's partition leader, you have a reachable replacement leader, two ISR members, and two live controller voters. How can you make the normal publisher fail while the weak publisher can still succeed and the quorum stays operational?",
+   "options": [
+    "Lower the topic's minimum ISR to one and leave both surviving processes running.",
+    "Raise the topic's minimum ISR to three and leave both surviving processes running.",
+    "Restore the third ISR member before raising the topic's minimum ISR to three.",
+    "Stop one more combined process and keep the topic's minimum ISR at two."
+   ],
+   "answer": 1,
+   "explanation": "Two voters still form a metadata majority, but two ISR members cannot satisfy a topic minimum of three for `acks=all`. With `acks=1`, the reachable leader can acknowledge its local append."
+  },
+  {
+   "q": "All three replicas stay in the ISR. The leader appends a record at offset 42 and returns it to both followers. Which event tells the leader that it can advance the high watermark to 43 for this write?",
+   "options": [
+    "Both followers receive fetch responses containing the record at offset 42.",
+    "Both followers send their initial fetch requests starting at offset 42.",
+    "Both followers send another fetch request starting at offset 43.",
+    "An ordinary consumer sends its next fetch request starting at offset 43."
+   ],
+   "answer": 2,
+   "explanation": "Fetching from offset 43 reports that the follower has advanced past offset 42. Returning the record in an earlier fetch response does not establish that the follower appended it."
+  }
+ ]
+}

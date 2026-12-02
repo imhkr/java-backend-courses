@@ -1,0 +1,104 @@
+{
+ "title": "Images and Audio Quiz",
+ "questions": [
+  {
+   "q": "Which routing gives the desk a reading from the actual panel photo and a new illustration that does not use that photo?",
+   "options": [
+    "Send the filename to chat for the reading and a generic brief to image generation for the illustration.",
+    "Send the JPEG to image generation for the reading and a generic brief to chat for the illustration.",
+    "Send the JPEG to image-capable chat for the reading and a generic brief to image generation for the illustration.",
+    "Send the JPEG to image-capable chat for the reading and the incident photo to image generation for the illustration."
+   ],
+   "answer": 2,
+   "explanation": "The reading requires a chat request containing the actual pixels. The illustration is a separate generation job driven by a generic brief, so it does not use incident media."
+  },
+  {
+   "q": "A refactor replaces `.media(...)` with `.text(...)` containing a Base64 string of the same JPEG. What contract did the refactor break?",
+   "options": [
+    "The bytes are represented as ordinary message text instead of a typed image item.",
+    "The bytes are represented as a remote image URL instead of an inline image item.",
+    "The bytes are represented as an unnamed file part instead of a named file part.",
+    "The bytes are represented as system message content instead of user message content."
+   ],
+   "answer": 0,
+   "explanation": "The adapter treats a typed media item as image content and can encode it as a data URI. Base64 in `.text(...)` is still ordinary text; the encoding alone does not identify it as an image."
+  },
+  {
+   "q": "You need to log response metadata and return the answer from the same photo model invocation. Which change preserves that requirement?",
+   "options": [
+    "Save the object returned by `.call()`, then invoke `.content()` and `.chatResponse()` on it.",
+    "Save the request `Prompt`, then read the assistant text and response metadata from its messages.",
+    "Invoke `.content()` once, then read the assistant text and provider metadata from the returned string.",
+    "Invoke `.chatResponse()` once, then read both metadata and assistant text from the returned response."
+   ],
+   "answer": 3,
+   "explanation": "A single `ChatResponse` contains response metadata and a generation with an assistant message. Saving the object returned by `.call()` does not save a model response; calling both terminal methods is not a way to reuse a completed invocation."
+  },
+  {
+   "q": "The image provider returns a valid URL in the image output but leaves `getB64Json()` blank. What does the lesson's illustration endpoint do?",
+   "options": [
+    "It fetches the URL and returns `200` with the downloaded bytes as a PNG.",
+    "It returns `502` because the expected Base64 field is missing, without fetching the URL.",
+    "It returns `200` with the URL as the body and keeps the declared PNG media type.",
+    "It returns `415` because a URL is not an accepted image upload for the route."
+   ],
+   "answer": 1,
+   "explanation": "The output path reads only the Base64 field and explicitly raises `502 Bad Gateway` when that field is absent or blank. It contains no fallback that follows a URL."
+  },
+  {
+   "q": "A nonempty 4 MiB WAV is sent to `/desk/photo` with the part labeled `image/jpeg`. The request is within the multipart limits and a permit is available. What happens next?",
+   "options": [
+    "The route returns `413` before reading the full part into a service byte array.",
+    "The route returns `415` after reading the full part and checking its JPEG signature.",
+    "The route returns `400` because the part label does not match the file's contents.",
+    "The route calls chat because the upload fits the multipart cap and has a JPEG label."
+   ],
+   "answer": 0,
+   "explanation": "The photo route applies its own 3 MiB cap before `getBytes()` and before signature checking. A 4 MiB part therefore reaches the size rejection first, whatever its label or actual format."
+  },
+  {
+   "q": "Four photo requests acquire all four permits, then each fails its JPEG signature check. After all four failures finish, what happens to the next valid request if nothing else is running?",
+   "options": [
+    "It gets `503` because an exception thrown during validation bypasses the release step.",
+    "It gets `503` because permits are released only for operations that reach the model.",
+    "It can acquire a permit because each validation failure ran the `finally` block.",
+    "It can acquire a permit only after multipart cleanup releases the failed requests' permits."
+   ],
+   "answer": 2,
+   "explanation": "Validation runs inside `operation.get()`, which is inside the `try` block. The `finally` block releases the permit even when validation throws before any provider call."
+  },
+  {
+   "q": "A JPEG is exactly 3 MiB before the chat adapter encodes it. Which statement about its representation is justified?",
+   "options": [
+    "Its Base64 text is 3 MiB before framing, while the heap cost depends on buffering.",
+    "Its Base64 text is 4 MiB before framing, while the heap cost depends on buffering.",
+    "Its Base64 text is 4 MiB after framing, while the heap cost depends on buffering.",
+    "Its Base64 text is 4 MiB before framing, so the request peaks at exactly 7 MiB of heap."
+   ],
+   "answer": 1,
+   "explanation": "Base64 emits four characters for every three input bytes, giving 4 MiB of Base64 text before the data URI and JSON overhead. This wire-size calculation does not account for overlapping allocations or serialization buffers."
+  },
+  {
+   "q": "The desk adds local image decoding and needs to reject recordings longer than two minutes. Which change addresses both risks left open by the existing upload checks?",
+   "options": [
+    "Check the JPEG media label before decoding and use the WAV byte count as a duration limit.",
+    "Check image dimensions after a full decode and enforce a smaller upload cap for audio.",
+    "Check both signatures before processing and use a shorter provider timeout to bound media expansion.",
+    "Check image dimensions before a full decode and enforce a separate duration limit for audio."
+   ],
+   "answer": 3,
+   "explanation": "A compressed JPEG can fit the upload cap and still expand into a large pixel buffer. Audio byte count does not establish duration, so duration needs its own check."
+  },
+  {
+   "q": "All four permits are held when a valid, nonempty multipart photo request reaches the controller. What can already have happened, and what happens next?",
+   "options": [
+    "MVC has matched the route, but multipart parsing waits until the controller can acquire a permit.",
+    "The container may already have spooled the part to disk, and the controller returns `503` before the service reads it.",
+    "The container has parsed the part, and the controller queues the request until a permit is free.",
+    "The container has parsed the part, and the service reads it before returning `503` to the caller."
+   ],
+   "answer": 1,
+   "explanation": "Servlet multipart processing precedes the controller's permit check. `tryAcquire()` does not wait, so the controller can reject the operation after spooling but before service-level byte-array allocation."
+  }
+ ]
+}

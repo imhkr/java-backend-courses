@@ -1,0 +1,115 @@
+{
+ "title": "Joins Quiz",
+ "questions": [
+  {
+   "q": "A developer replaces the order screen’s inner join with `FROM orders AS o LEFT JOIN customers AS c ON c.id = o.customer_id` and keeps the same selected columns and `ORDER BY`. What changes with the lesson’s constraints in force?",
+   "options": [
+    "Cora appears with a null order ID, because a left join preserves unmatched customers.",
+    "Ada appears once, because a left join keeps one row for each matched customer.",
+    "The result stays the same, because every order matches exactly one customer.",
+    "Each order appears twice, because a left join emits a preserved row and a matched row."
+   ],
+   "answer": 2,
+   "explanation": "Orders are the preserved input. The non-null foreign key guarantees a match for each order, and the uniqueness of the customer key guarantees at most one match. There are no unmatched orders to add."
+  },
+  {
+   "q": "On the original fixtures, run `FROM customers AS c LEFT JOIN orders AS o ON o.customer_id = c.id WHERE o.status = 'PAID' ORDER BY c.id, o.id`, selecting the customer name and order ID. Which rows survive?",
+   "options": [
+    "Ada / 101 and Ben / 103.",
+    "Ada / 101, Ben / 103, and Cora / NULL.",
+    "Ada / 101, Ada / 102, and Ben / 103.",
+    "Ada / 101, Ada / NULL, and Ben / 103."
+   ],
+   "answer": 0,
+   "explanation": "The join produces both Ada orders, Ben’s order, and an unmatched row for Cora. The status filter keeps only true comparisons: it rejects Ada’s pending order and discards Cora’s row because the comparison with NULL is unknown."
+  },
+  {
+   "q": "Add Dana with exactly one pending order. A report joins on customer ID, then filters with `WHERE o.status = 'PAID' OR o.id IS NULL`. Why does it keep Cora but drop Dana?",
+   "options": [
+    "The join gives both customers null order IDs, but `WHERE` restores Dana’s original ID.",
+    "The join drops Dana’s pending order before matching, but `WHERE` cannot recover her row.",
+    "The join gives both customers null statuses, but `WHERE` treats Dana’s status as pending.",
+    "The join matches Dana to a real order, so neither condition in `WHERE` is true."
+   ],
+   "answer": 3,
+   "explanation": "Dana’s pending order satisfies the key-only `ON` condition, so she gets a real order ID and no null-extended row. Cora has no order, so `o.id IS NULL` is true for her row. Putting the paid-status condition in `ON` would preserve both customers."
+  },
+  {
+   "q": "In an ordered left-join report, Java maps `order_id` using `result.getLong(\"order_id\")` without ever calling `wasNull()`. What happens when it reads Cora’s row?",
+   "options": [
+    "The read returns Java null, which a boxed `Long` can preserve directly.",
+    "The read returns zero, which a boxed `Long` still stores as zero.",
+    "The read throws `SQLException`, which the caller must handle as no match.",
+    "The read skips the null column, which leaves the previous order ID unchanged."
+   ],
+   "answer": 1,
+   "explanation": "`getLong` returns zero for SQL `NULL`. Boxing that value does not recover the missing information. Use `getObject(\"order_id\", Long.class)` or check `wasNull()` immediately after the primitive read."
+  },
+  {
+   "q": "Support wants only customers 1 and 3, keeping each of them even if they have no paid orders. Which placement of the customer-ID and paid-status conditions delivers that result?",
+   "options": [
+    "Put the customer condition in `WHERE` and the status condition in `ON`.",
+    "Put both conditions in `WHERE`; join on the key alone.",
+    "Put both conditions in `ON`; leave `WHERE` out.",
+    "Put the customer condition in `ON` and the status condition in `WHERE`."
+   ],
+   "answer": 0,
+   "explanation": "`WHERE c.id IN (1, 3)` chooses which customers belong in the report. Adding `o.status = 'PAID'` to `ON` makes only paid orders eligible without removing a selected customer who lacks one."
+  },
+  {
+   "q": "A customer page must show up to 50 different customers, each with at most three orders. One customer has thousands of orders. Which design enforces both limits?",
+   "options": [
+    "Join customers to orders, limit the joined rows to 50, then trim each customer’s order list.",
+    "Select 50 customers, fetch every order for those IDs, then trim the lists after reading them.",
+    "Select 50 customers first, then fetch at most three orders per selected customer.",
+    "Select 50 customers, then limit the combined order result to three rows across all selected IDs."
+   ],
+   "answer": 2,
+   "explanation": "A customer limit and a per-customer order limit apply to different sets of rows. Choosing customers first prevents a busy customer from consuming the page, and capping the child fetch prevents that customer’s full history from reaching Java."
+  },
+  {
+   "q": "PostgreSQL runs the order query as a nested loop with one indexed customer lookup per order. Why is this not the same as the Java N+1 implementation?",
+   "options": [
+    "The repeated lookups share one connection, so separate JDBC requests have the same cost.",
+    "The repeated lookups run inside one server statement rather than as additional JDBC requests.",
+    "The customer index makes the executor perform one lookup for the entire order result.",
+    "The planner resolves all customer values up front, so the executor repeats no lookup work."
+   ],
+   "answer": 1,
+   "explanation": "The database may perform repeated work inside a nested loop, but Java still submits one statement. N+1 adds application-issued statements and their associated round trips."
+  },
+  {
+   "q": "An inner input in `EXPLAIN ANALYZE` reports `actual rows=2 loops=50`. What does that say about the rows this input emitted?",
+   "options": [
+    "It emitted two rows in total, across 50 executions.",
+    "It emitted about 100 rows per execution, across 50 executions.",
+    "It emitted two rows on its first execution, with later executions excluded.",
+    "It emitted two rows per execution on average, or about 100 in total."
+   ],
+   "answer": 3,
+   "explanation": "`actual rows` is reported per loop on average. Multiply by `loops` to estimate total rows emitted by that node; this is not necessarily the number of final result rows."
+  },
+  {
+   "q": "A hash join builds its lookup structure from `customers`. While probing it, an order points to a bucket containing a customer whose ID differs from the order’s `customer_id`. What should the executor do?",
+   "options": [
+    "Emit the pair once, because the hash bucket already establishes the match.",
+    "Reject that candidate and compare keys for any other candidates in the bucket.",
+    "Skip the order immediately, because a unique key allows only one candidate.",
+    "Rebuild the hash table, because distinct customer IDs cannot share a bucket."
+   ],
+   "answer": 1,
+   "explanation": "A hash bucket narrows the search but does not establish equality. Several distinct keys can share a bucket, even though only one customer row can have the exact ID being sought."
+  },
+  {
+   "q": "An order query uses a merge join, and its result must be sorted by `o.id`. Which conclusion follows from the join algorithm alone?",
+   "options": [
+    "The result is ordered by `o.id`, because the merge reads orders in primary-key order.",
+    "The result can be ordered by `o.id` only by adding a separate sort node.",
+    "The merge uses join-key order; the plan must still satisfy `ORDER BY o.id`.",
+    "The result is ordered by both IDs, because each order matches one customer."
+   ],
+   "answer": 2,
+   "explanation": "This merge join works with orders arranged by `o.customer_id` and customers arranged by `c.id`. That does not establish order by `o.id`. The plan must satisfy the requested output order, but it need not always use a separate sort."
+  }
+ ]
+}

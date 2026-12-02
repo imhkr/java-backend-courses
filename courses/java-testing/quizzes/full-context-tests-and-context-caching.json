@@ -1,0 +1,115 @@
+{
+ "title": "Full Context Tests and Context Caching Quiz",
+ "questions": [
+  {
+   "q": "The shipped threshold changes from 5,000 to 5,001 cents. What happens to the direct policy unit test configured with 5,000 cents and to the two shared HTTP tests?",
+   "options": [
+    "The unit test passes, but both HTTP tests fail their response-body checks.",
+    "The unit test and the free-fee HTTP test pass; the paid-fee HTTP test fails.",
+    "The unit test and the paid-fee HTTP test pass; the free-fee HTTP test fails.",
+    "The unit test fails, but both HTTP tests pass with the newly bound threshold."
+   ],
+   "answer": 2,
+   "explanation": "The unit test supplies its own threshold. At 4,999 cents the real application still charges 499 cents, but at 5,000 cents it now charges 499 instead of waiving the fee."
+  },
+  {
+   "q": "You want to exercise the real controller, policy, and bound shipping settings together, but CI policy forbids opening a listening socket. Which setup meets both requirements?",
+   "options": [
+    "Use @SpringBootTest with MOCK and exercise the route through the mock servlet environment.",
+    "Use a full context with RANDOM_PORT and bind the listener to loopback.",
+    "Construct the controller and policy directly with values copied from application.yml.",
+    "Use an MVC slice with a policy mock and load the shipped shipping settings."
+   ],
+   "answer": 0,
+   "explanation": "MOCK loads the full application configuration without starting the embedded HTTP listener. A loopback listener still opens a socket, and a mocked policy does not exercise the real collaborators together."
+  },
+  {
+   "q": "A new test must prove that Spring binds a supported deployment profile whose free-shipping threshold is 6,000 cents. How should it fit into the suite?",
+   "options": [
+    "Add a 6,000-cent override to the existing shared annotation and reuse it for both deployments.",
+    "Use the default shared configuration and send a 6,000-cent request to exercise the alternate threshold.",
+    "Construct the policy directly with a 6,000-cent value and assert the fee at the boundary.",
+    "Activate the profile in a named test configuration and share it among tests that verify that deployment."
+   ],
+   "answer": 3,
+   "explanation": "The profile is part of the behavior under test, so a distinct context is justified. A request at 6,000 cents cannot distinguish the alternate threshold from the default 5,000-cent threshold, since both would waive the fee."
+  },
+  {
+   "q": "Two RANDOM_PORT tests otherwise match, but only one adds the inline property shipping.free-at-cents=5000, which already matches application.yml. What changes?",
+   "options": [
+    "The cache key stays the same, but the second test stops verifying the shipped threshold.",
+    "The cache key changes, and the second test stops verifying the shipped threshold.",
+    "The cache key changes, but the second test still verifies the shipped threshold.",
+    "The cache key stays the same, and both tests still verify the shipped threshold."
+   ],
+   "answer": 1,
+   "explanation": "Inline properties are part of the merged configuration key. The override also supplies the threshold independently of application.yml, so the test can pass even if the shipped value changes."
+  },
+  {
+   "q": "Two test classes extend the same base class and inherit the same @DynamicPropertySource method. The value returned by its supplier changes between classes. What can you conclude about cache reuse?",
+   "options": [
+    "The new value alone does not establish a distinct key for the second class.",
+    "The new value creates a distinct key when the second class asks for its context.",
+    "Spring compares the supplied values after loading both contexts and then merges them.",
+    "Spring replaces the cached context when the existing supplier returns a different value."
+   ],
+   "answer": 0,
+   "explanation": "The dynamic property method contributes to context customization. A change in what the same supplier returns is not, by itself, a change in the merged configuration key."
+  },
+  {
+   "q": "Two MVC tests mock the same bean type with @MockitoBean, but one explicitly targets the bean named domesticRates and the other targets internationalRates. Everything else matches. What best explains why the tests should not assume reuse?",
+   "options": [
+    "Each mock declaration selects a fresh embedded server even though both tests use mock MVC.",
+    "The cache compares runtime mock behavior instead of the definitions of the bean overrides.",
+    "The override targets differ, so the context customizers can distinguish the configurations.",
+    "The test class names distinguish the keys once both classes declare a mock of the same type."
+   ],
+   "answer": 2,
+   "explanation": "Replacing a different named bean changes the startup customization, even when both replacement mocks have the same type. The test class name and runtime mock behavior are not what distinguish the keys."
+  },
+  {
+   "q": "In a reusable Maven test fork, the two shipping classes produce one cache miss and several hits. What does that observation mean?",
+   "options": [
+    "The statistics are inconsistent because the second class can account for only one cache hit.",
+    "One lookup missed and loaded the context; later lookups reused it, possibly within the same class.",
+    "The hit total counts the HTTP requests handled after Tomcat has opened its listening port.",
+    "Each class refreshed its own context, but both refreshes were recorded under one cache key."
+   ],
+   "answer": 1,
+   "explanation": "Cache counters track context lookups, not classes, test methods, or HTTP calls. Listeners and the extension can look up the same context multiple times."
+  },
+  {
+   "q": "You debug a cold RANDOM_PORT startup and stop immediately after ServletWebServerApplicationContext.onRefresh() creates Tomcat. Which event should you wait for before expecting @LocalServerPort to resolve the bound port?",
+   "options": [
+    "The first HTTP request initializes DispatcherServlet, which binds and publishes the server port.",
+    "Tomcat finishes construction in onRefresh(), before the remaining non-lazy singletons are initialized.",
+    "SpringExtension resolves the constructor argument, which opens the connector on the requested port.",
+    "WebServerStartStopLifecycle starts the server during finishRefresh(), after non-lazy singleton initialization."
+   ],
+   "answer": 3,
+   "explanation": "Boot creates Tomcat during onRefresh() without leaving its connectors available to accept requests. The lifecycle start during finishRefresh() starts the listener, and the assigned port becomes available as local.server.port."
+  },
+  {
+   "q": "In one JVM, assume a two-entry cache with no hierarchies or dirty contexts. All loads succeed. The suite looks up keys A, B, A, and C in that order. What happens on the next lookup for B?",
+   "options": [
+    "B is reused because its context started more recently than the context for A.",
+    "B is reloaded because accessing A made B the least recently used entry when C was added.",
+    "B is reused because the second lookup for A did not change the order of eviction.",
+    "B is reloaded because requesting C closes both contexts that were already cached."
+   ],
+   "answer": 1,
+   "explanation": "The hit on A makes it more recently used than B. Adding C to the full cache removes and closes B, so the next lookup for B misses."
+  },
+  {
+   "q": "One shipping class fails to start because of an invalid configuration value. A second class with the same key says its context load was skipped. What is the most useful next step under the default settings?",
+   "options": [
+    "Increase the cache capacity so the unsuccessful context can be retained for the second class.",
+    "Mark the second class dirty so the skipped lookup closes the first class's cached context.",
+    "Find the original startup exception and correct the configuration that caused the first load to fail.",
+    "Reverse the class order so the second class can retrieve the first class's partial context."
+   ],
+   "answer": 2,
+   "explanation": "The default failure threshold allows one failed load attempt per key before skipping subsequent attempts. There is no usable context to retrieve or evict; the original exception identifies the startup problem."
+  }
+ ]
+}

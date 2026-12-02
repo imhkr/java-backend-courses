@@ -1,0 +1,115 @@
+{
+ "title": "Task Execution and Scheduling Quiz",
+ "questions": [
+  {
+   "q": "A fixed-rate task has planned starts at elapsed seconds 0, 5, and 10. The first run starts on time and takes seven seconds. A clock thread is free when it finishes, and the second run takes one second. When do the second and third runs start?",
+   "options": [
+    "At seconds 5 and 10, preserving both planned starts.",
+    "At seconds 7 and 12, shifting the rate to the late start.",
+    "At seconds 7 and 10, keeping the original planned deadlines.",
+    "At seconds 12 and 18, waiting a period after each completion."
+   ],
+   "answer": 2,
+   "explanation": "Successive runs of one fixed-rate registration do not overlap. The second run is already due when the first finishes at second 7, but its late start does not shift the third planned start at second 10."
+  },
+  {
+   "q": "A fixed-delay drain uses a two-second delay. Its first attempt starts at second 0 and finishes at second 3. Its second attempt starts as soon as it is eligible and takes eight seconds. With no competition for clock threads, when is the third attempt eligible?",
+   "options": [
+    "At second 15, two seconds after the second attempt finishes.",
+    "At second 13, as soon as the second attempt finishes.",
+    "At second 10, on a recurring five-second start pattern.",
+    "At second 7, two seconds after the second attempt starts."
+   ],
+   "answer": 0,
+   "explanation": "The second attempt starts at second 5 and finishes at second 13. Fixed delay measures from completion, so the third attempt becomes eligible at second 15."
+  },
+  {
+   "q": "A job uses Spring cron `0 15 2 * * *` with zone `UTC`. A Monday run starts at 02:15 and does not return until Tuesday at 02:20. What does the default cron trigger do next?",
+   "options": [
+    "It starts Tuesday’s missed run immediately, then resumes the calendar schedule.",
+    "It schedules the next run for Wednesday at 02:20 UTC.",
+    "It schedules Tuesday’s run using the server’s local time zone.",
+    "It skips Tuesday’s missed run and schedules Wednesday at 02:15 UTC."
+   ],
+   "answer": 3,
+   "explanation": "The default cron trigger normally calculates the next match from completion. Tuesday’s matching time has already passed, and the explicitly configured UTC zone still governs the next match."
+  },
+  {
+   "q": "The export drain must wait two seconds after each attempt finishes. A refactor changes the body of the fixed-delay method to `executor.execute(backlog::processNext)`. With the demo executor’s normal admission policy, what changes?",
+   "options": [
+    "The delay starts when a worker dequeues the export, so queue wait postpones the next tick.",
+    "The delay starts when the scheduled method returns after submission, so exports can overlap.",
+    "The delay starts when the worker finishes, so separating the pools preserves the pause.",
+    "The delay starts when the export is removed, so an empty backlog resets the schedule."
+   ],
+   "answer": 1,
+   "explanation": "The scheduler sees the end of the scheduled method, not the end of the submitted task. Once submission succeeds and the method returns, the clock starts the two-second delay even if the export is still queued or running."
+  },
+  {
+   "q": "A public method on `PreviewService` calls `this.render(exportId)`, where `render` is annotated with `@Async(\"previewExecutor\")`. The caller sees the rendering log on its own thread. Which change restores the intended asynchronous handoff?",
+   "options": [
+    "Have another bean call `render` through its injected `PreviewService` reference.",
+    "Keep the direct call but attach `whenComplete` to the returned future.",
+    "Keep the direct call but mark the calling method `public` as well.",
+    "Keep the direct call but increase the preview executor’s worker count."
+   ],
+   "answer": 0,
+   "explanation": "A call through `this` bypasses Spring’s proxy. Calling the annotated method through the reference injected into another bean lets the proxy intercept the call and submit it to the named executor."
+  },
+  {
+   "q": "A preview refactor makes the body of `@Async render` return an incomplete `CompletableFuture` that another component will finish. What happens to the preview worker after the method body returns?",
+   "options": [
+    "It is freed immediately, and the proxy returns the target’s future directly.",
+    "It is freed when the caller attaches a callback to the proxy’s future.",
+    "It can remain occupied while the interceptor waits for the target’s future.",
+    "It waits only if the caller invokes `join` on the proxy’s future."
+   ],
+   "answer": 2,
+   "explanation": "The proxy gives the caller a separate future. On the worker, the interceptor obtains the result of the target’s future, which can keep that worker occupied if the target future has not completed."
+  },
+  {
+   "q": "A log shows `Rendering preview` on `preview-1` and `Preview ready` from `whenComplete` on the runner’s thread. Which interpretation fits the demo?",
+   "options": [
+    "The proxy ran rendering on the runner, but the logger used a worker name.",
+    "Rendering finished on the worker before the runner attached the callback.",
+    "The callback moved the rendering itself from the worker to the runner.",
+    "The executor rejected the task and fell back to running it on the caller."
+   ],
+   "answer": 1,
+   "explanation": "A worker can finish before the caller attaches `whenComplete`. When attached to an already completed future, the callback can run immediately on the attaching thread."
+  },
+  {
+   "q": "You pause `DemoStartup.run` before it enqueues either export and leave the clock threads unpaused. Once the initial delay expires, what can the fixed-delay job do?",
+   "options": [
+    "It waits for the runner to return because schedule registration follows the runners.",
+    "It waits for the first enqueue because an empty backlog blocks schedule registration.",
+    "It skips this startup entirely because the first invocation requires a pending ID.",
+    "It polls the empty backlog and returns because its schedule is already registered."
+   ],
+   "answer": 3,
+   "explanation": "Spring finishes schedule registration on context refresh, before Boot invokes the application runner. Once due, the drain can run and return immediately because polling an empty backlog yields no ID."
+  },
+  {
+   "q": "A developer puts two `@Scheduled` annotations on the same method. Both schedules become due while the two-thread clock pool is otherwise idle. What behavior must the developer account for?",
+   "options": [
+    "Spring serializes both schedules because their invocations use the same bean instance.",
+    "The schedules can invoke the method concurrently because they are separate registrations.",
+    "The scheduler merges matching deadlines because both annotations target the same method.",
+    "Spring chooses one schedule at startup because only one can own the method."
+   ],
+   "answer": 1,
+   "explanation": "Each annotation creates a separate registration. The non-overlap guarantee for successive invocations of one JDK periodic task does not serialize invocations from distinct registrations."
+  },
+  {
+   "q": "Exports take three seconds each, the drain waits two seconds after each attempt, and the backlog never empties. Twenty exports arrive per minute. What happens if you only add more scheduler threads?",
+   "options": [
+    "Drain capacity rises to about 20 per minute because the added threads absorb the delay.",
+    "Drain capacity rises to about 24 per minute because the added threads alternate attempts.",
+    "Drain capacity stays near 12 per minute, leaving about eight arrivals per minute unprocessed.",
+    "Drain capacity stays near 12 per minute, but the scheduler queue holds the excess export IDs."
+   ],
+   "answer": 2,
+   "explanation": "A single fixed-delay registration still completes one roughly five-second cycle at a time. Extra clock threads can help other registrations, but they cannot make this drain consume IDs faster."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Volumes and PersistentVolumeClaims Quiz",
+ "questions": [
+  {
+   "q": "A helper writes a marker to the container layer, another to /work/render, and another to /work/invoices. The writer container is replaced within the same Pod, with no startup code touching the markers. Which markers should remain?",
+   "options": [
+    "Only the archive marker, because replacing the writer also clears the Pod's scratch volume.",
+    "The container and archive markers, because the Pod keeps the writer's original writable layer.",
+    "The scratch and archive markers, because their volumes both outlive the writer container.",
+    "The container and scratch markers, because the replacement writer gets a newly provisioned archive."
+   ],
+   "answer": 2,
+   "explanation": "The replacement container gets a fresh writable layer. The emptyDir belongs to the still-running Pod, and the archive remains on the same bound claim."
+  },
+  {
+   "q": "A cluster has a default StorageClass, but an administrator has prepared a suitable classless PV. What should the invoice claim specify to request storage with no class?",
+   "options": [
+    "Set storageClassName to an empty string so the default class is not selected.",
+    "Set storageClassName to the PV name so the binder skips default class selection.",
+    "Set storageClassName to the default class so it can adopt the prepared classless PV.",
+    "Omit storageClassName so the binder prefers a classless PV over the default class."
+   ],
+   "answer": 0,
+   "explanation": "An explicit empty string requests a PV with no class. Omitting the field allows Kubernetes to select the default StorageClass."
+  },
+  {
+   "q": "Two invoice Pods on the same node successfully mount a single ReadWriteOnce claim. The team wants Kubernetes to prevent a second Pod from mounting it, even on that node. What should it request?",
+   "options": [
+    "ReadWriteOnce with a Deployment configured to use Recreate.",
+    "ReadWriteOnce with node affinity restricting both Pods to one node.",
+    "ReadWriteMany with a Deployment configured to keep one replica.",
+    "ReadWriteOncePod on storage provided by a compatible CSI driver."
+   ],
+   "answer": 3,
+   "explanation": "ReadWriteOnce limits read-write mounting to one node, so Pods on that node can share the volume. ReadWriteOncePod enforces single-Pod access with a compatible CSI driver."
+  },
+  {
+   "q": "An engineer switches both the claim and its PV to Block mode, then exposes the volume through volumeDevices at /work/invoices. The Java writer still resolves invoice-1042.txt beneath that path. What is the flaw?",
+   "options": [
+    "The writer treats a read-only filesystem mount as a directory it can modify.",
+    "The writer treats a raw device path as a directory that can contain ordinary files.",
+    "The writer uses a mount that becomes writable only after the Pod reports readiness.",
+    "The writer uses a filesystem root that volumeDevices exposes only to the kubelet."
+   ],
+   "answer": 1,
+   "explanation": "Block mode exposes a raw device, not a mounted filesystem directory. The unchanged Java writer needs Filesystem mode and a volumeMount at /work/invoices."
+  },
+  {
+   "q": "A rollout replaces the invoice Pod. Its replacement mounts the same claim and completes startup with sufficient space and permissions. Which result follows from the Java code?",
+   "options": [
+    "The draft contains a new timestamp, and the receipt retains its original archived timestamp.",
+    "Both files retain their original timestamps, and the writer logs that it kept the receipt.",
+    "The draft retains its original timestamp, and the receipt contains a new archived timestamp.",
+    "The draft contains a new timestamp, and startup fails because the receipt already exists."
+   ],
+   "answer": 0,
+   "explanation": "The replacement Pod gets a fresh emptyDir, so Java writes a new draft. CREATE_NEW refuses to overwrite the archive receipt, and the writer catches FileAlreadyExistsException."
+  },
+  {
+   "q": "An unbound invoice claim uses dynamic CSI provisioning with WaitForFirstConsumer. Which sequence correctly orders node selection, storage provisioning, claim binding, and Pod binding?",
+   "options": [
+    "Bind the Pod to a node, annotate the claim, provision the PV, then bind the claim.",
+    "Provision the PV, bind the claim, annotate the claim, then bind the Pod to a node.",
+    "Annotate the claim, provision the PV, bind the claim, then bind the Pod to a node.",
+    "Annotate the claim, bind the Pod to a node, provision the PV, then bind the claim."
+   ],
+   "answer": 2,
+   "explanation": "The scheduler records a candidate node on the claim so the provisioner can account for topology. The claim binding completes before the scheduler binds the Pod to the node."
+  },
+  {
+   "q": "The invoice claim is already Bound to a PV whose node affinity restricts it to zone A. A new Pod template requires zone B, where compute capacity is available. What should happen?",
+   "options": [
+    "The provisioner creates a zone B PV and moves the existing claim binding to it.",
+    "The scheduler rejects zone B because it does not satisfy the bound PV's node affinity.",
+    "The scheduler assigns zone B because a bound claim no longer constrains placement.",
+    "The kubelet mounts a temporary archive in zone B until the original volume becomes available."
+   ],
+   "answer": 1,
+   "explanation": "The scheduler checks the node affinity of an already-bound PV against candidate nodes. Available compute in zone B cannot make that PV accessible there."
+  },
+  {
+   "q": "The CSI external attacher has successfully attached the invoice volume to the assigned node. Which step is still needed before Java can open files at /work/invoices?",
+   "options": [
+    "The provisioner must recreate the backend volume using the assigned node's topology.",
+    "The PV controller must replace the claim reference with the container's mount path.",
+    "The scheduler must change the claim from Bound to mounted before the runtime starts Java.",
+    "The node-side driver must prepare the Pod mount for the runtime to expose inside the container."
+   ],
+   "answer": 3,
+   "explanation": "Attachment makes storage accessible to the node, not to a path inside the container. The kubelet coordinates node-side mount preparation and passes the mount to the runtime."
+  },
+  {
+   "q": "The invoice PVC is Bound and the writer container is running. Java gets AccessDeniedException on /work/invoices, and the filesystem has free space. What should you check first?",
+   "options": [
+    "Whether the StorageClass delays provisioning until the scheduler selects a candidate node.",
+    "Whether the mounted directory is writable by the runtime UID and the backend honors fsGroup.",
+    "Whether the PV's reclaim policy allows the workload to retain ownership of files it creates.",
+    "Whether the claim requests ReadWriteMany instead of ReadWriteOnce for the current node."
+   ],
+   "answer": 1,
+   "explanation": "A Bound claim does not establish filesystem permissions. Check the mount's ownership and permissions against the container's runtime identity, including whether the backend honors fsGroup."
+  },
+  {
+   "q": "A one-replica Deployment uses ReadWriteOnce with maxSurge: 1 and maxUnavailable: 0. The old Pod is healthy, and its replacement lands on a different node. How can the rollout stall?",
+   "options": [
+    "The new Pod gets an independent archive and waits for Kubernetes to copy the old files.",
+    "The scheduler waits for the original PVC to be released before provisioning the same archive.",
+    "The old Pod keeps serving while the new Pod waits for a volume still attached to the old node.",
+    "The new Pod mounts the archive read-only and waits for Kubernetes to promote its access mode."
+   ],
+   "answer": 2,
+   "explanation": "The rollout can keep the old Pod available while the new one starts. If the volume cannot attach to the second node while the first still uses it, the new Pod cannot become available and the rollout can stall."
+  }
+ ]
+}

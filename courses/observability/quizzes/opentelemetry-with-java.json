@@ -1,0 +1,115 @@
+{
+ "title": "OpenTelemetry with Java Quiz",
+ "questions": [
+  {
+   "q": "The quote server, quote HTTP client, and inventory server spans all have trace ID T. Which comparison verifies that inventory continued the trace from the outbound HTTP operation?",
+   "options": [
+    "The inventory server's parent span ID equals the quote server's span ID.",
+    "The quote client's parent span ID equals the inventory server's span ID.",
+    "The inventory server's parent span ID equals the quote client's span ID.",
+    "The quote client's parent span ID equals the quote server's span ID."
+   ],
+   "answer": 2,
+   "explanation": "Quote injects the client span's ID into traceparent. Inventory uses that ID as its server span's remote parent. Matching trace IDs alone establishes membership, not the parent-child link."
+  },
+  {
+   "q": "A trace shows 1,800 ms on the quote server, 1,600 ms on the quote client, 250 ms on the inventory server, and 30 ms on inventory.lookup. What does the trace establish about the dependency wait?",
+   "options": [
+    "The recorded inventory work explains only part of the client wait; these spans do not identify the source of the rest.",
+    "The inventory server timing isolates the remaining client wait to the transport between the two services.",
+    "The difference between the client and inventory server durations identifies the time spent acquiring a connection.",
+    "The client and inventory server durations add to 1,850 ms of dependency time because they ran in separate processes."
+   ],
+   "answer": 0,
+   "explanation": "The client and server spans can overlap, so adding their durations double-counts time. The gap does not distinguish connection acquisition, transport, or work before the inventory server span started."
+  },
+  {
+   "q": "With the inventory server span current, StockLookup starts its manual span but omits makeCurrent(). A nested call then starts another span using the implicit parent on the same thread. How are the two new spans related?",
+   "options": [
+    "The lookup is a child of the server span, and the nested span is a child of the lookup.",
+    "The lookup starts a new trace, while the nested span remains a child of the server span.",
+    "The lookup is a child of the server span, while the nested span starts a new trace.",
+    "The lookup and the nested span are both direct children of the inventory server span."
+   ],
+   "answer": 3,
+   "explanation": "Starting a span does not make it current. Both span builders see the inventory server span as the current parent."
+  },
+  {
+   "q": "A refactor moves span.end() out of finally and places it just before the successful return. The catch block still records the exception, sets error status, and rethrows. What further change preserves tracing on both paths?",
+   "options": [
+    "Move the end call to the start of the catch block, before the exception and status are recorded.",
+    "Move the end call back to finally, leaving exception recording and error status in the catch block.",
+    "Close the scope explicitly in the catch block and keep the end call on the success path.",
+    "Move the end call to the end of the catch block and rely on scope closure on success."
+   ],
+   "answer": 1,
+   "explanation": "Closing a scope restores the previous context but does not finish the span. Ending in finally covers success and failure and lets the catch block record error details first."
+  },
+  {
+   "q": "Inventory starts in a fresh JVM without -javaagent. Its application still includes opentelemetry-api, but no tracing SDK or other instrumentation is configured. What happens when the endpoint calls StockLookup?",
+   "options": [
+    "The application responds, but neither agent-generated HTTP spans nor recorded lookup spans are produced.",
+    "The application responds and records the lookup span using a default SDK, but produces no HTTP spans.",
+    "The application fails to initialize StockLookup because the API cannot supply a tracer without an SDK.",
+    "The application responds and records HTTP spans, but cannot record the lookup span without an SDK."
+   ],
+   "answer": 0,
+   "explanation": "The agent supplies both automatic HTTP instrumentation and the tracing SDK in this setup. The API still lets the lookup call tracing methods without an SDK, but those calls do not record a span."
+  },
+  {
+   "q": "Inventory starts its server span while the quote client span is still running. Neither JVM has exported any spans for this request. How can the inventory span already have the correct parent?",
+   "options": [
+    "Inventory receives the trace ID in the header and fills in the parent ID after the quote client span ends.",
+    "Inventory extracts the quote server's span ID because the client span cannot propagate its own ID until it ends.",
+    "Inventory extracts the quote client's existing span ID from the header and uses it as its remote parent.",
+    "Inventory starts with a temporary parent and replaces it when the Collector acknowledges the quote client's export."
+   ],
+   "answer": 2,
+   "explanation": "The client span has an identity as soon as it starts. Propagation sends that identity in traceparent without waiting for the span to end or be exported."
+  },
+  {
+   "q": "Inventory uses parentbased_traceidratio with a root ratio of 1.0. An incoming request has a valid traceparent whose sampled flag is unset. What does inventory do under the standard parent-based policy?",
+   "options": [
+    "It keeps the incoming trace ID but samples the server span using its own 100% root ratio.",
+    "It continues the incoming trace but does not record or export its server and lookup spans.",
+    "It records and exports the server span but leaves the manual lookup span unsampled.",
+    "It ignores the unsampled context and starts a new sampled trace using its own root ratio."
+   ],
+   "answer": 1,
+   "explanation": "With a valid remote parent, the standard parent-based policy follows the parent's sampled flag. The 100% ratio applies to roots, not to this server span or its lookup child."
+  },
+  {
+   "q": "You want the Collector to favor slow end-to-end traces, including requests a 10% head sampler would drop. Which design gives it the information needed to make that decision?",
+   "options": [
+    "Keep the 10% head sampler and have the Collector retrieve missing parent spans for slow requests it observes.",
+    "Send spans without that head drop and have each receiver sample arrivals immediately using the same probability.",
+    "Send spans without that head drop and route them by service so each pipeline decides from its own spans.",
+    "Send spans without that head drop and route each trace's spans to the same tail-sampling decision point."
+   ],
+   "answer": 3,
+   "explanation": "Tail sampling needs spans from across the trace to evaluate end-to-end latency. Routing by trace keeps those spans together, and no Collector policy can recover spans that were never recorded or sent."
+  },
+  {
+   "q": "The Collector logs inventory.lookup before any quote spans. Once all spans arrive, their trace IDs and parent links match the expected call tree. What explains the arrival order?",
+   "options": [
+    "The lookup started first because the Collector reports spans in the order in which they started.",
+    "The completed lookup could be exported first because the quote and inventory JVMs batch spans independently.",
+    "The quote client propagated its span ID only after the inventory lookup had already finished.",
+    "The Collector initially received the lookup as a root and assigned it a parent when the quote spans arrived."
+   ],
+   "answer": 1,
+   "explanation": "A child can end and enter its JVM's export queue before ancestors end. With separate batch workers, arrival order does not determine start order or parentage."
+  },
+  {
+   "q": "A team changes its span name from inventory.lookup.<sku> to inventory.lookup and adds the raw SKU as a span attribute. What does this change fix, and what concern remains?",
+   "options": [
+    "It keeps SKU values out of the backend, but it does not reduce the number of spans recorded.",
+    "It reduces the cardinality of both fields, but the application still records one span for every lookup.",
+    "It restores grouping by operation name, but the attribute still adds distinct values and can disclose data.",
+    "It reduces the number of recorded lookup spans, but each exported span can still contain the SKU."
+   ],
+   "answer": 2,
+   "explanation": "A stable name groups lookups as one operation. Moving the SKU into an attribute does not reduce the number of spans or remove the raw value from exported data."
+  }
+ ]
+}

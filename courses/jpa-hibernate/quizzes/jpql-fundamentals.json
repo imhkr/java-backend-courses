@@ -1,0 +1,115 @@
+{
+ "title": "JPQL Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "PurchaseOrder is remapped with @Entity(name = \"OrderRecord\"), but its table and field mappings stay unchanged. Which entity or table name and sort attribute or column belong in standard JPQL, also accepted by HQL, and in SQL?",
+   "options": [
+    "JPQL: PurchaseOrder, placedAt; SQL: purchase_orders, placed_at",
+    "JPQL: OrderRecord, placed_at; SQL: purchase_orders, placedAt",
+    "JPQL: OrderRecord, placedAt; SQL: purchase_orders, placed_at",
+    "JPQL: purchase_orders, placed_at; SQL: OrderRecord, placedAt"
+   ],
+   "answer": 2,
+   "explanation": "JPQL and HQL use the registered entity name and mapped Java attribute. With field access, the attribute is placedAt. SQL uses the physical table and column names, which the entity rename does not change."
+  },
+  {
+   "q": "A developer changes o.placedAt to o.placed_at in the ORDER BY clause but leaves PurchaseOrder.class as the result type. On a cache miss, when does Hibernate first detect the invalid path?",
+   "options": [
+    "At createQuery, when Hibernate resolves the sort path against the entity mappings.",
+    "At setParameter, when Hibernate checks the cutoff against the mapped temporal type.",
+    "At getResultList, when Hibernate renders the resolved sort column into SQL.",
+    "At JDBC execution, when PostgreSQL checks the column in the generated statement."
+   ],
+   "answer": 0,
+   "explanation": "Hibernate resolves attribute paths while interpreting the JPQL at createQuery. The Java result type does not make the query text compile-time checked, and PostgreSQL never receives this SELECT."
+  },
+  {
+   "q": "Account codes can contain apostrophes. Which implementation preserves the comparison without creating a different JPQL string for each account?",
+   "options": [
+    "Use c.accountCode = ':accountCode' and call setParameter(\"accountCode\", accountCode).",
+    "Use c.accountCode = :accountCode and call setParameter(\":accountCode\", accountCode).",
+    "Use c.accountCode = '%s' and format the text after escaping apostrophes.",
+    "Use c.accountCode = :accountCode and call setParameter(\"accountCode\", accountCode)."
+   ],
+   "answer": 3,
+   "explanation": "An unquoted named parameter keeps the query text fixed and binds the account code as data. The colon marks the parameter in JPQL but is not part of its name in setParameter."
+  },
+  {
+   "q": "The test fixture gains two pending orders placed at 2026-11-03T00:00:00Z: order 107 for NORTH-17 and order 108 for SOUTH-08. With the original cutoff and a limit of two, which IDs does findPending return for NORTH-17, in order?",
+   "options": [
+    "104, 108",
+    "107, 102",
+    "107, 101",
+    "103, 107"
+   ],
+   "answer": 1,
+   "explanation": "The account and status filters exclude orders 104, 108, and 103. Order 107 is the newest match. Orders 101 and 102 share a timestamp, so the descending ID tie-breaker gives the remaining slot to 102."
+  },
+  {
+   "q": "One account has 64 matching orders and another has none. For each account, the caller runs findPending with a limit of 50 and then countPending. What are the two (list size, count outcome) pairs?",
+   "options": [
+    "(50, 64) for the first account; (0, 0) for the second.",
+    "(50, 50) for the first account; (0, 0) for the second.",
+    "(50, 64) for the first account; (0, no result) for the second.",
+    "(50, 50) for the first account; (0, no result) for the second."
+   ],
+   "answer": 0,
+   "explanation": "The limit applies only to the list query. The separate, ungrouped count includes all matches and produces one scalar value, even when that value is zero."
+  },
+  {
+   "q": "The JPQL joins o.customer and sorts by o.placedAt. Which description correctly assigns the work of resolving the mapping, rendering SQL, and choosing an index?",
+   "options": [
+    "Hibernate resolves the mapping; JDBC renders the dialect-specific SQL; PostgreSQL chooses the access path.",
+    "Hibernate resolves the mapping and chooses the access path; PostgreSQL renders the final SQL.",
+    "Hibernate resolves the mapping and renders SQL using dialect rules; PostgreSQL chooses the access path.",
+    "The dialect replaces JPQL names with column names; Hibernate chooses the access path before JDBC execution."
+   ],
+   "answer": 2,
+   "explanation": "Hibernate first resolves the mapped associations and attributes, then builds a relational representation and renders SQL using the dialect. PostgreSQL plans how to execute that statement, including whether to use an index."
+  },
+  {
+   "q": "Two concurrent requests call the same singleton OrderQueries service through Spring, each in its own transaction. What happens when both use the injected EntityManager?",
+   "options": [
+    "They share an underlying EntityManager that switches persistence contexts whenever a query is created.",
+    "They share a proxy that delegates to the EntityManager bound to each calling thread's transaction.",
+    "They share a persistence context while the transaction manager binds a different EntityManager to each thread.",
+    "They share a proxy that opens a new EntityManager for every call, even within an active transaction."
+   ],
+   "answer": 1,
+   "explanation": "The singleton holds the shared proxy, not a shared Hibernate session. The proxy delegates to the EntityManager associated with the current transaction, so the requests do not share managed state."
+  },
+  {
+   "q": "Within one persistence context, findPending runs twice with the same JPQL and match criteria, first with limit 50 and then with limit 2. Query result caching is off. What can Hibernate reuse while still executing the second SELECT?",
+   "options": [
+    "The parsed interpretation and its first limit, while assembling new managed instances for the second list.",
+    "The first execution's result rows and managed instances, while applying the smaller limit to those rows.",
+    "The first query object's limit and managed instances, while parsing a separate interpretation for limit 2.",
+    "The parsed interpretation and already-managed instances, while applying the second execution's own limit."
+   ],
+   "answer": 3,
+   "explanation": "The limit belongs to the query execution, not to the cached interpretation. The second SELECT can run with its own limit and still return the existing managed Java instance for an order identity already in the persistence context."
+  },
+  {
+   "q": "With Open EntityManager in View disabled, a caller needs the customer's account code after the order detail service returns. Which query change explicitly loads the customer while still returning a PurchaseOrder?",
+   "options": [
+    "Select o with a normal join on o.customer so the customer participates in the SQL.",
+    "Select o with join fetch o.customer so Hibernate loads the customer with the matching order.",
+    "Select o in a read-only transaction so Hibernate initializes associations before the transaction closes.",
+    "Select o and use o.customer.accountCode in a predicate so the query references customer data."
+   ],
+   "answer": 1,
+   "explanation": "A normal join or path predicate lets the database use customer data without instructing Hibernate to initialize the association. A fetch join explicitly loads this to-one association, and read-only mode does not change its fetch plan."
+  },
+  {
+   "q": "The page now needs every line item for each selected order, up to 50 orders. Which design keeps the order limit in the database before loading line items and preserves the original page order?",
+   "options": [
+    "Fetch-join line items for all matching orders, then deduplicate the orders and trim the sorted list in Java.",
+    "Limit the joined order-item rows to 50, then fetch missing line items for the distinct orders that remain.",
+    "Page the ordered order IDs, load those orders and their line items, then restore the ID page's order.",
+    "Apply DISTINCT and setMaxResults(50) to one collection fetch join, relying on DISTINCT to cap the root orders."
+   ],
+   "answer": 2,
+   "explanation": "Paging IDs applies the limit while each result still represents one order. The follow-up load can retrieve complete collections without a row limit, and restoring the ID order preserves the page order. A collection fetch join can expand one order into many SQL rows."
+  }
+ ]
+}

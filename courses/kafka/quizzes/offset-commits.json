@@ -1,0 +1,115 @@
+{
+ "title": "Offset Commits Quiz",
+ "questions": [
+  {
+   "q": "Partition 0 has a committed offset of 40. After poll() returns offsets 40, 41, and 42, the database confirms only the first two writes. Before any new commit, what is true?",
+   "options": [
+    "The position is 42, the committed offset is 40, and 43 is safe to commit.",
+    "The position is 43, the committed offset is 41, and 42 is safe to commit.",
+    "The position is 43, the committed offset is 40, and 42 is safe to commit.",
+    "The position is 42, the committed offset is 41, and 41 is safe to commit."
+   ],
+   "answer": 2,
+   "explanation": "Polling advances the in-memory position to 43 but does not change the saved offset. The database has finished through 41, making 42 the next safe resume point."
+  },
+  {
+   "q": "Partition 0 delivers offsets 40, 43, and 47 in that order. Workers finish 40 and 47, but 43 is still running. Partition 1 finishes every delivered record through 109. Which pair commits the greatest safe progress?",
+   "options": [
+    "Commit 43 for partition 0 and 110 for partition 1.",
+    "Commit 43 for partition 0 and 109 for partition 1.",
+    "Commit 41 for partition 0 and 110 for partition 1.",
+    "Commit 48 for partition 0 and 110 for partition 1."
+   ],
+   "answer": 0,
+   "explanation": "Offset 43 is the first unfinished delivered record in partition 0. Missing offsets 41 and 42 do not block progress, but finishing 47 does not let the group skip 43. Partition 1 can advance independently to 110."
+  },
+  {
+   "q": "With Kafka auto-commit disabled, poll() returns offsets 40 through 42. The loop stores 40, catches a database error on 41, abandons 42, and calls poll() again on the same consumer without a rebalance. What is the bug?",
+   "options": [
+    "The next poll cannot return more data until every offset in the batch is committed.",
+    "The next poll resumes at 41 because the database error marks the failed record.",
+    "The next poll resumes at the saved offset because the batch was not committed.",
+    "The next poll can continue from 43 even though the failed work remains uncommitted."
+   ],
+   "answer": 3,
+   "explanation": "Leaving records uncommitted does not rewind a running consumer. The application must retry the work, seek to an appropriate offset while it still owns the partition, or stop and resume with a fresh consumer."
+  },
+  {
+   "q": "In DurableCommitLoop, all writes for partition 0 succeed before a write for partition 1 throws SQLException. What does this implementation do with that poll's offset map?",
+   "options": [
+    "It commits partition 0 before propagating the database exception to the caller.",
+    "It exits without submitting the map, so successful writes from both partitions may replay.",
+    "It commits completed prefixes for both partitions before closing the consumer.",
+    "It clears partition 1 from the map and submits partition 0 on the next poll."
+   ],
+   "answer": 1,
+   "explanation": "The exception exits the loop before it reaches commitSync(). Committing a completed partition independently would be safe, but this implementation deliberately leaves the entire poll uncommitted on a write failure."
+  },
+  {
+   "q": "A poll contains only offset 41, which is also the group's saved offset. EarlyCommitLoop's commitSync() returns successfully, and the process dies before projection.store() starts. What does a fresh group member observe?",
+   "options": [
+    "It resumes at 42 and finds the row missing because progress was saved first.",
+    "It resumes at 41 and finds the row missing because the write never started.",
+    "It resumes at 42 and finds the row present because the commit confirmed both effects.",
+    "It resumes at 41 and finds the row present because polling applied the event."
+   ],
+   "answer": 0,
+   "explanation": "The successful Kafka commit saves 42 without checking PostgreSQL. The replacement skips 41 even though the application never wrote its row."
+  },
+  {
+   "q": "OrderProjection is changed to update two tables in one JDBC transaction. store() now returns after both statements execute, but the JDBC transaction is committed later. What change restores the lesson's safety invariant?",
+   "options": [
+    "Keep the transaction open until Kafka acknowledges the offsets, then commit both table updates.",
+    "Commit each offset as soon as the two statements execute, then check the JDBC transaction result.",
+    "Make store() return only after the JDBC transaction commits, then submit the completed offsets.",
+    "Commit completed offsets during the next poll, whether or not the JDBC transaction has finished."
+   ],
+   "answer": 2,
+   "explanation": "Executed statements do not establish a durable result while the database transaction is still open. Committing the Kafka offset first can skip the event if the transaction later rolls back or the process dies."
+  },
+  {
+   "q": "Two distinct events arrive with the same record key and different payloads. Both calls to the lesson's OrderProjection.store() return normally. What can the consumer conclude?",
+   "options": [
+    "The second insert replaces the first payload, and the consumer commits past the updated row.",
+    "The second insert can do nothing, and the consumer can still commit past the second event.",
+    "The second insert must throw a uniqueness error, leaving its offset eligible for replay.",
+    "The second insert succeeds because the record's Kafka offset distinguishes the two events."
+   ],
+   "answer": 1,
+   "explanation": "ON CONFLICT DO NOTHING checks the event ID, not payload equality or Kafka offset. It can suppress a distinct event if the producer violates the assumption that each ID names one immutable event."
+  },
+  {
+   "q": "A consumer has completed offset 41. Its explicit commit map stores 42 alongside record.leaderEpoch(). What is the purpose of carrying that epoch?",
+   "options": [
+    "It lets the coordinator check that the database write belongs to the current group generation.",
+    "It lets the coordinator order offset commits across partitions according to their leadership changes.",
+    "It gives the client a replacement for the member ID when its group assignment changes.",
+    "It gives the client information for validating the saved position after a partition leadership change."
+   ],
+   "answer": 3,
+   "explanation": "The leader epoch describes a period of leadership for the data partition. It can help the client validate the position after leadership changes; it is not a consumer group generation or proof of a database write."
+  },
+  {
+   "q": "Broker A serves records for orders.created partition 0. Broker B is the classic consumer group's coordinator. Where does the client send its offset commit, and where does the accepted progress go?",
+   "options": [
+    "It sends the commit to broker A, which records progress in the orders.created partition.",
+    "It sends the commit to broker B, which records progress in the __consumer_offsets topic.",
+    "It sends the commit to broker A, which records progress in the __consumer_offsets topic.",
+    "It sends the commit to broker B, which records progress in the orders.created partition."
+   ],
+   "answer": 1,
+   "explanation": "The consumer fetches order records from the broker serving the data partition but sends OffsetCommit to its group coordinator. Kafka stores accepted group offsets separately in __consumer_offsets."
+  },
+  {
+   "q": "All database writes for a poll are confirmed, but commitSync() times out. Why does closing the consumer and restarting from saved progress preserve correctness in this example?",
+   "options": [
+    "The timeout proves the offset update failed, and replay replaces any rows written before it.",
+    "The timeout proves the offset update succeeded, and the fresh consumer resumes after the completed batch.",
+    "The update may or may not have landed, but any skipped work is already durable and replay is safe.",
+    "The fresh consumer inherits the old read position, so it avoids replaying any confirmed database writes."
+   ],
+   "answer": 2,
+   "explanation": "The coordinator can store a commit even if the response never reaches the consumer. A fresh consumer uses the saved state it finds, and the event ID constraint protects any records it replays."
+  }
+ ]
+}

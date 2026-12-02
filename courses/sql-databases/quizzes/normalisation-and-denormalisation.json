@@ -1,0 +1,115 @@
+{
+ "title": "Normalisation and Denormalisation Quiz",
+ "questions": [
+  {
+   "q": "A migration finds two lines for order 410 with different customer IDs. The business allows exactly one customer per order. What should the migration do before creating the order row?",
+   "options": [
+    "Use the customer ID on the highest-numbered line, since that line belongs to the final order state.",
+    "Use the customer ID that occurs most often on the order, since that preserves the most source rows.",
+    "Resolve the order's customer against the authoritative source, then migrate the lines under that order.",
+    "Create one order row per distinct customer ID, then attach each line to the matching order row."
+   ],
+   "answer": 2,
+   "explanation": "The conflicting rows violate order_id → customer_id. The migration must resolve which customer owns the order from an authoritative source rather than guessing or changing the meaning of an order."
+  },
+  {
+   "q": "A flat line table has one candidate key, (order_id, line_no). Which proposed dependency violates 2NF because it makes a non-key column depend on only part of that key?",
+   "options": [
+    "The order ID alone determines the customer ID associated with the order.",
+    "The order ID and line number together determine the agreed unit price.",
+    "The order ID and line number together determine the quantity purchased.",
+    "The order ID and line number together determine the product sold."
+   ],
+   "answer": 0,
+   "explanation": "The order ID is only part of the composite key, but it already determines the customer ID. The customer reference therefore belongs on the order, not on each line."
+  },
+  {
+   "q": "An order table has order_id as its only candidate key and stores customer_id and the customer's current name. The same customer can place many orders. Which change addresses the 3NF problem without changing what the name means?",
+   "options": [
+    "Add the customer ID to the primary key and retain the current name on the order.",
+    "Rename the current name to billed_name and refresh the field whenever the customer is renamed.",
+    "Keep the current name on the order and update all matching orders in one transaction.",
+    "Keep the customer ID on the order and read the current name from the customer table."
+   ],
+   "answer": 3,
+   "explanation": "The current name depends on customer_id, which does not identify an order row. Moving the name to the customer table removes that transitive dependency while preserving access through a join."
+  },
+  {
+   "q": "When invoice 900 is issued, its billed_name matches customer.current_name. A week later the customer is renamed. Which read rule preserves the meaning of both fields?",
+   "options": [
+    "Read current_name for both views, since they refer to the same customer ID.",
+    "Read current_name for order details and billed_name when displaying the issued invoice.",
+    "Read billed_name for both views, since it is the name recorded when invoicing occurred.",
+    "Read billed_name for order details and current_name when displaying the issued invoice."
+   ],
+   "answer": 1,
+   "explanation": "The order details view asks for the customer's current name. The issued invoice asks what name appeared at issuance, so a later rename must not change the displayed billed name."
+  },
+  {
+   "q": "OrderDetailsReader queries a valid order with a matching customer but no order lines. What changes if its LEFT JOIN to sales_order_line becomes an inner JOIN?",
+   "options": [
+    "The reader returns an empty Optional because no joined row survives to form an aggregate group.",
+    "The reader returns the order with total zero but loses the current name from the customer join.",
+    "The reader still returns the order with total zero because COALESCE handles the empty line set.",
+    "The reader throws SQLException because SUM cannot aggregate an order with no matching lines."
+   ],
+   "answer": 0,
+   "explanation": "The left join preserves the order before grouping, letting COALESCE turn a null sum into zero. The inner join removes the order before grouping, so the result set has no row to read."
+  },
+  {
+   "q": "A developer changes SUM(lines.quantity::numeric * lines.unit_price_cents) to SUM((lines.quantity * lines.unit_price_cents)::numeric). What new failure can occur?",
+   "options": [
+    "The quantity can be rounded before multiplication because the cast moves outside the product.",
+    "The numeric sum can silently wrap when the final result is cast to bigint.",
+    "The integer multiplication can overflow before the result is cast to numeric.",
+    "The sum can discard zero-priced lines because the cast no longer applies to quantity."
+   ],
+   "answer": 2,
+   "explanation": "Casting the product is too late to widen the arithmetic. The multiplication runs in bigint first and can fail before the cast. Casting an operand to numeric widens the multiplication itself."
+  },
+  {
+   "q": "A developer splits the order-details query into separate statements for the order, its customer's current name, and its total. All three run on one connection in one READ COMMITTED transaction. What guarantee from the original query is lost?",
+   "options": [
+    "The reads can no longer see changes that the same transaction made before running them.",
+    "The reads no longer share one visibility snapshot and can observe intervening commits.",
+    "The reads can no longer enforce the existence of referenced customer and order rows.",
+    "The reads can no longer use the primary-key indexes that support lookups by ID."
+   ],
+   "answer": 1,
+   "explanation": "At READ COMMITTED, each statement gets its own snapshot. Keeping the same connection and transaction does not prevent a later statement from seeing a commit that an earlier statement could not see."
+  },
+  {
+   "q": "The lines table has PRIMARY KEY (order_id, line_no) and a foreign key on order_id. What supports looking up all lines for one order without adding another index?",
+   "options": [
+    "The foreign key creates a separate line-table index ordered by the referencing order ID.",
+    "The composite primary-key index is usable only if both order_id and line_no are supplied.",
+    "The order table's primary-key index stores pointers to its matching line rows.",
+    "The composite primary-key index can find matching lines because order_id is its leading column."
+   ],
+   "answer": 3,
+   "explanation": "The primary-key index begins with order_id, so PostgreSQL can use it to find the entries for one order. The foreign key does not create an index on its referencing columns."
+  },
+  {
+   "q": "In an EXPLAIN ANALYZE plan, an inner scan reports actual rows=4 and loops=20. The query returns only 20 grouped rows. How should you interpret the inner scan?",
+   "options": [
+    "The scan returned four rows in total; the loop count only affects its measured time.",
+    "The scan returned about 80 rows across its executions, despite the smaller final result.",
+    "The scan returned 20 rows in total; the four rows are the estimated matches per loop.",
+    "The scan returned at most 20 rows because the aggregate reduced the result to 20 groups."
+   ],
+   "answer": 1,
+   "explanation": "For a node that executes repeatedly, actual rows is reported per execution on average. Multiplying by loops reveals work hidden by the aggregate, which emits fewer rows than the scan contributes."
+  },
+  {
+   "q": "Two writers follow the lesson's locking protocol at READ COMMITTED. Writer B starts its transaction while Writer A holds the order lock, waits for that lock, then edits a different line and runs a separate recomputation statement. What does B's sum include?",
+   "options": [
+    "Only A's edit, because B's line change is still uncommitted when the sum runs.",
+    "Neither edit, because B began its transaction before A committed the first change.",
+    "Both edits, because B's sum sees A's commit and B's own uncommitted change.",
+    "Only B's edit, because B requested the parent lock before A committed its changes."
+   ],
+   "answer": 2,
+   "explanation": "B reaches the recomputation only after A commits and releases the parent lock. The recomputation gets a fresh statement snapshot and also sees changes made earlier in B's own transaction."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Ingress and the Gateway API Quiz",
+ "questions": [
+  {
+   "q": "Both orders.example.com and returns.example.com resolve to the same IP. A client runs curl --connect-to \"orders.example.com:80:${RETURNS_ADDRESS}:80\" http://orders.example.com/orders/42. At the proxy it reaches, which hostname is used to match the HTTP route?",
+   "options": [
+    "The hostname returned by reverse DNS for the destination IP.",
+    "The hostname of the load balancer named in RETURNS_ADDRESS.",
+    "The hostname orders.example.com from the original request URL.",
+    "The hostname of the Service selected by the path rule."
+   ],
+   "answer": 2,
+   "explanation": "The connection override changes where curl connects, not the HTTP hostname. The proxy at that address still needs a route for orders.example.com."
+  },
+  {
+   "q": "The orders rule matches the /orders prefix, no rewrite is configured, and no other rule selects the orders Service. What happens to requests for /orders/42 and /orders-extra?",
+   "options": [
+    "The first reaches getOrder as /orders/42; the second does not match the rule.",
+    "The first reaches Spring as /42; the second does not match the rule.",
+    "Both reach Spring unchanged; only the first maps to the getOrder handler.",
+    "Both reach Spring with /orders removed; neither maps to the getOrder handler."
+   ],
+   "answer": 0,
+   "explanation": "The prefix is matched on whole path segments, and matching does not rewrite the path. Spring receives /orders/42 and binds 42 to orderId; /orders-extra never matches this rule."
+  },
+  {
+   "q": "An HTTPRoute is accepted, but ResolvedRefs turns False after a developer changes backendRefs.port from 80 to 8080. Ready EndpointSlices still list Pod endpoints on 8080. Which change repairs the route without changing the Service or workload?",
+   "options": [
+    "Change the route port to 18080, the local port used for Service port-forwarding.",
+    "Keep the route port at 8080 and target only endpoints marked ready.",
+    "Remove the route port so the controller uses the named Pod port.",
+    "Restore the route port to 80 and leave the target port unchanged."
+   ],
+   "answer": 3,
+   "explanation": "The route references the Service's exposed port, 80. The Service maps that port to the named Pod port http, which is 8080."
+  },
+  {
+   "q": "Several teams need to deploy route changes independently, but the platform team must keep control of port 443, certificates, and which namespaces can publish on that listener. Which design expresses that split directly?",
+   "options": [
+    "Application teams own separate Gateways; the platform team owns the backend Services.",
+    "The platform team owns the Gateway; application teams own HTTPRoutes in permitted namespaces.",
+    "Application teams own IngressClasses; the platform team owns one Ingress per application.",
+    "The platform team owns the HTTPRoutes; application teams own the listeners on their Gateways."
+   ],
+   "answer": 1,
+   "explanation": "The Gateway holds the listener, its TLS configuration, and its attachment policy. Teams can manage their HTTPRoutes separately without changing those listener settings."
+  },
+  {
+   "q": "The shop/orders HTTPRoute keeps sectionName: http, but a refactor removes namespace: edge from its parentRef to public. The Gateway is still edge/public and still allows routes from shop. What broke?",
+   "options": [
+    "The route now refers to shop/public, so it no longer targets the Gateway in edge.",
+    "The route still targets edge/public, but its backend now resolves in edge instead of shop.",
+    "The route still targets edge/public, but it now needs a ReferenceGrant for attachment.",
+    "The route now targets every Gateway named public, so the listener selection is ambiguous."
+   ],
+   "answer": 0,
+   "explanation": "An omitted parent namespace defaults to the HTTPRoute's own namespace. The listener's permission to accept routes from shop does not change how the parent reference is resolved."
+  },
+  {
+   "q": "The shop HTTPRoute is attached to the permitted listener on edge/public. Its backend changes to the existing inventory/stock Service on a valid Service port. What additional permission does this design require?",
+   "options": [
+    "Add inventory to the listener's allowedRoutes selector so the Service can receive traffic.",
+    "Create a ReferenceGrant in edge that permits the Gateway to use inventory backends.",
+    "Create a ReferenceGrant in inventory that permits the shop HTTPRoute to reference the Service.",
+    "Create a ReferenceGrant in shop that lets orders send requests to the inventory namespace."
+   ],
+   "answer": 2,
+   "explanation": "The target namespace grants permission for the cross-namespace backend reference. The listener's allowedRoutes policy governs attachment by the route's namespace, not access to Services in another namespace."
+  },
+  {
+   "q": "The Gateway API types exist, and kubectl apply reports that a valid HTTPRoute was configured. The referenced GatewayClass names a controller that is not installed. What should the operator conclude?",
+   "options": [
+    "A built-in controller programs the proxy once the route's Service has ready endpoints.",
+    "The API server stored the object, but the missing controller cannot program the proxy.",
+    "The proxy activates the new route once public DNS points to its entry point.",
+    "A controller handling the same hostname can take over even if it manages a different class."
+   ],
+   "answer": 1,
+   "explanation": "The CRDs let the API server recognize and store Gateway API objects. Applying them does not install the controller responsible for translating them into data-plane configuration."
+  },
+  {
+   "q": "An HTTPRoute is at generation 8. For the intended parent, Accepted=True and ResolvedRefs=True both have observedGeneration: 7. The Gateway reports Programmed=True. What can the operator conclude about the route edit?",
+   "options": [
+    "Generation 8 was accepted because the Gateway has already reported Programmed=True.",
+    "Generation 8 was rejected because the two route conditions still refer to generation 7.",
+    "Generation 8 resolved its references because the Gateway status supersedes per-route status.",
+    "The displayed route conditions describe generation 7 and do not confirm generation 8."
+   ],
+   "answer": 3,
+   "explanation": "Observed generation identifies the spec revision a condition describes. Gateway-level status does not make an older per-parent route condition current, and stale status alone does not establish rejection."
+  },
+  {
+   "q": "A Service port-forward to local port 18080 returns 200 for /orders/42, but the public HTTPS request fails. What has the successful port-forward established?",
+   "options": [
+    "The proxy can reach a ready Pod successfully; only public DNS and certificate verification remain untested.",
+    "A selected Pod serves the request via the Service's target port; the VIP and edge remain untested.",
+    "The Service's virtual IP routes the request successfully; only the public TLS handshake remains untested.",
+    "Both replicas serve the request successfully; only the Gateway's listener attachment remains untested."
+   ],
+   "answer": 1,
+   "explanation": "Port-forwarding to a Service selects a Pod and forwards to the target port. It tests that Pod's application handler without exercising the normal Service virtual-IP path or the public proxy."
+  },
+  {
+   "q": "An orders Pod is replaced, and the new Pod becomes ready at a different IP. In the endpoint-based Envoy setup, which change reflects the replacement without a route edit?",
+   "options": [
+    "The Listener changes its bind address to the replacement Pod's IP and port.",
+    "The RouteConfiguration changes its path match to include the replacement Pod's IP.",
+    "The ClusterLoadAssignment updates the upstream endpoint addresses while the HTTP match stays the same.",
+    "The Cluster changes its Service port from 80 to the replacement Pod's port."
+   ],
+   "answer": 2,
+   "explanation": "EndpointSlices track eligible Pod addresses and ports, and the endpoint-based configuration uses them to update the upstream endpoint set. Pod replacement does not change which requests match the route."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Connection Pooling with HikariCP Quiz",
+ "questions": [
+  {
+   "q": "A service runs the same indexed lookup before and after adopting HikariCP. PostgreSQL reports the same execution time, but requests are faster when the pool has idle connections. What explains the improvement?",
+   "options": [
+    "The driver skips parameter binding because the session has already run the lookup.",
+    "The database skips statement execution because the session retains the previous result.",
+    "The caller skips connection setup by borrowing an already authenticated database session.",
+    "The pool skips connection acquisition by sending the lookup directly to an open socket."
+   ],
+   "answer": 2,
+   "explanation": "Borrowing an open session avoids repeating socket setup and authentication. The lookup still acquires a connection, binds its parameter, and executes SQL."
+  },
+  {
+   "q": "A pool has maximum-pool-size set to 12 and minimum-idle set to 4. All 12 connections are borrowed. PostgreSQL has capacity for more sessions, but no borrower returns a connection before the next caller's deadline. What happens to that caller?",
+   "options": [
+    "It waits and then fails to acquire a connection without running SQL.",
+    "It borrows an extra connection because PostgreSQL still has capacity.",
+    "It borrows one of the four connections reserved by the idle target.",
+    "It takes over the longest-held connection when its acquisition deadline expires."
+   ],
+   "answer": 0,
+   "explanation": "The cap counts busy and idle connections together. The idle target reserves no connections, and an acquisition timeout does not revoke someone else's loan."
+  },
+  {
+   "q": "A pool with maximum-pool-size set to 12, minimum-idle set to 4, and idle-timeout set to 300000 has six borrowed and six idle connections. The same six loans remain outstanding during a long quiet period. Considering only idle retirement, what can happen?",
+   "options": [
+    "All six idle connections can retire because the six loans satisfy the idle target.",
+    "Two borrowed connections can retire because they have not recently executed SQL.",
+    "None of the idle connections can retire while any connection remains borrowed.",
+    "Two idle connections can retire while the six borrowed connections remain untouched."
+   ],
+   "answer": 3,
+   "explanation": "The pool can periodically retire idle connections above the target of four once they have been idle long enough. The six loans neither count toward the idle target nor qualify for idle retirement."
+  },
+  {
+   "q": "An operator removes minimum-idle but keeps maximum-pool-size at 12 and idle-timeout at five minutes. After a sustained burst, all 12 connections become idle. What effect does idle-timeout have now?",
+   "options": [
+    "It reduces the pool to four connections once the quiet period passes.",
+    "It does not shrink the pool because the idle target now equals the cap.",
+    "It reduces the pool to ten connections because HikariCP's default maximum applies.",
+    "It closes all 12 connections and recreates them when the next request arrives."
+   ],
+   "answer": 1,
+   "explanation": "When minimum-idle is unset, it defaults to the configured maximum. With both values at 12, there is no excess idle capacity for idle-timeout to retire."
+  },
+  {
+   "q": "A pool uses connection-timeout: 750. One caller gets a connection after 700 ms and then runs a 200 ms query. Another caller times out while a background worker is still opening a connection. What does the configured timeout do?",
+   "options": [
+    "It lets the query and connection attempt continue while the second caller's acquisition fails.",
+    "It lets the query continue but cancels the worker's connection attempt at 750 ms.",
+    "It cancels the query at 750 ms total but lets the worker finish opening the connection.",
+    "It gives the query a new 750 ms budget and makes the second caller wait for the worker."
+   ],
+   "answer": 0,
+   "explanation": "The timeout bounds the caller's wait to borrow a usable connection. It does not set a SQL execution deadline or cancel an in-flight driver connection attempt on a background worker."
+  },
+  {
+   "q": "Outside a Spring-managed transaction, a method calls DataSource.getConnection(), then closes its PreparedStatement and ResultSet with try-with-resources. It returns a String but never closes the Connection. Which change fixes the leak?",
+   "options": [
+    "Close the ResultSet before constructing the String so result mapping happens after cursor cleanup.",
+    "Declare the PreparedStatement in an outer try-with-resources block so it closes after the ResultSet.",
+    "Declare the Connection in try-with-resources so statement creation and query execution occur within its scope.",
+    "Call commit in a finally block so the session finishes its work before the method exits."
+   ],
+   "answer": 2,
+   "explanation": "The statement and result set do not own the connection loan. Putting the connection in try-with-resources returns it even if statement creation or execution throws."
+  },
+  {
+   "q": "A local Spring JDBC transaction calls JdbcTemplate.query twice using the same DataSource, with 300 ms of application work between the calls. What happens to the connection during that gap?",
+   "options": [
+    "The first query returns the loan, and the second must reacquire the same physical session.",
+    "The transaction keeps the loan bound, although the first query's statement and result set are closed.",
+    "The first query keeps its result set open so the second can reuse the session.",
+    "The first query returns the loan, and the second can use any available physical session."
+   ],
+   "answer": 1,
+   "explanation": "JdbcTemplate closes query resources after mapping, but DataSourceUtils leaves the transaction-bound connection in place. Transaction cleanup releases the loan after commit or rollback."
+  },
+  {
+   "q": "A Boot application has constructed its auto-configured HikariDataSource bean. No code has yet requested a connection, and there are no startup migrations or database initializers. Which conclusion follows for Boot's usual Hikari setup?",
+   "options": [
+    "The pool has already opened its minimum-idle target because configuration binding starts it.",
+    "The first caller creates a physical connection outside the pool, which starts when it is returned.",
+    "The pool has already authenticated a test session but will populate the bag on demand.",
+    "The bean can exist before the pool starts; the first connection request can trigger startup."
+   ],
+   "answer": 3,
+   "explanation": "Constructing the Boot-managed HikariDataSource and starting HikariPool are separate events. In the usual setup, the first getConnection() call starts the pool."
+  },
+  {
+   "q": "A database can spare 72 sessions for the order service after other consumers are accounted for. Four service instances normally run, but six can overlap during deployment. Each instance has an orders pool and a reporting pool capped at three connections. What is the largest orders-pool cap per instance that fits the budget?",
+   "options": [
+    "12, by dividing the session budget across the six overlapping instances.",
+    "9, by subtracting the reporting cap from the peak per-instance share.",
+    "15, by subtracting the reporting cap from the normal per-instance share.",
+    "10, by reserving reporting capacity only for the four steady-state instances."
+   ],
+   "answer": 1,
+   "explanation": "At peak overlap, each of the six instances gets a budget of 12 sessions. Reserving three for each instance's reporting pool leaves nine for its orders pool."
+  },
+  {
+   "q": "A service is offered 200 requests per second, each needing one connection loan. Mean hold time rises from 20 ms to 100 ms, query execution time stays flat, and the pool cap is 12. What does the lesson's steady-state estimate imply?",
+   "options": [
+    "The new load needs about 12 simultaneous loans because the cap determines average demand.",
+    "The new load needs about four simultaneous loans because the query execution time is unchanged.",
+    "The new load needs about 20 simultaneous loans on average, more than the cap can supply.",
+    "The new load needs about eight simultaneous loans because the four original loans are reused."
+   ],
+   "answer": 2,
+   "explanation": "At the offered rate, 200 loans per second times 0.100 seconds per loan gives an average demand of 20 borrowed connections. Time spent holding a connection outside SQL still counts."
+  }
+ ]
+}

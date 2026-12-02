@@ -1,0 +1,115 @@
+{
+ "title": "Authentication vs Authorization Quiz",
+ "questions": [
+  {
+   "q": "Maya receives 200 for GET /claims and 403 for GET /approvals using the same Basic credentials. Which diagnosis fits both responses?",
+   "options": [
+    "The approval route uses a different password encoder from the claims route.",
+    "The claims route treats Maya as anonymous and permits her to continue.",
+    "The credentials establish Maya's identity, but it lacks the approval authority.",
+    "The approval route reaches its controller, which rejects Maya's password."
+   ],
+   "answer": 2,
+   "explanation": "Maya authenticates on both requests. Her claims:read authority admits her to /claims, but the approval rule requires claims:approve and stops her before the controller."
+  },
+  {
+   "q": "A request includes X-User: nora alongside valid Basic credentials for Maya. Which input determines the trusted principal and authorities in the sample?",
+   "options": [
+    "The verified Basic credentials identify the account, and its record supplies the authorities.",
+    "The Basic username names the principal, and the X-User header selects the authorities.",
+    "The route matcher selects the principal, and the Basic username selects the authorities.",
+    "The X-User header names the principal, and the Basic password selects the authorities."
+   ],
+   "answer": 0,
+   "explanation": "The Basic credentials are verified against the account directory. The accepted account supplies the principal and authorities; the sample does not use X-User to establish either."
+  },
+  {
+   "q": "A developer inserts requestMatchers(HttpMethod.GET, \"/**\").authenticated() before both exact GET matchers. What happens when Maya sends valid credentials to GET /approvals?",
+   "options": [
+    "The catch-all denial overrides the broad GET rule, so Maya receives a 403.",
+    "The exact approval rule is more specific, so Maya receives a 403.",
+    "Both matching rules must grant access, so Maya receives a 403.",
+    "The broad GET rule matches first, so Maya reaches the approval controller."
+   ],
+   "answer": 3,
+   "explanation": "The first matching rule sets the requirement. The new GET matcher requires only authentication and prevents the later approval-specific rule from being evaluated."
+  },
+  {
+   "q": "The team adds a GET /finance/export handler but leaves ExpenseSecurity unchanged. What happens when Nora requests it with valid Basic credentials?",
+   "options": [
+    "The approval authority admits Nora to the handler because the export is a finance operation.",
+    "The catch-all rule denies the request because neither configured route matcher applies.",
+    "The new handler inherits the read rule because the request uses the GET method.",
+    "The authentication entry point challenges Nora because the route has no named authority."
+   ],
+   "answer": 1,
+   "explanation": "Neither matcher covers /finance/export. Nora can authenticate, but anyRequest().denyAll() denies access before the new handler runs."
+  },
+  {
+   "q": "At a breakpoint just before BasicAuthenticationFilter calls the authentication manager, what does the UsernamePasswordAuthenticationToken represent?",
+   "options": [
+    "Submitted credentials that the authentication manager has yet to verify.",
+    "An accepted account whose authorities have not yet been tested against the route.",
+    "An anonymous identity that the route policy will promote if access is granted.",
+    "A stored account record that already contains the user's verified authorities."
+   ],
+   "answer": 0,
+   "explanation": "The filter constructs an unauthenticated token from the submitted username and password. Successful verification produces a trusted Authentication that carries the account's authorities."
+  },
+  {
+   "q": "Nora's password is correct, but her directory record lists claims:read and claims:Approve. With the route rule unchanged, where does her request for GET /approvals stop?",
+   "options": [
+    "The route matcher selects the catch-all because the account has no matching authority.",
+    "The authentication provider rejects it because the account lacks the route's exact authority.",
+    "The route authorization check denies it because the required authority string does not match.",
+    "The controller rejects it after comparing the account's authority names with the route."
+   ],
+   "answer": 2,
+   "explanation": "Password verification can succeed even when an account lacks a permission. The route matches by method and path, then hasAuthority checks for the exact string claims:approve."
+  },
+  {
+   "q": "When Maya presents valid credentials to GET /approvals, which component turns the route's denial into the default 403 response?",
+   "options": [
+    "The authentication entry point handles the denial after the Basic filter clears Maya's identity.",
+    "The access denied handler handles the denial after the exception translation filter catches it.",
+    "The controller handles the denial after the authorization filter forwards Maya's request.",
+    "The authentication manager handles the denial after the account provider checks Maya's password."
+   ],
+   "answer": 1,
+   "explanation": "AuthorizationFilter raises an access-denied exception. ExceptionTranslationFilter recognizes that Maya is authenticated and delegates to an AccessDeniedHandler rather than starting authentication."
+  },
+  {
+   "q": "A second SecurityFilterChain is added, and both chains match GET /approvals. What determines which chain's route rules are evaluated?",
+   "options": [
+    "FilterChainProxy selects the chain with the most specific authority rule for the requested route.",
+    "FilterChainProxy authenticates first, then selects the chain whose rules match the user's authorities.",
+    "FilterChainProxy runs both matching chains and requires each chain to grant access independently.",
+    "FilterChainProxy selects the first matching chain, and that chain evaluates its own route rules."
+   ],
+   "answer": 3,
+   "explanation": "Chain selection and route authorization are separate decisions. FilterChainProxy uses the first matching chain; only the filters in that chain evaluate its access rules."
+  },
+  {
+   "q": "A servlet worker handles Nora's successful request and then an unrelated request with no credentials. What prevents the second request from inheriting Nora's identity from that worker?",
+   "options": [
+    "The authentication provider removes Nora's authorities as soon as the password check completes.",
+    "The security context holder filter clears the thread-local holder as processing unwinds.",
+    "The authorization filter resets the worker's identity immediately before checking each route.",
+    "The controller removes Nora's principal immediately after writing the successful response."
+   ],
+   "answer": 1,
+   "explanation": "By default, SecurityContextHolder makes the context available through a thread-local. SecurityContextHolderFilter clears the holder as request processing unwinds, so worker reuse does not carry over Nora's identity."
+  },
+  {
+   "q": "The approval controller moves work to an arbitrary executor, and that work needs the verified account ID. Which design follows from the sample's context model?",
+   "options": [
+    "Read the current authentication inside the task because it shares the servlet application's context.",
+    "Read the current authentication inside the task because submission occurs before the response returns.",
+    "Pass the verified account ID explicitly rather than assuming the request thread's context follows.",
+    "Forward the submitted username rather than reading account data from the authenticated principal."
+   ],
+   "answer": 2,
+   "explanation": "A default thread-local context belongs to the current thread and does not automatically follow work to an arbitrary executor. Passing the trusted account ID explicitly gives the task the identity data it needs."
+  }
+ ]
+}

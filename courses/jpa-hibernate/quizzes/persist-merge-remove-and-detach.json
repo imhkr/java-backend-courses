@@ -1,0 +1,115 @@
+{
+ "title": "persist, merge, remove, and detach Quiz",
+ "questions": [
+  {
+   "q": "Immediately after `new OrderDraft(UUID.randomUUID(), \"North bay\", \"Use lift gate\")` and before any `EntityManager` call, what does the UUID establish?",
+   "options": [
+    "It makes the draft detached because a primary key has already been assigned.",
+    "It makes the draft managed once a transaction starts, even without a call to `persist`.",
+    "It identifies the new draft without establishing that Hibernate tracks it or that a row exists.",
+    "It reserves a database row for the draft without enrolling it in a persistence context."
+   ],
+   "answer": 2,
+   "explanation": "The constructor assigns an application-side identifier. It neither registers the instance with Hibernate nor checks whether a row exists."
+  },
+  {
+   "q": "In the lab, `create` commits successfully. Which statement describes the draft immediately after `persist` and again when the caller receives it?",
+   "options": [
+    "After `persist`, the original is managed; the caller receives that same instance detached.",
+    "After `persist`, the original is new; the caller receives it as a managed instance.",
+    "After `persist`, a separate copy is managed; the caller receives the untracked original.",
+    "After `persist`, the original is managed; the caller receives a separate detached copy."
+   ],
+   "answer": 0,
+   "explanation": "`persist` tracks the exact object passed to it. Spring closes the transaction's entity manager before returning that same reference to the caller, so it is detached by then."
+  },
+  {
+   "q": "Inside `mergeAndRename`, just before `managed.rename(label)`, which values do `detached == managed`, `entityManager.contains(detached)`, and `entityManager.contains(managed)` produce, in that order?",
+   "options": [
+    "`false`, `true`, `false`",
+    "`true`, `true`, `true`",
+    "`false`, `true`, `true`",
+    "`false`, `false`, `true`"
+   ],
+   "answer": 3,
+   "explanation": "`merge` copies the detached argument's state into a different instance managed by the current context. The original argument stays detached."
+  },
+  {
+   "q": "The row and the detached argument both say “North bay” and have identical packing notes. A transaction runs `entityManager.merge(detached); detached.rename(\"North loading bay\");` and commits. What is the outcome?",
+   "options": [
+    "The argument and the row both say “North loading bay” because the merge tracks edits to the argument.",
+    "The argument says “North loading bay,” but the row still says “North bay” because the edit missed the managed instance.",
+    "The argument still says “North bay,” but the row says “North loading bay” because the merge redirected the edit.",
+    "The argument and the row both say “North bay” because transaction cleanup restores the detached argument's fields."
+   ],
+   "answer": 1,
+   "explanation": "`merge` copies the argument's state at the time of the call. The later rename changes only the detached argument, not the managed target Hibernate checks at flush."
+  },
+  {
+   "q": "Dispatch commits a new packing note before a label-only request starts. The request carries an old draft copy. Which implementation preserves dispatch's note without needing it in the request?",
+   "options": [
+    "Load the current draft by ID, rename that managed instance, and commit the transaction.",
+    "Merge the old draft, rename the returned managed instance, and commit the transaction.",
+    "Load the current draft by ID, merge the old draft into the context, and rename the loaded instance.",
+    "Merge the old draft, flush the copied state, and then rename the returned managed instance."
+   ],
+   "answer": 0,
+   "explanation": "Loading after dispatch's commit gives the service the new note. Changing only the label leaves it intact in this sequence. Merging the old copy would bring its old note into the managed state."
+  },
+  {
+   "q": "A label-only editor loads the current draft, but the user based the edit on an older screen. What lets the service detect that the user edited a stale version?",
+   "options": [
+    "Read the draft again immediately before commit and use that read as the user's baseline.",
+    "Check that the loaded draft is managed and reject the edit if its tracking state has changed.",
+    "Carry the version the user saw in the request and check it against the draft's version.",
+    "Compare the draft IDs from the screen and the current row before applying the new label."
+   ],
+   "answer": 2,
+   "explanation": "A fresh read tells the service what is stored now, not what the user saw. The request needs to carry the observed version so the service can check it."
+  },
+  {
+   "q": "A preview method loads a clean draft and must return that entity instance with a proposed label without writing the label to PostgreSQL. Which sequence meets those requirements?",
+   "options": [
+    "Rename the loaded draft, flush the context, detach the draft, and return it.",
+    "Detach the loaded draft, rename it locally, and return the same draft.",
+    "Merge the loaded draft, rename the returned instance, and return that instance.",
+    "Rename the loaded draft, leave it managed, and return it without calling `flush`."
+   ],
+   "answer": 1,
+   "explanation": "Detaching the clean draft before editing keeps the proposed change out of dirty checking. Omitting an explicit `flush` does not stop Hibernate from flushing a managed change at commit."
+  },
+  {
+   "q": "`previewAfterFlush` renames a managed draft, flushes successfully, and detaches it. If the transaction then rolls back, what happens to the label?",
+   "options": [
+    "The Java object and the database row both revert to their original label.",
+    "The Java object reverts to its original label, but the row keeps the preview label.",
+    "The Java object and the database row both keep the preview label after rollback.",
+    "The Java object keeps the preview label, but the database row reverts to its original label."
+   ],
+   "answer": 3,
+   "explanation": "Flushed SQL still belongs to the transaction, so rollback undoes the database update. It does not rewind the assignment to the Java field."
+  },
+  {
+   "q": "A delete request supplies a draft from an earlier transaction. The service should delete the row if present and do nothing otherwise. Which implementation follows the lesson's deletion path?",
+   "options": [
+    "Call `remove` on the supplied draft because it already carries the primary key.",
+    "Find the current draft by ID and call `remove` on the result only if it exists.",
+    "Load the current draft, detach it, and call `remove` on the detached result.",
+    "Merge the supplied draft and then call `remove` on the original argument."
+   ],
+   "answer": 1,
+   "explanation": "`find` returns a managed instance for an existing row and `null` for a missing one. The service can remove the managed result without relying on the state of a reference from an earlier transaction."
+  },
+  {
+   "q": "`delete` finds and removes a managed draft. The method body returns normally, but PostgreSQL rejects the delete because another row references the draft. What does the caller observe?",
+   "options": [
+    "The call succeeds because marking the draft removed is the transaction's success condition.",
+    "The call succeeds because the failed delete is reported only when the caller next reads the draft.",
+    "The call fails because the transaction proxy still has to complete the database work.",
+    "The call fails only if the service explicitly calls `flush` before the method body returns."
+   ],
+   "answer": 2,
+   "explanation": "Returning from the method body is not the same as returning from the proxied call. Hibernate can execute the queued delete during the commit-time flush, and the proxy propagates the failure."
+  }
+ ]
+}

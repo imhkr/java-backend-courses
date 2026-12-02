@@ -1,0 +1,115 @@
+{
+ "title": "Request Binding and Message Converters Quiz",
+ "questions": [
+  {
+   "q": "A partner sends valid order JSON to `POST /orders` with `Content-Type: text/plain` and `Accept: application/json`. Where does the request stop?",
+   "options": [
+    "At argument resolution, because the JSON converter declines the body",
+    "At return-value handling, because `produces` excludes the response media type",
+    "At handler mapping, because `consumes` excludes the request media type",
+    "At bean validation, because the content type cannot populate the record"
+   ],
+   "answer": 2,
+   "explanation": "The mapping declares `consumes = application/json`. Spring rejects the incoming media type with 415 before it resolves arguments or consults a converter."
+  },
+  {
+   "q": "Given `place(@RequestParam(\"warehouse\") int warehouse, @Valid @RequestBody PlaceOrderRequest request)`, a request supplies `warehouse=west` and a malformed JSON body with the correct media type. Which failure surfaces first?",
+   "options": [
+    "The query parameter conversion failure, because arguments resolve left to right",
+    "The record constraint failure, because `@Valid` checks missing values first",
+    "The media type failure, because malformed bytes invalidate `Content-Type`",
+    "The JSON parse failure, because body conversion precedes scalar binding"
+   ],
+   "answer": 0,
+   "explanation": "Spring resolves `warehouse` first and cannot convert `west` to an `int`. That failure stops invocation before the body argument is resolved."
+  },
+  {
+   "q": "A developer removes only `@RequestBody` from `place(@Valid @RequestBody PlaceOrderRequest request)`. The client still sends a JSON body and no query or form values. How does Spring try to obtain the argument?",
+   "options": [
+    "It treats the record as a single request parameter because records have canonical constructors.",
+    "It treats the record as a request body because the mapping still consumes JSON.",
+    "It treats the record as a request body because `@Valid` requires a decoded object.",
+    "It treats the record as a model attribute and binds request values rather than decoding JSON."
+   ],
+   "answer": 3,
+   "explanation": "The unannotated complex parameter falls to model-attribute binding. Neither `consumes` nor `@Valid` tells the argument resolver to decode the JSON stream."
+  },
+  {
+   "q": "A developer adds a second `@RequestBody` parameter so one argument receives an order DTO and the other receives the original JSON string. Why doesn't this provide both views?",
+   "options": [
+    "The composite forbids two parameters from sharing the same resolver instance.",
+    "The first body read consumes the stream without keeping a copy for later parameters.",
+    "The mapping can declare only one Java input type for each media type.",
+    "The Jackson converter prevents the string converter from running within the same request."
+   ],
+   "answer": 1,
+   "explanation": "Both parameters would read from the same request body stream. Resolving the first does not preserve the original bytes for a second `@RequestBody` argument."
+  },
+  {
+   "q": "A `RequestBodyAdvice` normalizes a decoded `PlaceOrderRequest` by returning a replacement record whose `customerId` is blank. With `@Valid` on the parameter, what happens?",
+   "options": [
+    "Validation checks the replacement and rejects it before the controller runs.",
+    "The controller receives the replacement because the original record already passed validation.",
+    "The converter reads the stream again and restores the original record.",
+    "Validation checks the original record and silently discards the replacement."
+   ],
+   "answer": 0,
+   "explanation": "`afterBodyRead` runs before bean validation. The replacement is the value the binder validates, so `@NotBlank` fails before invocation."
+  },
+  {
+   "q": "Two requests reach the body-reading step. The first has truncated JSON and a matching converter. The second has a nonempty body but no converter accepts its Java target type and media type. Which outcomes distinguish them?",
+   "options": [
+    "The first is an unreadable-body 400; the second is a not-acceptable 406.",
+    "The first is an unsupported-media-type 415; the second is an unreadable-body 400.",
+    "The first is an unreadable-body 400; the second is an unsupported-media-type 415.",
+    "The first is an unsupported-media-type 415; the second is a not-acceptable 406."
+   ],
+   "answer": 2,
+   "explanation": "The first request selects a converter that then fails to decode the body. The second fails converter selection before any converter attempts to decode it."
+  },
+  {
+   "q": "The `POST /orders` mapping consumes and produces only `application/json`. A client sends valid JSON with `Content-Type: application/json` and `Accept: text/csv`. No alternative mapping exists. Which result follows?",
+   "options": [
+    "415, because the accepted response format changes how the request body is read",
+    "406, because the mapping cannot produce a response type the client accepts",
+    "201 with CSV, because `Accept` can override the mapping's `produces` declaration",
+    "201 with JSON, because `produces` takes precedence over the client's `Accept`"
+   ],
+   "answer": 1,
+   "explanation": "`Content-Type` satisfies the input contract, but `Accept: text/csv` is incompatible with the mapping's JSON-only output contract. The mismatch concerns the response, so it yields 406."
+  },
+  {
+   "q": "With the default converter order, a `@RestController` method declares `produces = application/json` and returns the Java string `accepted`. What is the trap in this design?",
+   "options": [
+    "Jackson writes a quoted JSON string, regardless of the order of the converters.",
+    "The string converter changes the negotiated response type to `text/plain`.",
+    "Negotiation rejects the response because a declared `String` cannot represent JSON.",
+    "The string converter writes raw characters even though the response is labeled JSON."
+   ],
+   "answer": 3,
+   "explanation": "`StringHttpMessageConverter` can write the string for the selected media type and appears before Jackson. Declaring `produces = application/json` does not force Jackson to serialize the result."
+  },
+  {
+   "q": "A JSON endpoint returns `OrderResponse`. You register a converter that writes only `text/csv`, but leave the endpoint's `produces = application/json` unchanged. Why does a request with `Accept: text/csv` still fail?",
+   "options": [
+    "The mapping accepts CSV only when the request body also uses `Content-Type: text/csv`.",
+    "The mapping still promises only JSON, and converter registration does not widen that contract.",
+    "The mapping accepts CSV only when the converter also implements reading for `OrderResponse`.",
+    "The mapping promises both formats, but a declared JSON preference always outranks `Accept`."
+   ],
+   "answer": 1,
+   "explanation": "A converter adds a serialization capability; it does not change a mapping's explicit `produces` condition. The endpoint must also declare CSV as a supported response type."
+  },
+  {
+   "q": "An endpoint already produces `text/csv`. A custom converter and an existing converter can both write its return type as CSV, but the custom converter was appended and never runs. How should you fix that without losing JSON support?",
+   "options": [
+    "Give CSV the highest `Accept` quality value and keep the custom converter last.",
+    "Register only the custom converter and let MVC infer the remaining converters.",
+    "Insert the custom converter before the competing writer and retain the existing list.",
+    "Enable `canRead` on the custom converter so it takes precedence when writing."
+   ],
+   "answer": 2,
+   "explanation": "Once CSV has been selected, the first converter that can write it wins. Inserting the custom converter ahead of its competitor preserves the rest of the list, including JSON support."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "OWASP Top 10 for Java Developers Quiz",
+ "questions": [
+  {
+   "q": "The team removes the owner predicate but keeps the authenticated route and the bound invoice ID. What does the endpoint still enforce?",
+   "options": [
+    "Record ownership and safe SQL binding, but not sign-in",
+    "Sign-in and record ownership, but not safe SQL binding",
+    "Sign-in and safe SQL binding, but not record ownership",
+    "Safe SQL binding alone, but neither sign-in nor ownership"
+   ],
+   "answer": 2,
+   "explanation": "The route still requires authentication, and JDBC still binds the ID as data. Neither control limits the selected row to one owned by the caller."
+  },
+  {
+   "q": "A second identity provider is added. It can issue the same username as the first provider to a different person. What should the ownership lookup use?",
+   "options": [
+    "The internal account ID resolved from the verified identity",
+    "The username returned by whichever provider signed the caller in",
+    "The provider identifier associated with the caller's current session",
+    "The account ID supplied by the caller in the invoice request"
+   ],
+   "answer": 0,
+   "explanation": "Resolve the verified identity to an immutable internal account ID and store that ID on the invoice. A username can collide across providers, and a provider identifier alone does not identify a customer."
+  },
+  {
+   "q": "Assuming the database is healthy, which pair of requests should return the same status and response shape under the lesson's policy?",
+   "options": [
+    "An owner requests an existing invoice; a signed-in customer requests a missing invoice.",
+    "An anonymous caller requests an existing invoice; that invoice's owner requests it.",
+    "An anonymous caller requests a missing invoice; a signed-in customer requests it.",
+    "A customer requests another customer's invoice; the same customer requests a missing invoice."
+   ],
+   "answer": 3,
+   "explanation": "Both requests complete an owner-scoped query with no matching row and return a bodyless 404. This does not imply that they take exactly the same time."
+  },
+  {
+   "q": "A signed-in customer requests `/invoices/not-a-uuid`. Where does processing stop before the store is called?",
+   "options": [
+    "In the route matcher, when the segment fails UUID validation",
+    "In MVC argument resolution, when the segment cannot become a UUID",
+    "In the controller body, when the ID cannot be read from the principal",
+    "In JDBC parameter binding, when the driver rejects the path segment"
+   ],
+   "answer": 1,
+   "explanation": "The route matches the path shape, but MVC must convert the path variable to a UUID before invoking the controller method."
+  },
+  {
+   "q": "A reviewer proposes catching `DataAccessException` in `InvoiceStore` and returning `Optional.empty()` so the controller can keep its current response mapping. What would this change break?",
+   "options": [
+    "The distinction between an unsuccessful database read and a completed read with no visible row",
+    "The distinction between an anonymous request and an authenticated request denied by route policy",
+    "The distinction between the invoice ID supplied by the caller and the authenticated owner's name",
+    "The distinction between borrowing a pooled connection and opening a new database connection"
+   ],
+   "answer": 0,
+   "explanation": "An empty result means the database answered and found no visible row. Swallowing the exception converts a failed read into a 404 and prevents the advice from returning 503 for the known acquisition failure."
+  },
+  {
+   "q": "The pool wait is limited to 1,000 ms and PostgreSQL's statement timeout is 1,500 ms. Which conclusion is justified?",
+   "options": [
+    "The client receives a response within 1,500 ms because the statement timeout covers acquisition and execution.",
+    "The client receives a response within 2,500 ms because the two settings cover the entire request.",
+    "The pool wait and statement execution are bounded separately, but neither setting caps total request time.",
+    "The pool wait and statement execution share a single budget, so acquisition leaves less time for SQL."
+   ],
+   "answer": 2,
+   "explanation": "The pool timeout limits the wait to borrow a connection, while PostgreSQL limits statement execution separately. Authentication, network activity, and response writing also contribute to request time."
+  },
+  {
+   "q": "A database-backed lookup is moved to a worker thread started by the application. How should the job obtain the identity it needs for the lookup?",
+   "options": [
+    "Read the request's security context on the worker and assume the servlet filters populated it there.",
+    "Pass the trusted account ID explicitly and decide where the worker should recheck permission.",
+    "Pass only the invoice UUID and let the worker infer the authorized account from the row.",
+    "Pass the route authorization result and let the worker look up the invoice without an owner predicate."
+   ],
+   "answer": 1,
+   "explanation": "The request thread's security context is not guaranteed to appear on a worker thread. Pass the trusted account ID explicitly and preserve the record-level authorization rule."
+  },
+  {
+   "q": "Two configured security chains both match an invoice request. How does `FilterChainProxy` decide which filters run?",
+   "options": [
+    "It selects the chain whose matcher describes the most specific path.",
+    "It selects the chain associated with the controller's registered route.",
+    "It combines the filters from both chains in their configured order.",
+    "It uses the filters from the first matching chain in configured order."
+   ],
+   "answer": 3,
+   "explanation": "`FilterChainProxy` stops at the first matching chain. It does not rank path specificity, merge matching chains, or consult MVC handler mappings."
+  },
+  {
+   "q": "The controller test for Blair still passes after someone removes `AND owner_username = ?` and its corresponding binding. Which added test most directly detects that regression?",
+   "options": [
+    "Run the MVC slice twice with Blair and verify that both mock responses are empty.",
+    "Insert one invoice in PostgreSQL and call the real store with its ID for both users.",
+    "Run the MVC slice with Alex and verify that the mock receives Alex's username.",
+    "Start the real security chain and assert that anonymous requests never reach the store."
+   ],
+   "answer": 1,
+   "explanation": "Calling the real store against PostgreSQL exercises the actual SQL. The same ID should return a row for Alex and no row for Blair. A mock can return those outcomes even when the production query is wrong."
+  },
+  {
+   "q": "Operations wants to distinguish lookup failures from ordinary misses. Which plan preserves the endpoint's authorization rule and reports only what the lookup established?",
+   "options": [
+    "Count every empty owner-scoped result as a denied access and include the requested invoice ID.",
+    "Count all unsuccessful lookups as missing invoices and distinguish failures by logging the driver message.",
+    "Count no-visible-row outcomes separately from connection failures and correlate diagnostics with a request ID.",
+    "Run a second lookup by ID alone and count missing records separately from ownership denials."
+   ],
+   "answer": 2,
+   "explanation": "The scoped query can establish only that no row was visible. Track that result separately from connection acquisition failures without doing a broader lookup or copying sensitive data into logs."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Exceptions Done Right Quiz",
+ "questions": [
+  {
+   "q": "A request asks for a one-cent refund. What does the original reader that returns zero on failure lose when it handles a file containing `0` and a file containing `abc`?",
+   "options": [
+    "It loses the distinction between a valid zero limit and an absent limit only for requests of zero cents.",
+    "It loses the distinction between a refund above the limit and a refund exactly equal to the limit.",
+    "It loses the distinction between rejection under a valid policy and inability to evaluate the policy.",
+    "It loses the distinction between a malformed policy file and a caller passing an invalid refund amount."
+   ],
+   "answer": 2,
+   "explanation": "A valid zero limit disallows a positive refund. Malformed text provides no valid limit at all, but returning zero makes both cases look like a policy rejection."
+  },
+  {
+   "q": "A new service method calls `FileRefundLimits.readLimitCents()` directly and has no handler for `RefundLimitUnavailableException`. What follows from that exception being checked?",
+   "options": [
+    "The method must declare the escaping exception or a compatible supertype.",
+    "The method must catch the exception if it cannot recover from the failure.",
+    "The method can omit `throws` if the exception wraps an unchecked cause.",
+    "The method can omit `throws` if its own caller already catches the exception."
+   ],
+   "answer": 0,
+   "explanation": "Catch-or-declare applies to each method independently. Neither the cause's type nor a handler farther up the call stack removes the compiler obligation at this call site."
+  },
+  {
+   "q": "`FileRefundLimits` fails in three separate runs: the path is missing, the file contains `abc`, and the file contains `-1`. What causes do the three `RefundLimitUnavailableException` objects have, in that order?",
+   "options": [
+    "An `IOException`, a `NumberFormatException`, and an `IllegalArgumentException`.",
+    "An `IOException`, no cause, and a `NumberFormatException`.",
+    "No cause, a `NumberFormatException`, and an `IllegalArgumentException`.",
+    "An `IOException`, a `NumberFormatException`, and no cause."
+   ],
+   "answer": 3,
+   "explanation": "The read and parse handlers attach the exceptions they catch. A negative value parses successfully and then fails explicit validation, so there is no earlier exception to attach."
+  },
+  {
+   "q": "The team replaces the file with remote storage. The caller still cannot make a refund decision when the policy cannot be read or validated. Which change preserves the caller's contract and keeps the underlying evidence?",
+   "options": [
+    "Declare the remote client's read exception and have the decision layer translate it before returning an outcome.",
+    "Translate remote read and validation failures at the policy boundary, keeping any original exception as the cause.",
+    "Convert a remote read failure to a zero limit and attach the client exception to a warning.",
+    "Give remote read and validation failures separate caller outcomes, even though both require the same action."
+   ],
+   "answer": 1,
+   "explanation": "The policy boundary knows how to interpret storage and validation failures. Translating them there preserves a storage-independent contract while retaining the cause for diagnosis."
+  },
+  {
+   "q": "A debugger stops in the `RefundDecisions` catch block after the file contains `abc`. Which observation is consistent with the program's execution?",
+   "options": [
+    "The parser is no longer active, but the cause still records the parse failure and the wrapper records translation.",
+    "The parser is no longer active, and its saved trace is replaced when the wrapper is constructed.",
+    "The parser remains an active frame while the handler runs, and the wrapper records the translation site.",
+    "The parser remains an active frame until the handler returns, while the cause records the translation site."
+   ],
+   "answer": 0,
+   "explanation": "The JVM has unwound the parsing frames by the time the parse handler creates the wrapper. The cause retains its saved trace, and the wrapper captures a separate trace at construction."
+  },
+  {
+   "q": "A method calls `readLimitCents()` and declares `throws RefundLimitUnavailableException`. Its only handler is `catch (NumberFormatException failure)` around that call. What happens when `FileRefundLimits` reads `abc`?",
+   "options": [
+    "The handler runs because the wrapper retains a `NumberFormatException` as its cause.",
+    "The handler runs because the exception search starts at the parser's original throw site.",
+    "The handler is skipped and the wrapper propagates because its own type does not match.",
+    "The handler is skipped and the original parsing exception propagates instead of the wrapper."
+   ],
+   "answer": 2,
+   "explanation": "The reader has already caught the parsing exception and thrown a new object. The caller's handler matches against the wrapper's type, not the type of its cause."
+  },
+  {
+   "q": "In `javap -c -v` output for `readLimitCents`, which class-file evidence distinguishes declaring the checked policy exception from catching the parsing exception?",
+   "options": [
+    "The exception table names the declared policy exception; the `Exceptions` attribute names the parsing handler.",
+    "The `Exceptions` attribute names the policy exception; the exception table maps the parse range to its handler.",
+    "The `Exceptions` attribute lists both exceptions; the exception table records only the wrapper's throw site.",
+    "The exception table names both exceptions; the `Exceptions` attribute records the parse call's protected range."
+   ],
+   "answer": 1,
+   "explanation": "The `Exceptions` attribute records the declared exception. The exception table in the `Code` attribute describes protected instruction ranges, handler locations, and catch types."
+  },
+  {
+   "q": "A helper catches an existing `RefundLimitUnavailableException` and immediately executes `throw failure;`. It does not alter the object. What changes because of that statement?",
+   "options": [
+    "Control transfers again with a new wrapper, retaining the caught object as its direct cause.",
+    "Control transfers again with the same object, replacing its stack trace with the rethrow location.",
+    "Control transfers again with the original cause, retaining the wrapper only for diagnostic reporting.",
+    "Control transfers again with the same object, retaining its existing stack trace and cause."
+   ],
+   "answer": 3,
+   "explanation": "A rethrow uses the same exception reference and starts another handler search. It does not construct an exception, recapture its stack trace, or unwrap its cause."
+  },
+  {
+   "q": "Policy reads fail on every request for several minutes. Operators need to measure the full failure rate and diagnose the storage problem; customers need to know that no decision was made. What should the request boundary do?",
+   "options": [
+    "Count only logged failures, rate-limit diagnostic traces, and return an unavailable outcome for each failed request.",
+    "Count every failure, rate-limit diagnostic traces, and return an unavailable outcome without internal details.",
+    "Count every failure, rate-limit diagnostic traces, and return a policy rejection for each failed request.",
+    "Count every failure, log a full trace for each one, and return an unavailable outcome for each failed request."
+   ],
+   "answer": 1,
+   "explanation": "Counting every failure preserves visibility even when traces are limited. The caller gets a distinct unavailable outcome without seeing internal diagnostics or being told the policy rejected the refund."
+  },
+  {
+   "q": "A service reloads its policy at runtime. Its last valid limit was 5,000 cents. An operator attempts to lower that limit, but the new file is malformed. Which reload design addresses both malformed data and the risk of using the old limit?",
+   "options": [
+    "Keep the old limit until a reload succeeds, treating a previously validated value as safe without an expiry.",
+    "Publish a zero limit when validation fails, treating refunds rejected during that period as ordinary policy decisions.",
+    "Publish only validated limits, and use the old limit only if an explicit staleness policy still permits it.",
+    "Publish the new contents before validation, and let each request use the old value if parsing fails."
+   ],
+   "answer": 2,
+   "explanation": "Validation protects the published snapshot from malformed data. A separate staleness policy is needed because an older, higher limit could permit a refund that the intended policy would reject."
+  }
+ ]
+}

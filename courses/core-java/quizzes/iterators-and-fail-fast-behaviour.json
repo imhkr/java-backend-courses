@@ -1,0 +1,115 @@
+{
+ "title": "Iterators and Fail-Fast Behaviour Quiz",
+ "questions": [
+  {
+   "q": "An enhanced for loop over an ArrayList visits the expired reservation in [expired, active] and removes it by calling reservations.remove(reservation). Why does the loop end without visiting the active reservation?",
+   "options": [
+    "The removal advances the iterator past the active entry, leaving the cursor outside the new list.",
+    "The iterator still counts two entries, but next() reads the vacated array slot and signals the end.",
+    "The cursor stays at 1, the new size is 1, and hasNext() returns false without checking the modification count.",
+    "The list updates the iterator's expected count, so hasNext() treats the shifted active entry as already visited."
+   ],
+   "answer": 2,
+   "explanation": "Direct removal shifts the active entry to index 0 but leaves the cursor at 1. ArrayList.Itr.hasNext() compares the cursor with the current size, so the loop ends before reaching the modification check in next()."
+  },
+  {
+   "q": "The same enhanced for loop runs over an ArrayList containing only one expired reservation. After the body removes that reservation directly, what does the loop do next?",
+   "options": [
+    "It calls next(), which throws ConcurrentModificationException before checking the size.",
+    "It throws ConcurrentModificationException from hasNext() because the size changed.",
+    "It calls next(), which throws NoSuchElementException because the list is empty.",
+    "It exits because hasNext() returns false whenever the list is empty."
+   ],
+   "answer": 0,
+   "explanation": "The cursor is 1 and the new size is 0, so the inequality in hasNext() yields true. The next() call checks the modification count before checking whether there is an element to return."
+  },
+  {
+   "q": "Two iterators, first and second, are created over the same ArrayList containing [R-17, R-18]. Then first.next() returns R-17 and first.remove() removes it. What happens if first.next() and second.next() are now called in that order?",
+   "options": [
+    "first.next() throws ConcurrentModificationException; second.next() does too.",
+    "first.next() returns R-18; second.next() also returns R-18.",
+    "first.next() throws NoSuchElementException; second.next() returns R-18.",
+    "first.next() returns R-18; second.next() throws ConcurrentModificationException."
+   ],
+   "answer": 3,
+   "explanation": "Iterator removal repairs the cursor and refreshes the expected modification count only for the iterator that performed it. The other iterator still expects the old count and detects the mismatch in next()."
+  },
+  {
+   "q": "An iterator over [expiredA, expiredB, active] has just returned expiredA. A hypothetical broken ArrayList iterator removes expiredA and refreshes its expected modification count, but leaves its cursor alone. What does the next call to next() do?",
+   "options": [
+    "It returns expiredB, because the refreshed count makes the iterator reread the removed index.",
+    "It returns active, because expiredB shifted to an index before the unchanged cursor.",
+    "It throws ConcurrentModificationException, because the cursor no longer matches the removed index.",
+    "It throws NoSuchElementException, because removal leaves the cursor equal to the new size."
+   ],
+   "answer": 1,
+   "explanation": "After removal, expiredB is at index 0 and active is at index 1. Refreshing the count prevents a modification exception, but the cursor is still at index 1, so expiredB is skipped."
+  },
+  {
+   "q": "An ArrayList iterator has just returned the second of two equal reservations. The first occurrence must remain. Which action removes the visited occurrence without breaking continued traversal?",
+   "options": [
+    "Call cursor.remove() before another successful call to cursor.next().",
+    "Call reservations.remove(returnedReservation) before the iterator advances again.",
+    "Call reservations.remove(lastVisitedIndex) before the iterator advances again.",
+    "Call cursor.next() once more, then call cursor.remove() on that iterator."
+   ],
+   "answer": 0,
+   "explanation": "Iterator removal targets the position recorded by the most recent successful next() and repairs the traversal. Object removal may delete the first equal occurrence, while direct indexed removal deletes the intended entry but invalidates the iterator."
+  },
+  {
+   "q": "An ArrayList contains [R-17, R-18, R-19]. An iterator runs next(), remove(), hasNext(), remove() in that order, with no other list changes. What is the result of the last call?",
+   "options": [
+    "It throws ConcurrentModificationException because the first remove() changed the list's count.",
+    "It removes R-18 because hasNext() moved the iterator to the first remaining entry.",
+    "It throws IllegalStateException because no successful next() followed the first remove().",
+    "It throws UnsupportedOperationException because the iterator has already used its removal operation."
+   ],
+   "answer": 2,
+   "explanation": "A successful remove() clears the last-returned position, and hasNext() does not set it. Another removal requires a new successful next(), even if hasNext() returns true."
+  },
+  {
+   "q": "A thread creates an iterator over an ArrayList containing [R-17, R-18], calls next() once, then calls reservations.set(1, replacement). With no other changes, what does its next call to next() do?",
+   "options": [
+    "It returns R-18 because the iterator captured references to the original entries when it was created.",
+    "It returns replacement because set() changes the unread slot without a structural modification.",
+    "It throws ConcurrentModificationException because replacing an unread element invalidates the iterator.",
+    "It returns replacement only if the caller invokes hasNext() first to refresh the iterator's count."
+   ],
+   "answer": 1,
+   "explanation": "An ArrayList iterator reads the live list, not a snapshot. Replacing an entry with set() is not structural for ArrayList, so next() reads the replacement in that slot."
+  },
+  {
+   "q": "A method receives a List<Reservation> that may come from List.of(). It must return a mutable list of active reservations in their original order without changing the input. The source is stable during the call. What should it do?",
+   "options": [
+    "Filter the input with removeIf(), then build a new ArrayList from the remaining entries.",
+    "Make a copy with List.copyOf(), then filter that copy with removeIf().",
+    "Remove expired entries through the input iterator, then copy the survivors into an ArrayList.",
+    "Make an ArrayList copy, then filter the copy with removeIf()."
+   ],
+   "answer": 3,
+   "explanation": "An ArrayList copy gives the method mutable storage in the input's iteration order. Filtering that copy preserves the input, even if the input itself does not support removal."
+  },
+  {
+   "q": "A request-owned ArrayList has a long prefix of expired holds. The caller needs only to know whether anything was removed. Why is ArrayList.removeIf() a better fit than repeatedly calling Iterator.remove()?",
+   "options": [
+    "It stops after the first match, which is enough to compute whether the list changed.",
+    "It finds the matches and compacts survivors in bulk, avoiding a separate shift per removal.",
+    "It leaves gaps at expired positions, letting later reads skip them without shifting entries.",
+    "It visits only elements whose deadlines could match, avoiding a scan of the active entries."
+   ],
+   "answer": 1,
+   "explanation": "ArrayList.removeIf() identifies matches and compacts the surviving entries in bulk. Repeated iterator removal may shift the same surviving entries many times, and removeIf() reports whether anything was removed."
+  },
+  {
+   "q": "A team proposes publishing a cancellation event inside a removeIf() predicate just before it returns true. Their requirement is to announce only removals that actually happened. What is the flaw?",
+   "options": [
+    "The predicate runs after an entry is removed, so it can no longer retrieve the reservation ID.",
+    "The predicate reports only the first match, so events for the remaining expired reservations are missed.",
+    "The predicate decides whether to remove an entry, but its success does not confirm that removal completed.",
+    "The predicate must return false after publishing, because true signals that the entry should be kept."
+   ],
+   "answer": 2,
+   "explanation": "Returning true selects an entry for removal; it does not certify success. Record IDs after successful removals, and handle publication and partial failure separately."
+  }
+ ]
+}

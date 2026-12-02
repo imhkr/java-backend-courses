@@ -1,0 +1,115 @@
+{
+ "title": "Session Fixation and Security Headers Quiz",
+ "questions": [
+  {
+   "q": "Northstar preserves Mina’s search draft on sign-in. Which observation identifies session fixation rather than ordinary data retention?",
+   "options": [
+    "The draft remains available after the sign-in redirect completes.",
+    "The login request carries the session identifier issued before sign-in.",
+    "The pre-login identifier still resolves to Mina’s authenticated session.",
+    "The first billing request carries a session identifier assigned by Tomcat."
+   ],
+   "answer": 2,
+   "explanation": "Fixation occurs when an identifier known before sign-in still grants access to the session after authentication. Keeping the draft or sending the old cookie with the login request is not, by itself, a flaw."
+  },
+  {
+   "q": "Which sequence describes successful form sign-in when the request already has a session?",
+   "options": [
+    "Verify credentials, rotate the identifier, save the security context, then redirect.",
+    "Verify credentials, save the security context, rotate the identifier, then redirect.",
+    "Rotate the identifier, verify credentials, save the security context, then redirect.",
+    "Verify credentials, rotate the identifier, redirect, then save the security context."
+   ],
+   "answer": 0,
+   "explanation": "The form filter invokes the session authentication strategy after credentials are verified and before it saves the security context. The success handler then redirects the browser."
+  },
+  {
+   "q": "A valid form submission reaches the authentication filter with no existing session. What does the fixation strategy imply?",
+   "options": [
+    "The strategy creates an anonymous session and immediately rotates its identifier.",
+    "The strategy rejects authentication because the request lacks an identifier to rotate.",
+    "The strategy makes authentication request-scoped and prevents later session creation.",
+    "The strategy has no identifier to rotate, but sign-in can still create a session."
+   ],
+   "answer": 3,
+   "explanation": "Rotation applies to an existing session. The absence of a pre-login session does not prevent the normal sign-in flow from creating one to save authentication."
+  },
+  {
+   "q": "The anonymous session holds both a search draft and a selected tenant. Northstar wants to preserve the draft. Which design respects the sign-in boundary?",
+   "options": [
+    "Keep both values and grant access to the selected tenant once authentication succeeds.",
+    "Keep the draft and check the authenticated user’s access to the selected tenant.",
+    "Keep the draft and treat identifier rotation as proof of access to the selected tenant.",
+    "Start a fresh session and accept the browser’s tenant selection as proof of access."
+   ],
+   "answer": 1,
+   "explanation": "A draft is convenience data. A tenant selection, whether carried in a session or supplied by the browser, does not establish the authenticated user’s authorization."
+  },
+  {
+   "q": "A developer replaces `.changeSessionId()` with `.newSession()` and makes no other code changes. What happens to an ordinary `invoiceSearch` session attribute?",
+   "options": [
+    "It is not carried into the fresh session created during sign-in.",
+    "It moves to the fresh session when the security context is saved.",
+    "It stays in the existing session, which receives a replacement identifier.",
+    "It is held until the first billing request and then restored from the saved request."
+   ],
+   "answer": 0,
+   "explanation": "`newSession()` starts a fresh session without migrating ordinary application attributes. `changeSessionId()` retains the existing session and its draft."
+  },
+  {
+   "q": "Suppose a configuration uses `.sessionFixation(fixation -> fixation.none())` but keeps the lesson’s header configuration. What should a test with an existing session observe on successful HTTPS sign-in?",
+   "options": [
+    "The identifier changes and the redirect still carries the configured security headers.",
+    "The identifier stays unchanged and the redirect omits the configured security headers.",
+    "The identifier stays unchanged and the redirect still carries the configured security headers.",
+    "The identifier changes and the redirect omits the configured security headers."
+   ],
+   "answer": 2,
+   "explanation": "`none()` disables session fixation protection, not header writing. The redirect can carry the expected browser policies while still leaving the pre-login identifier valid."
+  },
+  {
+   "q": "The generated login page uses inline styles. What does the lesson’s CSP allow, and what does it still block?",
+   "options": [
+    "It allows inline styles and cross-origin form submissions, but blocks inline scripts.",
+    "It allows inline styles and same-origin form submissions, but blocks inline scripts.",
+    "It allows inline scripts and same-origin form submissions, but blocks inline styles.",
+    "It allows inline styles and same-origin framing, but blocks inline scripts."
+   ],
+   "answer": 1,
+   "explanation": "The inline exception is limited to `style-src`. `form-action 'self'` permits same-origin form submissions, and `frame-ancestors 'none'` blocks framing even by the same origin."
+  },
+  {
+   "q": "The form filter’s success handler commits a redirect before returning. How does Spring Security still send its response headers?",
+   "options": [
+    "The success handler copies the headers from the saved request before issuing the redirect.",
+    "The header filter adds the headers during the browser’s follow-up request to the redirect target.",
+    "The container restores the headers after commit when it processes the new session identifier.",
+    "The header filter’s response wrapper writes the headers before the redirect commits."
+   ],
+   "answer": 3,
+   "explanation": "`HeaderWriterFilter` wraps the response so its writers can run before an early commit. Without an early commit, it can write the headers as the chain unwinds."
+  },
+  {
+   "q": "Northstar adds a filter chain ordered before the billing chain. Both chains match `/billing`, but they send different CSPs. What does `FilterChainProxy` do for that request?",
+   "options": [
+    "It runs both chains and sends both policies for the browser to enforce.",
+    "It runs the earlier matching chain without merging in the billing chain’s writers.",
+    "It runs the billing chain for authenticated requests and the earlier chain for anonymous ones.",
+    "It chooses the billing chain because that chain declares the billing authorization rule."
+   ],
+   "answer": 1,
+   "explanation": "`FilterChainProxy` selects the first matching chain. It does not combine its filters or header writers with those from later matches."
+  },
+  {
+   "q": "Mina follows the success redirect, and Tomcat handles the new request on a different worker thread. How does the billing controller recover her identity?",
+   "options": [
+    "The new worker reads a security context encoded in the replacement session cookie.",
+    "The new worker inherits the login worker’s thread-local context through the redirect.",
+    "The new request resolves the session and loads the saved context for its own thread.",
+    "The new request recovers the authenticated identity from the saved redirect target."
+   ],
+   "answer": 2,
+   "explanation": "The cookie locates the session, and the session-backed repository provides the saved context. `SecurityContextHolderFilter` makes it available for the current request and clears the holder when processing leaves the filter."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "@ManyToOne and @OneToMany Quiz",
+ "questions": [
+  {
+   "q": "Each order must reference one existing customer, while a customer may have zero or many orders. Which schema enforces those rules?",
+   "options": [
+    "Put a nullable, non-unique customer foreign key on each order row.",
+    "Put a non-null, unique customer foreign key on each order row.",
+    "Put a non-null, non-unique customer foreign key on each order row.",
+    "Put a nullable, non-unique order foreign key on each customer row."
+   ],
+   "answer": 2,
+   "explanation": "The order is the many side. A non-null foreign key requires every order to reference an existing customer, and leaving it non-unique lets several orders reference the same customer. The customer row can exist without any orders."
+  },
+  {
+   "q": "You remove the explicit fetch setting from PurchaseOrder.customer and leave Customer.orders unchanged. Why might a list that displays only order references now read customer data?",
+   "options": [
+    "The customer reference defaults to EAGER, but the reverse collection defaults to LAZY; Hibernate can load customers through secondary selects.",
+    "The customer reference defaults to EAGER, but the reverse collection defaults to LAZY; Hibernate must load customers in the original SQL join.",
+    "Both directions default to LAZY, but a JPQL query that returns orders automatically initializes each order's customer reference.",
+    "Both directions default to EAGER, so Hibernate must load each customer together with that customer's entire order history."
+   ],
+   "answer": 0,
+   "explanation": "ManyToOne defaults to EAGER and OneToMany defaults to LAZY. EAGER requires the customer to be fetched even when the caller never reads it, but does not require Hibernate to use a SQL join."
+  },
+  {
+   "q": "You rename the mapped field PurchaseOrder.customer to PurchaseOrder.buyer but keep the SQL schema unchanged. Which annotation values preserve the bidirectional mapping?",
+   "options": [
+    "Set mappedBy to \"customer\" and set the join column name to \"buyer\".",
+    "Set mappedBy to \"customer_id\" and set the join column name to \"buyer\".",
+    "Set mappedBy to \"customer\" and keep the join column name as \"customer_id\".",
+    "Set mappedBy to \"buyer\" and keep the join column name as \"customer_id\"."
+   ],
+   "answer": 3,
+   "explanation": "The two annotations name different things. mappedBy must follow the renamed Java field, while JoinColumn must keep naming the existing database column."
+  },
+  {
+   "q": "Inside an existing transaction, you initialize Customer.orders and then call the Spring-managed placeOrderFor for that same customer. What should you expect if the insert succeeds?",
+   "options": [
+    "The order row is inserted, and Hibernate appends it to the initialized list when it flushes.",
+    "The order row is inserted, but the initialized list does not gain the new order automatically.",
+    "The initialized list gains the new order, but Hibernate does not write the foreign key until you reload the customer.",
+    "Neither the row nor the list changes unless you call Customer.placeOrder before the transaction commits."
+   ],
+   "answer": 1,
+   "explanation": "The command sets the owning reference and explicitly persists the order. It never adds the order to the inverse collection, and flushing SQL does not synchronize an already-initialized Java list with the insert."
+  },
+  {
+   "q": "You create a new Customer and call customer.placeOrder(reference). Existing mappings must stay unchanged. What should the command do to save both new entities?",
+   "options": [
+    "Persist the customer and the order; the helper sets references, not persistence operations.",
+    "Persist the order, then flush; the required customer reference supplies the customer insert.",
+    "Persist the customer, then flush; the inverse collection supplies the order insert.",
+    "Persist the customer, then read customer.orders(); initializing the collection schedules the order insert."
+   ],
+   "answer": 0,
+   "explanation": "The helper keeps the Java objects consistent, but neither association declares cascade persist. The command must explicitly persist both new instances."
+  },
+  {
+   "q": "A command must check whether a customer exists and throw its own domain exception if the ID is missing, before attempting an order insert. What change meets that requirement?",
+   "options": [
+    "Call getReference, check the returned object for null, and keep the foreign key.",
+    "Call getReference, read the identifier, and treat a matching identifier as proof of existence.",
+    "Call find, handle a null result before persisting the order, and keep the foreign key.",
+    "Keep getReference, persist the order, and flush immediately so PostgreSQL can report a missing customer."
+   ],
+   "answer": 2,
+   "explanation": "find returns null for a missing customer. A reference can represent an ID without loading its row, and flushing relies on an attempted insert. Keep the foreign key as the database's integrity check."
+  },
+  {
+   "q": "What does the index on purchase_order (customer_id, id) provide for a query that filters by customer_id and orders by id?",
+   "options": [
+    "It can locate the customer's rows, but PostgreSQL must sort them separately because id is not the leading column.",
+    "It can locate the customer's rows and return them in id order without enforcing uniqueness on customer_id.",
+    "It can locate the customer's rows and return them in id order, but it also prevents multiple orders per customer.",
+    "It can return rows in id order across all customers, but cannot narrow the scan by customer_id."
+   ],
+   "answer": 1,
+   "explanation": "An equality filter fixes the leading index column, so matching entries are ordered by the second column, id. The index is not unique, so it does not restrict how many orders a customer can have."
+  },
+  {
+   "q": "The startup demo calls openAccountAndPlaceOrder with no surrounding transaction. At the point when the target method constructs its Placement, what can the caller infer about the inserts?",
+   "options": [
+    "The caller receives the placement first, and Spring flushes the inserts after control returns to the demo.",
+    "The IDs are already available, so both inserts have executed even though the transaction has not committed.",
+    "The order insert has executed, but the customer insert waits until the proxy checks the foreign key.",
+    "The IDs are already available, but the caller receives the placement only after the proxy commits successfully."
+   ],
+   "answer": 3,
+   "explanation": "The UUIDs are assigned in Java, so constructing the placement does not prove that SQL has run. In this call, the proxy completes the commit before returning the result to the demo."
+  },
+  {
+   "q": "With empty caches and no batch fetching, firstOrderSummaries in OrderReadMistakes returns 50 orders belonging to exactly four distinct customers. How many selects does this read issue in the proxy-based setup shown?",
+   "options": [
+    "One select: the JPQL order query joins customer names as part of loading the orders.",
+    "Five selects: one for the orders and one for each distinct customer as its name is first read.",
+    "Four selects: Hibernate loads one result per distinct customer, including that customer's orders.",
+    "Fifty-one selects: one for the orders and one per order, even when customer IDs repeat."
+   ],
+   "answer": 1,
+   "explanation": "The initial query loads the orders. Reading a name initializes the corresponding customer, and subsequent references to that customer can reuse the loaded instance in the same persistence context."
+  },
+  {
+   "q": "A support endpoint needs at most 50 order IDs, order references, and current customer names. It will not modify the entities. Which approach retrieves those values in one bounded query without materializing entities?",
+   "options": [
+    "Select orders with a customer fetch join, limit the result, and convert the managed orders to summaries.",
+    "Select and limit orders first, then read the customer name while converting each order to a summary.",
+    "Join each order to its customer in a constructor projection, order by order ID, and limit the result.",
+    "Fetch customers with their orders, limit the customer result, and flatten the collections into summaries."
+   ],
+   "answer": 2,
+   "explanation": "The constructor projection selects only the requested fields. Each order joins to exactly one customer, so a SQL limit bounds the order results without loading managed entities or collections."
+  }
+ ]
+}

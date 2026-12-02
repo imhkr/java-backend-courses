@@ -1,0 +1,115 @@
+{
+ "title": "Service-to-Service Authentication Quiz",
+ "questions": [
+  {
+   "q": "Orders has authorized a shopper to place an order. Under the client credentials design, what decision is Inventory responsible for?",
+   "options": [
+    "Check whether the shopper still has permission to place the order.",
+    "Check whether Orders used the shopper's token at the issuer.",
+    "Check whether the presented workload token permits a reservation.",
+    "Check whether the connection originated in the checkout network."
+   ],
+   "answer": 2,
+   "explanation": "Orders authorizes the shopper. Inventory independently verifies that the workload token is valid for Inventory and grants the reservation permission."
+  },
+  {
+   "q": "Orders receives a correctly signed, unexpired token from the configured issuer. It contains inventory.reserve, but its only audience is billing-api. What happens on the reservation POST?",
+   "options": [
+    "Inventory returns 401 because the token fails audience validation.",
+    "Inventory returns 204 because the signature and reservation scope pass.",
+    "Inventory returns 403 because the token authenticates only to Billing.",
+    "Inventory returns 403 because the audience is an operation permission."
+   ],
+   "answer": 0,
+   "explanation": "Inventory checks audience during JWT authentication. A correct signature and reservation scope cannot make a token intended only for Billing valid at Inventory."
+  },
+  {
+   "q": "The issuer starts putting inventory.reserve solely in a permissions claim, with no scope or scp claim. The token otherwise passes validation. What does the unchanged Inventory configuration do?",
+   "options": [
+    "It invokes the controller, which returns 403 after inspecting permissions.",
+    "It rejects the token with 401 because a scope claim is mandatory.",
+    "It returns 204 by mapping permissions to authorities with the SCOPE_ prefix.",
+    "It authenticates the caller but returns 403 before invoking the controller."
+   ],
+   "answer": 3,
+   "explanation": "The default converter reads scope or scp, not permissions. The token can authenticate successfully without producing the authority required by the route."
+  },
+  {
+   "q": "Billing receives a valid token for inventory-api with inventory.reserve from the trusted issuer. What does the sample enforce if Billing uses it on a well-formed reservation request?",
+   "options": [
+    "It rejects the token because Billing lacks the local principal name orders.",
+    "It permits the request because the route checks authority, not client ID.",
+    "It rejects the token because the client ID must be orders-inventory.",
+    "It permits the request only if Billing uses the registration inventory-service."
+   ],
+   "answer": 1,
+   "explanation": "The sample does not check an allowlist of client identities. Restricting who can obtain the scope is issuer policy unless Inventory also checks an agreed workload identity claim."
+  },
+  {
+   "q": "Two shoppers trigger reservations sequentially through the same Orders process, and the first token remains usable. Why can the second call reuse it?",
+   "options": [
+    "Both calls use the same registration ID and local principal name.",
+    "The issuer associates both shoppers with the same checkout session.",
+    "Inventory caches successful authentications by order ID and SKU.",
+    "The interceptor identifies cached tokens by the destination URL alone."
+   ],
+   "answer": 0,
+   "explanation": "The authorized-client service looks up entries using the registration ID and principal name. The adapter supplies the same workload principal for both shoppers."
+  },
+  {
+   "q": "A scheduled job calls InventoryClient without an inbound HTTP request. Why can the configured manager still obtain or reuse a token?",
+   "options": [
+    "The transport creates a servlet session when no request is active.",
+    "The registration repository stores tokens independently of servlet requests.",
+    "The manager loads authorized clients from a service using the supplied principal.",
+    "The interceptor rebuilds the most recent shopper's HTTP security context."
+   ],
+   "answer": 2,
+   "explanation": "The service-backed manager does not require an inbound servlet request. The adapter provides the principal name that the authorized-client service uses for lookup."
+  },
+  {
+   "q": "A refactor allows callers to pass an absolute URL into the OAuth-enabled RestClient while preserving the registration and principal attributes. Redirects remain disabled. What is the security flaw?",
+   "options": [
+    "The client can follow redirects after the interceptor adds the bearer token.",
+    "The interceptor can attach the token to the initial request at that URL.",
+    "The transport can substitute the shopper's credential for the workload token.",
+    "The manager can send the client secret instead of the token on cache misses."
+   ],
+   "answer": 1,
+   "explanation": "A base URL is not an allowlist. An absolute URI can determine the initial destination, and disabling redirects does not prevent the interceptor from attaching a bearer token to that request."
+  },
+  {
+   "q": "A live Orders process has a usable token, and Inventory has the matching verification key. A newly started Orders replica has no cached token. The issuer becomes unreachable. What should you expect?",
+   "options": [
+    "Both replicas fail before sending because every reservation requires token acquisition.",
+    "Both replicas can send because Inventory already has the issuer's public key.",
+    "The warm replica can succeed; the new replica sends and receives 401.",
+    "The warm replica can succeed; the new replica fails before sending."
+   ],
+   "answer": 3,
+   "explanation": "The warm replica can reuse its token, and Inventory can verify it with cached key material. The new replica needs a token exchange before it can send the reservation."
+  },
+  {
+   "q": "A burst of concurrent calls reaches one Orders process just as its cached token becomes unusable. What follows from using the sample's in-memory authorized-client service?",
+   "options": [
+    "All callers share one token request because they use the same cache key.",
+    "Several callers may request tokens because cache lookup does not coordinate renewal.",
+    "The first caller renews the token while the others keep using the expired one.",
+    "The service starts a background renewal task before the cached token becomes unusable."
+   ],
+   "answer": 1,
+   "explanation": "Sharing a process-local cache key allows token reuse, but it does not guarantee that concurrent callers observing a miss or expiry will share one exchange."
+  },
+  {
+   "q": "The token endpoint is slow, but Inventory would respond quickly. What does the three-second read timeout configured on the sample's JdkClientHttpRequestFactory cover?",
+   "options": [
+    "The entire operation, starting when the interceptor looks up a token.",
+    "The token endpoint call only, since the interceptor runs before transmission.",
+    "The Inventory transport only; token acquisition has a separate transport.",
+    "Both HTTP calls independently, because they share the OAuth interceptor."
+   ],
+   "answer": 2,
+   "explanation": "The configured request factory belongs to the Inventory RestClient. On a cache miss, the synchronous caller also waits for the separately configured token endpoint client."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Pod Security Quiz",
+ "questions": [
+  {
+   "q": "The namespace enforces Baseline and uses Restricted for warn and audit. A direct Pod request passes Baseline but fails Restricted. Assuming no other admission rules interfere, what happens?",
+   "options": [
+    "The request is denied, the client receives a warning, and the audit event records the violation.",
+    "The request succeeds, the client receives no warning, and the audit event records the violation.",
+    "The request succeeds, the client receives a warning, and the audit event is annotated.",
+    "The request succeeds, the client receives a warning, but the audit event is not annotated."
+   ],
+   "answer": 2,
+   "explanation": "Baseline is the only profile configured to reject the request. Restricted independently drives the client warning and the audit annotation. Whether operators can retrieve the event depends on audit configuration."
+  },
+  {
+   "q": "Restricted enforcement is active. An updated Deployment is stored, its new ReplicaSet exists, and no Pods from that ReplicaSet appear. Which observation most directly confirms a Pod Security denial?",
+   "options": [
+    "A FailedCreate event on the ReplicaSet cites the Restricted fields missing from its Pod request.",
+    "A progress deadline event on the Deployment reports that the new revision never became ready.",
+    "A schedulability event on a Pod reports that no node matched the Linux selector.",
+    "A container startup event on a Pod reports that the image could not be pulled."
+   ],
+   "answer": 0,
+   "explanation": "The ReplicaSet submits the Pod creation request. If admission rejects it, no Pod is stored for that request, but the ReplicaSet can report the denial in a FailedCreate event."
+  },
+  {
+   "q": "A direct Pod dry run passes Restricted in staging. The real Deployment's Pods are denied because a mutating webhook injects a helper into Pods carrying a template annotation. What is the best next test?",
+   "options": [
+    "Dry-run the Deployment and treat acceptance as validation of the injected helper on its Pods.",
+    "Move the trigger to the Deployment's top-level metadata and repeat the original Pod dry run.",
+    "Retest the unannotated Pod with the same image digest and compare the two admission responses.",
+    "Use the real template metadata in a Pod dry run, then test fresh Deployment Pods in staging."
+   ],
+   "answer": 3,
+   "explanation": "The annotation is part of what determines the Pod that validation sees. Reproducing the template metadata makes the direct test more representative, and a staging rollout tests actual controller-created Pods."
+  },
+  {
+   "q": "A Pod sets runAsNonRoot: true, omits runAsUser, and otherwise satisfies Restricted. Its image declares USER ledger rather than a numeric UID. Where can this still fail?",
+   "options": [
+    "At validating admission, because Restricted requires a numeric UID in every Pod specification.",
+    "At container startup, because the Kubelet may be unable to verify the named image user.",
+    "At node selection, because the scheduler must resolve the image user before binding the Pod.",
+    "At ReplicaSet creation, because the controller must resolve the image user before storing its template."
+   ],
+   "answer": 1,
+   "explanation": "Admission evaluates the declared Pod fields without inspecting the image. On the node, the Kubelet may be unable to confirm that a named image user is non-root. An explicit nonzero runAsUser removes that ambiguity."
+  },
+  {
+   "q": "A developer wants to remove drop: [\"ALL\"] because allowPrivilegeEscalation: false is already set. Why should the Deployment keep both settings?",
+   "options": [
+    "Dropping capabilities removes initial privileges; disabling escalation prevents privilege gains through program execution.",
+    "Dropping capabilities prevents privilege gains through program execution; disabling escalation removes initial privileges.",
+    "Dropping capabilities filters system calls; disabling escalation prevents programs from mounting the root filesystem.",
+    "Dropping capabilities enforces a nonzero UID; disabling escalation limits access to the Pod's volumes."
+   ],
+   "answer": 0,
+   "explanation": "Capability dropping reduces the privileges the process starts with. Disabling privilege escalation prevents a later program execution from granting new privileges; it does not remove capabilities the process already holds."
+  },
+  {
+   "q": "A revised Deployment passes Restricted and pulls its image, but Java fails to start after the /tmp mount is removed. The root filesystem remains read-only. Which change restores temporary writes while preserving that restriction?",
+   "options": [
+    "Create /tmp with group-write permissions in the image and point java.io.tmpdir at it.",
+    "Assign fsGroup: 10001 and leave /tmp on the container's read-only root filesystem.",
+    "Restore the emptyDir mount at /tmp and retain fsGroup: 10001 for volume access.",
+    "Point java.io.tmpdir at /app and copy the JAR with group-write permissions."
+   ],
+   "answer": 2,
+   "explanation": "An emptyDir mounted at /tmp provides a writable volume separate from the read-only root filesystem. Changing file ownership or mode bits on the image cannot make its read-only filesystem writable."
+  },
+  {
+   "q": "A team removes readOnlyRootFilesystem: true and automountServiceAccountToken: false but leaves every other setting unchanged. What does Restricted enforcement alone do with the resulting Pod?",
+   "options": [
+    "It denies the Pod because the root filesystem is writable, regardless of how the token is mounted.",
+    "It admits the Pod if the remaining settings comply, without restoring either setting.",
+    "It admits the Pod and automatically restores both settings before persisting the Pod.",
+    "It denies the Pod because the default token can be mounted, regardless of filesystem permissions."
+   ],
+   "answer": 1,
+   "explanation": "Neither a read-only root filesystem nor disabling the default ServiceAccount token mount is required by Restricted. Pod Security Admission validates declarations; it does not add these settings."
+  },
+  {
+   "q": "A control-plane upgrade is planned, but the team wants Baseline enforcement and Restricted reporting to keep using the current rule sets until a separate review. What should it do with the version labels?",
+   "options": [
+    "Pin only enforce-version, because warn and audit inherit the enforcement version when omitted.",
+    "Remove the version labels, because rule selection follows the namespace's original creation version.",
+    "Set all three versions to latest, because the API server preserves how existing namespaces were evaluated.",
+    "Keep each mode's version pinned and update those pins deliberately after reviewing the rules."
+   ],
+   "answer": 3,
+   "explanation": "Each mode selects its policy version independently. Explicit pins prevent the control-plane upgrade from also changing the rule sets used by those modes."
+  },
+  {
+   "q": "Production switches from Baseline to Restricted while two older, noncompliant Pods are serving. The Deployment still uses their old template. What can happen when the team scales up?",
+   "options": [
+    "The policy change evicts the old Pods, and the scale-up proceeds only after their replacements are ready.",
+    "The old Pods keep serving, but new Pod requests from the same ReplicaSet can be denied.",
+    "The old Pods keep serving, and the new Pods inherit the admission decision of the existing ReplicaSet.",
+    "The old Pods keep serving, but admission rejects the scale request before the ReplicaSet acts."
+   ],
+   "answer": 1,
+   "explanation": "Tightening enforcement does not evict existing Pods. It does apply to new Pod requests, including scale-up requests made by a ReplicaSet that predates the policy change."
+  },
+  {
+   "q": "A platform team previews the production label change with a server-side dry run. It receives no warnings about existing Pods. What should it conclude about a dormant job?",
+   "options": [
+    "The preview cleared future Pods from existing controllers, but not Pods from newly created controllers.",
+    "The preview cleared the job's stored template, but it did not verify that the image can start.",
+    "The preview did not establish whether the job's future Pods pass; it should test a fresh run.",
+    "The preview cleared the job's next Pod if it uses the same image as a running Pod."
+   ],
+   "answer": 2,
+   "explanation": "A namespace label preview can report violations in existing Pods. It does not evaluate every future Pod request, including one from a dormant job or a later mutation rule."
+  }
+ ]
+}

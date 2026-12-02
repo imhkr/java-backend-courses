@@ -1,0 +1,115 @@
+{
+ "title": "Deadlocks, Races and Thread Dumps Quiz",
+ "questions": [
+  {
+   "q": "Two concurrent 8,000-cent debits run against a fresh wallet with 10,000 cents. Both calls return normally, and the final balance is 2,000 cents. Which additional observation confirms the expected business outcome for this run?",
+   "options": [
+    "Both calls read the original balance before either call writes.",
+    "Only one balance write changes the value stored in the field.",
+    "One call returns true and the other call returns false.",
+    "Neither call observes a negative balance before it returns."
+   ],
+   "answer": 2,
+   "explanation": "Exactly one call must approve the debit. Even two approvals can leave 2,000 cents, because the second write can store the same value as the first."
+  },
+  {
+   "q": "In RacyWallet, both callers read 10,000 cents from the volatile field and later write 2,000 cents. How should this failure be classified?",
+   "options": [
+    "It is a business race because the volatile accesses do not make the debit atomic.",
+    "It is a data race because two threads can write the same volatile value.",
+    "It is neither kind of race because the volatile field orders the writes.",
+    "It is a data race because the callers' local snapshots can outlive the writes."
+   ],
+   "answer": 0,
+   "explanation": "The volatile field avoids a data race on the balance itself, but the read, check, and write are separate actions. Both callers can approve a debit from the same snapshot."
+  },
+  {
+   "q": "A developer keeps the volatile balance and synchronizes only the assignment of before - cents. The snapshot and funds check remain outside the monitor. What can still happen?",
+   "options": [
+    "Only one call can approve, because entering the monitor refreshes the earlier local snapshot.",
+    "Both calls can approve, and the second must deduct from the first call's stored balance.",
+    "Only one call can approve, because the monitor serializes all writes to the volatile field.",
+    "Both calls can approve, and each can store a deduction calculated from the same snapshot."
+   ],
+   "answer": 3,
+   "explanation": "The monitor serializes the stores but not the decision to debit. Acquiring it does not change a local variable that was computed before acquisition."
+  },
+  {
+   "q": "A test puts a two-party barrier immediately after the balance read inside OrderedWallet.debit. Both test threads call debit on the same wallet. Why can the first barrier wait time out?",
+   "options": [
+    "The second caller sees the first caller's deduction and returns before reaching the barrier.",
+    "The first caller waits at the barrier while holding the monitor the second caller needs.",
+    "The first caller reaches the barrier before starting the thread that would release it.",
+    "The barrier releases the wallet monitor but waits for the second caller to reacquire it."
+   ],
+   "answer": 1,
+   "explanation": "Waiting at the barrier does not release the surrounding wallet monitor. The second caller cannot reach the rendezvous while the first caller holds that monitor."
+  },
+  {
+   "q": "An OrderedWallet transfer has sufficient funds, but adding the amount to the target balance overflows a long. What happens when Math.addExact throws?",
+   "options": [
+    "Both balances stay unchanged, and the exception releases both monitors as it propagates.",
+    "The source stays debited, the target stays unchanged, and both monitors are released.",
+    "Both balances stay unchanged, but the outer monitor stays held until the caller catches the exception.",
+    "The source stays debited, the target wraps around, and the overflow exception then propagates."
+   ],
+   "answer": 0,
+   "explanation": "The code calculates the credit before writing either balance. The exception exits both synchronized blocks and releases their monitors; no rollback is needed."
+  },
+  {
+   "q": "Wallets 101 and 202 start with 100 and 0 cents. A report reads wallet 101, then a transfer moves 50 cents from 101 to 202, then the report reads wallet 202. What total does the report calculate?",
+   "options": [
+    "50 cents, because one of the reads sees the state after the transfer.",
+    "100 cents, because each read acquires its wallet's monitor before reading.",
+    "150 cents, because the report combines the old source with the new target.",
+    "The result is unspecified, because the two getters acquire different monitors."
+   ],
+   "answer": 2,
+   "explanation": "The first read returns 100 and the second returns 50. Each getter is synchronized, but two separate getter calls do not produce a consistent snapshot of both wallets."
+  },
+  {
+   "q": "Transfers and two-wallet reporting operations all acquire distinct wallet monitors in increasing account-ID order. Which reasoning rules out a cycle involving only these monitors?",
+   "options": [
+    "Every thread waiting for its second monitor releases its first monitor until the second one becomes available.",
+    "Every step around such a cycle would require a strictly greater account ID, so it cannot return to its start.",
+    "Every thread waiting for its first monitor takes precedence over threads that already hold another wallet monitor.",
+    "Every thread releases its monitors in reverse order, so acquisition order no longer matters when threads overlap."
+   ],
+   "answer": 1,
+   "explanation": "In a cycle, each thread would have to hold one wallet monitor and wait for the next. The acquisition rule would require the IDs to increase at every step, including the step back to the first monitor."
+  },
+  {
+   "q": "A developer passes two distinct OrderedWallet objects with account ID 101 into transfer. What does the lesson's implementation do, and why?",
+   "options": [
+    "It takes one monitor because matching IDs imply that the two objects share a lock.",
+    "It breaks the ID tie by taking the source object's monitor before the target object's monitor.",
+    "It takes both monitors and returns false because two copies of one account cannot share funds.",
+    "It rejects the transfer before locking because the IDs cannot order the two distinct monitors."
+   ],
+   "answer": 3,
+   "explanation": "Equal IDs are rejected before either synchronized block. Distinct objects have distinct private monitors, and using transfer direction to break the tie could reverse the lock order."
+  },
+  {
+   "q": "A classic thread dump shows to-202 waiting to lock <0x22> while holding <0x11>, and to-101 waiting to lock <0x11> while holding <0x22>. The main thread is waiting in join(). Which interpretation fits the evidence?",
+   "options": [
+    "The transfer threads are both contending for one busy monitor, with no ownership cycle shown.",
+    "The transfer threads form a two-monitor cycle, and the main thread is waiting for a worker to finish.",
+    "The transfer threads are still waiting at the barrier, which accounts for both monitor entries.",
+    "The main thread closes the cycle because join prevents the two worker threads from exiting."
+   ],
+   "answer": 1,
+   "explanation": "Each transfer thread owns exactly the monitor the other is trying to enter. The main thread waits for completion but does not own a monitor in that cycle."
+  },
+  {
+   "q": "A platform thread holds an outer wallet monitor and is blocked entering an inner synchronized block. Another thread interrupts it. What effect does that interrupt have on the blocked acquisition?",
+   "options": [
+    "It throws InterruptedException at monitor entry and unwinds the outer synchronized block.",
+    "It releases the outer monitor, but the thread continues waiting to enter the inner block.",
+    "It does not cancel monitor entry, so the thread retains the outer monitor while it waits.",
+    "It lets the thread skip the inner block and reach the outer block's normal exit."
+   ],
+   "answer": 2,
+   "explanation": "Entering a synchronized block is not interruptible. The outer monitor remains held because the thread has not left the outer block, so the interrupt does not break a monitor cycle."
+  }
+ ]
+}

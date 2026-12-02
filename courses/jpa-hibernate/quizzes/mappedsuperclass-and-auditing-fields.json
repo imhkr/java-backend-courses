@@ -1,0 +1,115 @@
+{
+ "title": "@MappedSuperclass and Auditing Fields Quiz",
+ "questions": [
+  {
+   "q": "Two support tickets refer to purchase order 42 and shipment 42. Both classes inherit from AuditFields. Why can both rows exist without an identifier conflict?",
+   "options": [
+    "AuditFields allocates separate identifier ranges based on each subclass's table.",
+    "Hibernate distinguishes the two rows by combining each identifier with created_at.",
+    "AuditFields shares timestamp mappings; each entity defines its own identifier mapping.",
+    "Hibernate treats each subclass as a view that filters a shared identifier table."
+   ],
+   "answer": 2,
+   "explanation": "AuditFields is not an entity and defines no identifier in this example. PurchaseOrder and Shipment each define an identifier for their own entity and table."
+  },
+  {
+   "q": "A new PurchaseOrder is persisted and flushed, but its status has never changed. Which rule supplies each timestamp for that first insert?",
+   "options": [
+    "@CreationTimestamp supplies createdAt; @UpdateTimestamp independently supplies updatedAt on insert.",
+    "@CreationTimestamp supplies both fields; @UpdateTimestamp takes over updatedAt on later writes.",
+    "@CreationTimestamp supplies createdAt; updatedAt stays null until the first entity update.",
+    "@CreationTimestamp supplies createdAt; PostgreSQL supplies updatedAt through a column default."
+   ],
+   "answer": 0,
+   "explanation": "@CreationTimestamp generates on insert only. @UpdateTimestamp generates on both insert and entity update, so the first insert gets both values without a schema default."
+  },
+  {
+   "q": "OrderWrites.confirm changes a managed order from PENDING to CONFIRMED and flushes it. What should the generated UPDATE do with the timestamp columns?",
+   "options": [
+    "Omit both timestamps because neither business method directly assigns either field.",
+    "Assign updated_at a generated value and rebind created_at to its loaded value.",
+    "Assign updated_at through PostgreSQL's clock and omit created_at from the SET list.",
+    "Assign updated_at a generated value and omit created_at from the SET list."
+   ],
+   "answer": 3,
+   "explanation": "The status change makes the entity dirty. With the default VM source, Hibernate generates and binds updated_at. The updatable = false mapping excludes created_at from the SET list."
+  },
+  {
+   "q": "A transaction loads an order, reads its timestamp getters, and explicitly flushes without changing anything. What happens to updated_at?",
+   "options": [
+    "Hibernate advances it at flush because the order is managed in a write transaction.",
+    "Hibernate leaves it alone because dirty checking does not find an entity update to execute.",
+    "Hibernate advances it at commit because the explicit flush already checked business fields.",
+    "Hibernate advances it in memory but skips SQL because the status did not change."
+   ],
+   "answer": 1,
+   "explanation": "@UpdateTimestamp participates when Hibernate executes an entity update. Loading an entity, reading its getters, and flushing unchanged state do not trigger that update."
+  },
+  {
+   "q": "A developer removes flush() from OrderWrites.confirm but still returns timesOf(order). The transaction commits successfully. What bug can the caller observe?",
+   "options": [
+    "The record can contain the old updatedAt even though the database gets a new value.",
+    "The record can contain a new createdAt because commit treats the order as newly persisted.",
+    "The record can contain null for updatedAt because a managed entity exposes it only after commit.",
+    "The record can contain a new updatedAt, even though the database keeps the old value."
+   ],
+   "answer": 0,
+   "explanation": "The method can capture the old value in RowTimes before the commit-time flush generates the new one. Hibernate updates the managed entity during the write, not the record already constructed from it."
+  },
+  {
+   "q": "SQL logging shows an INSERT with both timestamps bound, then the transaction rolls back. What can a separate transaction conclude about the new order?",
+   "options": [
+    "The row is durable because the insert and timestamp generation finished before rollback.",
+    "The row survives, but rollback reverts both timestamps to their column defaults.",
+    "The SQL ran, but the rolled-back transaction did not leave a committed order row.",
+    "The row becomes visible once the original persistence context detaches the order."
+   ],
+   "answer": 2,
+   "explanation": "Flush executes pending SQL but does not commit it. A rollback undoes the insert even though the generated timestamps appeared in the bind log."
+  },
+  {
+   "q": "A console script can change created_at despite updatable = false. The team must reject such changes from every normal writer, including Hibernate, while preserving a separate path for corrections. Which design fits?",
+   "options": [
+    "Switch @CreationTimestamp to the database clock and retain the existing column mapping.",
+    "Reject changes with a database trigger and provide a separately authorized correction procedure.",
+    "Add a creation-time default and keep the column marked as NOT NULL.",
+    "Remove the Java setter and add a Hibernate callback that restores the original value."
+   ],
+   "answer": 1,
+   "explanation": "updatable = false controls Hibernate's generated entity updates, not direct SQL. A database trigger can enforce immutability across normal write paths, while a controlled exception can support authorized corrections."
+  },
+  {
+   "q": "An analyst needs one occasional report that combines order and shipment creation times without changing the entity model. Which approach works?",
+   "options": [
+    "Use an EntityManager lookup for AuditFields and combine the returned rows in Java.",
+    "Use a JPQL query rooted at AuditFields and select the inherited createdAt property.",
+    "Use a JPQL query rooted at PurchaseOrder and let inheritance include Shipment rows.",
+    "Use a SQL projection that combines the timestamp columns from both entity tables."
+   ],
+   "answer": 3,
+   "explanation": "AuditFields is not a JPQL query target, and neither entity is a subtype of the other. A SQL projection can combine their data without introducing an entity hierarchy."
+  },
+  {
+   "q": "An expiry job runs a bulk JPQL update that sets only status. Some matching orders are already managed in the same persistence context. Before any refresh or clear, what should the job expect?",
+   "options": [
+    "The rows get the new status and timestamp; managed objects keep their old values.",
+    "The rows get the new status only; managed objects can keep their old values.",
+    "The rows get the new status only; managed objects receive the new status automatically.",
+    "The rows get the new status and timestamp; managed objects receive both new values."
+   ],
+   "answer": 1,
+   "explanation": "Bulk JPQL bypasses per-entity timestamp generation and does not synchronize affected managed objects with the resulting database changes."
+  },
+  {
+   "q": "A maintenance method has pending managed changes that must survive. It explicitly clears the persistence context, then runs a bulk update in the same transaction. Which change preserves the pending work while avoiding stale managed objects after the bulk update?",
+   "options": [
+    "Keep the clear first, then flush before the bulk update sends its statement.",
+    "Keep the clear first, then flush after the bulk update sends its statement.",
+    "Flush before the clear, then run the bulk update with the context cleared.",
+    "Replace the clear with a flush after the bulk update and retain all managed objects."
+   ],
+   "answer": 2,
+   "explanation": "Flushing first sends the pending managed changes to the database within the transaction. Clearing then detaches the objects, so they cannot remain managed with stale values after the bulk update."
+  }
+ ]
+}

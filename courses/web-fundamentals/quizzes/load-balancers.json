@@ -1,0 +1,115 @@
+{
+ "title": "Load Balancers Quiz",
+ "questions": [
+  {
+   "q": "The shop replaces HAProxy's HTTP routing with TCP round robin. A client sends 100 sequential HTTP requests over one persistent TCP connection. What does the balancer distribute?",
+   "options": [
+    "It rotates destinations after each response because the requests are sequential.",
+    "It rotates destinations whenever the connection becomes idle between requests.",
+    "It selects one destination for the connection, which carries all 100 requests.",
+    "It selects a destination again whenever the next request uses a different path."
+   ],
+   "answer": 2,
+   "explanation": "A Layer 4 balancer selects a destination for the TCP connection. New HTTP requests on that connection do not trigger new selections."
+  },
+  {
+   "q": "The shop wants HAProxy to route HTTPS requests by URL path while also encrypting traffic between HAProxy and the replicas. Which design meets both requirements?",
+   "options": [
+    "Terminate client TLS at HAProxy, inspect the HTTP path, and establish separate TLS to the selected backend.",
+    "Pass client TLS through HAProxy, inspect the encrypted HTTP path, and let the selected backend decrypt it.",
+    "Terminate client TLS at HAProxy, inspect the HTTP path, and send plain HTTP to the selected backend.",
+    "Terminate client TLS at the backend, then let HAProxy use the decrypted path to select that same backend."
+   ],
+   "answer": 0,
+   "explanation": "HAProxy must be able to read the decrypted HTTP path before routing. Client-side TLS termination does not prevent HAProxy from using separate TLS on its backend connection."
+  },
+  {
+   "q": "Each replica receives about a third of the requests, but some replicas spend more time running long reports. When would least-connections be a reasonable policy to test?",
+   "options": [
+    "When completed reports keep doing most of their work after their connections close.",
+    "When idle connections account for most of the differences in connection counts.",
+    "When one database lock limits report throughput equally across all three replicas.",
+    "When long reports keep connections active and those counts track ongoing backend work."
+   ],
+   "answer": 3,
+   "explanation": "Round robin balances turns rather than cost. Least-connections is useful when the number of active connections is a meaningful proxy for ongoing work."
+  },
+  {
+   "q": "In the lab, you remove `/app/ready` from `app2`. Before HAProxy has accumulated two consecutive failed checks, what can happen?",
+   "options": [
+    "The readiness handler returns `503`, and HAProxy removes `app2` after the first failed check.",
+    "The readiness handler returns `503`, but HAProxy can still send `/whoami` requests to `app2`.",
+    "The readiness handler returns `200` until HAProxy changes the pool's record for `app2`.",
+    "The readiness handler returns `503`, and Spring MVC also stops dispatching `/whoami` requests."
+   ],
+   "answer": 1,
+   "explanation": "The handler reads the marker directly, while HAProxy applies its own failure threshold. Until that threshold is reached, the replica can still receive ordinary requests, and `/whoami` does not read the marker."
+  },
+  {
+   "q": "`app2` is marked down. Its next four readiness checks return `200`, `503`, `200`, and `200`, in that order. When does it first become eligible again?",
+   "options": [
+    "After the fourth check, because the last two probes succeeded consecutively.",
+    "After the second check, because two completed probes end the recovery period.",
+    "After the third check, because two successful probes have occurred in total.",
+    "After the first check, because the first successful probe restores eligibility."
+   ],
+   "answer": 0,
+   "explanation": "`rise 2` requires two consecutive successful checks. The intervening `503` breaks the first success streak."
+  },
+  {
+   "q": "A student adds `AlwaysReadyController` alongside `ReplicaController` in the same scanned package. What problem does this introduce?",
+   "options": [
+    "Spring MVC selects a readiness handler based on whether the local marker file exists.",
+    "Spring MVC gives precedence to the controller whose class name sorts first alphabetically.",
+    "Spring MVC rejects the duplicate `GET /health/ready` mapping during application startup.",
+    "Spring MVC accepts both readiness handlers and alternates between them on successive checks."
+   ],
+   "answer": 2,
+   "explanation": "Both controllers declare the same HTTP method and path. Spring MVC registers the mappings during startup and rejects the ambiguity rather than choosing a handler per request."
+  },
+  {
+   "q": "The HAProxy listener is up, but the public URL is not serving successful requests yet. A teammate says Compose's `depends_on` rules out a Java startup delay. Which diagnosis fits the lesson?",
+   "options": [
+    "`depends_on` waits for each Tomcat listener, but it does not wait for the Spring MVC mappings.",
+    "`depends_on` sets startup order, and Boot starts the listener during `finishRefresh()` after eager singleton creation.",
+    "`depends_on` waits for each readiness response, but not for HAProxy's recovery threshold.",
+    "`depends_on` sets startup order, and Boot starts the listener during `onRefresh()` before eager singleton creation."
+   ],
+   "answer": 1,
+   "explanation": "Container startup order does not establish application readiness. Boot creates Tomcat earlier, but starts its listener during `finishRefresh()` after eager singletons have been created."
+  },
+  {
+   "q": "A brief outage in the shared orders database breaks checkout, but the event-details route can still serve. The shop wants to preserve that route. Which health policy best supports that goal?",
+   "options": [
+    "Mark every replica unready during the outage, but keep the Java processes running until the database recovers.",
+    "Require the shared database for both readiness and liveness so traffic withdrawal and restarts happen together.",
+    "Keep every replica ready, but fail liveness during the outage so the checkout handlers restart.",
+    "Keep otherwise usable replicas ready, handle the database outage on checkout routes, and avoid restarting replicas for it."
+   ],
+   "answer": 3,
+   "explanation": "Failing replica-wide readiness would also remove the working event-details route from the pool. Restarting every replica does not repair a brief shared database outage."
+  },
+  {
+   "q": "`app2` still has a checkout in progress when an operator starts a release. Which sequence implements draining without letting a slow request delay the release indefinitely?",
+   "options": [
+    "Stop the process, confirm its health checks fail, and then review which requests were running.",
+    "Withdraw the replica, confirm new assignments have stopped, and allow accepted work until a deadline before stopping.",
+    "Wait for the current checkout, withdraw the replica, and stop it as soon as withdrawal is requested.",
+    "Withdraw the replica, wait for the withdrawal to take effect, and stop it without checking accepted work."
+   ],
+   "answer": 1,
+   "explanation": "Draining closes admission before waiting on existing work. Confirming withdrawal accounts for check delays, and a deadline bounds the wait before shutdown."
+  },
+  {
+   "q": "A backend sends response bytes every three seconds for 30 seconds, and the client reads them promptly. Which interpretation of the configured `timeout server 10s` is correct?",
+   "options": [
+    "It limits the whole response to ten seconds, even if the backend keeps sending bytes.",
+    "It limits the whole response to ten seconds after the first byte reaches the client.",
+    "It limits backend inactivity, so regular response bytes can let the response last longer.",
+    "It adds ten seconds to `timeout connect` to produce the total request deadline."
+   ],
+   "answer": 2,
+   "explanation": "`timeout server` limits inactivity on the backend side, not the total duration of the exchange. Continuous progress can keep a response alive beyond ten seconds."
+  }
+ ]
+}

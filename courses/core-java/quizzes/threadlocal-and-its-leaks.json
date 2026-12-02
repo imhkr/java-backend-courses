@@ -1,0 +1,115 @@
+{
+ "title": "ThreadLocal and Its Leaks Quiz",
+ "questions": [
+  {
+   "q": "A single-thread executor runs an invoice task that sets a static final ThreadLocal to \"req-481\" and returns without removing it. After Future.get() returns, a health task reads the same key and sees \"req-481\". What explains the result?",
+   "options": [
+    "The completed Future stores the ID and restores it when the executor starts the next task.",
+    "The static field stores the last assigned ID, and the executor serializes access to that field.",
+    "The worker still has a binding for that key, and task completion does not clear it.",
+    "The executor copies the previous task's context into a new binding for the health task."
+   ],
+   "answer": 2,
+   "explanation": "The lookup uses the current Java thread and the identity of the key. Both tasks run on the same worker, and returning from the first task does not remove its binding."
+  },
+  {
+   "q": "Every request now overwrites the same ThreadLocal key before any of its own reads, but never calls remove(). Each value is a newly allocated request object. An idle worker later runs a maintenance task that reads the key without setting it. What can still happen?",
+   "options": [
+    "The worker retains its latest request object, and maintenance can observe that same object.",
+    "The worker retains its latest request object, but maintenance gets null at the task boundary.",
+    "The worker retains all overwritten request objects, and maintenance observes only the latest one.",
+    "The worker releases its latest request object on return, and maintenance initializes a fresh value."
+   ],
+   "answer": 0,
+   "explanation": "Replacing a binding stops that entry from retaining the previous value, but leaves the replacement bound. The latest request object can remain reachable while the worker is idle and contaminate a later task."
+  },
+  {
+   "q": "An outer request boundary owns a ThreadLocal binding. Its code is `ID.set(requestId); auditStart(); try { handle(); } finally { ID.remove(); }`. If `auditStart()` can throw and must run with the ID bound, which change fixes the cleanup gap?",
+   "options": [
+    "Run `auditStart()` before `ID.set(requestId)` and leave the handler's cleanup unchanged.",
+    "Keep `auditStart()` in place and change the cleanup from `ID.remove()` to `ID.set(null)`.",
+    "Keep `auditStart()` in place and catch handler failures before running the existing cleanup.",
+    "Move `auditStart()` inside the `try` block, immediately before the call to `handle()`."
+   ],
+   "answer": 3,
+   "explanation": "An exception thrown before the `try` block never reaches its `finally`. Moving the audit call inside the protected region keeps the ID visible to the audit while guaranteeing cleanup if it throws."
+  },
+  {
+   "q": "An outer scope binds \"invoice\". An inner scope saves the previous value, binds \"downstream\", and throws. The outer body catches the exception and reads the ID. After the outer scope returns, another task on the same worker reads it again. Both scopes restore a saved non-null ID or remove the binding when the saved ID is null. What do the reads return?",
+   "options": [
+    "The read in the outer body returns \"downstream\"; the next task reads null.",
+    "The read in the outer body returns \"invoice\"; the next task reads null.",
+    "The read in the outer body returns null; the next task reads \"invoice\".",
+    "The read in the outer body returns \"invoice\"; the next task reads \"invoice\"."
+   ],
+   "answer": 1,
+   "explanation": "The inner scope restores the saved outer ID in `finally` even though it throws. The outer scope later removes its binding because there was no logical ID when it entered."
+  },
+  {
+   "q": "A ThreadLocal initializer increments a counter and returns a non-null string. On one thread, with no prior access to the key, the code calls `get()`, `set(null)`, `get()`, `remove()`, and `get()`. What happens?",
+   "options": [
+    "The initializer runs twice, and only the read after `set(null)` returns null.",
+    "The initializer runs once, and both reads after the first read return null.",
+    "The initializer runs three times, and all three reads return a non-null string.",
+    "The initializer runs twice, and only the read after `remove()` returns null."
+   ],
+   "answer": 0,
+   "explanation": "`set(null)` leaves a present entry, so the next read returns null without initializing. `remove()` deletes the entry, so the final read initializes it again."
+  },
+  {
+   "q": "A scope wrapper saves `KEY.get()` on entry and restores that value on exit. The library that owns the key may leave it untouched or explicitly bind null, and its initializer returns null. Why can't the wrapper guarantee that it restores the original entry state?",
+   "options": [
+    "`get()` distinguishes the cases, but `set(null)` always deletes the entry instead of restoring it.",
+    "`get()` returns null in both cases and removes any existing null-valued entry as it reads.",
+    "`get()` returns null in both cases and can create a null-valued entry when none existed.",
+    "`get()` distinguishes the cases, but `remove()` immediately recreates the entry with its default value."
+   ],
+   "answer": 2,
+   "explanation": "A missing entry and an explicit null both produce the same result here. A missing read can also store the initializer's null, so saving only the returned value cannot preserve the original distinction."
+  },
+  {
+   "q": "In OpenJDK 25, a debugger shows that two keys had the same starting slot in a worker's ThreadLocalMap. The second key was stored farther along the probe sequence. Why does removing the first entry involve repairing the affected region?",
+   "options": [
+    "Clearing the slot changes the displaced key's internal hash, so its starting index must be recomputed.",
+    "Clearing the slot can make lookup stop before the displaced key, so the probe run must be repaired.",
+    "Clearing the slot transfers the probe run to another thread, so its entries must be reattached.",
+    "Clearing the slot changes the displaced key's reference strength, so its entry must be recreated."
+   ],
+   "answer": 1,
+   "explanation": "Linear probing stops at an empty slot. Repair after removal keeps keys displaced by collisions findable even when an earlier occupied slot disappears."
+  },
+  {
+   "q": "A task creates a ThreadLocal key, stores a large value, and drops its last strong reference to the key. A garbage collection clears the weak key reference. The worker stays alive and idle. What can a later heap dump show?",
+   "options": [
+    "The worker still holds the key strongly through the entry, while the value has been collected.",
+    "The map receives a queue notification and releases the value before the idle worker runs again.",
+    "The collector clears the key and value together, although the empty entry can remain in the table.",
+    "The map still holds a stale entry that strongly retains the value even though its key is gone."
+   ],
+   "answer": 3,
+   "explanation": "The entry holds its key weakly but its value strongly. Clearing the key does not clear the value, and an idle worker performs no map operations that could discover and expunge the stale entry."
+  },
+  {
+   "q": "A service degrades after repeated redeployments. You suspect a live, container-owned worker retains a value from an old application deployment through a ThreadLocal. Which observation most directly supports that diagnosis?",
+   "options": [
+    "A class histogram shows that the number of application-defined objects increases after each redeployment.",
+    "A heap dump shows a reference path from the live worker through a map entry to the old application's value.",
+    "A thread dump shows that a container worker is idle after previously serving application requests.",
+    "A debugger shows that the current deployment's static key is reachable after a request completes."
+   ],
+   "answer": 1,
+   "explanation": "The retaining path identifies both the live owner and the value it keeps reachable. Object counts and thread stacks can guide the investigation, but they do not establish that connection."
+  },
+  {
+   "q": "A request bound to \"req-481\" queues a rendering job. The request scope exits before the job runs on a worker whose ThreadLocal holds \"req-999\". The job needs only the original ID and accepts it as an argument. Which implementation supplies the right ID without changing the worker's bindings?",
+   "options": [
+    "Read the ID in the queued job and pass the result directly to the renderer.",
+    "Read the ID after the request scope exits and pass the result into the queued job.",
+    "Read the ID before submitting the job and pass that captured string to the renderer.",
+    "Switch the key to InheritableThreadLocal and read its value when the queued job starts."
+   ],
+   "answer": 2,
+   "explanation": "Capturing the immutable ID while the source binding is active lets the queued job use it as an ordinary argument. Reading from the destination worker would instead return that worker's value."
+  }
+ ]
+}

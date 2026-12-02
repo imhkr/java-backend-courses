@@ -1,0 +1,115 @@
+{
+ "title": "Essential Docker Commands Quiz",
+ "questions": [
+  {
+   "q": "You switch Docker contexts and can no longer find `catalog:dev` in `docker image ls`. Switching back shows it again. What best explains this?",
+   "options": [
+    "Switching contexts temporarily deletes local tags from the original Engine.",
+    "Each context makes the CLI list a different repository on Docker Hub.",
+    "The CLI lists images on the Engine selected by the active context.",
+    "The CLI lists images built from the current context's working directory."
+   ],
+   "answer": 2,
+   "explanation": "A Docker context selects a connection to an Engine. The image list comes from that Engine, so switching contexts can change what you see without deleting anything."
+  },
+  {
+   "q": "A publisher moves `eclipse-temurin:25-jre` to a newer image. On the same platform, you pull it and start a second container directly from that tag. What happens to the two containers?",
+   "options": [
+    "The first keeps its original image; the second uses the newly pulled image.",
+    "The first switches images on restart; the second uses the newly pulled image.",
+    "Both use the newly pulled image because their configurations use the same tag.",
+    "Both keep using the original image until you remove the first container."
+   ],
+   "answer": 0,
+   "explanation": "A pull can move a local tag to another image. Docker resolves the tag when creating a container; it does not re-resolve it when restarting an existing one."
+  },
+  {
+   "q": "You edit `catalog()` and rebuild the Docker image without running `gradle bootJar`. The Docker build succeeds, but a fresh container still returns the old response. Which explanation fits the lesson's Dockerfile?",
+   "options": [
+    "The old container pins the tag, so new containers still select its image.",
+    "The base image provides the old application until you pull it again.",
+    "The exposed port directs requests to the first container built with that tag.",
+    "The build packages the existing JAR, which does not contain the source edit."
+   ],
+   "answer": 3,
+   "explanation": "The Dockerfile copies `build/libs/catalog.jar`; it never compiles the Java source. Run `gradle bootJar` before rebuilding the image so the copied JAR includes the change."
+  },
+  {
+   "q": "You run the catalog with `--publish 127.0.0.1:8082:8080` and leave Spring's configuration unchanged. Where do the laptop client and the application use these ports?",
+   "options": [
+    "The client connects to host port 8080, and Spring listens on container port 8082.",
+    "The client connects to host port 8082, and Spring listens on container port 8080.",
+    "The client connects to host port 8082, and Spring listens on container port 8082.",
+    "The client connects to host port 8080, and Spring listens on container port 8080."
+   ],
+   "answer": 1,
+   "explanation": "The publish argument is ordered host address, host port, container port. Docker forwards connections from the host's loopback port 8082 to container port 8080 without changing Spring's listen port."
+  },
+  {
+   "q": "Spring starts successfully, but a request through the published laptop port fails. You discover that `server.address` was changed to `127.0.0.1`. Which change preserves laptop-only access and fixes the binding?",
+   "options": [
+    "Bind Spring to `0.0.0.0` and keep the host mapping on `127.0.0.1`.",
+    "Keep Spring on `127.0.0.1` and publish the port on all host interfaces.",
+    "Bind Spring to `0.0.0.0` and publish the port on all host interfaces.",
+    "Keep Spring on `127.0.0.1` and make the host and container port numbers match."
+   ],
+   "answer": 0,
+   "explanation": "Spring must listen on the container interface that receives the forwarded connection. Keeping the host side on `127.0.0.1` limits access through the published port to the laptop."
+  },
+  {
+   "q": "A preview's `docker run` fails because host port 8081 is already occupied. Retrying with port 8082 fails because the preview name is already in use. What should you do without interrupting the working catalog?",
+   "options": [
+    "Find the preview's image with `docker image ls`, remove the image tag, and retry on 8082.",
+    "Find the failed preview with `docker ps --all`, then use `docker start` to apply 8082.",
+    "Find the failed preview with `docker ps --all`, remove it, and run again on 8082.",
+    "Find the failed preview with `docker ps --all`, then restart it after changing Spring's port."
+   ],
+   "answer": 2,
+   "explanation": "Docker can create the container and reserve its name before startup fails. `docker start` reuses the saved mapping, so remove the unused container and create a new one with the corrected host port."
+  },
+  {
+   "q": "Docker events already show `start`, but Spring Boot is still building singleton beans. Which statement explains why an immediate request may fail?",
+   "options": [
+    "Docker reports `start` when it saves the container configuration, before Java launches.",
+    "Docker reports process startup; Tomcat's connectors open later during Spring's `finishRefresh()`.",
+    "Docker waits for Spring's route registration before it makes the published host port available.",
+    "Tomcat opens its connectors in `onRefresh()`, but Docker waits to forward traffic until startup completes."
+   ],
+   "answer": 1,
+   "explanation": "Docker starts the Java process without waiting for Spring. Boot creates the embedded Tomcat server in `onRefresh()`, but the connectors open when the web server lifecycle starts during `finishRefresh()`."
+  },
+  {
+   "q": "The trace container uses the lesson's direct Java entry point, with no init process. `docker container inspect` reports `pid=2147`. How can Java still be PID 1?",
+   "options": [
+    "Inspect reports the shim's PID, while Java runs as PID 1 inside the container.",
+    "Inspect reports Java's first startup thread, while PID 1 identifies the container itself.",
+    "Inspect reports the Docker CLI's PID, while Java has a separate PID on the laptop.",
+    "Inspect reports Java's PID from the Engine host's view, while Java sees its container PID."
+   ],
+   "answer": 3,
+   "explanation": "The same Java process has a PID in the Engine host's view and PID 1 in the container's process namespace. On Docker Desktop, the Engine host is the Linux virtual machine."
+  },
+  {
+   "q": "An operator changes the catalog to write startup diagnostics only to `/app/startup.log`. The container exits and `docker logs catalog` is empty. What can the operator conclude?",
+   "options": [
+    "The empty output indicates that Java exited before the application wrote any diagnostics.",
+    "The empty output does not rule out diagnostics in `/app/startup.log` inside the stopped container.",
+    "The empty output indicates that Docker deleted the writable layer when Java exited.",
+    "The empty output means Docker can display the file only after the container starts again."
+   ],
+   "answer": 1,
+   "explanation": "`docker logs` reads captured standard output and standard error, not arbitrary files. Exiting does not delete the writable layer, so the file may still be available through `docker cp`."
+  },
+  {
+   "q": "The catalog answered earlier but no longer responds, and you do not know whether its process exited. Which first step best preserves evidence and distinguishes a failed process from a running one?",
+   "options": [
+    "Run `docker exec catalog java -version`, then use the Java version to classify the failure.",
+    "Run `docker restart catalog`, retry the route, and inspect the state if it still fails.",
+    "Run `docker ps --all`, inspect the state and exit fields, and read the recent logs.",
+    "Run `docker stats --no-stream catalog`, then use current CPU usage to infer its prior state."
+   ],
+   "answer": 2,
+   "explanation": "`docker ps --all` includes exited containers. Inspecting the saved state, exit code, and out-of-memory flag alongside the logs gives you evidence before a restart changes the state."
+  }
+ ]
+}

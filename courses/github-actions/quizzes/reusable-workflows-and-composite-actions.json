@@ -1,0 +1,115 @@
+{
+ "title": "Reusable Workflows and Composite Actions Quiz",
+ "questions": [
+  {
+   "q": "Orders needs Java setup on a runner it selects for diagnostics, while the platform team wants to own runner selection, verification, and upload for release builds. Which design meets both needs?",
+   "options": [
+    "Keep both jobs in the caller and put the complete build procedure in a composite action.",
+    "Put diagnostics and releases in one reusable workflow, with runner selection owned by that workflow.",
+    "Use a Java setup composite in diagnostics and call a reusable workflow for the release build.",
+    "Call a reusable workflow for Java setup and keep verification and upload in the caller."
+   ],
+   "answer": 2,
+   "explanation": "A composite lets diagnostics keep its own runner and reuse only setup. A reusable workflow lets the platform define the release build's runner, steps, and delivered artifact."
+  },
+  {
+   "q": "A maintainer adds a `steps` list to the caller's `build` job, which already has job-level `uses`, to print a message after the shared build. What should the maintainer do instead?",
+   "options": [
+    "Move the logging step into a separate job that declares `needs: build` and reads its output.",
+    "Move `uses` into the first step of `build` and put the logging step immediately after it.",
+    "Add `needs` to the logging step so GitHub schedules it after the called workflow finishes.",
+    "Declare a `runs-on` value on `build` so its extra steps can execute after the call."
+   ],
+   "answer": 0,
+   "explanation": "A job-level workflow call cannot also contain caller-side steps. A dependent job can wait for the call to finish and consume its exposed outputs."
+  },
+  {
+   "q": "In the original `Orders CI` example, two runners are available when the pull request starts. Which jobs can run without waiting for another job to finish?",
+   "options": [
+    "`toolchain` and `report` can start independently; `verify` waits for `toolchain` to finish setup.",
+    "`build` and `toolchain` can start independently; `verify` waits for `build` to release its runner.",
+    "`verify` and `report` can start independently; `toolchain` waits for Java setup in `verify`.",
+    "`verify` and `toolchain` can start independently; `build` is the call, and `report` waits."
+   ],
+   "answer": 3,
+   "explanation": "The `build` entry invokes the reusable workflow without reserving a separate runner. Its runnable job is `verify`; only `report` declares a dependency on `build`."
+  },
+  {
+   "q": "The caller uses `./.github/workflows/maven-build.yml`. Inside the invoked `verify` job, checkout explicitly switches the workspace to `main`. Which combination should the team expect?",
+   "options": [
+    "The workflow comes from `main`, and the local action comes from the caller workflow's commit.",
+    "The workflow comes from the caller workflow's commit, and the local action comes from `main`.",
+    "The workflow and the local action both come from the caller workflow's commit.",
+    "The workflow and the local action both come from `main` because checkout sets both references."
+   ],
+   "answer": 1,
+   "explanation": "GitHub resolves a same-repository workflow call from the caller workflow's commit before checkout runs. The runner finds a local action later, in the checked-out workspace."
+  },
+  {
+   "q": "The workflow moves to `build-platform`, but its setup step still uses `./.github/actions/setup-java`. Checkout uses its defaults, and `orders-service` still has an older copy of the action. What happens at setup?",
+   "options": [
+    "The orders copy runs because checkout populated the workspace with the caller's repository.",
+    "The local reference fails because a reusable workflow cannot invoke a composite from another repository.",
+    "The platform copy runs because GitHub resolves nested action paths relative to the called workflow.",
+    "The platform copy runs because a local action inherits the revision of its enclosing workflow."
+   ],
+   "answer": 0,
+   "explanation": "Default checkout in the called workflow checks out the caller's repository. A local action path points into that workspace, so the older orders copy runs if it exists there."
+  },
+  {
+   "q": "Orders changes its platform workflow reference from `v1.3.0` to `v1.4.0`. The workflow at `v1.4.0` still explicitly references the platform setup action at `v1.3.0`. What does the next build use?",
+   "options": [
+    "The `v1.3.0` workflow and the `v1.3.0` action, since the nested reference controls resolution.",
+    "The `v1.4.0` workflow and the `v1.4.0` action, since both files share a repository.",
+    "The `v1.4.0` workflow and the `v1.3.0` action, since each reference resolves independently.",
+    "The `v1.4.0` workflow and the orders action, since caller checkout overrides the nested reference."
+   ],
+   "answer": 2,
+   "explanation": "The caller's reference selects the workflow revision. The explicit remote action reference inside that workflow selects the action revision separately."
+  },
+  {
+   "q": "A composite's Bash step runs `export MAVEN_OPTS=-Xmx2g`. A later Maven step in the same job does not see the setting. Which change fixes it without modifying the Maven command?",
+   "options": [
+    "Move the export into the caller's checkout step so the value persists for the rest of the job.",
+    "Append `MAVEN_OPTS=-Xmx2g` to `GITHUB_ENV` so the runner sets it for later steps.",
+    "Append `MAVEN_OPTS=-Xmx2g` to `GITHUB_OUTPUT` so later shell steps import it automatically.",
+    "Append `MAVEN_OPTS=-Xmx2g` to `GITHUB_PATH` so the runner applies it before launching Maven."
+   ],
+   "answer": 1,
+   "explanation": "Each `run` step starts a fresh shell. `GITHUB_ENV` carries environment variable assignments to later steps in the same job; an ordinary export does not."
+  },
+  {
+   "q": "The JAR uploads successfully and `publish-name` writes its step output. A refactor deletes `jobs.verify.outputs` but leaves the workflow output expression unchanged. Which connection was lost?",
+   "options": [
+    "The upload action no longer receives the artifact name from the workflow's input contract.",
+    "The output step no longer registers its value because it needs a job output declaration first.",
+    "The report job can no longer resolve its dependency because `needs` requires a job output.",
+    "The workflow can no longer read the step's value through the named `verify` job output."
+   ],
+   "answer": 3,
+   "explanation": "The step output and uploaded artifact still exist. The deleted mapping was what exposed the step output as `jobs.verify.outputs.artifact-name` to the workflow output expression."
+  },
+  {
+   "q": "After a refactor, Maven verification succeeds, but the JAR is written to `service/target/` instead of the root `target/`. No files match the unchanged upload path. What happens in the lesson's workflow?",
+   "options": [
+    "Upload warns, the name is still published, and `report` prints it without downloading anything.",
+    "Upload fails, the name is not published, and `report` is skipped under its default condition.",
+    "Upload finds the nested JAR, the name is published, and `report` prints it as before.",
+    "Upload fails, the name is still published, and `report` runs because Maven verification succeeded."
+   ],
+   "answer": 1,
+   "explanation": "`if-no-files-found: error` makes the upload fail even though Maven succeeded. The later output step and the dependent `report` job run only on success by default."
+  },
+  {
+   "q": "The `report` job now needs to compute a checksum of the exact JAR that `verify` uploaded. How should it get the file without rebuilding the project?",
+   "options": [
+    "Check out the same commit in `report` and open the JAR from the checked-out `target/` directory.",
+    "Restore Maven's dependency cache in `report` and locate the packaged JAR using the output name.",
+    "Use the workflow output as the artifact name, download that artifact in `report`, and hash the file.",
+    "Read the workflow output in `report` and treat its value as the path to the earlier job's JAR."
+   ],
+   "answer": 2,
+   "explanation": "`needs` gives `report` the artifact name, not the earlier job's disk. Downloading the named artifact retrieves the file that the build actually uploaded."
+  }
+ ]
+}

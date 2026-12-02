@@ -1,0 +1,115 @@
+{
+ "title": "Classes, Constructors and Initialisation Order Quiz",
+ "questions": [
+  {
+   "q": "A caller writes `DeliveryPolicy policy = new DeliveryPolicy(\"standard\", 3);` and then tries `policy = new DeliveryPolicy(\"express\", 0);` inside a `try` block. After catching `IllegalArgumentException`, what does `policy` refer to?",
+   "options": [
+    "The express policy, with its attempt limit still set to zero.",
+    "No policy, because Java clears the variable before evaluating the assignment.",
+    "The original standard policy, with its attempt limit still set to three.",
+    "A new standard policy, because Java restores the previous values on failure."
+   ],
+   "answer": 2,
+   "explanation": "The right-hand side must complete successfully before Java assigns its result. When construction throws, the assignment never happens, so the original reference remains in `policy`."
+  },
+  {
+   "q": "A team wants to change the default attempt limit from 3 to 4 without changing how explicitly supplied limits are handled. Which edit preserves a single place for validation and field assignment?",
+   "options": [
+    "Change `DEFAULT_MAX_ATTEMPTS` to four and retain the existing constructor delegation.",
+    "Treat an explicit zero as four inside the two-argument constructor.",
+    "Assign four directly in the route-only constructor and copy the route validation there.",
+    "Initialise `maxAttempts` at its declaration and retain both constructor bodies."
+   ],
+   "answer": 0,
+   "explanation": "Only the route-only overload supplies `DEFAULT_MAX_ATTEMPTS`. Its `this(...)` call sends that value through the same validation and assignment as an explicit limit, and an explicit zero still fails."
+  },
+  {
+   "q": "Consider `class Probe { int limit; { limit += 2; } Probe() { this(3); limit *= 2; } Probe(int requested) { limit += requested; } }`. What is the value of `new Probe().limit`?",
+   "options": [
+    "8, because the block adds two after the outer constructor doubles three.",
+    "6, because the delegated constructor skips the block before the caller doubles.",
+    "14, because the block adds two once for each constructor in the chain.",
+    "10, because the block adds two once, then the constructors add three and double."
+   ],
+   "answer": 3,
+   "explanation": "The field starts at zero. In the constructor reached through `this(3)`, the instance block runs after `Object` returns and sets the field to two. The constructor adds three, then control returns to the no-argument constructor, which doubles five."
+  },
+  {
+   "q": "A separate launcher prints `before first new`, creates an `ObservablePolicy`, prints `before second new`, and creates another one. Assume the first `new` is the first active use of `ObservablePolicy`. When do `static field` and `static block` print?",
+   "options": [
+    "Before `before first new`, because loading the launcher initialises every class it mentions.",
+    "After `before first new` and before the first instance field prints, only once.",
+    "After the first instance field prints, because allocation precedes static setup.",
+    "After each `before ... new` line and before the corresponding instance field prints."
+   ],
+   "answer": 1,
+   "explanation": "The launcher's first `new` triggers `ObservablePolicy` class initialisation before instance construction. Static setup does not repeat for the second object. Running `ObservablePolicy.main` directly would instead initialise the class before entering `main`."
+  },
+  {
+   "q": "Suppose `RouteDefaults` has a static block that logs `ready` and exposes `public static final int LIMIT = 3` and `public static final String ROUTE = chooseRoute()`, where `chooseRoute()` returns `\"standard\"`. A caller's first two uses are reading `LIMIT` and then reading `ROUTE`. When is `ready` logged?",
+   "options": [
+    "On the `ROUTE` read only, because that field is initialised by a method call.",
+    "On the `LIMIT` read only, because that field is declared with a literal.",
+    "On both reads, because each static field is initialised when first accessed.",
+    "On neither read, because both fields are final and hold fixed values."
+   ],
+   "answer": 0,
+   "explanation": "`LIMIT` is a constant variable, so reading it does not trigger class initialisation. `ROUTE` is not a constant variable: the method call is not a constant expression, even though it returns a literal."
+  },
+  {
+   "q": "In the bytecode for an assignment using `new DeliveryPolicy(\"standard\", 3)`, why does `javac` emit `dup` before pushing the constructor arguments?",
+   "options": [
+    "It duplicates the object so construction can modify one copy while preserving the other.",
+    "It copies the arguments so the JVM can select the overload at run time.",
+    "It keeps a reference on the operand stack while `invokespecial` consumes the other copy.",
+    "It saves a reference for the superclass constructor to return to the caller."
+   ],
+   "answer": 2,
+   "explanation": "`dup` copies the reference, not the object. `invokespecial` consumes one copy as the receiver along with the arguments. Since `<init>` returns no value, the assignment uses the copy left on the stack."
+  },
+  {
+   "q": "A reviewer sees `<init>:(Ljava/lang/String;I)V` in the disassembly for a call that creates a `DeliveryPolicy`. What does that entry tell them?",
+   "options": [
+    "It identifies a constructor taking `String` and `int` that returns the allocated reference.",
+    "It identifies a constructor taking `String` and `int` that returns no JVM value.",
+    "It identifies a class initialiser taking `String` and `int` that returns no JVM value.",
+    "It identifies an ordinary method taking `String` and `int` that returns no JVM value."
+   ],
+   "answer": 1,
+   "explanation": "`<init>` is the JVM name for a constructor, and the descriptor encodes `String`, `int`, and `void`. The compiler selects the overload; the reference produced by `new` is separate from the constructor's return."
+  },
+  {
+   "q": "A class has been loaded and prepared, but class initialisation has not begun. It declares `static int limit = readLimit();`, where `readLimit()` returns 3. Which statement describes the JVM state at that point?",
+   "options": [
+    "The field has no storage yet; class initialisation will allocate it and call `readLimit()`.",
+    "The field contains three; preparation called `readLimit()` but deferred the static blocks.",
+    "The field's value depends on whether linking resolved the reference to `readLimit()`.",
+    "The field contains zero; class initialisation has not yet called `readLimit()`."
+   ],
+   "answer": 3,
+   "explanation": "Preparation sets up static storage with default values, so the `int` field starts at zero. Class initialisation runs the field initialiser. Resolving a symbolic method reference finds its target; it does not execute the method."
+  },
+  {
+   "q": "A teammate changes `WarehouseRoute` to store the checked constructor argument in a field of a separate input holder, but still assigns `this.warehouseCode` only after the implicit `super()` call. The override still reads `this.warehouseCode.strip()`. Why does construction still fail?",
+   "options": [
+    "The superclass chooses the override only after the subclass constructor body finishes.",
+    "The superclass calls the override while `warehouseCode` still holds its default `null`.",
+    "The superclass sees the checked value, but `strip()` rejects strings with surrounding spaces.",
+    "The superclass reads an unassigned local variable rather than a field of the object."
+   ],
+   "answer": 1,
+   "explanation": "Java dispatches the call to `WarehouseRoute.formatRoute()` even during the superclass constructor. The override reads the instance field, not the checked input, and the assignment to that field has not run yet."
+  },
+  {
+   "q": "In Java 25, a subclass constructor checks whether `route` is blank, then calls `super(route.strip())`. The subclass also has an ordinary instance field initialiser. If the route is blank and the check throws, what runs?",
+   "options": [
+    "The superclass constructor runs, but the subclass field initialiser does not.",
+    "The subclass field initialiser runs, but the superclass constructor does not.",
+    "Neither runs, because the constructor throws before reaching the explicit call.",
+    "Both run, because Java completes object setup before evaluating the check."
+   ],
+   "answer": 2,
+   "explanation": "Java 25 permits checks on parameters in a constructor prologue before `super(...)`. A throw there prevents the superclass constructor from running, so execution never reaches the subclass's ordinary instance field initialiser either."
+  }
+ ]
+}

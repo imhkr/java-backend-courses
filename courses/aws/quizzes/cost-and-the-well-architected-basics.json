@@ -1,0 +1,115 @@
+{
+ "title": "Cost and the Well-Architected Basics Quiz",
+ "questions": [
+  {
+   "q": "The workers and log group belong to the invoice service, but its PostgreSQL database is shared. Which numerator best supports a reproducible monthly unit-cost comparison?",
+   "options": [
+    "Use a fixed cost basis, include tagged charges, and assume all untagged costs belong to other workloads.",
+    "Use a fixed cost basis, include direct charges, and assign all database costs to invoice exports.",
+    "Use a fixed cost basis, include direct charges, and assign a documented share of database costs.",
+    "Use the lowest available cost basis each month, include direct charges, and assign a documented database share."
+   ],
+   "answer": 2,
+   "explanation": "A consistent cost basis and a documented allocation rule make the comparison reproducible. Shared costs that cannot be allocated reliably should remain visible rather than being silently excluded."
+  },
+  {
+   "q": "A dashboard claims that 99% of accepted exports are ready within two minutes. It calculates the percentage from worker start to file availability, using only completed exports. What should change?",
+   "options": [
+    "Start timing at acceptance and evaluate all accepted exports whose two-minute deadline has elapsed.",
+    "Keep timing from worker start, but include failed jobs once two minutes have elapsed.",
+    "Start timing at acceptance, but keep unfinished jobs out of the percentage until they complete.",
+    "Start timing at first delivery and evaluate all jobs that have reached a terminal state."
+   ],
+   "answer": 0,
+   "explanation": "Customers wait from acceptance, including time in the queue. Once the deadline has passed, an accepted export that was not ready on time counts as a miss, even if it later completes."
+  },
+  {
+   "q": "In `AttemptCountingCompletion`, one worker increments the counter on a duplicate delivery after its update changes zero rows. A different worker commits a new completion but crashes before incrementing. What do these events show?",
+   "options": [
+    "The duplicate inflates both counts, while the crash reduces only the metric count.",
+    "The duplicate overcounts, but the committed update ensures the missing increment is recovered.",
+    "The duplicate has no effect on either count, while the crash reduces both counts.",
+    "The duplicate can overcount and the crash can undercount, even if their effects happen to cancel."
+   ],
+   "answer": 3,
+   "explanation": "The metric increments independently of whether the database records a new completion. Conversely, committing the database update does not guarantee that the metric increment runs."
+  },
+  {
+   "q": "Two workers run `DurableExportCompletion.complete` for the same pending export at PostgreSQL's default `READ COMMITTED` isolation. The first worker updates the row and commits while the second is waiting. What happens next?",
+   "options": [
+    "The second update uses its original snapshot, changes the row again, and returns `true`.",
+    "The second update rechecks the status, changes zero rows, and returns `false`.",
+    "The second update refreshes the completion timestamp but returns `false` because the status is unchanged.",
+    "The second update detects the changed row, raises a serialization error, and returns no result."
+   ],
+   "answer": 1,
+   "explanation": "After the first worker commits, PostgreSQL rechecks the second update's predicate against the new row version. The row is no longer pending, so the second update records no completion."
+  },
+  {
+   "q": "A queue handler acknowledges the delivery as a successful export whenever `DurableExportCompletion.complete` returns `false`. What is the bug?",
+   "options": [
+    "The result shows no transition occurred, but the export could already be completed, failed, or missing.",
+    "The result shows the export is missing, but the handler needs to check for a pending transaction.",
+    "The result shows a competing worker rolled back, but the handler needs to retry that transaction.",
+    "The result shows the export file is missing, but the handler needs to check storage availability."
+   ],
+   "answer": 0,
+   "explanation": "The boolean reports whether the update moved one pending row to completed. A zero-row update does not identify the reason, so it is not proof that the export succeeded."
+  },
+  {
+   "q": "An update starts at 23:59:59 UTC on November 30 and commits at 00:00:02 UTC on December 1. The November count runs at 00:00:01 UTC. How does the lesson's SQL handle that export?",
+   "options": [
+    "The first November count includes it because the update timestamp falls inside November.",
+    "The first November count misses it, and the December count includes it based on commit time.",
+    "The first November count misses it, but a later November reconciliation includes it.",
+    "The first November count misses it, and neither monthly count can include a cross-boundary update."
+   ],
+   "answer": 2,
+   "explanation": "The first query cannot see the uncommitted row change. After commit, the stored statement-start timestamp still falls within November, so a later reconciliation of that window can count it."
+  },
+  {
+   "q": "A worker creates the export file, then crashes before recording completion in PostgreSQL. Which design addresses the gap without assuming that storage and the database share a transaction?",
+   "options": [
+    "Commit completion first and let a redelivery write the file if customers cannot download it.",
+    "Reuse a stable file reference and retry or reconcile before marking the pending row complete.",
+    "Give each attempt a new file reference and rely on the primary key to clean up unused files.",
+    "Hold a database lock during the file write and rely on rollback to remove the file."
+   ],
+   "answer": 1,
+   "explanation": "A stable reference lets a retry or reconciliation process check or safely recreate the file before recording completion. Database rollback does not undo a separate file write."
+  },
+  {
+   "q": "A shared PostgreSQL database sees more write load after the partial index is added, while frequent month-wide counts still cause contention. Which response best follows the lesson?",
+   "options": [
+    "Expand the index to every status and keep running month-wide counts at the same frequency.",
+    "Replace the completion count with worker counters and leave the partial index in place.",
+    "Keep the index without measuring writes, because completed rows impose no ongoing index cost.",
+    "Inspect query plans and write load, and move frequent aggregation off the customer-serving path."
+   ],
+   "answer": 3,
+   "explanation": "The partial index may help narrow time-window queries, but it costs storage and adds work to completions. Measuring its effect and moving expensive aggregation away from customer traffic address different sources of load."
+  },
+  {
+   "q": "The first `getCostAndUsage` response contains service groups and a nonempty next-page token. What should the reporting job do next?",
+   "options": [
+    "Keep the first page's groups and request the next page using only the token and billing dates.",
+    "Keep the first page's groups and request the next page with the same query plus the returned token.",
+    "Keep the first page's groups and advance the start date while passing the returned token.",
+    "Discard the first page's groups and repeat the original query with the returned token."
+   ],
+   "answer": 1,
+   "explanation": "The token resumes the same billing query; it does not replace that query's parameters. Each page contributes results, so the job consumes the current page before asking for the next one."
+  },
+  {
+   "q": "An unfiltered Cost Explorer report shows database and worker spend, but a report filtered by `Workload=invoice-export` returns no matching spend. What should the team do before publishing unit cost?",
+   "options": [
+    "Use zero as the assigned cost and mark the report provisional until the filter returns spend.",
+    "Assign all unfiltered database and worker spend to exports because the workload uses both services.",
+    "Check tag coverage and billing activation, then reconcile gaps under the documented allocation rule.",
+    "Switch from amortized cost to another metric and treat any returned spend as attributable."
+   ],
+   "answer": 2,
+   "explanation": "Applying a resource tag and activating it for billing are separate actions, and some charges may not carry the tag. An empty filtered result does not establish that the workload had no costs."
+  }
+ ]
+}

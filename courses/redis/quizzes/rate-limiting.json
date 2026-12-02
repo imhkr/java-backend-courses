@@ -1,0 +1,115 @@
+{
+ "title": "Rate Limiting Quiz",
+ "questions": [
+  {
+   "q": "An idle tenant starts with a full bucket and spends all 20 tokens at t = 0. How many exports can it start during the half-open interval [0, 60 seconds) if it spends each later token as soon as it becomes available?",
+   "options": [
+    "120 exports: the initial burst counts against a 60-second cap.",
+    "140 exports: 20 initially and 120 at half-second intervals.",
+    "139 exports: 20 initially and 119 at half-second intervals.",
+    "138 exports: the first refill appears one full second after the burst."
+   ],
+   "answer": 2,
+   "explanation": "The bucket earns one token every 500 milliseconds. There are 119 refill opportunities from 0.5 through 59.5 seconds. The token earned at exactly 60 seconds is outside the interval."
+  },
+  {
+   "q": "Two API keys act for the same authenticated tenant, and their requests can reach any service replica. Which key scheme preserves one export allowance for the account?",
+   "options": [
+    "Use the versioned policy prefix and the tenant UUID resolved after authentication.",
+    "Use the versioned policy prefix and the authenticated API key fingerprint.",
+    "Use the tenant UUID resolved after authentication and append the replica identifier.",
+    "Use the versioned policy prefix and the tenant UUID supplied in a request header."
+   ],
+   "answer": 0,
+   "explanation": "The authenticated tenant UUID stays the same across API keys and replicas. An API key or replica identifier splits the balance, while an untrusted header lets callers choose which balance to charge."
+  },
+  {
+   "q": "A Redis bucket contains 998 units with updated_at = 10000. Two invocations both read Redis time as 10001 ms. What happens in Redis execution order?",
+   "options": [
+    "Both invocations admit and the saved balance is ultimately zero units.",
+    "Both invocations wait 1 ms and the saved balance remains at 998 units.",
+    "The first admits, the second waits 499 ms, and the saved balance is zero units.",
+    "The first admits, the second waits 500 ms, and the saved balance is zero units."
+   ],
+   "answer": 3,
+   "explanation": "The first invocation earns two units and spends all 1,000. The second sees the saved balance of zero at timestamp 10001, earns nothing, and needs 500 milliseconds to earn another token."
+  },
+  {
+   "q": "A bucket has 600 saved units at timestamp 20000 ms, but Redis TIME now reports 19700 ms. What does the script do on this invocation?",
+   "options": [
+    "Return a 200 ms wait and leave the saved fields unchanged.",
+    "Return a 500 ms wait and leave the saved fields unchanged.",
+    "Return a 300 ms wait and save the earlier clock reading.",
+    "Return a 500 ms wait and extend the existing expiration."
+   ],
+   "answer": 1,
+   "explanation": "Refill cannot resume until the clock catches up to the saved timestamp, a gap of 300 milliseconds. Earning the missing 400 units then takes another 200 milliseconds. Denial does not write the hash or renew its TTL."
+  },
+  {
+   "q": "A proposed change sets the bucket TTL to 500 ms after every admission because 500 ms earns one token. If an admission leaves the bucket empty, what can happen on the first request after expiration?",
+   "options": [
+    "The request admits and leaves 19 tokens because a missing key starts full.",
+    "The request admits and leaves zero tokens because only one token was earned.",
+    "The request is denied because refill progress was lost with the timestamp.",
+    "The request admits and leaves 18 tokens because the prior debit still applies."
+   ],
+   "answer": 0,
+   "explanation": "Expiration discards the saved balance. After 500 milliseconds the retained bucket would have earned only one token, but the missing key is initialized with 20. An empty bucket needs 10 seconds to refill entirely."
+  },
+  {
+   "q": "After a failover, the new Redis primary replies NOSCRIPT to the application's EVALSHA. Why is sending EVAL with the same key and arguments different from replaying after a timeout?",
+   "options": [
+    "NOSCRIPT confirms the script ran without writing, whereas a timeout confirms a write failed.",
+    "NOSCRIPT makes EVAL reuse the prior decision, whereas a timeout discards the cached decision.",
+    "NOSCRIPT confirms the script did not execute, whereas a timeout leaves execution uncertain.",
+    "NOSCRIPT causes EVAL to undo an earlier debit, whereas a timeout leaves the debit in place."
+   ],
+   "answer": 2,
+   "explanation": "NOSCRIPT is an explicit cache miss: Redis could not resolve the digest and did not run the script. A timeout does not reveal whether Redis ran the script and spent a token before the reply was lost."
+  },
+  {
+   "q": "A Redis admission call times out before the application receives the result. Which behavior matches the lesson's fail-closed contract?",
+   "options": [
+    "Return 429 with a one-second wait and do not submit the job.",
+    "Return 503 without replaying the debit and do not submit the job.",
+    "Check a local allowance and submit the job if that allowance permits it.",
+    "Replay the debit once and submit the job if the replay confirms admission."
+   ],
+   "answer": 1,
+   "explanation": "The timeout is not evidence of policy denial or evidence that no debit occurred. The service declines to start work without confirmed admission and does not risk a second debit by replaying the uncertain call."
+  },
+  {
+   "q": "A developer moves createJob.run() inside the same try block as the limiter call. Redis confirms admission, then the job insert throws a Spring DataAccessException. What bug does the change introduce?",
+   "options": [
+    "The database failure becomes a 429, while the admission token stays spent.",
+    "The database failure becomes a 503, while Redis rolls back the admission debit.",
+    "The database failure still reaches the caller, while the limiter repeats the debit.",
+    "The database failure becomes an admission-unavailable 503, while the token stays spent."
+   ],
+   "answer": 3,
+   "explanation": "The shared catch block would handle the database exception as if Redis had failed to decide. Redis already confirmed admission, and this policy does not refund a token when the subsequent insert fails."
+  },
+  {
+   "q": "In the split-command counter, the first INCR succeeds, but its caller disappears before setting expiration. What is the effect of replacing that logic with a script that increments and sets a 60-second TTL only when PTTL is -1?",
+   "options": [
+    "It leaves the old counter permanent but sets expiration correctly on newly created counters.",
+    "It repairs the old counter's missing TTL without resetting its count or excluding denied attempts.",
+    "It resets the old counter to one when the TTL is missing and starts a new window.",
+    "It repairs the missing TTL and then extends that TTL on each subsequent denied attempt."
+   ],
+   "answer": 1,
+   "explanation": "PTTL returns -1 when an existing counter has no expiration. The script sets the missing TTL but leaves the incremented count intact. Later calls still increment the counter, including denied attempts, and do not renew an existing TTL."
+  },
+  {
+   "q": "A hot tenant saturates one Redis primary with mostly denied export requests. Which change reduces that pressure while preserving one shared token bucket for the tenant?",
+   "options": [
+    "Split the tenant's bucket by API key and base each refill share on recent traffic.",
+    "Give each service replica a full-capacity bucket and aggregate admitted counts afterward.",
+    "Place a coarse edge guard ahead of the service and keep the tenant bucket shared.",
+    "Move to virtual threads and increase the number of simultaneous calls to the tenant's bucket."
+   ],
+   "answer": 2,
+   "explanation": "An edge guard can reject obvious excess before Redis executes the fine-grained check. Splitting the balance changes the tenant policy, and cheaper Java waiting does not increase script execution capacity on the primary."
+  }
+ ]
+}

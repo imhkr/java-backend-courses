@@ -1,0 +1,115 @@
+{
+ "title": "How Spring Security Works Quiz",
+ "questions": [
+  {
+   "q": "A client calls GET /status with a Basic header containing reader's username and the wrong password. No configuration has changed. What happens on the initial request?",
+   "options": [
+    "The public rule grants access first, so the controller returns 200.",
+    "The authorization filter denies the supplied identity and returns 403.",
+    "Basic authentication rejects the password and starts a 401 challenge.",
+    "The filter discards the credentials and the controller returns 200."
+   ],
+   "answer": 2,
+   "explanation": "The Basic authentication filter handles the bad password before authorization reaches permitAll(). A public authorization rule does not bypass earlier filters."
+  },
+  {
+   "q": "You add a higher-priority chain that matches every request under /api and requires only authentication for GET requests. The original invoice chain remains lower priority. What happens when support sends valid credentials to GET /api/invoices/42?",
+   "options": [
+    "The higher-priority chain runs alone, so the controller returns the invoice.",
+    "Both chains run, so the invoice authority is still required for access.",
+    "The proxy combines the matching filters and applies the stricter rule.",
+    "The original chain runs because its invoice rule matches a narrower path."
+   ],
+   "answer": 0,
+   "explanation": "FilterChainProxy selects only the first matching chain. The selected chain requires an authenticated caller but does not require invoice:read."
+  },
+  {
+   "q": "Within the original chain, a developer inserts a permitAll() rule for GET /api/** immediately before the invoice rule. Which regression test most directly catches the mistake?",
+   "options": [
+    "Assert that GET /api/invoices/43 with reader's credentials still returns 404.",
+    "Assert that GET /api/invoices/42 with reader's credentials still returns 200.",
+    "Assert that GET /status without credentials still returns 200.",
+    "Assert that GET /api/invoices/42 without credentials still returns 401."
+   ],
+   "answer": 3,
+   "explanation": "The broad public rule matches before the invoice rule, so an anonymous request now reaches the controller and returns the fixture. The successful reader and public status checks would still pass."
+  },
+  {
+   "q": "Two clients request GET /api/invoices/43. The first sends no credentials; the second sends reader's valid credentials. Why are the results different?",
+   "options": [
+    "Both receive 404 because invoice existence is checked before the access rule.",
+    "The first receives 401 before lookup; the second receives 404 after lookup.",
+    "The first receives 403 because it lacks the authority; the second receives 404.",
+    "Both receive 401 because the authorization matcher excludes unknown invoice IDs."
+   ],
+   "answer": 1,
+   "explanation": "The invoice matcher checks the method and path, not whether the invoice exists. The anonymous caller is challenged; the authorized reader reaches the controller, which cannot find invoice 43."
+  },
+  {
+   "q": "An anonymous client sends a fresh GET /error. Separately, the servlet container dispatches a failed request to /error with dispatcher type ERROR. How does the sample's authorization policy distinguish them?",
+   "options": [
+    "The container dispatch matches the error rule; the fresh GET reaches denyAll().",
+    "Both match the error rule because they target the same MVC endpoint.",
+    "The fresh GET matches the error rule; the container dispatch keeps the original decision.",
+    "Both reach denyAll() because neither matches the public status or invoice path."
+   ],
+   "answer": 0,
+   "explanation": "The first rule matches the dispatcher type, not the URL. A new client request to /error is not an ERROR dispatch and has no separate public rule."
+  },
+  {
+   "q": "A trace shows a valid Basic request entering authentication. Which description correctly assigns the work before authorization runs?",
+   "options": [
+    "The Basic filter loads the user and checks the password; the provider adds the route authority.",
+    "The Basic filter verifies the token; the provider manager loads the user and encodes the stored password.",
+    "The Basic filter submits an unverified token; the provider manager delegates to the DAO provider to check it.",
+    "The Basic filter calls the user store; the DAO provider checks the route against the user's authorities."
+   ],
+   "answer": 2,
+   "explanation": "BasicAuthenticationFilter creates the credential token. ProviderManager delegates to DaoAuthenticationProvider, which loads the user through UserDetailsService and checks the submitted password with PasswordEncoder.matches."
+  },
+  {
+   "q": "Two requests to the invoice route fail: one supplies support's correct password, and the other supplies reader's wrong password. Which component turns each failure into a response?",
+   "options": [
+    "BasicAuthenticationFilter handles support's denial; ExceptionTranslationFilter handles reader's failed authentication.",
+    "ExceptionTranslationFilter handles support's denial; BasicAuthenticationFilter handles reader's failed authentication.",
+    "AuthorizationFilter handles support's denial; DaoAuthenticationProvider writes reader's challenge directly.",
+    "DaoAuthenticationProvider handles support's denial; AuthorizationFilter writes reader's challenge directly."
+   ],
+   "answer": 1,
+   "explanation": "Support authenticates successfully, but authorization denies access and ExceptionTranslationFilter delegates to the access-denied handler. A wrong Basic password fails earlier, and BasicAuthenticationFilter starts the challenge itself."
+  },
+  {
+   "q": "A trace shows SecurityContextHolderFilter running for GET /status without credentials. The permitAll() rule then grants access. What can you conclude about identity lookup?",
+   "options": [
+    "The context filter must have loaded a session identity before evaluating the rule.",
+    "The public rule must have asked for the anonymous identity before granting access.",
+    "The public rule must have removed the context filter from the selected chain.",
+    "The context filter can install a deferred context without the rule resolving an identity."
+   ],
+   "answer": 3,
+   "explanation": "Installing a deferred context is not the same as resolving it. The authorization manager receives an authentication supplier, and permitAll() can grant access without calling it."
+  },
+  {
+   "q": "An authenticated request throws downstream after the identity is installed. Later, the container reuses the same thread for an unrelated request. What prevents the earlier identity from leaking through the holder?",
+   "options": [
+    "The stateless policy clears the thread-local value when it skips session creation.",
+    "The context filter clears the thread-local holder in a finally block as the call unwinds.",
+    "The authorization filter clears the thread-local holder when its matching rule grants access.",
+    "The Basic filter replaces the previous identity with an anonymous one on every request."
+   ],
+   "answer": 1,
+   "explanation": "SecurityContextHolderFilter clears the holder as its call unwinds, including when downstream code throws. Statelessness governs session reuse; it does not replace thread-local cleanup."
+  },
+  {
+   "q": "Boot discovers your SecurityFilterChain bean at startup. What happens to the servlet filter registration and the default web access rules?",
+   "options": [
+    "Boot removes the servlet proxy and lets DispatcherServlet invoke your chain bean directly.",
+    "Boot keeps its default rules and appends yours to the same authorization manager.",
+    "Boot keeps the servlet proxy integration and uses your chain instead of its default access rules.",
+    "Boot registers each configured security filter separately and removes the servlet proxy."
+   ],
+   "answer": 2,
+   "explanation": "A custom chain replaces Boot's default web access rules, not the servlet integration. The registered DelegatingFilterProxy still delegates to the Spring-managed FilterChainProxy."
+  }
+ ]
+}

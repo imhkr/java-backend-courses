@@ -1,0 +1,115 @@
+{
+ "title": "Infrastructure as Code with Terraform Quiz",
+ "questions": [
+  {
+   "q": "A teammate moves the report bucket and its public access block from the root into module.report_storage. The bucket name and all settings stay the same, but the plan proposes a destroy and a create for each resource. What explains the plan?",
+   "options": [
+    "The module call changes the provider identity, so Terraform cannot reuse either AWS object.",
+    "The unchanged bucket name preserves both bindings, but moving the output forces resource replacement.",
+    "The old addresses are absent from configuration, and the new addresses have no state bindings.",
+    "The backend key contains the old resource addresses, so the module needs a new state key."
+   ],
+   "answer": 2,
+   "explanation": "Terraform matches declarations to managed objects by resource address in state, not by bucket name. Without move declarations, it treats the old bindings and the new declarations as separate resources."
+  },
+  {
+   "q": "A refactor adds both moved blocks and also changes block_public_policy from true to false. Which result is consistent with what a moved block does?",
+   "options": [
+    "Both bindings move, and the plan can still propose an update to the public access block.",
+    "Only the bucket binding moves, because a changed argument makes the access block ineligible.",
+    "Both bindings move, but Terraform defers the access block update until the next plan.",
+    "Both bindings move, and Terraform refreshes the access block using the new configured value."
+   ],
+   "answer": 0,
+   "explanation": "A moved block preserves a state binding at a new address. It does not change the live setting or suppress a planned update to bring that setting in line with configuration."
+  },
+  {
+   "q": "The report bucket already exists in the intended AWS account, but it was created in the console and no Terraform state manages it. How should the team bring it under management?",
+   "options": [
+    "Add a moved block from the former root address, then run a normal plan against production.",
+    "Add a resource with the exact bucket name, then let the provider discover it during refresh.",
+    "Add a module output for the bucket name, then use that output to establish the binding.",
+    "Add an import block for the module resource address, then review the resulting production plan."
+   ],
+   "answer": 3,
+   "explanation": "Import binds an existing AWS object to a Terraform resource address. Refresh reads objects Terraform already tracks, and a moved block needs an existing binding to relocate."
+  },
+  {
+   "q": "On the first production run, terraform init cannot initialize the S3 backend because its bucket does not exist. A teammate adds that bucket to the report-storage root. Why does this not fix the first run?",
+   "options": [
+    "The backend resolves its bucket name from root outputs, which are unavailable until apply ends.",
+    "The backend needs its bucket during initialization, before Terraform can plan resources in that root.",
+    "The backend reads provider account settings before credentials, so the account check fails during initialization.",
+    "The backend installs providers after validation, so it cannot see the new bucket declaration during initialization."
+   ],
+   "answer": 1,
+   "explanation": "Terraform must initialize the backend before it can plan or apply the root configuration. Provision the state bucket independently so it already exists when initialization starts."
+  },
+  {
+   "q": "The access block is declared before the bucket in the file. In the plan, its bucket argument reads '(known after apply)' because it still references aws_s3_bucket.this.id. What happens during apply?",
+   "options": [
+    "Terraform can plan the access block but waits for the bucket operation to complete before applying it.",
+    "Terraform must reject the plan because a dependent resource cannot accept an unknown input during planning.",
+    "Terraform can start both operations together because a plan-time unknown does not impose an ordering constraint.",
+    "Terraform waits for the bucket only if the access block also declares an explicit depends_on."
+   ],
+   "answer": 0,
+   "explanation": "The reference creates an implicit dependency even when its value is unknown at plan time. Declaration order does not matter, and an explicit dependency would be redundant."
+  },
+  {
+   "q": "Which description correctly separates Terraform Core, the AWS provider, and the S3 backend when applying the access block?",
+   "options": [
+    "Core schedules the change, the backend calls the AWS API, and the provider persists state and coordinates locking.",
+    "Core calls the AWS API, the provider schedules the change, and the backend persists state and coordinates locking.",
+    "Core schedules the change, the provider calls the AWS API, and the backend persists state and coordinates locking.",
+    "Core persists and locks state, the provider schedules the change, and the backend calls the AWS API."
+   ],
+   "answer": 2,
+   "explanation": "Core walks the dependency graph and asks the provider to apply resource changes. The backend handles state storage and locking, even though the backend and the provider both communicate with S3."
+  },
+  {
+   "q": "Job B saves a plan. While it waits for approval, job A applies a different plan and advances the same production state. Job B later acquires the state lock. What should happen next?",
+   "options": [
+    "Job B can apply the original plan because it acquired the lock after job A released it.",
+    "Job B needs a new plan and review because the saved plan was based on an older state snapshot.",
+    "Job B can apply the original plan after refreshing state because the approved changes are unchanged.",
+    "Job B can apply the original plan if job A touched only unrelated addresses in the same state."
+   ],
+   "answer": 1,
+   "explanation": "The plan and apply phases take separate locks. Acquiring the lock at apply time prevents concurrent writes, but it does not make a plan based on an older state snapshot current."
+  },
+  {
+   "q": "Someone edits the bucket's public access settings in the AWS console after a plan is saved. No Terraform run has updated state. What can the apply job infer from the state check passing?",
+   "options": [
+    "The live bucket settings still match the observations recorded when the plan was saved.",
+    "Terraform has ruled out intervening edits to any resource with a change in the saved plan.",
+    "Terraform has refreshed the live settings and folded the console edit into the approved plan.",
+    "The stored snapshot still matches, but the check does not rule out intervening AWS changes."
+   ],
+   "answer": 3,
+   "explanation": "The state check can detect a change to the stored Terraform snapshot. A console edit does not itself advance that snapshot, and applying a saved plan is not a fresh planning pass."
+  },
+  {
+   "q": "A plan job and an apply job check out the same commit and both initialize with -lockfile=readonly, but they run different Terraform CLI builds. Which pipeline assumption is wrong?",
+   "options": [
+    "Read-only initialization uses the committed provider selection without rewriting the dependency lock file.",
+    "The dependency lock file pins the Terraform executable as well as the selected AWS provider package.",
+    "Provider package checksums belong in the dependency lock file rather than in the backend settings file.",
+    "The S3 lock object coordinates state access independently of the committed provider dependency lock file."
+   ],
+   "answer": 1,
+   "explanation": "The dependency lock file records the provider selection and package checksums. The pipeline must choose the Terraform CLI build separately and use the same build for plan and apply."
+  },
+  {
+   "q": "The plan job can read reports/prod/terraform.tfstate, but it cannot create or delete the corresponding .tflock object. An engineer suggests increasing -lock-timeout. What actually addresses the failure?",
+   "options": [
+    "Increase the lock timeout so the backend can retry the denied operations until the lock clears.",
+    "Give the plan job permission to create the report bucket so the provider can initialize the lock.",
+    "Grant the plan job scoped read, create, and delete permissions for the production lock object.",
+    "Use read-only provider lockfile mode so the plan job no longer needs to create a backend lock."
+   ],
+   "answer": 2,
+   "explanation": "A timeout lets Terraform wait for a busy lock; it cannot resolve missing permissions. The plan job needs access to the backend lock object, which is separate from the provider dependency lock file."
+  }
+ ]
+}

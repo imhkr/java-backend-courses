@@ -1,0 +1,115 @@
+{
+ "title": "Distributed Tracing Across Services Quiz",
+ "questions": [
+  {
+   "q": "One checkout trace contains two outbound inventory calls. Which evidence identifies the inventory server span for the second call?",
+   "options": [
+    "The server span shares the trace ID and has a start timestamp closest to the second client span.",
+    "The server span shares the trace ID and names the checkout server span ID as its parent.",
+    "The server span shares the trace ID and names the second client span ID as its parent.",
+    "The server span shares the trace ID and has an end timestamp closest to the second client span."
+   ],
+   "answer": 2,
+   "explanation": "Both calls share a trace ID. The inventory server's parent span ID identifies the particular outbound operation that sent the request, even if the calls overlap or the hosts' clocks disagree."
+  },
+  {
+   "q": "You send the lesson's curl request with a valid, sampled traceparent. Checkout and inventory both export spans, but the span ID in the supplied header has no corresponding record. How should you interpret the tree?",
+   "options": [
+    "Checkout creates a server span under the supplied parent, for which curl did not export a record.",
+    "Checkout creates a server span with the supplied span ID, so a separate parent record is unnecessary.",
+    "Checkout uses the supplied trace ID, but only its outbound client span names the supplied parent.",
+    "Checkout starts a new trace, while inventory uses the supplied trace ID to reconnect the two services."
+   ],
+   "answer": 0,
+   "explanation": "Checkout keeps the incoming trace ID, generates its own server span ID, and records the supplied span ID as its parent. A header can describe a remote parent without the caller exporting a span for it."
+  },
+  {
+   "q": "A refactor replaces the injected RestClient.Builder with RestClient.create(baseUrl). The HTTP call succeeds, but inventory starts a separate trace. What is the most appropriate fix?",
+   "options": [
+    "Wrap the call in a custom observation so the unconfigured client can transmit that observation's context.",
+    "Copy checkout's inbound traceparent onto the request so inventory continues under the parent checkout received.",
+    "Inject the checkout server span context explicitly so inventory appears directly under the checkout server span.",
+    "Build the client from Boot's injected builder so its tracing handler creates and propagates an outbound span."
+   ],
+   "answer": 3,
+   "explanation": "Boot's configured builder connects the HTTP exchange to the observation registry. The sender handler creates the client span and injects its context. Forwarding the inbound header or sending the checkout server context skips that client–server link."
+  },
+  {
+   "q": "A developer proposes starting the inventory client span after the response is decoded, then entering the measured exchange duration manually. What would still be missing?",
+   "options": [
+    "A client span whose duration can include response decoding as part of the observed exchange.",
+    "A client span ID that can be sent with this request and become the inventory server's parent.",
+    "A client span that can be queued without waiting for inventory's server span to export.",
+    "A client span that can share the checkout server's trace ID while the controller is still running."
+   ],
+   "answer": 1,
+   "explanation": "Timing can describe an exchange after the fact, but it cannot put a newly created client span ID into a request that inventory has already handled. The sender must inject that context before the exchange."
+  },
+  {
+   "q": "The lambda passed to Observation.observe(...) throws, and the inventory controller catches the exception and continues on the same thread. What should the controller find immediately after catching it?",
+   "options": [
+    "The inventory server observation is current again, and the stopped quote observation has recorded the error.",
+    "The quote observation is stopped, and no observation is current until the filter reopens its scope.",
+    "The quote observation remains current until the server filter ends the inventory request observation.",
+    "The inventory server observation is current again, but only the server observation can record the error."
+   ],
+   "answer": 0,
+   "explanation": "Observation.observe(...) records an exception from the operation, closes the quote scope, and stops the quote observation. Closing that scope restores the previously current inventory server observation."
+  },
+  {
+   "q": "Checkout now submits its inventory call to an executor. The RestClient is still built from Boot's configured builder, but inventory sometimes appears under a new trace ID. What change addresses the thread boundary?",
+   "options": [
+    "Create the configured RestClient on the request thread before submission so its instance retains the active parent.",
+    "Configure context capture on the request-handling executor while leaving the executor that runs the HTTP call unchanged.",
+    "Configure context capture and restoration on the executor that runs the HTTP call, with the relevant accessors registered.",
+    "Pass only the checkout trace ID to the worker so RestClient can infer the correct parent span automatically."
+   ],
+   "answer": 2,
+   "explanation": "The active parent belongs to the executing context, not to the RestClient instance. A task decorator on the executor that receives the work captures context at submission and restores it around execution."
+  },
+  {
+   "q": "A trace shows a 390 ms checkout client span and its matching 85 ms inventory server span. What is the strongest defensible conclusion?",
+   "options": [
+    "The request and response together spent 305 ms crossing the network between checkout and inventory.",
+    "The server span does not account for 305 ms of the client duration; another measurement is needed.",
+    "The inventory host spent 305 ms outside its request handler because the spans share the same trace.",
+    "The checkout client spent 305 ms acquiring a connection because inventory reported only 85 ms."
+   ],
+   "answer": 1,
+   "explanation": "The spans measure different boundaries. Subtracting their durations gives a gap to investigate, but does not allocate it to the network, connection acquisition, an intermediary, or response handling."
+  },
+  {
+   "q": "Inventory receives a valid traceparent with the expected checkout client span ID. You also confirm that inventory ends a sampled server span with that parent. The viewer still shows no inventory span. What should you inspect next?",
+   "options": [
+    "Whether the client builder applies an observation registry before constructing the outbound HTTP request.",
+    "Whether inventory generates a new span ID rather than reusing the trace ID from the request header.",
+    "Whether checkout generates a root span rather than retaining a remote parent for its inbound request.",
+    "Whether the exporter delivers inventory's span and the viewer query includes inventory's service records."
+   ],
+   "answer": 3,
+   "explanation": "The valid header and matching completed span establish propagation and recording for this request. The remaining investigation is downstream: export, ingestion, or the viewer's filters."
+  },
+  {
+   "q": "Both services set the root sampling probability to 0.01 and use parent-based sampling. Checkout starts a new trace and selects it for recording. Inventory receives its valid sampled context. What sampling decision should inventory make?",
+   "options": [
+    "Apply its root probability independently because inventory runs in a separate application process.",
+    "Follow the inherited sampled decision rather than applying its root probability to this request.",
+    "Apply its root probability only if checkout's root span has not yet reached the receiver.",
+    "Wait for the response status before deciding whether to follow the inherited sampled flag."
+   ],
+   "answer": 1,
+   "explanation": "With parent-based sampling, inventory follows the remote parent's sampled decision. Its root probability applies when it starts a trace, not when it continues this one."
+  },
+  {
+   "q": "An operator keeps 1% head sampling and adds tail sampling to retain every failed checkout. Why can failed checkouts still be missing?",
+   "options": [
+    "A tail sampler must receive the root span before any child spans to recognize a failed checkout.",
+    "A tail sampler can retain errors only when every service sets the same root sampling probability.",
+    "A tail sampler cannot retain spans that the head sampler chose not to record and send.",
+    "A tail sampler needs the request's error log before it can retain any sampled child spans."
+   ],
+   "answer": 2,
+   "explanation": "Head sampling decides before the outcome is known. Tail sampling can decide later, but only from telemetry it receives; a failure cannot retroactively recover unrecorded spans."
+  }
+ ]
+}

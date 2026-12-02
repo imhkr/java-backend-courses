@@ -5,6 +5,16 @@ a{color:inherit;text-decoration:none}
 .topbar{height:56px;display:flex;align-items:center;gap:24px;padding:0 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
 .brand{font-weight:700;font-size:20px;color:var(--cyan)}.brand span{color:var(--text)}
 .topbar nav a{color:var(--muted)}.topbar nav a:hover{color:var(--text)}
+.fontctl{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.fontctl button{background:#0f0f0f;border:0;color:var(--text);padding:6px 10px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;min-width:38px}
+.fontctl button+button{border-left:1px solid var(--line)}
+.fontctl button:hover:not(:disabled){background:#1a1a1a}.fontctl button:disabled{opacity:.35;cursor:default}
+.fontctl #fontNow{color:var(--muted);font-weight:500;min-width:52px}
+article,.practice .pcard,#chatLog{zoom:var(--read-zoom,1)}
+.focusbtn{background:#0f0f0f;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.focusbtn:hover{background:#1a1a1a}
+/* phones: logo and text size on the first row, links on the second */
+@media(max-width:600px){.topbar{height:auto;flex-wrap:wrap;gap:6px 14px;padding:8px 14px}.topbar nav{order:3;width:100%;white-space:nowrap;font-size:14px}.brand{font-size:18px}}
 .layout{display:grid;grid-template-columns:290px 1fr;min-height:calc(100vh - 56px)}
 .side{border-right:1px solid var(--line);padding:16px;position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto}
 .side .back{color:var(--muted);font-size:13px}
@@ -15,10 +25,22 @@ a{color:inherit;text-decoration:none}
 input.search{width:100%;background:#0f0f0f;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 12px;font-size:14px}
 .ch{margin-top:6px}.ch>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;padding:7px 4px;font-size:14px;color:#cfcfcf}
 .ch>summary::-webkit-details-marker{display:none}.ch>summary span{color:var(--muted);font-size:12px}
-.ch a{display:flex;gap:8px;padding:6px 8px 6px 18px;font-size:13.5px;color:var(--muted);border-radius:6px}
+.ch a{display:flex;gap:8px;padding:6px 8px;font-size:13.5px;color:var(--muted);border-radius:6px}
 .ch a:hover{color:var(--text)}.ch a.active{background:#14241a;color:var(--green)}.ch a.done{color:#9fe5b5}
-.ch a.done::before{content:"✓";font-size:11px}
-.main{padding:28px;max-width:1100px}
+.ch a::before{content:"";flex:none;width:14px;height:14px;margin-top:3px;border:1.5px solid #3a3a3a;border-radius:50%}
+.ch a.done::before{content:"✓";border-color:var(--green);background:var(--green);color:#000;font:700 10px/11px system-ui,sans-serif;text-align:center}
+.ch a.special::before{visibility:hidden}
+.ch.complete>summary span{color:var(--green)}.ch.complete>summary span::after{content:" ✓"}
+.sidetoggle{float:right;display:flex;padding:5px;background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);cursor:pointer}
+.sidetoggle:hover{color:var(--text)}
+body.side-closed .side{padding:16px 8px}
+body.side-closed .side>:not(.sidetoggle){display:none}
+body.side-closed .sidetoggle{float:none;margin:0 auto}
+body.side-closed .sidetoggle svg{transform:rotate(180deg)}
+@media(min-width:861px){body.side-closed .layout{grid-template-columns:48px minmax(0,1fr)}}
+/* room for the chat panel, only on screens wide enough to share */
+@media(min-width:1100px){body.chat-open .main{padding-right:452px}}
+.main{padding:28px}
 .start{display:flex;gap:16px;margin-bottom:18px}
 .box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
 .startbtn{flex:1;display:flex;align-items:center;gap:14px;border-color:#14532d;background:#0c1a11}
@@ -44,7 +66,6 @@ input.search{width:100%;background:#0f0f0f;border:1px solid var(--line);color:va
 .home{max-width:1000px;margin:40px auto;padding:0 20px}
 .home h1{font-size:32px}.home p{color:var(--muted)}
 .ccard{display:block;margin:14px 0}.ccard h3{margin:0 0 6px}
-article{max-width:780px}
 article h1{font-size:34px;line-height:1.2}
 article h2{font-size:24px;margin-top:42px;padding-top:10px}
 article p,article li{color:#d4d4d4}
@@ -63,6 +84,10 @@ article table{border-collapse:collapse;width:100%}article td,article th{border:1
 .opt.right{border-color:var(--green);background:#0c1a11}.opt.wrong{border-color:#dc2626;background:#1a0c0c}
 .exp{font-size:13.5px;color:var(--muted)}
 .soonbox{color:var(--muted)}
+.link{background:none;border:0;padding:0;color:var(--cyan);font:inherit;cursor:pointer;text-decoration:underline}
+.practice select{background:#0f0f0f;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;max-width:100%}
+.pcard{margin-top:14px}.pcard .pq{font-size:17px;font-weight:600}.pcard pre{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:13px}
+.pcard [hidden]{display:none}.pbtns{display:flex;gap:10px;margin-top:14px}
 @media(max-width:860px){.layout{grid-template-columns:1fr}.side{position:static;height:auto}}
 
 /* highlights */
@@ -89,6 +114,8 @@ mark.hl{color:inherit;border-radius:3px;cursor:pointer;padding:1px 0}
 .chat{position:fixed;right:16px;bottom:16px;top:72px;width:min(420px,calc(100vw - 32px));z-index:25;background:#101010;border:1px solid #2c2c2c;border-radius:14px;display:flex;flex-direction:column;box-shadow:0 10px 40px #000c}
 .chat header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .chat header button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer}
+.chat header #chatDelete{display:flex;padding:4px}
+.chat header #chatClose{margin-left:0}
 #chatLog{flex:1;overflow:auto;padding:12px 14px;font-size:14px}
 #chatLog pre{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:12.5px}
 .msg{margin:10px 0;line-height:1.55}
@@ -111,3 +138,39 @@ article table{display:block;overflow-x:auto}article :not(pre)>code{overflow-wrap
 @media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.side{max-height:40vh;overflow:auto}.main{padding:16px}.start{flex-direction:column}}
 .mermaid .node .nodeLabel,.mermaid .node text,.mermaid .node tspan,.mermaid text.actor>tspan{color:#04121c!important;fill:#04121c!important;font-weight:600}
 .mermaid p{color:inherit!important;margin:0}
+
+/* home dashboard: the learning path */
+.dash{max-width:1120px}
+.dash-hero{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:28px;border:1px solid #1d3326;border-radius:16px;background:linear-gradient(135deg,#0c1a11,#0b1620);margin-bottom:16px}
+.home .dash-hero h1{margin:0 0 8px;font-size:32px}.home .dash-hero p{margin:0;max-width:580px;color:#b8c4bd}
+.hero-stats{display:flex;align-items:center;gap:16px;white-space:nowrap;color:var(--muted);font-size:14px}.hero-stats b{color:var(--text);font-size:18px}
+.ring{--p:0;flex:none;width:86px;height:86px;border-radius:50%;background:conic-gradient(var(--green) calc(var(--p) * 1%),#1f2a24 0);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+.ring::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#0b1614}
+.ring b,.ring span{position:relative;line-height:1.15}.ring b{font-size:18px;color:var(--text)}.ring span{font-size:11px;color:var(--muted)}
+.dash-actions{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-bottom:12px}
+.dash-actions .play{flex:none}.dash-actions .cont{min-width:0}.dash-actions .sub{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.practicebtn{display:flex;align-items:center;gap:14px}.practicebtn>b{font-size:26px;color:var(--cyan);min-width:34px;text-align:center}
+.practicebtn small{display:block;color:var(--muted);font-size:12px}.practicebtn:hover,.dash-actions .startbtn:hover{border-color:#3a3a3a}
+.stage{margin:34px 0 0}.stage-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stage-no{font:600 12px ui-monospace,monospace;color:var(--green);text-transform:uppercase;letter-spacing:.06em}
+.stage h2{margin:0;font-size:21px}.stage-count{margin-left:auto;color:var(--muted);font-size:13px}
+.home .stage-why{margin:6px 0 14px;font-size:14px}
+.pathgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.pathcard{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);transition:border-color .15s,transform .15s}
+.pathcard:hover{border-color:#3a3a3a;transform:translateY(-2px)}.pathcard.complete{border-color:#166534}
+.pc-top{display:flex;justify-content:space-between;align-items:center;min-height:20px}.pc-num{font:600 12px ui-monospace,monospace;color:var(--muted)}
+.pathcard h3{margin:0;font-size:16.5px}.home .pathcard p{margin:0;font-size:13.5px;line-height:1.5;flex:1}
+.pc-meta{display:flex;gap:12px;font-size:12px;color:var(--muted)}.pathcard .bar{margin:4px 0 0}
+.pill.ok{color:var(--green);border-color:#166534}
+@media(prefers-reduced-motion:reduce){.pathcard{transition:none}.pathcard:hover{transform:none}}
+@media(max-width:700px){.dash-hero{flex-direction:column;align-items:flex-start;padding:20px}.home .dash-hero h1{font-size:26px}.dash-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* focus mode: only the lesson; the text size and exit buttons fade into a corner until pointed at */
+body.focus .side,body.focus .topbar .brand,body.focus .topbar nav,body.focus .fab,body.focus .chat{display:none!important}
+body.focus .topbar{position:fixed;top:10px;right:14px;left:auto;width:auto;height:auto;border:0;background:transparent;padding:0;gap:8px;flex-wrap:nowrap;opacity:.25;transition:opacity .2s;z-index:30}
+body.focus .topbar:hover,body.focus .topbar:focus-within{opacity:1}
+body.focus .layout{display:block;min-height:100vh}
+body.focus .main{max-width:860px;margin:0 auto;padding:56px 24px 80px}
+
+/* wide sequence diagrams scroll sideways at readable size instead of shrinking */
+.mermaid{overflow-x:auto}.mermaid svg[aria-roledescription="sequence"]{max-width:none}

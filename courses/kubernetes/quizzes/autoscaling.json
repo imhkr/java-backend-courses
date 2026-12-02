@@ -1,0 +1,115 @@
+{
+ "title": "Autoscaling Quiz",
+ "questions": [
+  {
+   "q": "Three identical, ready, single-container Pods each request 500m CPU and use 450m. The HPA targets 60% CPU utilization and 40 offered requests per second per replica. The adapter reports 240 requests per second. With complete metrics and before applying bounds or behavior, what does the HPA recommend?",
+   "options": [
+    "Four replicas, using CPU after comparing usage with the node's capacity.",
+    "Five replicas, using CPU because both signals call for an increase.",
+    "Six replicas, using the larger of the CPU and external recommendations.",
+    "Eleven replicas, adding the CPU and external recommendations together."
+   ],
+   "answer": 2,
+   "explanation": "CPU utilization is 90%, giving ceil(3 × 90/60) = 5 replicas. The aggregate request rate gives ceil(240/40) = 6. The HPA chooses the larger recommendation, not their sum."
+  },
+  {
+   "q": "With six ready replicas and 240 offered requests per second, an adapter update changes the selected metric from a single total of 240 to a single per-Pod average of 40. The HPA still uses an external AverageValue target of 40. What should the team fix?",
+   "options": [
+    "Restore the aggregate rate of 240 and keep the per-replica target at 40.",
+    "Keep reporting 40 and switch to Value so the HPA still recommends six replicas.",
+    "Keep reporting 40 and set the target to 240 to represent total service capacity.",
+    "Keep reporting 40 and lower minReplicas so the HPA can converge on the new measurement."
+   ],
+   "answer": 0,
+   "explanation": "The external AverageValue configuration expects a total demand signal paired with a per-replica target. Returning 40 instead of 240 makes the HPA interpret the service as having only 40 requests per second in total."
+  },
+  {
+   "q": "The offered rate jumps from 120 to 400 requests per second with three replicas and a target of 40 per replica. The HPA permits at most four additions over 60 seconds, has no scale-up stabilization, and has made no recent additions. CPU asks for no more than the external metric, and maxReplicas is 12. What can the first scale write request?",
+   "options": [
+    "Ten replicas; no stabilization means the raw recommendation bypasses the rate policy.",
+    "Four replicas; the policy value caps the new total until the next period.",
+    "Six replicas; the four-Pod policy period permits a doubling on the first write.",
+    "Seven replicas; four additions fit the policy, but none is necessarily ready yet."
+   ],
+   "answer": 3,
+   "explanation": "The external metric recommends ten, but the Pods policy limits the increase, not the resulting total. Starting at three, the HPA can request seven on the first write; scheduling and startup happen separately."
+  },
+  {
+   "q": "At eight desired replicas, the external metrics API errors. In one reconciliation CPU recommends ten; in a separate one CPU recommends five. Assume eight is within bounds and behavior would otherwise permit either change. What can the controller do?",
+   "options": [
+    "Shrink toward five but hold at eight when CPU alone calls for growth.",
+    "Grow toward ten but skip the scale-down while the external metric errors.",
+    "Hold at eight in both cases because both configured metrics must be readable.",
+    "Follow either CPU recommendation after treating external demand as zero."
+   ],
+   "answer": 1,
+   "explanation": "A valid scale-up recommendation can win even when another metric errors. A recommendation to shrink can be blocked because the unavailable metric might still call for retaining or adding capacity."
+  },
+  {
+   "q": "The Deployment is at ten desired replicas, and the highest recommendation still in the five-minute downscale window is eight. The latest recommendation is four. The downscale policy allows one removal per 60 seconds, no removals occurred in that period, and minReplicas is three. What count can the next reconciliation write?",
+   "options": [
+    "Nine, because stabilization retains eight and the removal policy permits only one cut.",
+    "Eight, because the stabilization window supersedes the separate removal policy.",
+    "Ten, because the newest lower recommendation starts a fresh five-minute hold.",
+    "Four, because a removal budget is consumed only after a Pod terminates."
+   ],
+   "answer": 0,
+   "explanation": "Downscale stabilization looks at recent recommendations and favors eight over the latest four. The rate policy then limits the desired-count change to one, so the controller can write nine."
+  },
+  {
+   "q": "Which sequence correctly traces a scale-up from the HPA's decision to a new orders-api backend ordinarily becoming eligible for Service traffic?",
+   "options": [
+    "The HPA updates Deployment scale, the scheduler creates Pods, the ReplicaSet binds them, and the Service runs the readiness probes.",
+    "The HPA updates the ReplicaSet, the Deployment assigns nodes, kubelets start containers, and the HPA adds ready Service endpoints.",
+    "The HPA updates Deployment scale, workload controllers create Pods, the scheduler binds them, and kubelet readiness is reflected in EndpointSlices.",
+    "The HPA updates Service scale, workload controllers create Pods, the scheduler binds them, and the metrics adapter marks them ready."
+   ],
+   "answer": 2,
+   "explanation": "The HPA writes the Deployment's scale subresource. The Deployment and ReplicaSet controllers produce Pods, the scheduler binds them, and the kubelet starts containers and reports readiness. That readiness is reflected in EndpointSlices."
+  },
+  {
+   "q": "During a staging test, the external rate updates and desired replicas rise from three to seven. Four new Pods remain Pending and report FailedScheduling because no suitable node has enough requested capacity. What should the team investigate first?",
+   "options": [
+    "The external adapter's rate window, because the desired count changed before the ready count.",
+    "Node headroom, placement constraints, and whether the node autoscaler can add suitable capacity.",
+    "The Actuator readiness probe, because four new Pods have not joined the Service.",
+    "The HPA's scale-up rate policy, because a larger replica increment can resolve Pending Pods."
+   ],
+   "answer": 1,
+   "explanation": "The HPA has already requested more replicas. FailedScheduling locates the current delay at placement, before Java startup or readiness. A node autoscaler can help only if it can provision suitable capacity."
+  },
+  {
+   "q": "At maxReplicas: 12, a rollout allows maxSurge: 25%. Each Pod's HikariCP pool can hold eight connections, and orders-api has a hard budget of 120. What does this imply about the rollout?",
+   "options": [
+    "The cap is safe because maxReplicas includes the Deployment's surge and terminating Pods.",
+    "The cap is safe because only Pods counted as ready can hold pooled connections.",
+    "The cap is safe because the rollout releases old connections before opening new ones.",
+    "The fifteen non-terminating copies can exhaust the budget before draining copies are counted."
+   ],
+   "answer": 3,
+   "explanation": "A 25% surge at twelve desired replicas permits three extra copies. Fifteen pools of eight already account for all 120 connections, and terminating Pods may still hold connections."
+  },
+  {
+   "q": "A Pod uses 300m CPU. To make a 60% utilization target trigger scale-up sooner, an engineer lowers the Pod's CPU request from 500m to 100m without changing its workload. What else does the change do?",
+   "options": [
+    "It lowers utilization to 20% and leaves the scheduler's placement accounting unchanged.",
+    "It raises utilization to 300% and lets the scheduler account for less CPU per Pod.",
+    "It raises utilization to 300% and caps the Pod's actual CPU use at 100m.",
+    "It leaves utilization at 60% and increases only the number of Pods allowed per node."
+   ],
+   "answer": 1,
+   "explanation": "The same 300m is 60% of 500m and 300% of 100m. The scheduler also uses the lower request for placement, which can increase contention; a request is not a runtime CPU cap."
+  },
+  {
+   "q": "The team sets HikariCP connection-timeout to 500 milliseconds and claims that this both caps the number of waiting requests and ensures checkout can meet a 700-millisecond deadline. What is wrong with the claim?",
+   "options": [
+    "The setting limits idle connection lifetime, so it cannot affect checkout requests already waiting.",
+    "The setting limits SQL execution time, so it leaves only network time outside its budget.",
+    "The setting limits each borrow wait, but neither caps the waiter count nor limits query time.",
+    "The setting limits checkout time after borrowing, but does not count time spent waiting first."
+   ],
+   "answer": 2,
+   "explanation": "The timeout bounds how long a caller waits to borrow a connection. Many callers can still wait concurrently, and a successful borrower still needs time to execute SQL and return a response."
+  }
+ ]
+}

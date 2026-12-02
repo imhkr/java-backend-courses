@@ -1,0 +1,115 @@
+{
+ "title": "Building a Tool-Using Agent Quiz",
+ "questions": [
+  {
+   "q": "The first model response requests two quoteRefund calls with different IDs. Both run, and the next response contains only text. How much of each budget did the request use?",
+   "options": [
+    "Three model turns and two callbacks.",
+    "Two model turns and one callback.",
+    "Two model turns and two callbacks.",
+    "One model turn and two callbacks."
+   ],
+   "answer": 2,
+   "explanation": "Each request to the model counts as a turn, including the one that returns only text. Each invocation counts as a callback, even when both use the same tool name."
+  },
+  {
+   "q": "On turn three, three callback slots remain. The model asks for four known read-only calls whose results would fit in the prompt. What does BoundedAgent do?",
+   "options": [
+    "It dispatches none of the calls and returns STOP.",
+    "It dispatches the first three calls and returns STOP.",
+    "It dispatches all four calls and returns their results.",
+    "It dispatches none of the calls and asks for fewer."
+   ],
+   "answer": 0,
+   "explanation": "The loop checks the size of the whole batch before dispatch. A read-only tool does not get an exemption, and the loop does not ask the model to revise the batch."
+  },
+  {
+   "q": "An accepted batch queues a refund in its first callback. Its second callback throws. What happens under the lesson's autocommit setup?",
+   "options": [
+    "The first update rolls back, and the loop returns STOP.",
+    "The first update stays committed, and the model retries the second call.",
+    "The first update stays committed, and the model receives the partial results.",
+    "The first update stays committed, and the loop returns STOP."
+   ],
+   "answer": 3,
+   "explanation": "Reserving a batch does not give it a shared transaction. The refund claim is already committed, and the uncaught callback exception ends the worker without sending a partial tool response."
+  },
+  {
+   "q": "On the fourth model turn, the response asks for one known callback. Five callback slots remain, and neither the time nor token threshold has been reached. Why does the loop still stop without dispatching?",
+   "options": [
+    "The final turn is reserved for retries of earlier callbacks.",
+    "No model turn remains to interpret the callback result.",
+    "Unused callback slots expire before the fourth model call.",
+    "The fourth turn is reserved for a direct tool return."
+   ],
+   "answer": 1,
+   "explanation": "The implementation rejects tool calls on the final permitted model turn because it cannot send their results back for interpretation."
+  },
+  {
+   "q": "A response requests two quoteRefund calls with distinct IDs. A refactor pairs results with requests using the tool name alone. What did the refactor lose?",
+   "options": [
+    "The ability to tell which result belongs to each request.",
+    "The ability to charge both calls against the callback allowance.",
+    "The ability to look up either callback in the dispatch map.",
+    "The ability to serialize either quote for the next turn."
+   ],
+   "answer": 0,
+   "explanation": "Both calls use the same callback name, so dispatch by name still works. The provider's call IDs distinguish the individual requests and link each one to its result."
+  },
+  {
+   "q": "A developer exposes caller as a required @ToolParam and removes the ownership check that used ToolContext. Why does the required field not restore the original protection?",
+   "options": [
+    "It binds the caller to the model turn rather than to the provider's call ID.",
+    "It makes the caller available at callback registration rather than at callback execution.",
+    "It makes the caller a model-supplied value rather than a server-authenticated identity.",
+    "It binds the caller to the callback name rather than to the requested order ID."
+   ],
+   "answer": 2,
+   "explanation": "Requiredness describes the shape of the request, not who made it. The original check compares the order against a principal the application authenticated and passed separately."
+  },
+  {
+   "q": "For the fixture order, Alice asks for a quote for two units without supplying an approval reference. What can quoteRefund do?",
+   "options": [
+    "Return 99.80 USD and create an approved job for staff review.",
+    "Return 99.80 USD without reserving units or recording approval.",
+    "Return 99.80 USD and reserve two units until the quote expires.",
+    "Return 99.80 USD only if it finds an existing approved job."
+   ],
+   "answer": 1,
+   "explanation": "The quote checks ownership and quantity, then multiplies the stored unit price. It does not write to the refund tables or authorize a later refund."
+  },
+  {
+   "q": "The agent reuses the callbacks created by ToolCallbacks.from(...) across requests. What work does that reuse avoid, and what still happens on each model turn?",
+   "options": [
+    "It avoids argument conversion; it still rebuilds schemas from method parameters.",
+    "It avoids serializing tool results; it still sends the callback objects.",
+    "It avoids resending tool definitions; it still reflects on every method.",
+    "It avoids repeated schema generation; it still sends the tool definitions."
+   ],
+   "answer": 3,
+   "explanation": "Registration inspects the annotated methods and builds their definitions once. The provider adapter still includes the definitions in each request; it does not send the Java callback objects."
+  },
+  {
+   "q": "A team replaces the direct ChatModel call with a ChatClient configured with ToolCallAdvisor, but leaves the outer counters unchanged. What can now happen?",
+   "options": [
+    "The advisor can return more tool calls but cannot dispatch them without the outer loop.",
+    "The advisor can execute callbacks and make model calls before the outer loop counts them.",
+    "The advisor can dispatch callbacks only after the outer loop appends their results.",
+    "The advisor can send more schemas but must defer each model call to the outer loop."
+   ],
+   "answer": 1,
+   "explanation": "ToolCallAdvisor manages execution around the model request. The outer loop can lose control of both budgets because callbacks and follow-up requests may already have run when it sees the response."
+  },
+  {
+   "q": "A developer calls DefaultToolCallingManager.executeToolCalls for an accepted batch. They want to retain the original deadline check immediately before each invocation. What is missing?",
+   "options": [
+    "The calling layer must send a second model request before the manager can invoke the batch.",
+    "The manager returns tool definitions rather than the history needed for budget accounting.",
+    "The manager is not a request-wide budget and does not supply the loop's per-invocation checks.",
+    "The calling layer must mark each tool as direct-return before the manager can check time."
+   ],
+   "answer": 2,
+   "explanation": "The manager executes tool calls and returns updated conversation history. The sample dispatches each callback itself so it can check the deadline at each invocation boundary."
+  }
+ ]
+}

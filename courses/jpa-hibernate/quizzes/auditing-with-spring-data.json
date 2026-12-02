@@ -1,0 +1,115 @@
+{
+ "title": "Auditing with Spring Data Quiz",
+ "questions": [
+  {
+   "q": "An invoice is created by user:42, edited by user:73, and approved by user:84. All three operations commit through managed entities. What can support establish from the four audit fields alone?",
+   "options": [
+    "They identify user:42 as creator and user:73 as modifier, because approval is a status transition.",
+    "They identify user:73 as creator and user:84 as modifier, because approval starts a new lifecycle.",
+    "They identify user:42 as creator and user:84 as modifier, but do not establish the intermediate edit.",
+    "They identify user:42 as creator and user:84 as modifier, and the timestamps establish exactly one update."
+   ],
+   "answer": 2,
+   "explanation": "The creation pair survives later managed writes, while each audited update replaces the modification pair. The row retains neither the intermediate actor nor a count of updates."
+  },
+  {
+   "q": "The schema requires all four audit columns to be non-null. A developer changes only modifyOnCreate to false. What happens when the application tries to insert a new draft with a valid actor?",
+   "options": [
+    "The insert fails because the listener sets the creation pair but leaves the required modification pair unset.",
+    "The insert succeeds because Hibernate copies the creation pair into required modification fields before inserting.",
+    "The insert fails because the setting disables creation auditing and leaves all four audit fields unset.",
+    "The insert succeeds because the database copies the creation pair when the modification columns are null."
+   ],
+   "answer": 0,
+   "explanation": "With modifyOnCreate disabled, creation auditing still supplies createdAt and createdBy, but it does not initialize updatedAt or updatedBy. The schema provides no defaults for the missing values."
+  },
+  {
+   "q": "On a managed update, a replacement AuditorAware returns Optional.empty(), but the DateTimeProvider still supplies a fresh instant. What can the committed row show?",
+   "options": [
+    "A fresh updatedAt and a fallback updatedBy derived from the database connection's identity.",
+    "The previous updatedAt and updatedBy, because the handler skips all auditing without an actor.",
+    "A fresh updatedAt and a null updatedBy, causing the database to reject the update.",
+    "A fresh updatedAt and the previous updatedBy, even though that actor did not make the change."
+   ],
+   "answer": 3,
+   "explanation": "An empty auditor leaves the actor field untouched; it does not clear it or prevent date assignment. That is why the lesson's resolver throws when no actor is bound."
+  },
+  {
+   "q": "A transactional outer service calls InvoiceRequestOperations.approveAsAuthenticatedUser. The inner command joins the outer transaction, no earlier flush occurs, and no actor was bound before the wrapper ran. What happens at the outer commit?",
+   "options": [
+    "The update succeeds under the supplied actor because the handler captures it when approve() changes status.",
+    "The update fails because the wrapper has already removed the actor by the time commit triggers auditing.",
+    "The update succeeds under the supplied actor because the inner transaction proxy retains the actor until commit.",
+    "The update keeps the prior modifier because a transaction that joined an outer one skips the audit callback."
+   ],
+   "answer": 1,
+   "explanation": "The inner command does not own the commit. Its caller closes the actor scope before the outer transaction flushes, so the callback's call to requireCurrent() throws."
+  },
+  {
+   "q": "A request binds an actor on its thread and submits a task that calls the transactional approval command on an executor. Which change preserves request attribution even if the request finishes before the task runs?",
+   "options": [
+    "Pass the trusted actor to the task and bind it there around the transaction-owning proxy call.",
+    "Flush the request thread's persistence context before submitting the approval task to the executor.",
+    "Keep the actor scope open on the request thread until the executor task has completed.",
+    "Bind the trusted actor inside the transactional command and clear it just before the method returns."
+   ],
+   "answer": 0,
+   "explanation": "An ordinary ThreadLocal does not transfer its value to executor threads. The task must bind the identity on its own thread and keep it bound through its transaction's flush."
+  },
+  {
+   "q": "Inside a transaction, a command loads an invoice, changes none of its properties, and calls repository.save(invoice) under a different actor. Can this reliably record a new modifier?",
+   "options": [
+    "Yes. Committing a write-enabled transaction invokes the update listener on every managed invoice it loaded.",
+    "Yes. Saving an entity with an existing identifier runs the pre-update callback even if its state matches.",
+    "No. A managed invoice with no dirty state may produce no update and thus no pre-update callback.",
+    "No. Only a detached entity can receive modification fields when passed to the repository's save method."
+   ],
+   "answer": 2,
+   "explanation": "Saving is not itself an audited write. Hibernate can flush an unchanged managed invoice without issuing an update, so there is no @PreUpdate callback to stamp it."
+  },
+  {
+   "q": "A caller passes a changed, detached Invoice with an existing ID to save, then the transaction flushes successfully. Which instance should the caller inspect for the audit fields assigned by that update?",
+   "options": [
+    "The original argument, because merge attaches it and returns a separate snapshot of its pre-update state.",
+    "The instance returned by save, because merge returns the managed copy on which the update callback operates.",
+    "Either instance, because merge copies callback changes back to its detached argument when the transaction completes.",
+    "The original argument, because auditing runs on the input before merge copies it into the persistence context."
+   ],
+   "answer": 1,
+   "explanation": "For an existing entity, save delegates to merge. The submitted object stays detached; Hibernate tracks, flushes, and audits the managed instance returned by merge."
+  },
+  {
+   "q": "The identity-generated invoice ID and both audit pairs are already populated before createDraft returns from its method body. The enclosing transaction then rolls back. What do those populated fields prove?",
+   "options": [
+    "The invoice row committed, although the rollback can still undo statements executed after the insert.",
+    "The callback has prepared an insert, but the identity value guarantees that no SQL has executed yet.",
+    "The invoice row rolled back, but its audit fields remain durable because the listener writes them separately.",
+    "The fields were assigned before transaction completion; they do not prove that an invoice row committed."
+   ],
+   "answer": 3,
+   "explanation": "The insert callback stamps the entity before insertion, and Hibernate can insert early to obtain an identity-generated ID. That insert and its audit values still belong to the transaction and roll back with it."
+  },
+  {
+   "q": "One transaction holds a managed Invoice reference and an unrelated managed entity. It runs InvoiceBulkRepository.move, and the invoice matches the statement. What is true immediately after the query returns?",
+   "options": [
+    "The held invoice reflects the bulk result, and both references remain managed until transaction completion.",
+    "The held invoice can retain its old values, and both previously managed references are now detached.",
+    "The held invoice can retain its old values, but only invoice instances are detached by the clear.",
+    "The held invoice reflects the bulk result, and both references were detached before the statement ran."
+   ],
+   "answer": 1,
+   "explanation": "Bulk JPQL updates matching rows without refreshing loaded objects. The automatic clear afterward detaches every managed entity in the persistence context, including unrelated ones."
+  },
+  {
+   "q": "With a valid actor bound, a transaction calls approve() on a managed draft, then invokes the bulk move from APPROVED to CLOSED with flushAutomatically = true. Which sequence applies to that invoice?",
+   "options": [
+    "The bulk statement evaluates the draft first; the pending approval flushes only when the transaction commits.",
+    "The pre-query flush discards the pending approval because the modifying query will clear the persistence context.",
+    "The pre-query flush writes the approval and its audit values; the bulk statement then closes and restamps the row.",
+    "The bulk statement closes the invoice first; an update callback then replaces its explicit bulk audit values."
+   ],
+   "answer": 2,
+   "explanation": "The automatic flush writes the dirty managed entity before the bulk query evaluates its predicate. The row is then eligible for closing, and the bulk statement explicitly replaces the modification pair without invoking the listener."
+  }
+ ]
+}

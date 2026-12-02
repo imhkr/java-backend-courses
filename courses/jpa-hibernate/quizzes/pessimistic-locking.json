@@ -1,0 +1,115 @@
+{
+ "title": "Pessimistic Locking Quiz",
+ "questions": [
+  {
+   "q": "Two calls to `RacyReservationService.reserve` each request two keyboards. At `READ COMMITTED`, both read `3` before either flushes. Both transactions finish, and no other writer touches the row. What happens?",
+   "options": [
+    "One accepts and one declines; PostgreSQL rechecks the Java decision before the second write.",
+    "One accepts and one fails; the check constraint rejects the second write of `1`.",
+    "Both accept and one unit remains; each write stores the value calculated from `3`.",
+    "One accepts and one fails; PostgreSQL rejects the second write as a serialization failure."
+   ],
+   "answer": 2,
+   "explanation": "Each call computes `1` from its own read. PostgreSQL makes the writes take turns, but it does not rerun the Java decision, and both writes satisfy the nonnegative constraint."
+  },
+  {
+   "q": "Session A changes `keyboard` from `3` to `1` and leaves the transaction open. At `READ COMMITTED`, session B runs an ordinary `SELECT` and then a `SELECT ... FOR UPDATE` for that SKU. A commits only after B issues its locking read. What does B observe?",
+   "options": [
+    "The ordinary read returns `3`; the locking read waits and then returns `1`.",
+    "The ordinary read returns `3`; the locking read waits and then returns `3`.",
+    "The ordinary read waits and returns `1`; the locking read then returns `1`.",
+    "The ordinary read returns `3`; the locking read returns `3` without waiting."
+   ],
+   "answer": 0,
+   "explanation": "The ordinary read can see the previously committed row version. Once the writer commits, the locking read can follow the updated version and lock it because the SKU still matches."
+  },
+  {
+   "q": "A checkout workflow must load an `InventoryItem` with `findById` before it reaches the reservation decision. The item is still managed in the same transaction and has no local changes. How can checkout ensure it decides from a freshly loaded count protected by a write lock?",
+   "options": [
+    "Execute `findForReservation` twice so the second query replaces the managed item's field values.",
+    "Flush the persistence context before `findForReservation` so the managed item's count is reloaded.",
+    "Call `findById` again after `findForReservation` so the lookup replaces the managed item's count.",
+    "Refresh the managed item with `PESSIMISTIC_WRITE` before using its count to make the decision."
+   ],
+   "answer": 3,
+   "explanation": "Acquiring a lock does not necessarily refresh an entity already managed by the persistence context. `EntityManager.refresh` with a write lock reloads the fields and obtains the lock for the decision."
+  },
+  {
+   "q": "Two reservations obtain compatible `PESSIMISTIC_READ` locks on the same row. Both see enough stock and then attempt to write without ending their transactions. What can happen?",
+   "options": [
+    "Both can upgrade once their reads finish, because the read locks end with their queries.",
+    "Both can wait for the other's read lock, leaving PostgreSQL to abort a deadlock victim.",
+    "The first can upgrade while the other keeps its read lock, because neither has written yet.",
+    "Both can upgrade before committing, because compatibility is checked only when changes become visible."
+   ],
+   "answer": 1,
+   "explanation": "Compatible read locks let both transactions reach the decision, but each can block the other's attempt to write. Taking the write lock before reading avoids that upgrade cycle."
+  },
+  {
+   "q": "A transactional checkout method invokes `ReservationService.reserve` through its Spring proxy. `reserve` returns `true`, but the checkout method then lets a runtime exception escape. With default transaction settings, what happens to the reservation?",
+   "options": [
+    "The lock lasts until the outer rollback, and the count change is discarded.",
+    "The lock ends when `reserve` returns, but the outer rollback still discards the change.",
+    "The lock lasts until the outer rollback, but an earlier flush preserves the count change.",
+    "The lock ends when `reserve` returns, and its independent commit preserves the count change."
+   ],
+   "answer": 0,
+   "explanation": "Default `REQUIRED` propagation joins the checkout transaction. The inner method's return is not a commit, so the outer rollback discards the change and releases the lock."
+  },
+  {
+   "q": "A reviewer adds `inventory.save(item)` after `tryReserve`, claiming that otherwise the shown service will send no `UPDATE`. Why is the extra call unnecessary?",
+   "options": [
+    "Spring Data schedules an implicit repository `save` whenever the transactional method returns `true`.",
+    "The locking query schedules an `UPDATE` when Hibernate first reads the inventory row.",
+    "Hibernate detects the changed mapped field on the managed entity when it flushes.",
+    "The transaction proxy copies the entity's fields into the row when the method exits."
+   ],
+   "answer": 2,
+   "explanation": "The locking query returns a managed entity. Hibernate detects the change to `available` and sends the update at flush without needing an explicit `save`."
+  },
+  {
+   "q": "Checkout sessions use PostgreSQL `lock_timeout = '250ms'`. A request waits for a connection and then issues a statement that needs several locks. What does this setting limit?",
+   "options": [
+    "The combined wait for a pool connection and the first database lock.",
+    "Each database lock-acquisition wait once the statement is executing in PostgreSQL.",
+    "The cumulative time spent waiting for all database locks in the transaction.",
+    "Each statement's total execution time, including work that requires no lock."
+   ],
+   "answer": 1,
+   "explanation": "`lock_timeout` applies separately to each lock acquisition. It does not cover time spent waiting for a pooled connection or impose a total deadline on the statement or transaction."
+  },
+  {
+   "q": "The locking query fails with a PostgreSQL lock timeout. The caller still has time for one retry. Which recovery preserves the inventory rule?",
+   "options": [
+    "Catch the timeout, then run the locking query again in the same transaction.",
+    "Let the transaction roll back, then repeat the stock check using a previously read count.",
+    "Let the transaction roll back, then return the same result as a completed stock check that declined.",
+    "Let the transaction roll back, then rerun the reservation in a fresh transaction."
+   ],
+   "answer": 3,
+   "explanation": "The timeout leaves the PostgreSQL transaction in a failed state and establishes nothing about available stock. A fresh transaction can acquire the lock and make a decision from a new read."
+  },
+  {
+   "q": "During a promotion, `mouse` checkouts wait for a pool connection while `keyboard` checkouts queue behind a row lock. The lock holder calls a slow payment provider. Which change directly reduces the time that call holds up other checkouts while preserving the locked stock decision?",
+   "options": [
+    "Increase the pool size so more keyboard transactions can wait for the row at PostgreSQL.",
+    "Commit the keyboard reservation before making the call to the payment provider.",
+    "Raise the lock timeout so queued keyboard transactions can wait longer for the payment call.",
+    "Flush the keyboard update before payment but keep the transaction open until payment returns."
+   ],
+   "answer": 1,
+   "explanation": "Committing releases the row lock before the remote call begins; flushing does not. The mouse requests wait because keyboard waiters occupy pooled connections, not because the mouse row is locked."
+  },
+  {
+   "q": "Two cart flows can lock overlapping SKUs in opposite orders. Which policy prevents a cycle caused by their ordering of inventory locks?",
+   "options": [
+    "Lock each cart's distinct SKUs in the order supplied by the caller.",
+    "Lock each cart's distinct SKUs by requested quantity, breaking ties by SKU.",
+    "Lock each cart's distinct SKUs one at a time in a shared SKU order.",
+    "Lock each cart's distinct SKUs in an order chosen independently for each flow."
+   ],
+   "answer": 2,
+   "explanation": "A common order prevents one flow from holding `keyboard` while waiting for `mouse` and the other from doing the reverse. It does not rule out deadlocks involving other resources or writers that ignore the order."
+  }
+ ]
+}

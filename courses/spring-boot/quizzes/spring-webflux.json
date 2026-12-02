@@ -1,0 +1,115 @@
+{
+ "title": "Spring WebFlux Quiz",
+ "questions": [
+  {
+   "q": "A blocking MVC service receives 500 pricing requests per second. Each request spends 400 ms waiting for catalog. Approximately how many workers does the catalog wait alone require to sustain that rate?",
+   "options": [
+    "10 concurrent workers",
+    "30 concurrent workers",
+    "200 concurrent workers",
+    "500 concurrent workers"
+   ],
+   "answer": 2,
+   "explanation": "Multiply the arrival rate by the time each request holds a worker: 500 per second × 0.4 seconds = 200 workers. A pool that size has no headroom for inventory calls or health checks."
+  },
+  {
+   "q": "A test assembles the reactive pricing controller's Mono once, then subscribes to that same instance twice in succession. Both subscriptions succeed, with no caching or retries. How many HTTP calls occur?",
+   "options": [
+    "Assembly sends none; each subscription sends one call to each service.",
+    "Assembly sends one call to each service; both subscriptions reuse the results.",
+    "Assembly sends none; the first subscription sends both calls and the second reuses them.",
+    "Assembly sends the catalog call; each subscription sends a separate inventory call."
+   ],
+   "answer": 0,
+   "explanation": "The pipeline describes two cold HTTP calls. Reusing the Mono object does not reuse the responses: each subscription starts both calls again."
+  },
+  {
+   "q": "In the reactive pricing pipeline, inventory fails 120 ms after its call starts and catalog emits a Price 350 ms after its call starts. Ignoring scheduling overhead, what does the subscriber observe?",
+   "options": [
+    "The pipeline terminates with the inventory error at about 120 ms.",
+    "The pipeline emits a fallback price with zero stock at about 120 ms.",
+    "The pipeline emits the catalog price with zero stock at about 470 ms.",
+    "The pipeline emits the catalog price with zero stock at about 350 ms."
+   ],
+   "answer": 3,
+   "explanation": "The calls run concurrently. The inventory fallback supplies zero at 120 ms, and zip emits once the catalog price arrives at 350 ms."
+  },
+  {
+   "q": "In the original reactive controller, catalog emits a Price after 100 ms, but inventory never emits or terminates. Assume no other timeout or cancellation. What happens when 800 ms have elapsed?",
+   "options": [
+    "The zip emits the catalog price and uses zero for the missing stock.",
+    "The zip stays pending because the inventory branch has not produced a signal.",
+    "The zip completes empty because the inventory branch has not emitted stock.",
+    "The zip fails because the catalog timeout also governs the combined result."
+   ],
+   "answer": 1,
+   "explanation": "The 800 ms timeout applies only to catalog, which has already produced its value. Inventory's onErrorReturn reacts to an error, not to silence."
+  },
+  {
+   "q": "A cold catalogCall must have a 300 ms timeout per attempt and a 900 ms timeout for the entire operation, including retry delays. Given the durations attempt and total and a retry policy that handles attempt timeouts, which chain enforces both limits?",
+   "options": [
+    "catalogCall.timeout(attempt).retryWhen(policy).timeout(total)",
+    "catalogCall.timeout(total).retryWhen(policy).timeout(attempt)",
+    "catalogCall.retryWhen(policy).timeout(attempt).timeout(total)",
+    "catalogCall.timeout(attempt).timeout(total).retryWhen(policy)"
+   ],
+   "answer": 0,
+   "explanation": "Each retry resubscribes to the inner 300 ms timeout, starting a fresh timer. The outer 900 ms timeout spans the entire retry sequence, including its delays."
+  },
+  {
+   "q": "During startup of the Netty-backed Boot app, a breakpoint pauses RequestMappingHandlerMapping.afterPropertiesSet() before it finishes. What should a probe of the application port observe while startup is paused there?",
+   "options": [
+    "The port is listening, but unknown routes return 404 until mapping initialization finishes.",
+    "The port is listening, but requests wait in dispatch until mapping initialization finishes.",
+    "The port is not listening because the server lifecycle has not reached its start phase.",
+    "The port is listening, but the first request triggers mapping initialization on demand."
+   ],
+   "answer": 2,
+   "explanation": "Route mappings initialize before the server lifecycle binds the listening port. Creating the embedded server is not the same as opening its port."
+  },
+  {
+   "q": "A debugger confirms that an annotated GET matched its route and the controller returned a Mono<Price>. Which component should you inspect to see how that result is written using a configured JSON encoder?",
+   "options": [
+    "RequestMappingHandlerMapping",
+    "ResponseBodyResultHandler",
+    "HttpWebHandlerAdapter",
+    "RequestMappingHandlerAdapter"
+   ],
+   "answer": 1,
+   "explanation": "ResponseBodyResultHandler handles the controller's body result and delegates to the configured writers and encoders. Route lookup and controller invocation have already happened."
+  },
+  {
+   "q": "Consider Mono.fromCallable(repository::findAll).subscribeOn(Schedulers.boundedElastic()).publishOn(Schedulers.parallel()).map(this::summarize). On a successful run, where do findAll() and summarize() execute, respectively?",
+   "options": [
+    "On parallel, then on boundedElastic.",
+    "On parallel, then on parallel.",
+    "On boundedElastic, then on boundedElastic.",
+    "On boundedElastic, then on parallel."
+   ],
+   "answer": 3,
+   "explanation": "subscribeOn schedules the deferred JDBC call on boundedElastic. The later publishOn shifts downstream processing, including summarize(), onto parallel."
+  },
+  {
+   "q": "PriceArchive.all() already schedules JDBC on boundedElastic. Why can archive.all().block() still throw an IllegalStateException when invoked from a Reactor Netty event loop?",
+   "options": [
+    "The blocking guard inspects the JDBC method before the archive can switch schedulers.",
+    "The guard checks the calling thread, which would still wait for the scheduled result.",
+    "The block call overrides subscribeOn and moves the query onto the caller's event loop.",
+    "The archive timeout prevents a blocking subscriber from receiving a scheduled result."
+   ],
+   "answer": 1,
+   "explanation": "Offloading JDBC changes where the query runs, not where block() waits. Returning the Mono lets the framework subscribe without parking the event loop."
+  },
+  {
+   "q": "A WebFilter records a request ID that must be read after a WebClient response. The callback may run on another thread, and automatic context propagation is disabled. Which approach keeps the ID tied to the request?",
+   "options": [
+    "Store it in MDC before the call and rely on WebClient to restore it.",
+    "Store it in ThreadLocal before the call and use subscribeOn to preserve it.",
+    "Store it in Reactor Context with contextWrite and read it with deferContextual.",
+    "Store it in a filter field and read it after moving the callback with publishOn."
+   ],
+   "answer": 2,
+   "explanation": "Reactor Context belongs to the subscription rather than to a worker thread. Code can read the request ID after a thread hop without relying on MDC, thread affinity, or shared mutable state."
+  }
+ ]
+}

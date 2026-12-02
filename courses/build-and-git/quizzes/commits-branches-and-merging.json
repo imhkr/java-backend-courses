@@ -1,0 +1,115 @@
+{
+ "title": "Commits, Branches and Merging Quiz",
+ "questions": [
+  {
+   "q": "Starting from a clean checkout, you add the X-Service header and stage HealthEndpoint.java. Then you save an experimental database check in the same file without staging it. What does a plain git commit record?",
+   "options": [
+    "A snapshot with both edits, because the Java path is already staged.",
+    "A snapshot with the database check only, because it was saved last.",
+    "A snapshot with the header only, leaving the database check unstaged.",
+    "A snapshot with neither edit, because the staged and saved versions differ."
+   ],
+   "answer": 2,
+   "explanation": "Staging captures the file as it exists at that moment. The later save changes the working tree but not the index, so the commit includes the header and leaves the experiment uncommitted."
+  },
+  {
+   "q": "On main after the baseline commit, you stage a runbook edit and create an untracked docs/notes.md. With no other changes, what do the two diff commands show?",
+   "options": [
+    "git diff shows nothing; git diff --cached shows only the runbook edit.",
+    "git diff shows the notes file; git diff --cached shows only the runbook edit.",
+    "git diff shows the runbook edit; git diff --cached shows only the notes file.",
+    "git diff shows nothing; git diff --cached shows the runbook and the notes file."
+   ],
+   "answer": 0,
+   "explanation": "The plain diff compares tracked working-tree content with the index, so it omits both the already staged edit and the untracked file. The staged diff compares the index with the current commit."
+  },
+  {
+   "q": "You stage just the header hunk with git add -p. The working copy still includes an unstaged database experiment and compiles successfully. What have you established?",
+   "options": [
+    "The staged Java file compiles too, because the index accepts only complete Java files.",
+    "The staged Java file compiles too, because removing an unstaged hunk cannot affect compilation.",
+    "The commit will include the database experiment, because javac read the working copy.",
+    "The working copy compiles; the Java version in the index has not been compile-checked."
+   ],
+   "answer": 3,
+   "explanation": "The compiler in the exercise reads the working-tree file, which contains both edits. The index can hold a different version, and Git does not check whether that version compiles."
+  },
+  {
+   "q": "After git init --initial-branch=main and before the first commit, you stage the two baseline files. How are those files represented in git diff --cached and in the first commit's parent list?",
+   "options": [
+    "The diff shows nothing, and the first commit has no parent.",
+    "The diff shows both as additions, and the first commit has no parent.",
+    "The diff shows both as additions, and the first commit has one parent.",
+    "The diff shows both as modifications, and the first commit has one parent."
+   ],
+   "answer": 1,
+   "explanation": "Without a current commit, the staged diff shows the initial files as additions. The first commit has no earlier tip to record as a parent."
+  },
+  {
+   "q": "Starting at the baseline on main, you run git switch -c feature/health-header and commit the header edit. Before switching again, what do HEAD and the branch names identify?",
+   "options": [
+    "HEAD points to feature; feature names the header commit and main names the baseline.",
+    "HEAD points directly to the header commit; both branch names still name the baseline.",
+    "HEAD points to main; main names the header commit and feature names the baseline.",
+    "HEAD points to feature; both feature and main now name the header commit."
+   ],
+   "answer": 0,
+   "explanation": "Creating the branch initially gives both names the same tip. The switch makes HEAD point to the feature branch, so committing advances that branch alone."
+  },
+  {
+   "q": "You edit, but do not stage, the Java file on feature/health-header. The file has identical committed content on feature/health-header and main. With no other local changes, what happens when you switch to main?",
+   "options": [
+    "The switch succeeds, and the Java edit is retained only on the feature branch.",
+    "The switch succeeds, and the Java edit is staged automatically on main.",
+    "The switch succeeds, and the Java edit remains an unstaged working-tree change.",
+    "The switch is refused, because Git requires all tracked changes to be staged."
+   ],
+   "answer": 2,
+   "explanation": "Git can carry the local edit across because the switch does not need to overwrite it. Branches name commits; they do not hold separate copies of uncommitted edits."
+  },
+  {
+   "q": "Two commits name the same root tree but record different parents and otherwise identical metadata and messages. What does that imply about their snapshots and identities?",
+   "options": [
+    "They describe the same snapshot and share a commit ID because the root tree matches.",
+    "They describe the same snapshot but have distinct commit IDs because their parents differ.",
+    "They describe the same snapshot but need separate blob IDs to preserve their histories.",
+    "They describe different snapshots and have distinct commit IDs because their parents differ."
+   ],
+   "answer": 1,
+   "explanation": "The root tree identifies the file snapshot. Parent IDs are part of the commit object's content, so changing the parents changes the commit identity even when the tree and blobs are reused."
+  },
+  {
+   "q": "In one terminal you review the staged header edit. In another terminal using the same checkout, a teammate stages a runbook edit before you run a plain git commit. Which snapshot does Git record?",
+   "options": [
+    "Only the header edit, because the commit runs in the terminal that reviewed it.",
+    "Neither edit, because Git invalidates a staged review when another process writes the index.",
+    "Only the runbook edit, because its git add replaced the earlier staging operation.",
+    "Both edits, because the commit reads the checkout's index after the runbook was staged."
+   ],
+   "answer": 3,
+   "explanation": "The terminals share one index. A diff does not reserve or freeze that index, and staging a second path leaves the first staged entry in place."
+  },
+  {
+   "q": "Before merging, main has only the runbook edit since the baseline and feature/health-header has only the header edit. On a clean main, what differs between git ls-tree -r feature/health-header and git ls-files --stage?",
+   "options": [
+    "Only the Java blob ID differs: both the feature tree and the index have the runbook edit.",
+    "Both blob IDs differ: the feature tree has the header, and the index has the runbook edit.",
+    "Only the runbook blob ID differs: both the feature tree and the index have the header.",
+    "Neither blob ID differs: both commands list content from the checked-out branch."
+   ],
+   "answer": 1,
+   "explanation": "The tree listing reads the named feature snapshot, while the index listing reflects the clean main checkout. Each snapshot changed a different baseline file, so the listings disagree on both file contents."
+  },
+  {
+   "q": "The runbook and header tips have diverged from the baseline. You intend to update main, but while checked out on feature/health-header you run git merge main. Assuming a clean, successful ordinary merge, what happens?",
+   "options": [
+    "Main advances to a merge commit whose first parent is the old main tip.",
+    "The feature branch fast-forwards to main, and no new commit is created.",
+    "The feature branch advances to a merge commit whose first parent is the old feature tip.",
+    "Both branch names advance to the same commit, with the baseline as first parent."
+   ],
+   "answer": 2,
+   "explanation": "The checked-out branch is the merge destination. Because the tips diverged, an ordinary successful merge creates a commit with the old checked-out tip as first parent and the incoming main tip as second parent."
+  }
+ ]
+}

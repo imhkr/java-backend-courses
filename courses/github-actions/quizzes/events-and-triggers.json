@@ -1,0 +1,115 @@
+{
+ "title": "Events and Triggers Quiz",
+ "questions": [
+  {
+   "q": "The complete Java CI workflow is in place. Two open, mergeable pull requests share the head branch `feature/order-validation`: one targets `main`, and the other targets `release`. A developer pushes another commit to the head branch. Which Java CI runs does this update create?",
+   "options": [
+    "One `push` run for the feature branch, but no pull request runs.",
+    "Two `pull_request` runs, one for each destination, but no feature-branch push run.",
+    "One `pull_request` run for the PR into `main`, but no feature-branch push run.",
+    "One `pull_request` run for the PR into `main` and one feature-branch push run."
+   ],
+   "answer": 2,
+   "explanation": "A head update produces a `synchronize` activity for each open PR, but the pull request branch filter matches only the PR whose base is `main`. The push filter checks the branch that moved, which was the feature branch."
+  },
+  {
+   "q": "A reviewer adds `ref: ${{ github.event.pull_request.head.sha }}` to the checkout step for ordinary, mergeable pull requests. What changes about the revision Maven verifies?",
+   "options": [
+    "Maven builds the contributor's head commit without the base changes included in the candidate merge.",
+    "Maven still builds the candidate merge, but the run now records the head SHA as its event SHA.",
+    "Maven builds the base commit without the contributor's changes, while the event still records the candidate merge.",
+    "Maven builds a fresh candidate merge using the base branch tip when the runner starts."
+   ],
+   "answer": 0,
+   "explanation": "An explicit checkout ref changes the working tree, not the event metadata. Pinning checkout to the PR head tests the proposed branch by itself rather than the candidate merge GitHub prepared."
+  },
+  {
+   "q": "Two pushes update `main` to distinct commits `A` and then `B`. The Java CI job for the first push starts after the second push. With no explicit checkout ref, what should the first job's diagnostic step report?",
+   "options": [
+    "`GITHUB_SHA` is `B` and `git rev-parse HEAD` returns `B`.",
+    "`GITHUB_SHA` is `A` and `git rev-parse HEAD` returns `B`.",
+    "`GITHUB_SHA` is `B` and `git rev-parse HEAD` returns `A`.",
+    "`GITHUB_SHA` is `A` and `git rev-parse HEAD` returns `A`."
+   ],
+   "answer": 3,
+   "explanation": "The first event records `A`, and the default checkout uses that event's revision. A later push can move `main`, but it does not change the revision associated with the first run."
+  },
+  {
+   "q": "A workflow declares `workflow_dispatch` but exists only on `release/1.x`. A maintainer with write access wants a new manual run for that branch without changing the branch. What should the maintainer do?",
+   "options": [
+    "Select `release/1.x` in Run workflow; the declaration on the selected branch is sufficient.",
+    "Put the workflow on the default branch, then select `release/1.x` in Run workflow.",
+    "Dispatch `release/1.x` directly instead of using the menu; default-branch availability only affects the menu.",
+    "Rerun an earlier push workflow for `release/1.x`; starting it manually changes its event to `workflow_dispatch`."
+   ],
+   "answer": 1,
+   "explanation": "The workflow must be present on the default branch for GitHub to accept a manual dispatch. Once it is available, the maintainer can select `release/1.x`. Rerunning a push workflow does not turn it into a dispatch."
+  },
+  {
+   "q": "Three pull requests show different symptoms: there is no Java CI run for the first, `verify` is skipped in the second, and `verify` is queued in the third. Which diagnosis fits those symptoms in order?",
+   "options": [
+    "An event filter did not match; the job condition was false; the job is waiting to start.",
+    "An event filter did not match; the job is waiting to start; the job condition was false.",
+    "The job condition was false; an event filter did not match; the job is waiting to start.",
+    "The job is waiting to start; the job condition was false; an event filter did not match."
+   ],
+   "answer": 0,
+   "explanation": "An event filter can prevent a run from being created. A false job condition can skip a job inside an existing run. A queued job has been selected to execute but has not started."
+  },
+  {
+   "q": "`Verify orders` must report on every pull request into `main`. The team may skip Maven for docs-only changes, but it must block merges when verification fails on a change to build inputs. Which design satisfies both requirements?",
+   "options": [
+    "Keep the path filter on the required workflow and make its Maven step conditional on build input changes.",
+    "Remove the path filter and make the required check report success before the separate Maven job finishes.",
+    "Remove the path filter and make the required check depend on Maven success whenever build inputs change.",
+    "Keep Maven path-filtered and replace the required check with an unfiltered job that always reports success."
+   ],
+   "answer": 2,
+   "explanation": "The required workflow needs to start even for docs-only changes. It can omit Maven when policy permits, but when verification is required, its result must reflect whether Maven passed."
+  },
+  {
+   "q": "A mergeable PR into `main` changes 340 files. Its only match for `paths: ['pom.xml']` is `pom.xml`, at position 301 in GitHub's changed-file list. Diff generation succeeds. Why can Java CI be absent?",
+   "options": [
+    "GitHub uses a two-dot comparison for the PR, and the filter considers only the first 300 files.",
+    "GitHub uses a three-dot comparison for the PR, and the filter considers only the first 300 files.",
+    "GitHub uses a three-dot comparison for the PR, but more than 300 files disables path filtering.",
+    "GitHub uses a two-dot comparison for the PR, but more than 300 files disables path filtering."
+   ],
+   "answer": 1,
+   "explanation": "GitHub uses a three-dot comparison for pull requests and evaluates at most 300 changed files against the path filter. A match outside that set can be missed; the file count alone does not bypass filtering."
+  },
+  {
+   "q": "Java CI accepts pushes to `main` only when `paths` matches `src/**`. Two pushes to `main` change only documentation. Push X contains 1,001 commits; push Y contains 20 commits, but GitHub times out generating its diff. Which pushes start Java CI?",
+   "options": [
+    "Only X starts a run; exceeding the commit limit bypasses the filter, but a diff timeout does not.",
+    "Neither starts a run; the filter requires a confirmed source path match even without a usable diff.",
+    "Only Y starts a run; a diff timeout bypasses the filter, but exceeding the commit limit does not.",
+    "Both start runs; exceeding the commit limit and timing out each cause GitHub to bypass the filter."
+   ],
+   "answer": 3,
+   "explanation": "A push with more than 1,000 commits or a diff-generation timeout runs without applying the path filter. Both pushes still satisfy the independent branch filter."
+  },
+  {
+   "q": "Java CI groups runs by event name and ref, and cancels in-progress runs only for `pull_request`. An older PR run is active. In the `main` push group, run A is active and run B is pending. A new run arrives for the same PR, and run C arrives for another push to `main`. What can happen?",
+   "options": [
+    "The older PR run keeps running, A is canceled, and C replaces pending run B.",
+    "The older PR run is canceled, A keeps running, and C replaces pending run B.",
+    "The older PR run keeps running, A keeps running, and B stays queued ahead of C.",
+    "The older PR run is canceled, A is canceled, and B stays queued ahead of C."
+   ],
+   "answer": 1,
+   "explanation": "The new PR run can cancel the active run in its own group. In the push group, the active run is not canceled, but the new arrival can replace the pending run. Disabling in-progress cancellation does not preserve every pending run."
+  },
+  {
+   "q": "A PR passes `Verify orders`, but the merge queue waits for that check on its own candidate revision. How should the team update Java CI without losing its existing pre-merge and post-merge coverage?",
+   "options": [
+    "Keep the existing subscriptions and add `closed` to the pull request activity list.",
+    "Keep the existing subscriptions and dispatch Java CI on `main` when a PR enters the queue.",
+    "Keep the existing subscriptions and add `merge_group` with the `checks_requested` activity.",
+    "Keep the existing subscriptions and schedule Java CI on `main` while the queue is active."
+   ],
+   "answer": 2,
+   "explanation": "The merge queue requests checks for a separate candidate through `merge_group`. A passing check on the PR candidate or on `main` does not report a result for the queue's candidate."
+  }
+ ]
+}

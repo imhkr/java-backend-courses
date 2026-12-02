@@ -1,0 +1,115 @@
+{
+ "title": "Caching Dependencies Quiz",
+ "questions": [
+  {
+   "q": "Two successful pull request jobs run on separate GitHub-hosted runners. Their POMs are identical, but caching is disabled. Why can both jobs download the same Maven plugin?",
+   "options": [
+    "`clean` removes downloaded plugins before each job reaches `verify`.",
+    "`verify` validates plugins by downloading a fresh copy on every run.",
+    "Each runner starts without the local repository populated by the other job.",
+    "The Maven Wrapper isolates downloaded plugins by the pull request's commit."
+   ],
+   "answer": 2,
+   "explanation": "Separate hosted jobs have separate filesystems. Without a restore, the second job cannot reuse the first job's local repository, and `clean` removes project outputs rather than downloaded plugins."
+  },
+  {
+   "q": "An explicit cache uses `hashFiles('**/pom.xml')`. A developer edits a comment inside a POM, and Maven resolves exactly the same dependencies and plugins. What happens to the cache lookup?",
+   "options": [
+    "The primary key changes, so the old archive can be restored through a matching fallback.",
+    "The primary key stays the same because the resolved dependency graph has not changed.",
+    "The primary key changes, so the old archive is no longer eligible through any fallback.",
+    "The primary key stays the same because the fingerprint ignores comments in POM files."
+   ],
+   "answer": 0,
+   "explanation": "`hashFiles` fingerprints file contents, not the Maven model. A comment edit changes the requested key, but an eligible older archive can still match a configured restore prefix."
+  },
+  {
+   "q": "A checkout service inherits its root POM and imports a BOM from `build/platform/pom.xml`. No other local build file controls dependency resolution for this service. What should its narrowed `cache-dependency-path` include?",
+   "options": [
+    "The service POM, the root POM, and `.mvn/wrapper/maven-wrapper.properties`.",
+    "The service POM, the imported BOM, and `.mvn/wrapper/maven-wrapper.properties`.",
+    "The root POM, the imported BOM, and `.mvn/wrapper/maven-wrapper.properties`.",
+    "The service POM, the root POM, and the imported BOM at `build/platform/pom.xml`."
+   ],
+   "answer": 3,
+   "explanation": "The service POM, its parent, and its imported BOM can all change the service's build inputs. Narrowing the fingerprint should exclude unrelated projects, not shared files that govern this build."
+  },
+  {
+   "q": "A workflow checks out the code, sets up Java, restores a Maven archive through `actions/cache@v6`, and passes `clean verify`. The restore used a fallback rather than an exact key. What can the post-job step do?",
+   "options": [
+    "Replace the fallback archive with the local repository as it exists after the build.",
+    "Publish the local repository under the primary key while leaving the fallback unchanged.",
+    "Publish the files downloaded during the build as a delta under the fallback key.",
+    "Skip publication because restoring any archive counts as a cache hit for saving."
+   ],
+   "answer": 1,
+   "explanation": "A fallback does not count as an exact primary-key hit. After a successful build, the action can archive the configured path under the requested primary key without modifying the restored entry."
+  },
+  {
+   "q": "Two Maven jobs share a POM-based key but use different profiles. The exact-match archive was populated by the unit-test job. The integration-test job downloads the same extra libraries on every run. Which change addresses the cause?",
+   "options": [
+    "Add a stable profile identifier to each job's key so each can retain its inputs.",
+    "Add a broader restore prefix so the integration job can try older entries first.",
+    "Add the commit identifier to the integration job's key to separate each run.",
+    "Add the integration job's `target/` directory so the cache tracks its outputs."
+   ],
+   "answer": 0,
+   "explanation": "An exact-match archive is not updated when a job downloads additional files. A stable profile identifier gives each job type a distinct primary key without introducing per-commit churn."
+  },
+  {
+   "q": "A team changes only the `path` of an explicit cache from `~/.m2` to `~/.m2/repository`. An older archive is in the same branch scope and has identical key text. What explains a miss?",
+   "options": [
+    "The cache service requires a new key namespace when a path becomes narrower.",
+    "The cache service compares the new path against Maven's resolved dependency graph.",
+    "The cache service distinguishes archive versions based in part on the configured paths.",
+    "The cache service treats archives saved from a parent directory as fallback-only entries."
+   ],
+   "answer": 2,
+   "explanation": "Cache version metadata reflects the configured paths and compression tooling. Identical key text and branch scope are not enough when the archive version differs."
+  },
+  {
+   "q": "No primary-key match exists in the searched scope. The first restore prefix matches two entries created Monday and Tuesday. A broader prefix listed second also matches an entry created Wednesday. Which entry is restored?",
+   "options": [
+    "Wednesday's entry, because creation time takes priority across all matching prefixes.",
+    "Tuesday's entry, because it is the newest match for the first matching prefix.",
+    "Monday's entry, because the first matching prefix keeps its earliest stored entry.",
+    "No entry, because the first restore prefix matches more than one eligible archive."
+   ],
+   "answer": 1,
+   "explanation": "Restore keys are tried in the order listed. Within the first prefix that finds usable entries, the most recently created match is preferred."
+  },
+  {
+   "q": "A team wants an architecture-specific Maven fallback. Its job already sets `cache: maven` in `actions/setup-java`, and a teammate adds `actions/cache` for `~/.m2/repository`. What is the cleanest correction?",
+   "options": [
+    "Remove the explicit step and list the runner architecture under `cache-dependency-path`.",
+    "Keep both caches, but put the explicit restore before Java setup to control precedence.",
+    "Keep both caches, but give the explicit step a distinct namespace to separate the archives.",
+    "Keep Java setup, remove `cache: maven`, and let the explicit step own caching."
+   ],
+   "answer": 3,
+   "explanation": "Separate key namespaces or step ordering do not prevent two cache mechanisms from restoring overlapping files. The explicit step can own the repository and fallbacks while `setup-java` installs the JDK."
+  },
+  {
+   "q": "A workflow runs `clean verify` only when `${{ steps.maven_cache.outputs.cache-hit != 'true' }}` is true. A Java-only pull request gets an exact hit. What is the correct fix?",
+   "options": [
+    "Include Java source in the cache fingerprint and leave the verification condition intact.",
+    "Remove the verification condition and use the cache output only for diagnostics.",
+    "Replace the skipped verification with offline mode whenever the primary key matches.",
+    "Change the condition to run verification only when the cache output is empty."
+   ],
+   "answer": 1,
+   "explanation": "An exact hit only reports that an archive matched the primary key. It says nothing about whether the checked-out source compiles or passes tests, so verification must run on every cache outcome."
+  },
+  {
+   "q": "On the same machine, a developer passes `clean verify` online and then passes it again with `--offline`, using the same Maven configuration and local repository. What does the second result establish?",
+   "options": [
+    "The wrapper can bootstrap Maven on a fresh runner without contacting a server.",
+    "An exact GitHub Actions cache hit will reproduce the same local repository.",
+    "Maven could resolve this invocation's inputs without using its remote repositories.",
+    "The tests and plugin code in this invocation made no network requests."
+   ],
+   "answer": 2,
+   "explanation": "`--offline` constrains Maven's use of remote repositories. It does not establish that the wrapper can bootstrap offline, that a CI archive has the same contents, or that test and plugin code made no network calls."
+  }
+ ]
+}

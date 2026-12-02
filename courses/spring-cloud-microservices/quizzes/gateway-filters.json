@@ -1,0 +1,115 @@
+{
+ "title": "Gateway Filters Quiz",
+ "questions": [
+  {
+   "q": "A client sends GET /orders/A-1042 to the gateway on port 8080. With only the lesson's route and no other handler for that path, what happens?",
+   "options": [
+    "The gateway returns 404 with a generated ID and makes no backend call.",
+    "The gateway forwards the path unchanged and relays the backend's response.",
+    "The gateway returns 404 without a generated ID and makes no backend call.",
+    "The gateway strips the first segment and forwards the remaining path."
+   ],
+   "answer": 2,
+   "explanation": "The route predicate checks the incoming path before any rewrite. Because /orders/A-1042 does not match /api/orders/**, neither RequestIdFilter nor StripPrefix runs."
+  },
+  {
+   "q": "Two routes match the same request, but the gateway selects the orders route. Its OrderView filter completes the response with 400. What happens to the other route?",
+   "options": [
+    "It does not run because route selection ended before OrderView ran.",
+    "It runs if its predicate matched before OrderView rejected the request.",
+    "It runs only if the selected route has not started a backend call.",
+    "It runs after the selected route completes its local response."
+   ],
+   "answer": 0,
+   "explanation": "OrderView ends an exchange on an already selected route. Completing that exchange does not ask the handler mapping to try another route."
+  },
+  {
+   "q": "RequestIdFilter builds forwardedRequest and registers its beforeCommit action, but returns chain.filter(exchange) instead of passing the mutated exchange. A valid request supplies X-Request-Id: caller-picked. What should you observe?",
+   "options": [
+    "The backend receives caller-picked; the client receives no request ID.",
+    "The backend receives the generated ID; the client receives caller-picked.",
+    "The backend receives the generated ID; the client receives the generated ID.",
+    "The backend receives caller-picked; the client receives the generated ID."
+   ],
+   "answer": 3,
+   "explanation": "Building the decorated request does not replace the request on the original exchange. The response callback still runs on the shared response and sets the generated ID."
+  },
+  {
+   "q": "An earlier filter reads X-Request-Id before RequestIdFilter runs. The client supplied caller-picked. No later filter changes the request header. What values do the earlier filter and the order service read?",
+   "options": [
+    "The earlier filter reads the generated ID; the service reads caller-picked.",
+    "The earlier filter reads caller-picked; the service reads the generated ID.",
+    "The earlier filter reads the generated ID; the service reads the generated ID.",
+    "The earlier filter reads caller-picked; the service reads caller-picked."
+   ],
+   "answer": 1,
+   "explanation": "The decoration changes what downstream steps see when they receive the new exchange wrapper. It cannot change a value an earlier filter already read."
+  },
+  {
+   "q": "The order service returns 503 with X-Request-Id: backend-picked. The request reached RequestIdFilter and the gateway commits the proxied response normally. What does the client receive?",
+   "options": [
+    "Status 503 with only the gateway's generated request ID.",
+    "Status 503 with both backend-picked and the generated ID.",
+    "Status 503 with only the backend's backend-picked request ID.",
+    "Status 502 with only the gateway's generated request ID."
+   ],
+   "answer": 0,
+   "explanation": "The backend returned an HTTP response, so the gateway can preserve its 503 status. The beforeCommit action uses set, replacing the backend's request ID rather than appending another value."
+  },
+  {
+   "q": "A refactor moves the response header write from beforeCommit into chain.filter(exchange).then(Mono.fromRunnable(...)). Why is that change unsafe even when forwarding succeeds?",
+   "options": [
+    "The continuation runs before routing, so the backend always overwrites the header.",
+    "The continuation runs on a new exchange, so it edits a different response.",
+    "The continuation can run after commit, when the headers have already gone out.",
+    "The continuation requires an emitted value, so Mono<Void> never triggers it."
+   ],
+   "answer": 2,
+   "explanation": "The returned chain can include the response write itself. Successful completion is not a guarantee that the headers are still mutable, whereas beforeCommit targets that specific lifecycle boundary."
+  },
+  {
+   "q": "An order request supplies two X-Order-View values: summary and detail. What does the lesson's final filter chain do?",
+   "options": [
+    "It forwards the rewritten request with a generated ID and both header values.",
+    "It returns 400 with a generated ID, without running StripPrefix or routing.",
+    "It returns 400 with a generated ID after running StripPrefix but before routing.",
+    "It returns 400 without a generated ID, without running StripPrefix or routing."
+   ],
+   "answer": 1,
+   "explanation": "OrderView requires at most one allowed value and runs before StripPrefix. RequestIdFilter has already registered its commit action, so the local 400 carries the generated ID."
+  },
+  {
+   "q": "A developer replaces OrderView's rejection branch with setStatusCode(BAD_REQUEST) followed by return chain.filter(exchange). Which regression test most directly catches the lost short-circuit?",
+   "options": [
+    "Send the invalid request and assert that the client receives a 400 status.",
+    "Send the invalid request and assert that the response includes a generated ID.",
+    "Send the invalid request and assert that the response body contains no data.",
+    "Send the invalid request and assert that the backend recorded no corresponding call."
+   ],
+   "answer": 3,
+   "explanation": "Setting a status does not stop routing. Checking backend interactions tests the property that matters even if the client still sees a 400."
+  },
+  {
+   "q": "Two requests overlap. The filter forwards each request using its own generated ID, but the beforeCommit callback reads the ID from a mutable singleton field. What failure can occur?",
+   "options": [
+    "The second request cannot enter the filter until the first response commits.",
+    "The first response can carry the ID forwarded on the second request.",
+    "The two callbacks cancel one another and leave both responses without IDs.",
+    "The first backend call loses its ID when the second response commits first."
+   ],
+   "answer": 1,
+   "explanation": "The callback runs later and reads the field's value at that time. Another request can overwrite the field after the first request was forwarded but before its response commits."
+  },
+  {
+   "q": "Support IDs must now appear on unmatched URLs and on responses Spring Security can produce before handler dispatch. Where should the single ID policy run?",
+   "options": [
+    "In a GlobalFilter ordered ahead of every route-specific gateway filter.",
+    "In a WebFilter ordered after Spring Security has completed its checks.",
+    "In a WebFilter ordered before Spring Security can end the exchange.",
+    "In a catch-all route with an ID filter before its rejection filter."
+   ],
+   "answer": 2,
+   "explanation": "A WebFilter can register the response action before route selection and before Spring Security short-circuits. Neither gateway filter ordering nor a catch-all route can reach a response already ended by security."
+  }
+ ]
+}

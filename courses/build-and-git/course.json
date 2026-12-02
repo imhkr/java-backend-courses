@@ -1,0 +1,148 @@
+{
+ "slug": "build-and-git",
+ "title": "Git, Maven and Gradle",
+ "description": "Version control and build tooling every Java team relies on.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Git Foundations",
+   "lessons": [
+    {
+     "slug": "how-git-stores-history",
+     "title": "How Git Stores History",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "commits-branches-and-merging",
+     "title": "Commits, Branches and Merging",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "remotes-pull-and-push",
+     "title": "Remotes, Pull and Push",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Team Git",
+   "lessons": [
+    {
+     "slug": "rebase-and-interactive-rebase",
+     "title": "Rebase and Interactive Rebase",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "resolving-conflicts",
+     "title": "Resolving Conflicts",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "undoing-mistakes-safely",
+     "title": "Undoing Mistakes Safely",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "branching-strategies-and-pull-requests",
+     "title": "Branching Strategies and Pull Requests",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "tags-cherry-pick-stash-and-bisect",
+     "title": "Tags, Cherry-Pick, Stash and Bisect",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "git-hooks-and-commit-conventions",
+     "title": "Git Hooks and Commit Conventions",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Maven",
+   "lessons": [
+    {
+     "slug": "maven-and-the-pom",
+     "title": "Maven and the POM",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "dependencies-transitive-resolution-and-exclusions",
+     "title": "Dependencies, Transitive Resolution, and Exclusions",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "maven-lifecycle-plugins-and-repositories",
+     "title": "Maven Lifecycle, Plugins, and Repositories",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "multi-module-maven-projects",
+     "title": "Multi-Module Maven Projects",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "dependency-management-and-boms",
+     "title": "Dependency Management and BOMs",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "profiles-properties-and-reproducible-builds",
+     "title": "Profiles, Properties and Reproducible Builds",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "testing-quality-and-packaging-plugins",
+     "title": "Testing, Quality and Packaging Plugins",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "publishing-artifacts-and-private-repositories",
+     "title": "Publishing Artifacts and Private Repositories",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Gradle",
+   "lessons": [
+    {
+     "slug": "gradle-fundamentals",
+     "title": "Gradle Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "dependencies-and-version-catalogs",
+     "title": "Dependencies and Version Catalogs",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "tasks-plugins-and-the-build-cache",
+     "title": "Tasks, Plugins and the Build Cache",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "maven-vs-gradle",
+     "title": "Maven vs Gradle",
+     "difficulty": "Intermediate"
+    }
+   ]
+  }
+ ]
+}

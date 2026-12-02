@@ -1,0 +1,115 @@
+{
+ "title": "equals, hashCode and toString Quiz",
+ "questions": [
+  {
+   "q": "The identity-based demo is changed so `lookup = scanned`. What do the two lookups and the final size print, in order?",
+   "options": [
+    "`LABEL_PRINTED`, `null`, then `1`.",
+    "`LABEL_PRINTED`, `LABEL_PRINTED`, then `2`.",
+    "`LABEL_PRINTED`, `LABEL_PRINTED`, then `1`.",
+    "`LABEL_PRINTED`, `null`, then `2`."
+   ],
+   "answer": 2,
+   "explanation": "Both variables refer to the same object. The inherited identity rule recognizes it on lookup, and putting the same key again replaces the value without adding an entry."
+  },
+  {
+   "q": "A `ShipmentKey` defines `equals(ShipmentKey)` but not `equals(Object)`. Independent keys have matching fields, and `hashCode` is correctly implemented. Which test can pass even though `HashMap` lookup misses?",
+   "options": [
+    "A direct equality call where both variables are declared `ShipmentKey`.",
+    "An equality call where the receiver variable is declared `Object`.",
+    "An equality call where the argument is explicitly cast to `Object`.",
+    "An equality call on the result of a method declared to return `Object`."
+   ],
+   "answer": 0,
+   "explanation": "The direct call selects the narrower overload at compile time. `HashMap` calls `equals(Object)`, so it still gets the inherited identity behavior."
+  },
+  {
+   "q": "A developer wants to change only `ShipmentKey.hashCode`. Which proposal preserves the hash contract for every pair of keys, although it may hurt lookup performance?",
+   "options": [
+    "Return the identity hash of the key instance.",
+    "Mix the carrier hash with the reporting scanner's hash.",
+    "Add a per-instance creation counter to the tracking hash.",
+    "Return only the hash of the carrier enum constant."
+   ],
+   "answer": 3,
+   "explanation": "Equal keys always share a carrier, so they still hash alike. All keys for that carrier now collide, even when their tracking numbers differ."
+  },
+  {
+   "q": "In the lesson's OpenJDK `HashMap` lookup, the selected slot contains a node with a different stored mixed hash. Why is `equals` not called on that candidate?",
+   "options": [
+    "The map defers equality checks until the bucket becomes a tree.",
+    "The map checks the full mixed hash before it checks the key.",
+    "The map checks equality only when the key references already match.",
+    "The map checks only the first inserted hash in each bucket."
+   ],
+   "answer": 1,
+   "explanation": "The slot index uses only part of the mixed hash. Different full mixed hashes can select the same slot, and the full-hash check filters those candidates before equality is tested."
+  },
+  {
+   "q": "A key stays in a `HashMap` while its tracking number changes. Its new mixed hash selects the same slot but differs from the hash stored on its node. What does `get` with the original key reference do?",
+   "options": [
+    "It misses that entry because the stored mixed hash no longer matches.",
+    "It finds the entry because selecting the same slot is sufficient.",
+    "It finds the entry because matching references take priority over hashes.",
+    "It misses once and repairs the stored hash for the next lookup."
+   ],
+   "answer": 0,
+   "explanation": "The node retains the hash computed at insertion. Even reference identity cannot rescue a lookup when the full mixed hashes differ."
+  },
+  {
+   "q": "In `ShipmentKeyDemo`, why can `reference.equals(lookup)` call `ShipmentKey.equals` when `reference` is declared `Object`?",
+   "options": [
+    "Compilation narrows the receiver type to match the argument type.",
+    "At run time, the argument's class determines which overload is chosen.",
+    "Compilation selects `equals(Object)`; dispatch uses the receiver's actual class.",
+    "Assigning to `Object` copies the key but preserves its equality fields."
+   ],
+   "answer": 2,
+   "explanation": "The declared type determines the method signature available at the call site. At run time, the actual `ShipmentKey` receiver supplies its override of that signature."
+  },
+  {
+   "q": "A breakpoint inside `ShipmentKey.equals` is enabled just before `statuses.get(lookup)` in `ShipmentKeyDemo`. What are `this` and `other` at that breakpoint?",
+   "options": [
+    "`this` is `scanned`; `other` is `lookup`.",
+    "`this` is `lookup`; `other` is `scanned`.",
+    "`this` and `other` both refer to `scanned`.",
+    "`this` and `other` both refer to `lookup`."
+   ],
+   "answer": 1,
+   "explanation": "For these distinct keys with matching hashes, `HashMap` calls `lookup.equals(scanned)`: the lookup key is the receiver and the stored key is the argument."
+  },
+  {
+   "q": "A test replaces the final print in `ShipmentKeyDemo` with `ShipmentKey missing = null; System.out.println(missing);`. What happens?",
+   "options": [
+    "The call throws because `println` invokes `missing.toString()` directly.",
+    "The call fails to compile because `null` makes the overload ambiguous.",
+    "The call prints a blank line because no instance can supply text.",
+    "The call prints the four characters `null` without invoking `toString`."
+   ],
+   "answer": 3,
+   "explanation": "The variable's declared type selects `println(Object)`. That overload uses `String.valueOf(Object)`, which returns the string `\"null\"` for a null reference."
+  },
+  {
+   "q": "A crowded bucket is already a balanced tree. Every key in it has the same hash, and none has a usable ordering. Why can an unsuccessful lookup still visit most of the bucket?",
+   "options": [
+    "A tree bucket reverts to a linked list whenever a lookup key is absent.",
+    "The insertion tie-break does not let a fresh key rule out either branch.",
+    "With identical hashes, failed equality at the root forces a table-wide scan.",
+    "The lookup must recompute every stored key's hash before following a branch."
+   ],
+   "answer": 1,
+   "explanation": "A fresh key could equal a stored key without sharing its object identity. The lookup cannot safely prune a branch using the identity-based tie-break, so balanced height alone does not bound the number of nodes visited."
+  },
+  {
+   "q": "An OpenJDK `HashMap` has 32 table slots when an insertion reaches the point where a crowded bucket would otherwise be converted to a tree. What does it try instead?",
+   "options": [
+    "Treeify the bucket and leave the backing table at 32 slots.",
+    "Leave the bucket alone until a lookup triggers its conversion.",
+    "Resize the backing table rather than treeify the bucket then.",
+    "Replace the bucket with an array sorted by the raw hash."
+   ],
+   "answer": 2,
+   "explanation": "The table must have at least 64 slots for treeification. Below that capacity, `HashMap` attempts a resize, which can separate entries that previously shared a slot."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "HTTP Interfaces with Load Balancing Quiz",
+ "questions": [
+  {
+   "q": "An Inventory rollout changes the replica addresses but preserves GET /inventory/{sku} and its response. Where should Orders reflect the new addresses?",
+   "options": [
+    "In the controller, which can pass a physical address alongside the SKU.",
+    "In the interface annotation, which can list the new physical hostnames.",
+    "In the discovery source, which supplies candidates for the same service ID.",
+    "In the response record, which can identify the next destination to use."
+   ],
+   "answer": 2,
+   "explanation": "The HTTP contract has not changed. Discovery supplies the new addresses for inventory, and the load balancer chooses among them at call time."
+  },
+  {
+   "q": "A deployment gives Orders one stable endpoint that already distributes traffic across Inventory replicas and hides their individual addresses. Which design preserves the Java contract without adding redundant selection?",
+   "options": [
+    "Keep the HTTP interface and point an ordinary RestClient at the stable endpoint.",
+    "Keep the HTTP interface and use the stable endpoint as a separate registry.",
+    "Keep the HTTP interface and configure each hidden replica as a static candidate.",
+    "Replace the HTTP interface with manual requests to the stable endpoint."
+   ],
+   "answer": 0,
+   "explanation": "The interface still makes the operation readable. An ordinary RestClient can call the stable endpoint and leave replica selection to the infrastructure."
+  },
+  {
+   "q": "A developer replaces the injected builder with RestClient.builder() inside the proxy factory method. The hostname inventory happens to resolve and the call succeeds. What does that success establish?",
+   "options": [
+    "The JDK transport selected an instance using Spring's round-robin policy.",
+    "The proxy selected an instance by reading the static discovery list directly.",
+    "Spring Cloud selected an instance because the base URL used the service ID.",
+    "Ordinary host resolution found a destination; Spring Cloud did not select it."
+   ],
+   "answer": 3,
+   "explanation": "A plain builder does not get the interceptor installed on the Spring-managed @LoadBalanced builder. Resolving inventory through ordinary name resolution can hide that wiring error."
+  },
+  {
+   "q": "A debugger pauses just after Spring has created InventoryClient during startup, before any application call. What has already happened?",
+   "options": [
+    "The proxy has expanded the SKU placeholder, but has not looked up Inventory.",
+    "The proxy has prepared exchange method handlers, but has not selected a replica.",
+    "The proxy has selected its first replica, but has not opened a connection.",
+    "The proxy has fetched a sample response, but has not bound a caller's SKU."
+   ],
+   "answer": 1,
+   "explanation": "Proxy creation prepares handlers from the interface annotations. It does not expand arguments, select a destination, or send an HTTP request."
+  },
+  {
+   "q": "The logical URI is http://inventory/inventory/MUG-42. The load balancer picks the instance at http://localhost:8082. What does the transport send?",
+   "options": [
+    "GET http://localhost:8082/inventory/MUG-42, preserving the route and the bound SKU.",
+    "GET http://inventory/inventory/MUG-42, expecting a redirect from the logical host.",
+    "GET http://localhost:8082/MUG-42, after consuming the first path segment for selection.",
+    "GET http://localhost:8082/inventory/inventory/MUG-42, preserving the service ID in the path."
+   ],
+   "answer": 0,
+   "explanation": "The interceptor uses the logical host to look up candidates. It reconstructs the URI with the chosen address without changing the route or issuing a redirect."
+  },
+  {
+   "q": "The first known-SKU call spends extra time preparing selection, while later calls through the same proxy do not. Which lesson detail explains that pattern?",
+   "options": [
+    "The proxy prepares each exchange handler only after the first successful response.",
+    "The discovery client waits for Inventory to report its stock before listing candidates.",
+    "The load balancer can initialize the service-specific child context on the first selection.",
+    "The transport first connects to the logical host to learn the physical destination."
+   ],
+   "answer": 2,
+   "explanation": "LoadBalancerClientFactory creates named child contexts on demand by default. That setup is separate from the exchange handlers built when the proxy is created."
+  },
+  {
+   "q": "One Orders process sends concurrent calls. The response labels arrive as A, A, B, B. Is that enough evidence that round robin failed to alternate selections?",
+   "options": [
+    "Yes, because the response converter processes replies in the order destinations were selected.",
+    "No, because requests can finish in a different order from the one in which destinations were selected.",
+    "No, because the default policy selects the instance with the fewest requests in flight.",
+    "Yes, because a blocking client serializes calls from all servlet request threads."
+   ],
+   "answer": 1,
+   "explanation": "Round robin advances when an instance is selected. Concurrent calls can take different amounts of time, so the response order need not match the selection order."
+  },
+  {
+   "q": "With retries and caching disabled, Inventory B stops but remains in the static address list. What should you expect from repeated known-SKU calls?",
+   "options": [
+    "The first failure removes B from the list, so later calls go to A.",
+    "Calls selected for B fail with no candidates, while calls selected for A succeed.",
+    "A call selected for B is automatically resent to A despite the retry setting.",
+    "Calls selected for B can fail at the transport, while calls selected for A succeed."
+   ],
+   "answer": 3,
+   "explanation": "The static list still advertises B, so the load balancer can select it even after it stops. The resulting failure occurs when the client tries to communicate with the chosen address."
+  },
+  {
+   "q": "Both Inventory instances are reachable, but the static discovery key is renamed to inventory-typo while the base URL stays http://inventory. Where does a known-SKU call fail?",
+   "options": [
+    "At the selected port, because renaming the key changes the connection address.",
+    "At selection, because discovery has no candidates under the requested service ID.",
+    "At name resolution, because the interceptor sends the unchanged logical host.",
+    "At the provider route, because the new discovery key replaces the SKU."
+   ],
+   "answer": 1,
+   "explanation": "Selection uses the URI host inventory, not a similar key or a known physical address. With no candidates for that ID, no request reaches either provider."
+  },
+  {
+   "q": "One replica returns HTTP 404 for MUG-42 because a deployment omitted its inventory route. What does the lab's Orders controller do, and why can that be misleading?",
+   "options": [
+    "It returns HTTP 200 with zero units, confusing a missing route with empty stock.",
+    "It returns HTTP 503 for no candidates, masking the route error as a discovery issue.",
+    "It returns HTTP 404 for an unknown SKU, masking the route error as a business result.",
+    "It retries on the other replica, masking the route error behind a successful response."
+   ],
+   "answer": 2,
+   "explanation": "The controller maps the provider's NotFound exception to its own 404. The status alone does not tell Orders whether the SKU was unknown or the route was absent."
+  }
+ ]
+}

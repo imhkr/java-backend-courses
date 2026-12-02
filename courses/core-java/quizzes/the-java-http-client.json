@@ -1,0 +1,115 @@
+{
+ "title": "The Java HTTP Client Quiz",
+ "questions": [
+  {
+   "q": "Checkout creates the shared client at startup without sending a request. Later, `QuoteGateway` sends a request over an eligible existing connection. Which statement describes both moments correctly?",
+   "options": [
+    "Startup opens a connection; the reused connection still has the 300 ms connect timeout.",
+    "Startup opens no connection; the 300 ms connect timeout limits the wait on the reused connection.",
+    "Startup opens no connection; the reused call still has its 800 ms request timeout.",
+    "Startup opens a connection; the 800 ms request timeout applies only if that connection is replaced."
+   ],
+   "answer": 2,
+   "explanation": "Building the client does not contact the endpoint. The connect timeout applies only when establishing a connection, but the request timeout still applies when the call reuses one."
+  },
+  {
+   "q": "A `sendAsync` call using `ofInputStream()` completes normally with status `200`. The caller then gets an `IOException` while reading the stream. What did the completed future establish?",
+   "options": [
+    "The response and stream were available; the later read failed while consuming the body.",
+    "The complete body had arrived; the later read failed while converting it into a price.",
+    "The response was provisional; the later read failure changes the future to exceptional completion.",
+    "Only the headers had arrived; reading the stream started a second HTTP request that failed."
+   ],
+   "answer": 0,
+   "explanation": "The streaming handler makes the response available before the whole body has been read. An I/O failure during later reads does not undo the future's successful completion."
+  },
+  {
+   "q": "A teammate changes only the status check in `QuoteGateway.parse` to accept any `2xx`. The body handler is unchanged. What happens after a complete `204 No Content` response?",
+   "options": [
+    "The gateway returns zero because the replacement subscriber supplies an empty string.",
+    "The gateway throws `UpstreamStatusException` because the subscriber rejects status `204`.",
+    "The gateway propagates `NumberFormatException` directly because the body is empty.",
+    "The gateway throws an `IOException` caused by `NumberFormatException` because the body is empty."
+   ],
+   "answer": 3,
+   "explanation": "The body handler still supplies an empty string for every status other than `200`. The modified check lets `204` reach price parsing, which catches and wraps the resulting `NumberFormatException`."
+  },
+  {
+   "q": "The quote service sends `503` headers and part of a body. The client then reports an I/O failure while reading the rest. What does `QuoteGateway.standardQuote()` propagate?",
+   "options": [
+    "An `UpstreamStatusException`, because the status is enough to complete the `send` call.",
+    "The I/O failure from `send`, because the discard subscriber still consumes the body.",
+    "An invalid-price `IOException`, because `parse` receives only the partial response body.",
+    "An `UpstreamStatusException` wrapping the read failure, because the handler saw the status first."
+   ],
+   "answer": 1,
+   "explanation": "The handler sees the status, but selecting a discard subscriber does not finish the exchange. If `send` fails while consuming the body, `parse` never gets a response."
+  },
+  {
+   "q": "A custom `BodySubscriber` corrupts a UTF-8 character when its bytes are split across successive `onNext` items. Which change addresses the underlying bug?",
+   "options": [
+    "Keep the decoder state and carry unconsumed bytes from one `onNext` call to the next.",
+    "Decode each `ByteBuffer` separately and concatenate the decoded text before returning from `onNext`.",
+    "Merge the buffers in each item and reset the decoder before processing the next item.",
+    "Request one item at a time so the client delivers only complete UTF-8 characters in each item."
+   ],
+   "answer": 0,
+   "explanation": "The client delivers groups of byte buffers, not complete characters. An incremental decoder must retain what it needs to finish a character when the remaining bytes arrive."
+  },
+  {
+   "q": "A checkout adapter catches `InterruptedException` from `standardQuote()`. Its interface requires it to translate the exception into an unchecked failure. What should it do?",
+   "options": [
+    "Wrap the exception and leave the flag alone because throwing the wrapper restores it.",
+    "Restore the interrupt flag and retry the quote before translating a second interruption.",
+    "Restore the interrupt flag and throw an unchecked failure with the original cause.",
+    "Clear the interrupt flag and throw an unchecked failure with the original cause."
+   ],
+   "answer": 2,
+   "explanation": "Restoring the flag preserves the thread's stop signal when the checked exception cannot propagate. Wrapping the exception alone does not restore that signal."
+  },
+  {
+   "q": "`BoundedQuoteBody.read` receives a `200`. The peer sends exactly 64 body bytes, then stalls without ending the body. What should checkout expect from the byte limit alone?",
+   "options": [
+    "The read returns at 64 bytes, and closing the stream reads one more byte to check for overflow.",
+    "The read can keep waiting for one more byte or the end of the body.",
+    "The read reports overflow as soon as the peer sends the full 64 bytes.",
+    "The read stops at the request timeout because it also bounds later reads from the stream."
+   ],
+   "answer": 1,
+   "explanation": "The helper asks for 65 bytes to distinguish a 64-byte body from a longer one. If neither the extra byte nor the end of the body arrives, the byte cap does not end the wait."
+  },
+  {
+   "q": "Checkout switches to a streaming body so it can stop reading unwanted error content. It receives a `503` over HTTP/1.1. Which cleanup fits that design?",
+   "options": [
+    "Close the unread body, keep the shared client, and count on that connection remaining reusable.",
+    "Leave the body open, keep the shared client, and rely on the status to release the connection.",
+    "Close the shared client rather than the body, then build another client for the next call.",
+    "Close the unread body, keep the shared client, and allow for losing reuse of that connection."
+   ],
+   "answer": 3,
+   "explanation": "The caller owns the streaming body and must close it even on an error status. Early close can prevent reuse of that HTTP/1.1 connection, but it does not require closing the shared client."
+  },
+  {
+   "q": "`LimitedAsyncQuotes` has one permit. A caller cancels its returned future while the HTTP exchange is pending. Another caller requests a quote before that exchange settles. What happens?",
+   "options": [
+    "The second call starts because canceling the copy releases the permit immediately.",
+    "The second call is rejected because the pending internal work still holds the permit.",
+    "The second call waits until the internal cleanup stage releases the permit.",
+    "The second call starts because canceling the copy aborts the underlying exchange."
+   ],
+   "answer": 1,
+   "explanation": "Canceling the copy neither aborts the underlying exchange nor releases its permit. The internal completion stage handles release, and `tryAcquire()` rejects rather than waits while the permit is held."
+  },
+  {
+   "q": "`LimitedAsyncQuotes.standardQuote()` acquires a permit, but `gateway.request()` throws `IllegalArgumentException` before `sendAsync` runs. What does the wrapper do?",
+   "options": [
+    "Return a failed future and hold the permit until the caller observes the failure.",
+    "Rethrow the exception and leave the permit for the asynchronous cleanup stage.",
+    "Release the permit and rethrow the original exception without returning a future.",
+    "Release the permit and return a failed future containing the original exception."
+   ],
+   "answer": 2,
+   "explanation": "The synchronous exception reaches the `RuntimeException` catch block, which releases the permit and rethrows. No asynchronous stage was created to perform cleanup."
+  }
+ ]
+}

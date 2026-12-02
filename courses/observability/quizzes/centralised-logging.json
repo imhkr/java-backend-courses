@@ -1,0 +1,115 @@
+{
+ "title": "Centralised Logging Quiz",
+ "questions": [
+  {
+   "q": "Two checkout instances handled attempts for ORD-8042 near 14:07. The payment service logs the propagated request_id but not order_id. How do you find both checkout decisions, then follow just one attempt into payment?",
+   "options": [
+    "Search both services by order_id, then group the matching records by instance_id.",
+    "Search checkout by request_id, then use order_id to isolate that payment attempt.",
+    "Search checkout by time and order_id, then search payment by the selected request_id.",
+    "Search checkout by time and instance_id, then search payment by that instance_id."
+   ],
+   "answer": 2,
+   "explanation": "The order ID groups attempts across checkout instances. The request ID follows one attempt across services that received it."
+  },
+  {
+   "q": "Checkout returns HTTP 200 with a business rejection after three payment calls time out. Operators need to notice this dependency failure. How should checkout emit checkout.rejected?",
+   "options": [
+    "Emit one WARN when checkout decides to reject the order after the timeouts.",
+    "Emit one WARN inside the payment client for each timed-out call.",
+    "Emit one INFO when checkout rejects the order because the HTTP response succeeded.",
+    "Emit one WARN in the payment client and another when checkout rejects the order."
+   ],
+   "answer": 0,
+   "explanation": "Checkout makes one rejection decision, so it emits one rejection event at that boundary. The dependency failure warrants WARN regardless of the HTTP status. Any separately logged call failure should have its own event name."
+  },
+  {
+   "q": "WARN is disabled when checkout executes `LOG.atWarn().addKeyValue(\"details\", expensiveSnapshot()).log(\"Checkout state\")`. What happens?",
+   "options": [
+    "The no-op builder skips the snapshot call and writes no warning.",
+    "The snapshot runs only if an appender chooses to encode the warning.",
+    "The snapshot runs and is encoded, but Docker discards the warning.",
+    "The snapshot runs on the caller thread, but no warning is encoded."
+   ],
+   "answer": 3,
+   "explanation": "Java evaluates method arguments before invoking addKeyValue. The no-op builder prevents the warning from being emitted, not the snapshot from being computed."
+  },
+  {
+   "q": "Payment errors can contain customer data in exception messages. A teammate proposes adding `failure.getMessage()` as a structured field. Which change preserves the event's privacy boundary?",
+   "options": [
+    "Keep the raw message, but JSON-escape it before passing it to the encoder.",
+    "Keep a fixed reason code and omit the downstream exception message from the event.",
+    "Keep the raw message in the log text rather than in a structured field.",
+    "Send the raw message to the collector and remove it before database insertion."
+   ],
+   "answer": 1,
+   "explanation": "An allowlist keeps the downstream message out of the logging pipeline. Escaping it, moving it to the log text, or filtering it after collection still exposes it in application output."
+  },
+  {
+   "q": "A slow Docker logging driver increases checkout latency. The team switches Docker to non-blocking delivery with a bounded buffer. What can happen if the driver stays slower than the incoming log stream?",
+   "options": [
+    "The request thread still encodes records, and Docker can drop new records when the buffer fills.",
+    "The request thread still encodes records until rotation frees space in the delivery buffer.",
+    "The request thread still encodes records, and Docker sends buffer overflow to the collector's disk.",
+    "The request thread hands off encoding to Docker and waits once the delivery buffer fills."
+   ],
+   "answer": 0,
+   "explanation": "Docker's delivery mode does not change Logback's synchronous console encoding. The runtime buffer sits before the logging driver, and sustained overload can fill it and cause new records to be dropped."
+  },
+  {
+   "q": "The stdout snapshot contains a plain-text startup banner and two checkout.rejected JSON records. One has a valid timestamp; the other has an @timestamp value that PostgreSQL cannot parse. What does this import commit?",
+   "options": [
+    "Only the valid rejection; the parser skips the invalid timestamp along with the banner.",
+    "Both rejections; the database substitutes the insertion time for the invalid timestamp.",
+    "Neither rejection; the parser skips the banner, but timestamp conversion aborts the transaction.",
+    "Neither rejection; the banner stops parsing before either record reaches PostgreSQL."
+   ],
+   "answer": 2,
+   "explanation": "The jq filter skips the non-JSON banner but accepts both matching JSON objects. Timestamp conversion happens inside the database transaction, so the failed cast prevents either row from being committed."
+  },
+  {
+   "q": "A well-formed checkout.rejected record with a valid timestamp appears in an interactive docker logs session, but it was written only to stderr. Where does the unchanged lab import exclude it?",
+   "options": [
+    "At JSON decoding: Docker returns stderr with a wrapper the parser cannot decode.",
+    "At input selection: the parser opens the stdout snapshot but never reads the stderr snapshot.",
+    "At event filtering: the parser rejects stderr records even when their event name matches.",
+    "At database insertion: the staging table loads both streams but inserts only stdout records."
+   ],
+   "answer": 1,
+   "explanation": "The snapshot command captures stdout and stderr in separate files. The jq command reads only checkout-stdout.log, so the stderr record never reaches CSV conversion."
+  },
+  {
+   "q": "For a valid record, ingested_at is two seconds earlier than event_at. Both timestamps were parsed as intended. What should you do before interpreting the gap?",
+   "options": [
+    "Check collector read order, because ingested_at marks when the collector first saw the record.",
+    "Check transaction duration, because the negative gap measures how long the row waited for commit.",
+    "Check commit order, because ingested_at marks when the database made the row searchable.",
+    "Check application and database clock alignment before treating the gap as delivery delay."
+   ],
+   "answer": 3,
+   "explanation": "The application timestamps the event, and PostgreSQL timestamps the insert, not the commit. A difference between those clocks can produce a negative gap even when delivery works normally."
+  },
+  {
+   "q": "Which predicate shape matches all three parts of the lab's log_record_order_lookup index as designed?",
+   "options": [
+    "Equality on service and request_id, with a range on event_at.",
+    "Equality on service and order_id, with a range on event_at.",
+    "Equality on order_id and instance_id, with a range on event_at.",
+    "Equality on service and order_id, with a range on ingested_at."
+   ],
+   "answer": 1,
+   "explanation": "The index starts with the service and order_id expressions and ends with event_at. The incident query uses equality on the first two keys and a time range on the third."
+  },
+  {
+   "q": "The collector pauses reads when its disk buffer fills. Docker keeps rotating logs. After the store recovers, the collector successfully delivers everything it buffered. Where could records still have been lost?",
+   "options": [
+    "Buffered records can disappear from the collector when Docker rotates their original files.",
+    "Unread records can move into the disk buffer at rotation and be discarded on retry.",
+    "Unread records can rotate out of Docker before the collector resumes reading.",
+    "Committed records can disappear from the store when Docker removes their source files."
+   ],
+   "answer": 2,
+   "explanation": "The disk buffer protects records the collector has already read. If Docker rotates out unread output during the pause, delivering the entire buffer cannot recover that output."
+  }
+ ]
+}

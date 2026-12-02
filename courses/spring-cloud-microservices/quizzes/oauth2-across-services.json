@@ -1,0 +1,115 @@
+{
+ "title": "OAuth2 Across Services Quiz",
+ "questions": [
+  {
+   "q": "The overnight job needs to read settlement data without a customer present. Which design gives it that access while preserving the delegated contract for customer invoice reads?",
+   "options": [
+    "Use the Orders exchange client to request a Billing token with a fixed customer subject for the job.",
+    "Use client credentials for both operations and send the customer subject in a request header for invoice reads.",
+    "Give the job its own client credentials and authorize its reconciliation scope on a separate Billing route.",
+    "Give the job its own client credentials and add its machine identity to the delegated invoice route."
+   ],
+   "answer": 2,
+   "explanation": "The job acts on its own behalf. A separate client, scope, and route let Billing authorize that machine operation without treating it as a customer invoice read."
+  },
+  {
+   "q": "Orders sends both an HTTP Basic header and a `subject_token` in its exchange request. What purpose does each credential serve?",
+   "options": [
+    "Basic authenticates the Orders client to the issuer; `subject_token` presents Maya’s credential as the basis for delegation.",
+    "Basic authenticates the Orders client to the issuer; `subject_token` supplies the new Billing credential for the issuer to verify.",
+    "Basic authenticates Maya to the issuer; `subject_token` supplies the client credential that identifies Orders as the requester.",
+    "Basic authenticates Orders to Billing; `subject_token` tells the issuer which downstream API should receive the new credential."
+   ],
+   "answer": 0,
+   "explanation": "The issuer authenticates Orders and evaluates Maya’s existing token as separate inputs to its exchange policy. The requested destination is sent in `audience`, and the Billing credential is issued in the response."
+  },
+  {
+   "q": "Three correctly signed, unexpired tokens from the configured issuer reach `/invoices/4821`: an Orders-only token; a Billing token with `billing.read` but no `act`; and a Billing token with `billing.read` and `act.sub=orders-service` whose subject is not Maya. What statuses does Billing return, in order?",
+   "options": [
+    "403, 401, 404",
+    "401, 404, 403",
+    "401, 403, 200",
+    "401, 403, 404"
+   ],
+   "answer": 3,
+   "explanation": "The wrong audience fails authentication. The missing actor fails route authorization. The different subject passes both checks but fails the controller’s invoice ownership check."
+  },
+  {
+   "q": "A refactor replaces Billing’s `act` check with a comparison of `token.getName()` to `orders-service`. The scope check is unchanged. What happens to Maya’s otherwise valid delegated token?",
+   "options": [
+    "It passes the route rule because the default converter uses the actor as the name whenever `act` is present.",
+    "It fails the route rule because the default authentication name comes from Maya’s `sub`, not the acting service.",
+    "It fails JWT validation because the decoder requires the actor and the authentication name to match each other.",
+    "It passes the route rule but fails ownership because the refactor changes the name seen by the controller."
+   ],
+   "answer": 1,
+   "explanation": "The default converter names the authentication from `sub`, which remains `maya-17`. Reading that name cannot replace checking `act.sub`, and comparing the name does not change it."
+  },
+  {
+   "q": "During an issuer outage, a warm Billing instance accepts a still-valid JWT, while a newly started instance cannot authenticate the same JWT. Which explanation fits the lesson?",
+   "options": [
+    "The warm instance can reuse a cached verification key; the new instance may still need issuer metadata or keys.",
+    "The warm instance can reuse a servlet security context; the new instance must authenticate the token on its first request.",
+    "The warm instance can reuse an earlier exchange response; the new instance needs to exchange the incoming Billing token again.",
+    "The warm instance can reuse a cached scope decision; the new instance must send the JWT to the token endpoint."
+   ],
+   "answer": 0,
+   "explanation": "Key retrieval can be deferred, so a successful startup does not prove that verification keys are available. A warm decoder with the right key can verify the token locally without calling the token endpoint."
+  },
+  {
+   "q": "`BillingTokenExchange` receives a `200` response with a nonblank `access_token` and `token_type` set to `Bearer`, but no `issued_token_type`. What does the sample do next?",
+   "options": [
+    "Send the returned token to Billing because the `Bearer` value establishes the type of credential issued.",
+    "Send the returned token to Billing after inferring the missing field from the form’s `requested_token_type`.",
+    "Throw an `IllegalStateException` from `exchange` without sending a request to the downstream Billing endpoint.",
+    "Return `502 Bad Gateway` from the controller’s empty-invoice check without sending a request to Billing."
+   ],
+   "answer": 2,
+   "explanation": "The exchange helper requires the response’s `issued_token_type` to equal the access-token type identifier. The empty-invoice check occurs much later, after a Billing request has returned."
+  },
+  {
+   "q": "A proposed refactor stores the most recently exchanged token as a default credential on a Billing client shared across customer requests. Which change preserves the intended credential boundary?",
+   "options": [
+    "Set the original Orders token on each Billing request and leave the shared client without a bearer default.",
+    "Set the exchanged token on each Billing request and leave the shared client without a bearer default.",
+    "Set the exchanged token as the shared default and rely on the servlet security context to isolate it.",
+    "Set Orders’ client credentials on each Billing request and leave the shared client without a bearer default."
+   ],
+   "answer": 1,
+   "explanation": "The exchanged token belongs on the specific outbound call made for that customer. A shared default can send one customer’s credential on another request, and the servlet security context does not isolate shared HTTP client state."
+  },
+  {
+   "q": "Two of Maya’s logins share a `sub` but have different permissions and expiration times. Orders already keys its exchange cache by exchange client, target audience, and requested scopes. Which change handles both differences?",
+   "options": [
+    "Add the source subject to the key and stop reusing the cached credential when either token expires.",
+    "Add a digest of the source token to the key and stop reuse only when the Billing token expires.",
+    "Add the source subject to the key and stop reusing the cached credential when the Orders token expires.",
+    "Add a digest of the source token to the key and stop reuse when either token expires."
+   ],
+   "answer": 3,
+   "explanation": "A digest distinguishes the two source credentials even though their subjects match. Reuse must end no later than the earlier usable lifetime of the source and issued tokens, or sooner if policy requires it."
+  },
+  {
+   "q": "The incoming Orders token is still usable and the route deadline leaves time for one more exchange. Which outcome justifies discarding a cached Billing token and trying a fresh exchange?",
+   "options": [
+    "Billing rejects a newly issued token because its audience names Orders.",
+    "Billing rejects a cached token that Orders confirms has already expired.",
+    "The issuer denies the exchange because Orders cannot request `billing.read`.",
+    "Billing denies the route because the cached token names a different actor."
+   ],
+   "answer": 1,
+   "explanation": "A fresh exchange can replace a credential that was valid but has aged out of the cache. A wrong audience, a policy denial, or an unexpected actor is not by itself a reason to retry."
+  },
+  {
+   "q": "A slow token endpoint ties up enough Orders servlet threads to stall the portal, even though every HTTP call has a timeout and Billing remains fast. Which change most directly addresses both exchange saturation and the full request’s latency budget?",
+   "options": [
+    "Limit concurrent Billing calls after the exchange, allow requests to queue for issuer access, and retain separate HTTP timeouts.",
+    "Keep exchange concurrency unlimited, lower both HTTP timeouts, and use the Billing timeout as the full request deadline.",
+    "Limit concurrent exchanges, bound the wait for capacity, and set one deadline covering the exchange and Billing calls.",
+    "Reuse issuer connections, retry timed-out exchanges within each call’s timeout, and let requests wait for a free connection."
+   ],
+   "answer": 2,
+   "explanation": "Per-operation timeouts do not cap the number of blocked requests or set a deadline for the whole route. Limiting in-flight exchanges and bounding the wait protects Orders before the issuer consumes all available threads."
+  }
+ ]
+}

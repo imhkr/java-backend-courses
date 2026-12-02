@@ -1,0 +1,115 @@
+{
+ "title": "Reactive Programming and Project Reactor Quiz",
+ "questions": [
+  {
+   "q": "A subscriber starts with zero demand, requests three values, receives one, and then receives onComplete. It never cancels. Which interpretation is correct?",
+   "options": [
+    "The publisher must wait for the subscriber to withdraw the two unused requests.",
+    "The publisher may complete only after the subscriber makes another positive request.",
+    "The publisher may complete with two requests unused because demand limits only values.",
+    "The publisher must count completion as one of the three requested value deliveries."
+   ],
+   "answer": 2,
+   "explanation": "Demand grants permission to emit up to that many onNext values. A publisher can signal completion or failure without consuming any demand."
+  },
+  {
+   "q": "A StepVerifier subscribes to refresh with 200 IDs and zero initial downstream demand. What can happen before its first thenRequest call?",
+   "options": [
+    "The merge can admit up to eight delayed lookups while withholding statuses from the verifier.",
+    "The merge can request eight IDs but must defer subscribing to their lookups until demand arrives.",
+    "The merge can subscribe to one delayed lookup but needs output demand to admit the other seven.",
+    "The merge can deliver one buffered status because the verifier has already accepted the subscription."
+   ],
+   "answer": 0,
+   "explanation": "The merge uses its concurrency setting to request IDs independently of downstream demand. It can start and buffer lookup results before the verifier requests any, but it cannot deliver those results yet."
+  },
+  {
+   "q": "The first lookup is slow and the next several finish early. A caller wants up to eight overlapping lookups but must receive their statuses in input order. Which change meets both requirements?",
+   "options": [
+    "Use concatMap with a prefetch of eight to overlap lookups while preserving their output order.",
+    "Use flatMap with a concurrency of eight and publishOn to restore the original output order.",
+    "Use map to create lookup publishers, then publishOn to subscribe to them in input order.",
+    "Use flatMapSequential with a concurrency of eight and accept that early results may wait."
+   ],
+   "answer": 3,
+   "explanation": "flatMapSequential can subscribe to multiple inner publishers at once while releasing their results in input order. A slow earlier lookup can therefore hold up results that are already available."
+  },
+  {
+   "q": "A handler calls subscribe() on the result of refresh(ids), then returns that same Flux to a reactive web framework. What happens when the framework also subscribes?",
+   "options": [
+    "The framework joins the active batch and gains control of the handler's original subscription.",
+    "The framework can start another batch, and cancelling it does not cancel the handler's subscription.",
+    "The framework replays finished statuses and shares only the lookups that are still in progress.",
+    "The framework replaces the original subscriber and inherits its demand and active lookup slots."
+   ],
+   "answer": 1,
+   "explanation": "The example's Flux is cold. Each subscription can run the batch independently, so the framework cannot use its subscription to cancel the work started by the handler."
+  },
+  {
+   "q": "An engineer replaces flatMap with map(warehouse::lookup) while preparing a refactor. Ignoring the method's declared return type, what does the resulting pipeline emit when a subscriber requests an item?",
+   "options": [
+    "It emits a Mono<OrderStatus> without subscribing to that Mono to obtain the status.",
+    "It emits an OrderStatus immediately because map evaluates the lookup method synchronously.",
+    "It emits an OrderStatus after subscribing to the lookup and waiting for its timer.",
+    "It emits the original order ID and starts the lookup on a separate subscription."
+   ],
+   "answer": 0,
+   "explanation": "The mapper returns a Mono<OrderStatus>, so map emits that publisher as the value. Calling the lookup method assembles the delayed Mono; it does not subscribe to it."
+  },
+  {
+   "q": "Two delayed lookups signal from different scheduler workers while the downstream subscriber has demand. What can a synchronous callback immediately after flatMap assume?",
+   "options": [
+    "Both invocations run on the subscribing thread because flatMap owns the downstream subscription.",
+    "The invocations can overlap because each inner publisher has its own subscription and worker.",
+    "The invocations do not overlap, but they can run on different threads over time.",
+    "Both invocations run on the first worker to produce a status because flatMap retains it."
+   ],
+   "answer": 2,
+   "explanation": "The merge coordinates delivery so downstream onNext calls for one subscription are serialized. Serialization prevents overlapping calls; it does not bind them to a single thread."
+  },
+  {
+   "q": "A legacy warehouse call must not run while its adapter constructs a Mono, and it must not block the subscribing event-loop thread. Which implementation meets both requirements?",
+   "options": [
+    "Pass the call's result to Mono.just and apply subscribeOn with Schedulers.boundedElastic() to that source.",
+    "Wrap the call in Mono.fromCallable and apply subscribeOn with Schedulers.boundedElastic() to that source.",
+    "Wrap the call in Mono.fromCallable and apply subscribeOn with Schedulers.parallel() to that source.",
+    "Pass the call's result to Mono.just and apply publishOn with Schedulers.boundedElastic() to that source."
+   ],
+   "answer": 1,
+   "explanation": "fromCallable defers the call, and subscribeOn with boundedElastic runs the blocking source on a scheduler intended for that work. Mono.just evaluates its argument before either scheduling operator can intervene, and the parallel scheduler is not intended for blocking dependencies."
+  },
+  {
+   "q": "One hundred callers subscribe to large batches, each with a flatMap concurrency of eight. The warehouse permits at most 40 simultaneous calls from this application. Which design respects that quota while allowing all callers to submit batches?",
+   "options": [
+    "Reduce flatMap concurrency to four and leave each batch responsible for admitting its own calls.",
+    "Move every batch onto boundedElastic and let scheduler saturation enforce the warehouse's quota.",
+    "Switch to concatMap so every batch can have at most one warehouse call in flight.",
+    "Keep the per-batch cap and enforce a shared limit of 40 around warehouse calls."
+   ],
+   "answer": 3,
+   "explanation": "A flatMap cap belongs to one subscription. Even one in-flight lookup per batch can exceed the quota when 100 batches overlap, so warehouse admission needs a limit shared across those batches."
+  },
+  {
+   "q": "One lookup times out. The caller must receive UNKNOWN for that ID, let unrelated lookups continue, and still fail the batch on unexpected errors. Where should recovery go?",
+   "options": [
+    "Apply a timeout to the merged Flux and turn a timeout into one UNKNOWN status.",
+    "Apply a timeout to each lookup and recover from TimeoutException within that lookup.",
+    "Apply a timeout to each lookup and recover from TimeoutException after the merge.",
+    "Apply a timeout to each lookup and recover from any exception within that lookup."
+   ],
+   "answer": 1,
+   "explanation": "Recovering inside the inner publisher keeps the order ID in scope and prevents the timeout from failing the merge. Restricting recovery to TimeoutException lets unexpected failures reach the batch."
+  },
+  {
+   "q": "A timeout fires after the warehouse has accepted a request. The lookup emits a fallback UNKNOWN status. What should the operator infer about the original request?",
+   "options": [
+    "The warehouse has stopped processing it because cancellation completed before the fallback was emitted.",
+    "The warehouse accepted it but cannot finish unless the application subscribes to the lookup again.",
+    "The client stopped waiting and cancelled the upstream subscription, but remote work may continue.",
+    "The client kept the subscription active so a late warehouse status could replace the fallback."
+   ],
+   "answer": 2,
+   "explanation": "Reactor's timeout cancels its upstream subscription and stops waiting. The fallback reports that the service did not learn the status in time, not that the warehouse stopped processing the request."
+  }
+ ]
+}

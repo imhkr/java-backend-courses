@@ -1,0 +1,115 @@
+{
+ "title": "Records Quiz",
+ "questions": [
+  {
+   "q": "Two separate calls to new ShippingRate(\"GROUND\", 795L) produce first and second. Which statement is guaranteed?",
+   "options": [
+    "They compare equal, and their hash codes differ because the objects were allocated separately.",
+    "They compare unequal and have equal hash codes because hashing ignores their distinct references.",
+    "They compare equal and have equal hash codes, but their references compare unequal.",
+    "They compare unequal, but their references compare equal because the component values match."
+   ],
+   "answer": 2,
+   "explanation": "Default record equality compares component values within the same record type. Equal records have equal hash codes, while == compares the references, which are distinct here."
+  },
+  {
+   "q": "In the compact constructor for QuoteRequest, what happens when postalCode is reassigned to its stripped value and the body completes normally?",
+   "options": [
+    "The assignment updates the parameter, and the compiler-generated field assignment stores the updated value.",
+    "The field keeps the original argument, and the generated accessor strips it before returning it.",
+    "The reassignment is illegal unless the constructor explicitly assigns this.postalCode before it finishes.",
+    "The assignment writes the field immediately, and the compiler checks that it is not written again."
+   ],
+   "answer": 0,
+   "explanation": "A compact canonical constructor has implicit parameters named after the components. Its body can reassign those parameters; Java assigns their final values to the fields after the body completes normally."
+  },
+  {
+   "q": "A developer replaces List.copyOf(parcelIds) in QuoteRequest with Collections.unmodifiableList(parcelIds) and leaves the validation unchanged. What can happen after a request is constructed?",
+   "options": [
+    "The caller can still change the original list, but the wrapper filters out edits after validation.",
+    "The caller can add a blank ID through the original list, but the request sees only validated entries.",
+    "The caller can read the original list, but wrapping it prevents later edits through either reference.",
+    "The caller can add a blank ID through the original list, and the request can expose it."
+   ],
+   "answer": 3,
+   "explanation": "An unmodifiable wrapper blocks writes through the wrapper but still reflects edits to the backing list. Constructor validation runs once and does not protect the request from later edits through the original reference."
+  },
+  {
+   "q": "With a valid postal code, a caller passes Arrays.asList(\"P-17\", null, \" \") to the QuoteRequest constructor. Where does construction first fail?",
+   "options": [
+    "At the null check on the list reference, before the constructor attempts to copy the list.",
+    "In List.copyOf, which rejects the null element before the validation loop can run.",
+    "In the validation loop, when it calls isBlank() on the list's null element.",
+    "In the validation loop, when it rejects the blank ID after skipping the null element."
+   ],
+   "answer": 1,
+   "explanation": "The list reference is non-null, but List.copyOf rejects null elements. The copy fails before the constructor reaches its empty-list check or its blank-ID loop."
+  },
+  {
+   "q": "A new record snapshots a List<Parcel> with List.copyOf, but each Parcel has an editable weight. An upstream component retains a reference to one of the parcels. What changes if it edits that parcel's weight?",
+   "options": [
+    "The record still holds the same list members, but reading the parcel through it shows the new weight.",
+    "The edit is isolated because an unmodifiable list prevents changes to the objects stored in it.",
+    "The record keeps the original weight because List.copyOf copies each element along with the list.",
+    "The edited parcel disappears from the record because changing its weight invalidates the copied entry."
+   ],
+   "answer": 0,
+   "explanation": "List.copyOf makes a shallow snapshot. The list membership is fixed, but the record and the upstream component still refer to the same mutable parcel."
+  },
+  {
+   "q": "Only TrimOnRead's accessor strips whitespace. What happens when a record created with \" 02139 \" is compared with a new TrimOnRead created from the first record's accessor?",
+   "options": [
+    "They compare equal because generated equality calls the accessor on both records before comparing values.",
+    "They compare equal because the generated constructor stores the same normalized value the accessor returns.",
+    "They compare unequal because one field contains spaces and the other stores the stripped accessor result.",
+    "They compare unequal because generated equality treats separate instances of the same record as different values."
+   ],
+   "answer": 2,
+   "explanation": "The first record stores the original string. Its accessor returns a stripped string, which the second record stores. Generated equality compares the stored fields rather than the accessor results."
+  },
+  {
+   "q": "CloningOnlyScanBytes clones the array on construction and on access. Why does reconstructing it with new CloningOnlyScanBytes(original.data()) still produce an unequal record?",
+   "options": [
+    "Each record stores a different array object, and default equality rejects copies returned by custom accessors.",
+    "Each record stores a different array object, and default equality compares arrays by reference rather than contents.",
+    "Both records store the original array object, but default equality compares the temporary copies returned by the accessor.",
+    "Both records store arrays with identical bytes, but default equality rejects every separately constructed record instance."
+   ],
+   "answer": 1,
+   "explanation": "Cloning prevents callers from mutating the stored bytes through a shared array. It does not change array equality: distinct arrays remain unequal even when their contents match."
+  },
+  {
+   "q": "A ScanBytes variant keeps both defensive clones and its Arrays.equals override but removes its hashCode override. What contract can this break?",
+   "options": [
+    "Reflexive equality, because the accessor creates a different array each time the record is compared with itself.",
+    "Ownership of the stored bytes, because generated hashing exposes the backing array instead of hashing a copy.",
+    "Stable equality over time, because generated hashing changes the bytes that the explicit comparison reads.",
+    "Equal values having equal hashes, because generated hashing still uses the stored array's reference-based hash."
+   ],
+   "answer": 3,
+   "explanation": "The explicit equals method treats matching byte contents as equal, but generated hashing uses the array's own hashCode. Distinct arrays with equal contents can therefore yield different record hashes."
+  },
+  {
+   "q": "An AliasedQuoteRequest is inserted into a HashMap. Its caller then adds a parcel ID to the shared list. What can you safely conclude about a later lookup?",
+   "options": [
+    "Looking it up with the same key reference must succeed because reference identity bypasses hash-based searching.",
+    "The key's comparison state changed after insertion, so no particular lookup result should be relied on.",
+    "Looking it up with an equivalent copy of the original key must succeed because the map preserves its original components.",
+    "Looking it up with an equivalent copy of the edited key must succeed because the map reindexes changed keys."
+   ],
+   "answer": 1,
+   "explanation": "The map retains the key, not a copy of its components, and it does not reorganize entries when key state changes. A lookup uses the supplied key's hash to narrow the search and equality to identify a match."
+  },
+  {
+   "q": "A pricing rule now ignores parcel order but still counts repeated IDs. Which change makes default record equality express that rule?",
+   "options": [
+    "Store an immutable set of parcel IDs so that matching membership determines whether requests compare equal.",
+    "Sort only the list used for lookups so every incoming lookup uses a predictable order.",
+    "Store a sorted snapshot of the IDs during construction without removing any repeated entries.",
+    "Store a sorted list after removing repeated IDs so equivalent requests have the same canonical order."
+   ],
+   "answer": 2,
+   "explanation": "Sorting every request's stored list gives equivalent shipments the same order. Keeping repeats preserves multiplicity, which a set or deduplication would lose."
+  }
+ ]
+}

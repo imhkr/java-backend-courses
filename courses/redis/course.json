@@ -1,0 +1,119 @@
+{
+ "slug": "redis",
+ "title": "Redis and Caching",
+ "description": "Redis data structures, caching strategies, locks and rate limiting from Java.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "what-redis-is-and-why-it-is-fast",
+     "title": "What Redis Is and Why It Is Fast",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "core-data-structures",
+     "title": "Core Data Structures",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "expiry-and-eviction",
+     "title": "Expiry and Eviction",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Caching",
+   "lessons": [
+    {
+     "slug": "cache-aside-write-through-and-write-behind",
+     "title": "Cache-Aside, Write-Through and Write-Behind",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "cache-invalidation",
+     "title": "Cache Invalidation",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "stampede-penetration-and-avalanche",
+     "title": "Stampede, Penetration and Avalanche",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Redis with Spring",
+   "lessons": [
+    {
+     "slug": "spring-data-redis",
+     "title": "Spring Data Redis",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "spring-cache-with-redis",
+     "title": "Spring Cache with Redis",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "sessions-in-redis",
+     "title": "Sessions in Redis",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Patterns",
+   "lessons": [
+    {
+     "slug": "distributed-locks",
+     "title": "Distributed Locks",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "rate-limiting",
+     "title": "Rate Limiting",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "pub-sub-and-streams",
+     "title": "Pub/Sub and Streams",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Production",
+   "lessons": [
+    {
+     "slug": "persistence-rdb-and-aof",
+     "title": "Persistence: RDB and AOF",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "replication-sentinel-and-cluster",
+     "title": "Replication, Sentinel and Cluster",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

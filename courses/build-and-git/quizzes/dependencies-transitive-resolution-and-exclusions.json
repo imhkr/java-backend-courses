@@ -1,0 +1,115 @@
+{
+ "title": "Dependencies, Transitive Resolution, and Exclusions Quiz",
+ "questions": [
+  {
+   "q": "The app declares only Commons Text. A new source file imports `StringUtils` from Commons Lang and compiles. Which POM change makes that source-level requirement independent of future Commons Text releases?",
+   "options": [
+    "Manage the Commons Lang version without adding a dependency declaration.",
+    "Declare Commons Lang directly with an explicit `runtime` scope.",
+    "Declare Commons Lang directly with the default `compile` scope.",
+    "Add Commons Lang to the Compiler Plugin's own dependencies."
+   ],
+   "answer": 2,
+   "explanation": "The app now uses Commons Lang types in its main source, so it should declare Commons Lang directly with `compile` scope. Dependency management can control a version but cannot keep the artifact present if the only dependency path disappears."
+  },
+  {
+   "q": "The receipt app declares `receipt-renderer` with `compile` scope. The renderer declares `layout-engine` with `runtime` scope and `jakarta.servlet-api` with `provided` scope. There are no other paths to either artifact. What does the app inherit?",
+   "options": [
+    "It inherits the layout engine as `runtime` and omits the Servlet API.",
+    "It inherits the layout engine as `compile` and omits the Servlet API.",
+    "It inherits the Servlet API as `provided` and omits the layout engine.",
+    "It inherits both artifacts, keeping each scope from the renderer."
+   ],
+   "answer": 0,
+   "explanation": "A `runtime` dependency can propagate through a `compile` dependency while retaining `runtime` scope. The renderer's own `provided` dependency does not propagate to the app."
+  },
+  {
+   "q": "The app initially uses only `java.sql` and declares the PostgreSQL JDBC driver with `runtime` scope. A new main-source method imports a PostgreSQL-specific class. No other dependency supplies that class. What scope change matches the new use?",
+   "options": [
+    "Change the driver to `test` so compiling tests also supplies it to main source.",
+    "Keep the driver at `runtime` because it still supplies the JDBC implementation.",
+    "Change the driver to `provided` so it stays on Maven's main runtime classpath.",
+    "Change the driver to `compile` so main source and runtime can use it."
+   ],
+   "answer": 3,
+   "explanation": "The new import makes the driver a main compilation dependency as well as a runtime dependency. A `runtime` declaration works when main source uses only the JDBC API, not when it names driver-specific types."
+  },
+  {
+   "q": "The app directly declares the Servlet API with `provided` scope and deploys to a compatible external container. A developer also tries to launch the app without the container using only Maven's main runtime classpath. Where does Maven supply the API?",
+   "options": [
+    "On main and test compilation classpaths, but on neither execution classpath.",
+    "On main compilation and both test classpaths, but not on main runtime.",
+    "On all main and test classpaths because the app declares the API directly.",
+    "On both main classpaths and test execution, but not on test compilation."
+   ],
+   "answer": 1,
+   "explanation": "A direct `provided` dependency is available for main compilation and for test compilation and execution. Maven omits it from the main runtime classpath because the deployment environment is expected to supply it."
+  },
+  {
+   "q": "The app imports a bill of materials under `<dependencyManagement>` with `import` scope. The imported POM manages Commons Lang at `3.19.0`, but no direct or transitive dependency declares Commons Lang. What happens?",
+   "options": [
+    "Commons Lang stays absent; the managed version is available if a dependency path appears.",
+    "Commons Lang enters the runtime classpath but not the main compilation classpath.",
+    "Commons Lang enters the compilation classpath as a direct dependency without a version.",
+    "Commons Lang stays absent because imported versions apply only to build plugins."
+   ],
+   "answer": 0,
+   "explanation": "Importing a bill of materials supplies dependency-management entries. It does not add a dependency path or put a JAR on any project classpath."
+  },
+  {
+   "q": "Commons Text requests Commons Lang `3.18.0`. The app adds a direct request for Commons Lang `3.17.0`. With fixed versions, no dependency management, and no exclusions, what does Maven select?",
+   "options": [
+    "`3.18.0`, because Maven prefers the higher of the two fixed versions.",
+    "`3.18.0`, because Commons Text declares the helper it was built to use.",
+    "`3.17.0`, because the app's direct request is closer to the project.",
+    "Both versions, because the direct and transitive requests have different parents."
+   ],
+   "answer": 2,
+   "explanation": "The direct request is one link from the app, while the request through Commons Text is two links away. Maven selects the nearer fixed version even when it is older."
+  },
+  {
+   "q": "The app lists `receipt-renderer` first and `invoice-exporter` second. The renderer requests Commons Lang `3.18.0`; the exporter requests `3.19.0`. Both requests are two links from the app, with no dependency management. What happens if the app reverses the two declarations?",
+   "options": [
+    "The selected version changes from `3.19.0` to `3.18.0`.",
+    "The selected version changes from `3.18.0` to `3.19.0`.",
+    "The selected version stays at `3.19.0` before and after.",
+    "The selected version stays at `3.18.0` before and after."
+   ],
+   "answer": 1,
+   "explanation": "Both requests are equally near, so declaration order breaks the tie in this graph. Reversing the direct dependency declarations makes the exporter's path come first."
+  },
+  {
+   "q": "The app never calls Commons Lang directly, but two libraries request different versions. The team has verified that both work with `3.19.0`. How should it select that version without adding a new dependency path?",
+   "options": [
+    "Add a direct `compile` dependency on Commons Lang `3.19.0`.",
+    "Exclude Commons Lang from both paths and keep both parent dependencies.",
+    "Set the Commons Lang version to `3.19.0` under Compiler Plugin dependencies.",
+    "Set the Commons Lang version to `3.19.0` in `<dependencyManagement>`."
+   ],
+   "answer": 3,
+   "explanation": "A dependency-management entry controls the version reached through existing project dependency paths. A direct dependency would create a new path, while plugin dependencies belong to a separate classpath."
+  },
+  {
+   "q": "The app reaches Commons Lang through Commons Text and also declares Commons Lang directly. A developer adds a Commons Lang exclusion to the Commons Text declaration. What changes in the dependency graph?",
+   "options": [
+    "Both Commons Lang paths disappear, while Commons Text stays in the graph.",
+    "The path through Commons Text disappears, while the direct Commons Lang path remains.",
+    "The direct Commons Lang path disappears, while the Commons Text path remains eligible.",
+    "The Commons Text path remains, but its Commons Lang version is no longer considered."
+   ],
+   "answer": 1,
+   "explanation": "The exclusion matches Commons Lang by group and artifact ID along the Commons Text branch. It does not remove Commons Text or affect the app's independent direct declaration of Commons Lang."
+  },
+  {
+   "q": "The app excludes Commons Lang from its only dependency, Commons Text. `ReceiptPreview` still compiles, but HTML escaping fails with `NoClassDefFoundError` naming a Commons Lang class. Which explanation fits both observations?",
+   "options": [
+    "The dependency scope makes Commons Lang available for compilation but not for execution.",
+    "Maven compiles against Commons Lang, but Java selects an older version during launch.",
+    "The compiler finds the method in Commons Text, but its implementation needs the missing class.",
+    "The compiler uses the plugin's Commons Lang copy, but the plugin is absent at launch."
+   ],
+   "answer": 2,
+   "explanation": "The source calls a method declared in Commons Text, so the compiler can check the call without the helper it uses internally. When the JVM needs that helper at runtime, the excluded JAR is no longer available."
+  }
+ ]
+}

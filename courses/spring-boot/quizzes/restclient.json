@@ -1,0 +1,115 @@
+{
+ "title": "RestClient Quiz",
+ "questions": [
+  {
+   "q": "Checkout calls check(\"A-17\", 2). In separate runs, the warehouse returns a valid 200 with zero available, a 404, and a 503, in that order. What happens?",
+   "options": [
+    "The first returns INSUFFICIENT_STOCK, the second throws, and the third returns UNKNOWN_SKU.",
+    "The first returns UNKNOWN_SKU, the second returns INSUFFICIENT_STOCK, and the third throws.",
+    "The first returns INSUFFICIENT_STOCK, the second returns UNKNOWN_SKU, and the third throws.",
+    "The first throws, the second returns UNKNOWN_SKU, and the third returns INSUFFICIENT_STOCK."
+   ],
+   "answer": 2,
+   "explanation": "Zero is a valid quantity and is less than two. The endpoint's contractual 404 maps to absence, while the 503 propagates as a dependency failure."
+  },
+  {
+   "q": "A lookup requests A-17. The warehouse returns 200 with application/json and a body containing SKU B-17 and availability 4. Where is the response first rejected?",
+   "options": [
+    "In InventoryClient after decoding, because it compares the returned SKU with the requested SKU.",
+    "In the converter, because Jackson compares the decoded SKU with the request URI.",
+    "In the record constructor, because it validates the SKU against the original request.",
+    "In the status handler, because a different SKU makes the response unsuccessful."
+   ],
+   "answer": 0,
+   "explanation": "The record constructor checks that the SKU is nonblank and the quantity is valid. InventoryClient checks whether the successfully decoded SKU matches the one requested."
+  },
+  {
+   "q": "A warehouse response contains a valid SKU but omits available. Why does changing the record component from Integer to int weaken the contract check?",
+   "options": [
+    "It makes an omitted field produce a null record rather than a record with a null field.",
+    "It removes the SKU check, so an empty SKU can become a valid-looking identifier.",
+    "It prevents negative values from reaching validation, so they can become valid-looking zeros.",
+    "It removes the null check, so an omitted quantity can become a valid-looking zero."
+   ],
+   "answer": 3,
+   "explanation": "The boxed Integer lets the constructor detect a missing or null quantity. A primitive can default to zero, which the warehouse contract also uses for a real stock quantity."
+  },
+  {
+   "q": "A debugger stops just after retrieve() returns in InventoryClient.find, before body(...) is called. What has happened at that point?",
+   "options": [
+    "The request has been sent; body(...) will wait for the response headers and decode the payload.",
+    "The request specification is ready; body(...) will trigger execution and handle the response.",
+    "The response headers have arrived; body(...) will check the status and read the payload.",
+    "The request factory has opened a connection; body(...) will write the request and read the payload."
+   ],
+   "answer": 1,
+   "explanation": "The method chain through retrieve() prepares the request and response handling. The terminal body(...) call triggers request creation, execution, status handling, and decoding."
+  },
+  {
+   "q": "The client sends Accept: application/json, but a gateway returns 200 with Content-Type: text/html and an HTML page. Why does the lookup fail?",
+   "options": [
+    "Spring selects a converter using the response media type and Java target, not Accept alone.",
+    "Spring rejects the response status because the incoming media type replaces the 200 status.",
+    "Spring invokes the record constructor before reading the response type, and the SKU is missing.",
+    "Spring selects the JSON converter using Accept, then asks it to interpret the HTML as JSON."
+   ],
+   "answer": 0,
+   "explanation": "Accept expresses what the client wants. The response Content-Type describes what arrived, and Spring uses it with the Java target type when choosing a converter."
+  },
+  {
+   "q": "A deployed lookup reuses a connection. The warehouse sends headers promptly but then stalls while sending the body. Which conclusion is justified by the lesson's timeout settings?",
+   "options": [
+    "The read timeout starts at the first body byte; expect a two-second deadline for JSON decoding.",
+    "The connect timeout restarts after the headers; use it to predict when the body read ends.",
+    "The connect timeout does not apply to reuse; test body-stall behavior with the deployed transport.",
+    "The connect and read timeouts combine on reuse; expect a 2.5-second deadline for the lookup."
+   ],
+   "answer": 2,
+   "explanation": "A connect timeout applies to establishing a new connection. The configured timeouts should not be treated as an end-to-end deadline; a transport test can show what happens when the body stalls."
+  },
+  {
+   "q": "Two request threads must look up different SKUs against the same warehouse. Which arrangement follows the sharing model in the lesson?",
+   "options": [
+    "Share the request specification and set its URI from each thread while reusing the client.",
+    "Share the built client and create a separate request specification for each lookup.",
+    "Share the mutable builder and change its destination on each request before building the client.",
+    "Share the response specification and let each thread decode it for its own requested SKU."
+   ],
+   "answer": 1,
+   "explanation": "The built RestClient is designed to be shared across threads. Request specifications hold per-call state, while the mutable builder is for configuration."
+  },
+  {
+   "q": "The warehouse contract allows spaces in SKUs. Which change best fixes a lookup that appends the raw SKU to the inventory path?",
+   "options": [
+    "Append the raw SKU and set Accept to JSON before the HTTP request is executed.",
+    "Replace spaces with plus signs and append the result directly to the inventory path.",
+    "Move the SKU into a query parameter while leaving the warehouse endpoint contract unchanged.",
+    "Keep the inventory path as a URI template and pass the SKU as a separate value."
+   ],
+   "answer": 3,
+   "explanation": "With the default URI builder, a template variable is encoded as data. This preserves the agreed path structure without relying on a replacement rule for one character."
+  },
+  {
+   "q": "A teammate wraps InventoryClient.find in a catch block that returns Optional.empty() for every RestClientException. What behavior can this introduce?",
+   "options": [
+    "A valid zero quantity can bypass decoding and be reported as a transport failure.",
+    "A warehouse outage can reach checkout as an UNKNOWN_SKU decision instead of a failure.",
+    "A contractual 404 can escape checkout as a failure instead of producing UNKNOWN_SKU.",
+    "A malformed success body can be decoded as zero and produce INSUFFICIENT_STOCK."
+   ],
+   "answer": 1,
+   "explanation": "Checkout maps an empty Optional to UNKNOWN_SKU. Returning empty for every client exception erases the difference between a contractual 404 and a failed lookup."
+  },
+  {
+   "q": "Checkout traffic stays steady, but warehouse latency rises. What changes if checkout adds a per-instance in-flight limit that rejects excess lookups rather than queueing them?",
+   "options": [
+    "The limit shortens the response wait for each admitted lookup without changing how many begin.",
+    "The limit guarantees that every admitted lookup completes within the configured read timeout.",
+    "The limit caps overlapping calls and rejects excess work without making admitted calls finish faster.",
+    "The limit keeps the number of arrivals steady by reducing the time the warehouse takes to answer."
+   ],
+   "answer": 2,
+   "explanation": "At the same arrival rate, longer calls tend to overlap more. An in-flight limit bounds the number admitted at once; it does not shorten a particular call."
+  }
+ ]
+}

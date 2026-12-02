@@ -1,0 +1,174 @@
+{
+ "slug": "sql-databases",
+ "title": "SQL and Databases",
+ "description": "SQL, indexes, transactions and migrations, the way a Java backend developer needs them.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "SQL Foundations",
+   "lessons": [
+    {
+     "slug": "relational-modelling-and-keys",
+     "title": "Relational Modelling and Keys",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "select-where-and-ordering",
+     "title": "SELECT, WHERE and Ordering",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "joins",
+     "title": "Joins",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "grouping-and-aggregation",
+     "title": "Grouping and Aggregation",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "subqueries-and-ctes",
+     "title": "Subqueries and CTEs",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Advanced SQL",
+   "lessons": [
+    {
+     "slug": "window-functions",
+     "title": "Window Functions",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "normalisation-and-denormalisation",
+     "title": "Normalisation and Denormalisation",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "constraints-and-data-integrity",
+     "title": "Constraints and Data Integrity",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "upserts-and-batch-writes",
+     "title": "Upserts and Batch Writes",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "views-stored-procedures-and-triggers",
+     "title": "Views, Stored Procedures and Triggers",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "json-columns",
+     "title": "JSON Columns",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Performance",
+   "lessons": [
+    {
+     "slug": "how-indexes-work",
+     "title": "How Indexes Work",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "composite-and-covering-indexes",
+     "title": "Composite and Covering Indexes",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "reading-query-plans",
+     "title": "Reading Query Plans",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "pagination-at-scale",
+     "title": "Pagination at Scale",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "partitioning-replication-and-sharding",
+     "title": "Partitioning, Replication and Sharding",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Transactions",
+   "lessons": [
+    {
+     "slug": "acid",
+     "title": "ACID",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "isolation-levels-and-anomalies",
+     "title": "Isolation Levels and Anomalies",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "locking-and-deadlocks",
+     "title": "Locking and Deadlocks",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "mvcc",
+     "title": "MVCC",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Java and the Database",
+   "lessons": [
+    {
+     "slug": "jdbc-fundamentals",
+     "title": "JDBC Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "connection-pools-with-hikaricp",
+     "title": "Connection Pools with HikariCP",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "schema-migrations-with-flyway-and-liquibase",
+     "title": "Schema Migrations with Flyway and Liquibase",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "sql-vs-nosql-and-mongodb-basics",
+     "title": "SQL vs NoSQL and MongoDB Basics",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "full-text-search-and-elasticsearch",
+     "title": "Full-Text Search and Elasticsearch",
+     "difficulty": "Intermediate"
+    }
+   ]
+  }
+ ]
+}

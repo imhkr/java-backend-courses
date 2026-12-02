@@ -1,0 +1,115 @@
+{
+ "title": "Network Policies Quiz",
+ "questions": [
+  {
+   "q": "The order Pods already allow ingress from `edge-proxy` on TCP 8080. The edge Pods are egress-isolated and can initiate only DNS traffic. What additional rule permits a fresh checkout connection without opening any unrelated path?",
+   "options": [
+    "Allow order ingress from the edge Pods on TCP 8080.",
+    "Allow order egress to the edge Pods on TCP 8080.",
+    "Allow edge egress to the order Pods on TCP 8080.",
+    "Allow edge ingress from the order Pods on TCP 8080."
+   ],
+   "answer": 2,
+   "explanation": "The edge Pod initiates the connection, so its egress must allow the order Pod and destination port. The order Pods already allow ingress for that connection, and replies need no separate rule."
+  },
+  {
+   "q": "The `orders-api` Deployment has `app: orders-api` in its own `metadata.labels`, but the label is absent from its Pod template and resulting Pods. If the baseline and intended API allowlist are the only policies in `orders`, what applies to those Pods?",
+   "options": [
+    "Both directions are isolated, with no allow rules for the Pods.",
+    "Both directions are isolated, with the API allowlist granting exceptions.",
+    "Only ingress is isolated, with no inbound allow rules for the Pods.",
+    "Neither direction is isolated, because neither policy matches the Pods."
+   ],
+   "answer": 0,
+   "explanation": "The baseline's empty target selector matches every Pod in `orders` and isolates both directions. The API allowlist matches Pod labels, not labels on the Deployment object."
+  },
+  {
+   "q": "An ingress rule in `orders` contains this YAML:\n\n```yaml\nfrom:\n  - namespaceSelector:\n      matchLabels:\n        kubernetes.io/metadata.name: edge\n  - podSelector:\n      matchLabels:\n        app: edge-proxy\nports:\n  - protocol: TCP\n    port: 8080\n```\n\nWhich sources match the rule on TCP 8080, regardless of their own egress policies?",
+   "options": [
+    "Only Pods in `edge` that also have the label `app: edge-proxy`.",
+    "Any Pod in `edge`, or a Pod in any namespace labeled `app: edge-proxy`.",
+    "Any Pod in `orders`, or an `edge` Pod labeled `app: edge-proxy`.",
+    "Any Pod in `edge`, or an `orders` Pod labeled `app: edge-proxy`."
+   ],
+   "answer": 3,
+   "explanation": "Separate `from` entries are alternatives. The namespace-only entry admits every Pod in `edge`; the Pod-only entry matches labeled Pods in `orders`, the policy's own namespace."
+  },
+  {
+   "q": "Someone changes the `orders` baseline from `ingress: []` to `ingress: [{}]`. The intended API allowlist is unchanged, and there are no other policies in `orders`. Which edit restores the intended ingress restrictions while preserving edge access?",
+   "options": [
+    "Add another baseline with `ingress: []` and leave both existing policies in place.",
+    "Restore `ingress: []` in the baseline and leave the API allowlist in place.",
+    "Reapply the API allowlist after the edited baseline so its rules take precedence.",
+    "Remove the ingress rule from the API allowlist and leave the edited baseline in place."
+   ],
+   "answer": 1,
+   "explanation": "The empty rule object in `[{}]` allows all ingress. Policy allowances are additive, so the broad rule must be removed at its source. Restoring `[]` leaves the API allowlist as the only source of ingress allowances."
+  },
+  {
+   "q": "A reviewer merges the two `orders-api` egress rules into one rule. Its `to` list contains both the DNS and PostgreSQL peers, and its `ports` list contains UDP 53, TCP 53, and TCP 5432. What changes in the order Pods' egress permissions?",
+   "options": [
+    "Both peers gain ports because every listed protocol and port applies to either peer.",
+    "Only DNS gains a port because the PostgreSQL peer still matches only TCP 5432.",
+    "Only PostgreSQL gains ports because the DNS peer still matches only port 53.",
+    "Neither peer gains ports because separate peer entries preserve the original pairings."
+   ],
+   "answer": 0,
+   "explanation": "Within one rule, a connection can match any listed peer and any listed port. The merged rule therefore allows TCP 5432 to DNS Pods and both DNS transports on port 53 to PostgreSQL Pods."
+  },
+  {
+   "q": "PostgreSQL allows ingress from the order Pods on TCP 5432 but is egress-isolated with no egress allowances. The order Pods allow matching egress and establish a connection. What traffic can PostgreSQL send to the order Pod under these policies?",
+   "options": [
+    "Neither query replies nor packets that initiate a separate connection.",
+    "Only packets initiating a separate connection to the client's temporary port.",
+    "Only query replies sent over the connection the order Pod initiated.",
+    "Both query replies and a separate connection to the client's temporary port."
+   ],
+   "answer": 2,
+   "explanation": "Replies to an allowed connection are implicitly permitted. A separate connection initiated by PostgreSQL still needs an egress allowance, even if it targets the same client port."
+  },
+  {
+   "q": "An order Pod can connect to the PostgreSQL Service by IP, but a fresh name lookup fails. Its `/etc/resolv.conf` points to a node-local DNS cache instead of the expected cluster DNS Service. What should you do next?",
+   "options": [
+    "Allow inbound DNS replies to temporary ports, leaving the resolver rules unchanged.",
+    "Trace the resolver path and verify which DNS allowances the implementation requires.",
+    "Expand the DNS peer to all Pods in `kube-system` and assume it covers the cache.",
+    "Allow port 53 to PostgreSQL Pods because the failed lookup names their Service."
+   ],
+   "answer": 1,
+   "explanation": "The direct TCP test shows the database is reachable by address, not that name resolution works. A node-local resolver may follow a different path from the selected DNS Pods. Verify that path before changing any rules."
+  },
+  {
+   "q": "The analytics probe timed out before the rollout. After the rollout, the edge probe receives HTTP 404 from the order Service, and the analytics probe still times out. Which conclusion is supported?",
+   "options": [
+    "Both probes validate the policy: edge reached the server and order ingress denied analytics.",
+    "Edge reached an HTTP server, and the repeated analytics timeout proves a preexisting egress denial.",
+    "Neither probe is useful until edge receives HTTP 2xx and analytics receives an explicit rejection.",
+    "Edge reached an HTTP server, but the analytics timeout does not establish an ingress denial."
+   ],
+   "answer": 3,
+   "explanation": "An HTTP response establishes reachability even if the route returns 404. A timeout does not identify where a connection failed, and the pre-rollout timeout means this test did not show that the new policy changed analytics access."
+  },
+  {
+   "q": "Before rollout, no policy selects the order Pods. The team applies the `orders-api` allowlist first but omits an outbound connection needed to refresh credentials. When can a fresh connection to the credential endpoint first be blocked by the rollout?",
+   "options": [
+    "Only after the baseline is enforced, because the allowlist cannot isolate Pods by itself.",
+    "As soon as the allowlist is enforced on the order Pod, even without the baseline.",
+    "Only after an order Pod restarts, because existing Pods keep their previous policy selection.",
+    "As soon as the API acknowledges the write, because all nodes enforce it before responding."
+   ],
+   "answer": 1,
+   "explanation": "An allow policy that selects a Pod for egress isolates it in that direction as soon as the networking implementation enforces the policy. Neither the baseline nor a Pod restart is required."
+  },
+  {
+   "q": "Just after a successful apply on a Cilium cluster, fresh analytics probes reach one `orders-api` Pod but not another. Both targets match the policy, they run on different nodes, and analytics egress is unrestricted. How should you investigate a suspected ingress denial?",
+   "options": [
+    "Repeat the server-side dry run to identify which destination node is enforcing the rule.",
+    "Monitor only the analytics node, where both destination ingress checks must occur.",
+    "Repeat fresh probes while checking policy verdicts on both destination nodes.",
+    "Compare API write timestamps to identify which destination node finished programming the rule."
+   ],
+   "answer": 2,
+   "explanation": "The apply response confirms the object write, not convergence on every node. An ingress denial can occur on the destination node, so correlate fresh probes with verdicts there rather than inferring enforcement from the API response."
+  }
+ ]
+}

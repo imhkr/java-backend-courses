@@ -1,0 +1,115 @@
+{
+ "title": "Entity States and Lifecycle Quiz",
+ "questions": [
+  {
+   "q": "An open EntityManager tracks an Employee loaded with id 42. A second Employee with id 42 was loaded earlier by an EntityManager that has since closed. What does contains return in the open EntityManager?",
+   "options": [
+    "True for both instances, because each represents the same database row.",
+    "False for both instances, because two objects claim the same identity.",
+    "True for the current instance and false for the earlier instance.",
+    "False for the current instance and true for the earlier instance."
+   ],
+   "answer": 2,
+   "explanation": "The context tracks the exact Java instance it loaded. Matching primary keys do not make the earlier, detached instance managed."
+  },
+  {
+   "q": "In the demo, persist inserts Ada at 90000. The code sets her salary to 98000, flushes, detaches her, sets it to 120000, and commits. What does a fresh transaction read?",
+   "options": [
+    "98000, because the update was flushed while Ada was still managed.",
+    "90000, because detaching Ada discarded the update before the transaction committed.",
+    "120000, because commit read Ada's latest fields using her retained identifier.",
+    "No row, because detaching Ada canceled the insert before the transaction committed."
+   ],
+   "answer": 0,
+   "explanation": "Flush sends the update within the transaction, and detaching does not undo SQL already executed. The later setter changes only the detached object."
+  },
+  {
+   "q": "In the resource-local demo, how does the timing of the row insert differ between IDENTITY and a sequence-based identifier?",
+   "options": [
+    "IDENTITY reserves the key without inserting; the sequence inserts to obtain its key.",
+    "Both strategies insert at persist time, but only the sequence exposes the key immediately.",
+    "Both strategies defer the insert to flush, but only IDENTITY allocates the key early.",
+    "IDENTITY inserts to obtain the key; the sequence can obtain it before inserting."
+   ],
+   "answer": 3,
+   "explanation": "In the demo's active transaction, IDENTITY requires an insert to get the generated key. A sequence can supply the identifier independently, so Hibernate can queue the insert."
+  },
+  {
+   "q": "Within an active transaction, a detached Employee has salary 90000. The code sets it to 95000, assigns managed = repository.save(detached), then sets detached to 100000 and managed to 110000. What salary does commit store?",
+   "options": [
+    "90000, because neither instance becomes tracked without a subsequent findById call.",
+    "110000, because the setter changes the managed instance returned by save.",
+    "100000, because save makes the original instance managed for subsequent mutations.",
+    "95000, because save freezes the copied values when it returns the result."
+   ],
+   "answer": 1,
+   "explanation": "For this detached employee, save delegates to merge. Hibernate tracks the returned instance and sees its later change to 110000; the original remains detached."
+  },
+  {
+   "q": "The payroll job loads 400 employees and raises their salaries inside one write transaction. Why is removing the per-employee save calls correct?",
+   "options": [
+    "The live context tracks the loaded instances, so flush detects their salary changes.",
+    "The repository tracks all objects with identifiers, so commit discovers matching salary changes.",
+    "The database compares the selected rows at commit, so Hibernate can omit the updates.",
+    "The salary setters enqueue UPDATE actions directly, so save would enqueue duplicate actions."
+   ],
+   "answer": 0,
+   "explanation": "The employees are managed throughout the transaction. Hibernate detects changes during flush without a repository save call or any special behavior in the setter."
+  },
+  {
+   "q": "An import handler passes an Employee loaded in an earlier transaction to persist in a new context. Why can Hibernate reject it instead of scheduling an insert?",
+   "options": [
+    "A context miss forces an insert, but Hibernate rejects the generated key afterward.",
+    "A context miss schedules a merge, but Hibernate rejects the missing return value.",
+    "The context miss shows it is untracked, but Hibernate can classify it as detached.",
+    "The existing identity forces a lookup, but Hibernate rejects managed copies during persist."
+   ],
+   "answer": 2,
+   "explanation": "An absent context entry does not prove that an object is new. Hibernate can recognize an untracked instance as detached, and persist is not how detached state is copied into a new context."
+  },
+  {
+   "q": "A managed Employee's salary has changed, but the service has not called flush or returned. Under the lesson's default auto-flush behavior, what can make the UPDATE run now?",
+   "options": [
+    "Calling contains on the managed Employee to verify that its salary is tracked.",
+    "Executing a JPQL query that reads employees and overlaps the pending change.",
+    "Reading the changed salary through the getter before returning from the service.",
+    "Executing a JPQL query against an unrelated table with no pending changes."
+   ],
+   "answer": 1,
+   "explanation": "Hibernate can auto-flush before executing a JPQL query whose affected tables overlap pending changes. Checking membership or reading a Java field does not trigger that flush."
+  },
+  {
+   "q": "A transaction changes a managed Employee's salary, flushes successfully, and then rolls back. What should a fresh transaction read if no other writer intervenes?",
+   "options": [
+    "The new salary, because a successful flush makes an UPDATE durable immediately.",
+    "The new salary, because the refreshed snapshot becomes the database's committed value.",
+    "The old salary, because flush only detected the change and sent no UPDATE.",
+    "The old salary, because flush sent the UPDATE without committing the transaction."
+   ],
+   "answer": 3,
+   "explanation": "Flush executes SQL inside the transaction, but it does not commit. Rollback undoes the UPDATE even though the statement already ran successfully."
+  },
+  {
+   "q": "A delete service receives an Employee instance from a closed context. It knows the employee still exists. What should it do to delete that row through JPA remove?",
+   "options": [
+    "Pass the old employee to remove, since its identifier still matches a database row.",
+    "Load the employee by id in the current transaction, then remove the loaded instance.",
+    "Persist the old employee in the current transaction, then remove that same instance.",
+    "Merge the old employee in the current transaction, then remove the original instance."
+   ],
+   "answer": 1,
+   "explanation": "Having an identifier for an existing row does not make the old instance managed. Loading by id gives remove a managed target; merge would not manage the original instance either."
+  },
+  {
+   "q": "A job must update a million employees in one transaction. It reads them in chunks, retains no processed references, and needs to bound the persistence context. What should it do after mutating each chunk?",
+   "options": [
+    "Clear first and then flush, so Hibernate writes changes from the detached instances.",
+    "Flush without clearing, so Hibernate releases the entries after executing their updates.",
+    "Flush first and then clear, so Hibernate sends changes before releasing the entries.",
+    "Clear without flushing, so Hibernate reconstructs the pending updates at transaction commit."
+   ],
+   "answer": 2,
+   "explanation": "Flush synchronizes managed changes with the database. Clear then detaches the processed instances and drops their tracking entries; flushing alone does not release them."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Scheduling Jobs Quiz",
+ "questions": [
+  {
+   "q": "A cleanup attempt starts at second 0 and takes 40 seconds. With a 30-second fixed delay and an available scheduler thread, when is the next attempt first eligible to start?",
+   "options": [
+    "Second 30, one interval after the previous start.",
+    "Second 40, as soon as the previous attempt ends.",
+    "Second 70, one interval after the previous completion.",
+    "Second 60, at the next multiple of the interval."
+   ],
+   "answer": 2,
+   "explanation": "Fixed delay measures from completion, so the 30-second wait starts at second 40."
+  },
+  {
+   "q": "You switch the cleanup to a 30-second fixed rate. Its first attempt takes 40 seconds, and the scheduler has two threads. What can happen to the second invocation of that same registration?",
+   "options": [
+    "It can start at second 40, but cannot overlap the first.",
+    "It can start at second 30 on the other scheduler thread.",
+    "It must wait until second 60 because the late start is skipped.",
+    "It must wait until second 70 because the interval resets at completion."
+   ],
+   "answer": 0,
+   "explanation": "The second planned start is already overdue when the first finishes. The pooled scheduler can run it immediately, but it does not overlap invocations of the same fixed-rate registration."
+  },
+  {
+   "q": "A daily `0 15 2 * * *` cron job in UTC starts on Monday at 02:15 and finishes on Tuesday at 02:20. When is its next eligible start under ordinary `@Scheduled` cron behavior?",
+   "options": [
+    "Tuesday at 02:20, to make up the first missed match.",
+    "Wednesday at 02:20, one day after the previous completion.",
+    "Wednesday at 02:00, the next full hour before the usual run.",
+    "Wednesday at 02:15, the next calendar match after completion."
+   ],
+   "answer": 3,
+   "explanation": "The ordinary cron trigger finds the next calendar match after completion. Tuesday's 02:15 match has passed, so it schedules Wednesday's match instead of replaying Tuesday's."
+  },
+  {
+   "q": "You manually construct a `FixedRateCleanupExample` instance, but never register it as a Spring bean. `@EnableScheduling` is active. What happens to the instance's annotated method?",
+   "options": [
+    "Spring registers it at refresh because its class is in the application package.",
+    "Spring creates no schedule because the instance never passes through bean initialization.",
+    "Spring registers it on the first call because invocation reveals the annotation.",
+    "Spring creates a separate scheduler because the instance is outside the context."
+   ],
+   "answer": 1,
+   "explanation": "The scheduling post-processor discovers annotated methods on Spring-managed beans. Constructing an object yourself does not submit it to that post-processor."
+  },
+  {
+   "q": "You change `jobs.download-link-cleanup.delay` from `PT30S` to `PT5S` in `application.yml` while the worker is running. There is no custom configuration reload mechanism. What happens?",
+   "options": [
+    "The existing registration keeps 30 seconds because Spring resolved the duration during startup.",
+    "The next wait uses five seconds because the scheduler retains the unresolved placeholder.",
+    "The next wait uses five seconds because Spring rereads the property after each attempt.",
+    "The existing registration keeps 30 seconds only until the next successful SQL statement."
+   ],
+   "answer": 0,
+   "explanation": "Spring resolves the placeholder and parses the duration when it processes the annotation. Editing the file does not change the registered task."
+  },
+  {
+   "q": "The cleanup method is waiting for PostgreSQL to return an update count. A different scheduled task becomes due, and the second scheduler thread is idle. Which behavior matches the lesson's configuration?",
+   "options": [
+    "The other task waits because the scheduler serializes unrelated registrations.",
+    "The cleanup thread goes idle while JDBC waits on a separate executor.",
+    "The other task can run while the cleanup thread remains occupied.",
+    "The other thread advances the cleanup so the first can run the new task."
+   ],
+   "answer": 2,
+   "explanation": "The JDBC call is synchronous and occupies the thread that invoked it. The second scheduler thread can execute a different registration without taking over the cleanup."
+  },
+  {
+   "q": "A cleanup statement times out, and the exception escapes `purgeExpiredLinks`. What does the lesson's scheduler do by default?",
+   "options": [
+    "It logs the failure and retries the failed invocation immediately.",
+    "It logs the failure and waits the fixed delay before another attempt.",
+    "It logs the failure and cancels the repeating registration until restart.",
+    "It records a zero-row result and waits the fixed delay before continuing."
+   ],
+   "answer": 1,
+   "explanation": "The default error handler logs and suppresses failures from repeating tasks. That keeps the schedule alive without treating the failed call as a successful batch or triggering an immediate retry."
+  },
+  {
+   "q": "A maintainer splits the cleanup into `SELECT ... FOR UPDATE SKIP LOCKED` and a later `DELETE` using the returned IDs. Both calls run in auto-commit mode with no surrounding transaction. What guarantee is lost?",
+   "options": [
+    "The selection no longer limits the number of IDs returned.",
+    "The selection no longer skips rows locked by other transactions.",
+    "The selection no longer uses a single cutoff for its candidates.",
+    "The selection no longer holds its row locks until deletion."
+   ],
+   "answer": 3,
+   "explanation": "The select's transaction ends before the delete starts, releasing its row locks. Another replica can claim those rows in the gap that the original single statement avoids."
+  },
+  {
+   "q": "Two replicas share the table. One cleanup attempt reports zero deleted rows. Why isn't that enough to conclude that the table contains no expired rows?",
+   "options": [
+    "The JDBC count omits rows deleted within a common table expression.",
+    "Another transaction may have locked every eligible row this attempt could find.",
+    "The database can use a different cutoff for each candidate row.",
+    "A timeout can be reported as a successful update that changed no rows."
+   ],
+   "answer": 1,
+   "explanation": "`SKIP LOCKED` lets the statement pass over locked candidates. If no eligible row can be claimed, the update count is zero even though expired rows may still exist."
+  },
+  {
+   "q": "Four replicas run the unchanged 500-row cleanup against a large backlog at roughly the same time. What does the batch limit guarantee?",
+   "options": [
+    "Each statement can inspect at most 500 rows, allowing up to 2,000 inspections.",
+    "All four statements together can delete at most 500 rows because they share an index.",
+    "Each statement can delete at most 500 rows, allowing up to 2,000 in that burst.",
+    "Each statement can delete at most 125 rows because the scheduler divides the limit."
+   ],
+   "answer": 2,
+   "explanation": "The limit applies to each statement's selected batch, not to the fleet. Row locks coordinate claims, but neither the locks nor the limit cap total concurrent work across replicas."
+  }
+ ]
+}

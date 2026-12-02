@@ -1,0 +1,115 @@
+{
+ "title": "Writing a Dockerfile Quiz",
+ "questions": [
+  {
+   "q": "A teammate wants to open the catalog service on host port 8082 without rebuilding `catalog:dev` or changing the application's listening port. Which command should they run?",
+   "options": [
+    "Run `docker run --rm -p 127.0.0.1:8080:8082 catalog:dev`.",
+    "Run `docker run --rm -p 127.0.0.1:8082:8082 catalog:dev`.",
+    "Run `docker run --rm -p 127.0.0.1:8082:8080 catalog:dev`.",
+    "Run `docker run --rm -p 127.0.0.1:8080:8080 catalog:dev`."
+   ],
+   "answer": 2,
+   "explanation": "The mapping is host address, host port, then container port. Docker accepts connections on host port 8082 and forwards them to the application on container port 8080."
+  },
+  {
+   "q": "From the project root, you run `docker build -f deploy/Dockerfile -t catalog:dev .`. The Dockerfile sets `WORKDIR /app` and copies `target/catalog-0.0.1-SNAPSHOT.jar` to `/app/app.jar`. How does Docker resolve these paths?",
+   "options": [
+    "It reads from the project root and writes to `/app/app.jar` in the image.",
+    "It reads from `deploy/` and writes to `/app/app.jar` in the image.",
+    "It reads from `/app` in the base image and writes to `/app/app.jar`.",
+    "It reads from the project root and writes to `/app/app/app.jar` in the image."
+   ],
+   "answer": 0,
+   "explanation": "The final `.` selects the project root as the build context. `-f` locates the recipe without moving that root, and the absolute destination is unaffected by `WORKDIR`."
+  },
+  {
+   "q": "Maven now produces `target/catalog-1.0.jar`. You update `COPY` to use that exact name, but Docker still reports that the source is missing even though it exists on disk. The original `.dockerignore` is unchanged. What fixes the build while preserving the one-artifact allowlist?",
+   "options": [
+    "Replace the exact JAR exception with an exception for all of `target/`.",
+    "Change the context to `target/` while keeping `target/` in the copy source.",
+    "Move the recipe into `target/` while keeping the project root as context.",
+    "Replace the exact JAR exception with `!target/catalog-1.0.jar`."
+   ],
+   "answer": 3,
+   "explanation": "The allowlist admits the old filename, not the new one. Updating the exact exception makes the new artifact visible without admitting unrelated build outputs."
+  },
+  {
+   "q": "`mvn clean package` succeeds, `test -f` finds the expected JAR, and `docker build` succeeds. On startup, Java reports `no main manifest attribute`. What should you investigate first?",
+   "options": [
+    "Whether the Java runtime image contains a JDK rather than a JRE.",
+    "Whether Maven repackaged the copied artifact as an executable Boot JAR.",
+    "Whether the published host port matches the `EXPOSE` declaration.",
+    "Whether `.dockerignore` allows Maven's compiled classes alongside the JAR."
+   ],
+   "answer": 1,
+   "explanation": "The file check and the build confirm the JAR was available to copy, not that it was executable. The error points to the JAR's packaging, not Docker's network or startup syntax."
+  },
+  {
+   "q": "You change only `EXPOSE 8080` to `EXPOSE 9090` and rebuild. You do not change the JAR, pass any application arguments, or publish a port. What changes?",
+   "options": [
+    "The port declaration changes, but Boot still listens on 8080.",
+    "The port declaration stays at 8080, and Docker publishes 9090.",
+    "The port declaration changes, and Boot starts listening on 9090.",
+    "The port declaration stays at 8080, but Boot listens on 9090."
+   ],
+   "answer": 0,
+   "explanation": "`EXPOSE` updates image configuration without changing application files or settings. Boot still takes its port from `application.yml`, and no host port is published."
+  },
+  {
+   "q": "You rebuild with the same base image, platform, and Dockerfile, but the JAR's bytes have changed. What reuse is consistent with BuildKit's input model?",
+   "options": [
+    "It can reuse the JAR copy result because the absolute destination is unchanged.",
+    "It must fetch the base layers again because the final image content changed.",
+    "It can reuse the base and workdir state but needs a copy result for the new bytes.",
+    "It must reapply `WORKDIR` because it shares a directory with the copy destination."
+   ],
+   "answer": 2,
+   "explanation": "The copy depends on both its starting filesystem state and its source file. New JAR content changes the copy input without changing the earlier base and workdir inputs."
+  },
+  {
+   "q": "A pipeline tested one JAR, but a later packaging job can see a leftover JAR with the same filename from another revision. Which change directly addresses the risk of shipping the wrong revision?",
+   "options": [
+    "Disable BuildKit caching and copy the file already at the expected path.",
+    "Transfer the tested artifact into the packaging job and copy that exact file.",
+    "Pin the Java base by digest and copy the file already at the expected path.",
+    "Check that a file exists at the expected path before starting the Docker build."
+   ],
+   "answer": 1,
+   "explanation": "Passing the artifact from the job that tested it establishes which build produced the bytes. A filename check, cache setting, or base digest cannot establish that provenance."
+  },
+  {
+   "q": "You add `RUN java -jar /app/app.jar` to check that the service starts. The build prints a Boot startup message and then waits indefinitely. What explains the wait?",
+   "options": [
+    "BuildKit waits for a request to arrive on the port declared by `EXPOSE`.",
+    "The solver waits for the entrypoint to restart Java before completing `RUN`.",
+    "The exporter waits for the port to be published before tagging the image.",
+    "The `RUN` step waits for Java to exit, but the server keeps running."
+   ],
+   "answer": 3,
+   "explanation": "`RUN` executes during image assembly and must finish before the build proceeds. A healthy HTTP server normally keeps running, and its live process cannot become part of the built image."
+  },
+  {
+   "q": "The image has the lesson's exec-form `ENTRYPOINT` and a `CMD` of `[\"--server.port=8080\"]`. You run `docker run --rm -p 127.0.0.1:8081:9090 catalog:dev --server.port=9090`. What arguments does Docker use to launch the process?",
+   "options": [
+    "`java -jar /app/app.jar --server.port=8080`",
+    "`java -jar /app/app.jar --server.port=9090`",
+    "`java -jar /app/app.jar --server.port=8080 --server.port=9090`",
+    "`java --server.port=9090 -jar /app/app.jar`"
+   ],
+   "answer": 1,
+   "explanation": "Arguments after the image name replace `CMD` and are appended to the exec-form entrypoint. The `-p` option precedes the image name and is interpreted by Docker."
+  },
+  {
+   "q": "On this Linux container, you replace the lesson's exec-form entrypoint with `ENTRYPOINT java -jar /app/app.jar`. If the shell remains PID 1 and does not forward signals, what happens on `docker stop -t 30` with the default stop signal?",
+   "options": [
+    "Docker signals Java first because Java opens the service's listening port.",
+    "Docker signals the shell and Java together because they share a namespace.",
+    "Docker signals the shell first; Java may miss the signal before forced termination.",
+    "Docker waits 30 seconds before sending the first signal to the shell."
+   ],
+   "answer": 2,
+   "explanation": "Docker sends the stop signal to the main process, not to every child. The timeout starts after that signal and allows Docker to force termination if the container is still running."
+  }
+ ]
+}

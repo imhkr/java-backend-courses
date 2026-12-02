@@ -1,0 +1,115 @@
+{
+ "title": "JWT and OAuth2 Resource Server Quiz",
+ "questions": [
+  {
+   "q": "Northwind uses the same issuer and signing keys for reporting and invoices. A current token has aud set to reporting-api and carries invoices.read. What happens on GET /invoices/{id}?",
+   "options": [
+    "The decoder accepts the token, and the scope rule allows the controller to run.",
+    "The decoder accepts the token, but the scope rule denies the request with 403.",
+    "The decoder rejects the token, and the request returns 401 before the scope check.",
+    "The decoder accepts the token, but the controller rejects the audience with 401."
+   ],
+   "answer": 2,
+   "explanation": "Audience validation is part of authentication. Neither a valid signature nor the right scope makes a token intended for another API acceptable."
+  },
+  {
+   "q": "The issuer metadata endpoint is down, but the configured JWKS endpoint is reachable. The API has both issuer-uri and jwk-set-uri set and starts with an empty key cache. What can happen on its first valid bearer request?",
+   "options": [
+    "The decoder can fetch keys directly and still validate the token’s issuer claim.",
+    "The decoder must discover the issuer metadata before using the configured key set.",
+    "The decoder can fetch keys directly but must skip validation of the issuer claim.",
+    "The decoder must wait for its key cache to warm before trying the configured endpoint."
+   ],
+   "answer": 0,
+   "explanation": "The explicit JWKS address removes the metadata lookup, not the need to fetch public keys. The configured issuer still determines the expected iss claim."
+  },
+  {
+   "q": "A reviewer replaces .hasAuthority(\"SCOPE_invoices.read\") with .authenticated(). What happens to a valid token for invoice-api whose only scope is invoices.write, assuming the invoice ID is a valid UUID?",
+   "options": [
+    "The request returns 401 because the decoder requires the route’s original read scope.",
+    "The request returns 403 because a write authority cannot authorize an HTTP GET.",
+    "The request returns 403 because denyAll applies when the original scope is absent.",
+    "The request returns 200 because the replacement checks identity but not read permission."
+   ],
+   "answer": 3,
+   "explanation": "The replacement admits any authenticated caller on the matching GET route. The demo handler returns an invoice reference without making an additional permission check."
+  },
+  {
+   "q": "Given a valid token whose scp claim contains invoices.read, which sequence describes how that permission reaches the route rule?",
+   "options": [
+    "The bearer filter prefixes the scope, the manager validates it, and the decoder records it.",
+    "The decoder returns a validated JWT, the converter prefixes the scope, and authorization checks it.",
+    "The provider checks the raw scope, the controller prefixes it, and authorization records it.",
+    "The decoder prefixes the scope, the provider checks the route, and the filter records it."
+   ],
+   "answer": 1,
+   "explanation": "The decoder returns the validated JWT to the provider. The authentication converter maps scopes to authorities such as SCOPE_invoices.read, which the authorization filter then checks."
+  },
+  {
+   "q": "A request with no bearer token and a request with a JWT that fails signature verification both return 401. What distinguishes their paths through the chain?",
+   "options": [
+    "The missing-token path reaches authorization unauthenticated, while the bad-signature path stops during authentication.",
+    "Both requests reach the route rule, but only the bad-signature request has an authenticated principal.",
+    "The missing-token path fails decoding, while the bad-signature path reaches the route rule.",
+    "Both requests stop in the bearer filter, but only the missing-token request triggers an authentication challenge."
+   ],
+   "answer": 0,
+   "explanation": "Without a token, the bearer filter continues and the protected route challenges the unauthenticated request. A signature failure triggers authentication failure handling before authorization."
+  },
+  {
+   "q": "Two sequential GET requests reach the same instance, possibly on the same servlet thread, and present the same JWT. What can Spring Security reuse across the requests?",
+   "options": [
+    "It can reuse the authenticated principal but must regenerate authorities from the token.",
+    "It can reuse the verified signature but must check the token’s claims again.",
+    "It can reuse cached public keys but must authenticate the bearer token again.",
+    "It can reuse the authorization result but must build a fresh security context."
+   ],
+   "answer": 2,
+   "explanation": "The key cache can outlive the request. The security context is cleared when processing leaves the chain, so the next request verifies the token and validates its claims again."
+  },
+  {
+   "q": "The team adds a browser-facing write route to the same chain and makes it accept an authentication cookie. The chain still uses STATELESS. What should the team revisit?",
+   "options": [
+    "Keep CSRF disabled because STATELESS prevents browsers from attaching authentication cookies automatically.",
+    "Revisit CSRF protection because the browser can attach the authentication cookie automatically.",
+    "Keep CSRF disabled because issuer and audience validation establish where the request originated.",
+    "Revisit CSRF protection only if the application also starts storing identities in HTTP sessions."
+   ],
+   "answer": 1,
+   "explanation": "CSRF risk depends on whether the browser attaches credentials automatically. A stateless server can still accept cookies, so STATELESS does not remove that risk."
+  },
+  {
+   "q": "During an issuer outage, the same otherwise valid bearer token succeeds on warm instances but fails on newly started instances. Which diagnosis fits the lesson?",
+   "options": [
+    "Warm instances retain the caller’s security context, while new instances must authenticate the request.",
+    "Warm instances skip signature verification during outages, while new instances still enforce it.",
+    "Warm instances cache the token’s audience decision, while new instances must rediscover the issuer.",
+    "Warm instances have a usable public key cached, while new instances cannot retrieve it."
+   ],
+   "answer": 3,
+   "explanation": "An instance with a usable cached key can verify the signature locally. A cold instance that cannot obtain the key cannot complete authentication and must not accept the token."
+  },
+  {
+   "q": "Northwind plans a routine key rotation. Some tokens signed with the old key will still be usable when the issuer switches signing keys. Which rollout preserves access for both groups?",
+   "options": [
+    "Switch signing first, publish the new key after caches refresh, and keep the old key through token expiry.",
+    "Publish the new key before switching, and retain the old key through remaining validity and clock tolerance.",
+    "Publish the new key when switching, then remove the old key after one normal cache interval.",
+    "Publish the new key before switching, then remove the old key as soon as the switch completes."
+   ],
+   "answer": 1,
+   "explanation": "Publishing in advance makes the new key available when signing begins. Keeping the old public key available lets the API verify old tokens until they can no longer be accepted, including clock tolerance."
+  },
+  {
+   "q": "Operations must be able to revoke an individual credential faster than its JWT lifetime. Which design addresses that requirement while leaving the signing key in use?",
+   "options": [
+    "Use a stronger signing algorithm while retaining local checks until the token reaches expiration.",
+    "Remove the permission from the issuer and continue evaluating the scope embedded in each token.",
+    "Consult current token or authorization status before granting access to the protected route.",
+    "Force a fresh JWKS fetch for each request and continue using the token’s existing claims."
+   ],
+   "answer": 2,
+   "explanation": "A locally verified signature does not reveal that a credential has been revoked since issuance. A current-status check can enforce revocation sooner, at the cost of an additional dependency."
+  }
+ ]
+}

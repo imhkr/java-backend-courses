@@ -1,0 +1,115 @@
+{
+ "title": "Graceful Shutdown Quiz",
+ "questions": [
+  {
+   "q": "A proxy has queued preview A without forwarding it. Tomcat is already executing preview B, and Java receives SIGTERM. Both previews would take eight seconds to render. Which work is covered by this Tomcat instance's HTTP drain?",
+   "options": [
+    "Both previews, because the proxy accepted both before the stop signal.",
+    "Only preview A, because queued requests can still enter during the drain.",
+    "Only preview B, because Tomcat had already begun processing that request.",
+    "Neither preview, because closing the listener also stops active request handlers."
+   ],
+   "answer": 2,
+   "explanation": "The HTTP drain gives requests already active at Tomcat a chance to finish. A request queued at the proxy has not reached Tomcat and is outside that drain."
+  },
+  {
+   "q": "The original preview client receives its full response, while a second curl to the same Pod opens a fresh connection and gets a connection error after graceful shutdown begins. What do these observations establish?",
+   "options": [
+    "The results fit a successful drain, but do not verify the router's destinations.",
+    "The router converged because the direct connection to the old Pod failed.",
+    "The server fully stopped before the second curl, rather than just closing admission.",
+    "The drain failed because refusing fresh work requires returning an HTTP 503."
+   ],
+   "answer": 0,
+   "explanation": "Tomcat can close network admission while an existing request finishes. A direct connection to the old Pod does not reveal where the normal client route now sends requests."
+  },
+  {
+   "q": "A staging override sets server.shutdown=immediate and spring.lifecycle.timeout-per-shutdown-phase=45s. Java receives SIGTERM while a preview is rendering. Why doesn't the longer timeout protect that preview through the HTTP drain?",
+   "options": [
+    "The phase timeout applies to idle connections rather than requests already rendering.",
+    "Immediate mode starts the HTTP drain but gives it precedence over longer timeouts.",
+    "The phase timeout governs resource destruction rather than callback-based lifecycle stops.",
+    "Immediate mode skips the HTTP drain, so its phase does not wait for active requests."
+   ],
+   "answer": 3,
+   "explanation": "The server mode controls whether the graceful web-server drain runs at all. Increasing a lifecycle wait cannot restore a drain disabled by immediate mode."
+  },
+  {
+   "q": "A developer puts a breakpoint just after ServletWebServerApplicationContext.onRefresh() creates TomcatWebServer, before eager singleton creation has completed. Why should a request not yet be able to connect to the application's HTTP port?",
+   "options": [
+    "Tomcat listens during onRefresh(), but Spring withholds request dispatch until singleton creation finishes.",
+    "The connectors begin listening when WebServerStartStopLifecycle starts during finishRefresh().",
+    "Tomcat binds the port during onRefresh(), but the readiness endpoint prevents direct connections.",
+    "The connectors begin listening when WebServerGracefulShutdownLifecycle starts during finishRefresh()."
+   ],
+   "answer": 1,
+   "explanation": "Creating the embedded web server is separate from opening it to traffic. The start/stop lifecycle opens its connectors during finishRefresh(), after eager singleton creation."
+  },
+  {
+   "q": "A ContextClosedEvent listener closes the database pool. During a rollout, an already-active request tries to borrow a connection after the listener runs and fails. Which change restores the shutdown ordering described in the lesson?",
+   "options": [
+    "Close the pool from its singleton destruction callback, after lifecycle shutdown returns.",
+    "Close the pool when readiness changes to REFUSING_TRAFFIC, before the context close event.",
+    "Close the pool when the HTTP drain starts, before Tomcat checks active requests.",
+    "Keep the pool close listener and increase the HTTP drain timeout to cover borrowing."
+   ],
+   "answer": 0,
+   "explanation": "ContextClosedEvent is published before lifecycle shutdown, so closing the pool there can break active requests. Singleton destruction comes after the lifecycle stop phases, allowing the pool to remain available during the drain."
+  },
+  {
+   "q": "A SmartLifecycle bean performs an unbounded remote call inside stop(Runnable) before returning. The Spring phase timeout is three seconds. What can happen when the remote call hangs?",
+   "options": [
+    "Spring interrupts the remote call at three seconds and resumes the next phase.",
+    "Spring advances at three seconds because every stop(Runnable) invocation runs asynchronously.",
+    "Shutdown can stall beyond three seconds because the timeout bounds callback waiting, not the invocation.",
+    "Spring begins destroying singletons at three seconds while the lifecycle call remains blocked."
+   ],
+   "answer": 2,
+   "explanation": "A callback-based stop method can return before its work finishes, but it need not do so. The phase timeout does not preempt stop code that blocks before returning."
+  },
+  {
+   "q": "The local lab uses kill -TERM immediately after detecting Preview started, with a three-second phase wait instead of twenty seconds. Which combination best explains a failed result from the original curl?",
+   "options": [
+    "The request was not active because a handler only counts after writing response bytes.",
+    "The request was active, but the drain wait expired before rendering could finish.",
+    "SIGTERM bypassed the shutdown hook and terminated the Java process without a drain.",
+    "The later readiness curl consumed the time allocated to the original request's phase."
+   ],
+   "answer": 1,
+   "explanation": "The log shows that the original request has reached the handler. Almost all of the eight-second delay remains, so the three-second phase wait can expire and server shutdown can proceed before the response is written."
+  },
+  {
+   "q": "There are no explicit bean dependencies that alter the two web lifecycle objects' stop order. Which sequence describes a normal shutdown when Tomcat drains before its phase wait expires?",
+   "options": [
+    "Stop Tomcat, request the graceful drain, report phase completion, then destroy singletons.",
+    "Request the graceful drain, destroy singletons, report phase completion, then stop Tomcat.",
+    "Request the graceful drain, stop Tomcat, report phase completion, then destroy singletons.",
+    "Request the graceful drain, report phase completion, stop Tomcat, then destroy singletons."
+   ],
+   "answer": 3,
+   "explanation": "The graceful lifecycle reports completion through a callback. The processor then reaches the later web-server stop phase, and singleton destruction follows lifecycle shutdown."
+  },
+  {
+   "q": "During a rollout, some ingress requests still target a Pod after Boot starts closing its listener. A teammate proposes increasing the Spring drain wait from 20 seconds to 40 seconds to address those failures. What does that change actually do?",
+   "options": [
+    "It delays publication of refusing readiness, giving ingress time to finish updating routes.",
+    "It gives active requests more time but does not delay admission closure or update ingress routes.",
+    "It extends the preStop hook automatically, giving ingress more time before Java receives SIGTERM.",
+    "It holds the HTTP listener open longer while ingress removes the terminating endpoint."
+   ],
+   "answer": 1,
+   "explanation": "The phase timeout changes how long Spring waits for the drain, not when Tomcat closes admission. Routing propagation is separate and must be measured along the normal client path."
+  },
+  {
+   "q": "A Pod has a ten-second termination grace period and a five-second preStop sleep. Spring allows twenty seconds for the HTTP drain. When Java receives the stop signal, an active preview still needs seven seconds. What is wrong with relying on the Spring setting?",
+   "options": [
+    "Spring's twenty-second wait takes precedence over the Pod deadline once the hook returns.",
+    "The Pod grace clock starts at signal delivery, but Spring subtracts the hook time from its phase wait.",
+    "The hook has spent about half the Pod budget, so the platform can kill Java before the preview finishes.",
+    "The Pod deadline applies to the hook, but Spring's phase timeout governs the remaining process lifetime."
+   ],
+   "answer": 2,
+   "explanation": "The Pod grace clock starts before preStop. About five seconds remain for the entire application shutdown, so the platform can force termination before the preview needs to finish or Spring's drain wait expires."
+  }
+ ]
+}

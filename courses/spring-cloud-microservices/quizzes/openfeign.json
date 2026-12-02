@@ -1,0 +1,115 @@
+{
+ "title": "OpenFeign Quiz",
+ "questions": [
+  {
+   "q": "Two shoppers each check availability for seven units of SKU-42 while the inventory count is seven. Both receive 200 with enough=true. What can order-service conclude?",
+   "options": [
+    "The first check reserved seven units, but the second may have read a stale count.",
+    "The two checks together confirm that fourteen units are available for reservation.",
+    "Each reported count met the requested quantity, but neither check reserved stock.",
+    "The inventory endpoint confirmed both reservations without decrementing stock yet."
+   ],
+   "answer": 2,
+   "explanation": "The endpoint compares a reported count with the requested quantity. Neither lookup sets stock aside, so both shoppers can see enough stock without either securing it."
+  },
+  {
+   "q": "The order application imports the Spring Cloud BOM and includes the Web MVC starter, but the Feign annotations cannot be resolved during compilation. Which build change addresses the cause?",
+   "options": [
+    "Add the OpenFeign starter as a regular dependency in the order application.",
+    "Add the OpenFeign starter only to dependency management in the order application.",
+    "Add the OpenFeign starter as a regular dependency in the inventory application.",
+    "Move the Spring Cloud BOM import into the order application's regular dependencies."
+   ],
+   "answer": 0,
+   "explanation": "The BOM manages dependency versions but does not add libraries to the classpath. The order application needs the OpenFeign starter because it declares and runs the client."
+  },
+  {
+   "q": "A developer removes @EnableFeignClients but leaves InventoryClient in the same package as OrderApplication. The application can no longer inject InventoryClient into StockCheckService. Which change restores the missing bean?",
+   "options": [
+    "Expand Boot's component scan to include the package that already contains InventoryClient.",
+    "Move InventoryClient to the inventory application's package so it can be discovered there.",
+    "Add @Autowired to the StockCheckService constructor to trigger creation of the interface.",
+    "Restore @EnableFeignClients and list InventoryClient in its clients attribute."
+   ],
+   "answer": 3,
+   "explanation": "Feign registration is separate from Boot's ordinary component scan. Explicitly listing InventoryClient lets the Feign registrar register the bean that supplies its proxy."
+  },
+  {
+   "q": "Under the default eager registration mode, one run omits inventory.base-url. A second run sets it to http://localhost:8081, but inventory-service is stopped. What happens?",
+   "options": [
+    "Both runs start; the missing property and refused connection are detected on the first lookup.",
+    "The first run fails during client registration; the second can start without contacting inventory.",
+    "Both runs fail at startup because Feign verifies its destination before creating the proxy.",
+    "The first run starts with name-based routing; the second fails while opening the connection."
+   ],
+   "answer": 1,
+   "explanation": "Eager registration resolves the URL placeholder at startup, so omitting it causes a configuration failure. A configured URL is enough to construct the proxy; no test request is sent."
+  },
+  {
+   "q": "A developer renames the Java parameter from sku to productCode but leaves @GetMapping(\"/inventory/{sku}\") and @PathVariable(\"sku\") unchanged. What happens when the client is called with SKU-42?",
+   "options": [
+    "Feign sends GET /inventory/SKU-42 because the explicit binding still matches the placeholder.",
+    "Feign sends GET /inventory?productCode=SKU-42 because the Java parameter name controls the binding.",
+    "Feign rejects the interface at startup because the Java parameter name differs from the placeholder.",
+    "Feign sends GET /inventory/{sku} because renaming the parameter prevents expansion of the placeholder."
+   ],
+   "answer": 0,
+   "explanation": "The explicit @PathVariable value binds the argument to {sku}. Feign does not need the Java parameter name to match."
+  },
+  {
+   "q": "While tracing startup, you want to distinguish the component that registers a bean definition from the one Spring uses to construct the injectable client. Which mapping is correct?",
+   "options": [
+    "FeignClientFactoryBean registers the definition; FeignClientsRegistrar supplies the proxy.",
+    "SpringMvcContract registers the definition; FeignClientFactory supplies the proxy.",
+    "FeignClientsRegistrar registers the definition; FeignClientFactoryBean supplies the proxy.",
+    "FeignClientFactory registers the definition; SpringMvcContract supplies the proxy."
+   ],
+   "answer": 2,
+   "explanation": "FeignClientsRegistrar registers the bean definition. That definition uses FeignClientFactoryBean, whose product is the InventoryClient proxy injected into StockCheckService."
+  },
+  {
+   "q": "Two requests call the same InventoryClient proxy concurrently with different SKUs. Which division of state lets Feign reuse its startup work without mixing up the SKU values?",
+   "options": [
+    "Feign shares the expanded request and rebuilds the dispatch map for each invocation.",
+    "Feign shares method metadata and creates a fresh request template for each invocation.",
+    "Feign shares a mutable request template and reparses the annotations for each invocation.",
+    "Feign shares the dispatch map and creates a new client proxy for each invocation."
+   ],
+   "answer": 1,
+   "explanation": "Feign reuses the method metadata and dispatch map built during client construction. Each invocation gets its own request template, so inserting one SKU does not overwrite another call's path."
+  },
+  {
+   "q": "Inventory-service returns 200 with valid JSON. Which sequence correctly describes how the response becomes a stock decision?",
+   "options": [
+    "The HTTP transport builds InventoryItem, Feign passes it through, and the service compares available.",
+    "The encoder builds InventoryItem from the JSON, Feign returns it, and the service compares available.",
+    "SpringMvcContract builds InventoryItem at call time, and the service compares its available count.",
+    "The transport returns an HTTP response, Feign decodes it as InventoryItem, and the service compares available."
+   ],
+   "answer": 3,
+   "explanation": "The transport delivers the HTTP response. Feign uses the successful-response decoder to convert the JSON into InventoryItem, then StockCheckService compares its available count with the requested quantity."
+  },
+  {
+   "q": "One valid checkout request receives a plain HTTP 503 from inventory-service with no Retry-After header. Another gets no response because the local connection is refused. What does CheckoutController return, respectively?",
+   "options": [
+    "503 for the upstream response and 502 for the refused connection.",
+    "502 for the upstream response and 503 for the refused connection.",
+    "503 for the upstream response and 503 for the refused connection.",
+    "502 for the upstream response and 502 for the refused connection."
+   ],
+   "answer": 1,
+   "explanation": "The upstream 503 follows the HTTP error path and is mapped to 502 by the controller. A refused connection is a transport failure caught as RetryableException and mapped to 503."
+  },
+  {
+   "q": "A developer replaces StockCheckService's comparison with UnreliableStockCheck's try/catch, leaving CheckoutController unchanged. For a positive quantity, what does an unknown SKU now produce?",
+   "options": [
+    "502 with a lookup failure, because the service catches the broader exception type.",
+    "404 with an unknown-SKU error, because the controller still catches NotFound.",
+    "200 with enough=false, because the service consumes the Feign exception.",
+    "503 with a lookup unavailable error, because no InventoryItem was decoded."
+   ],
+   "answer": 2,
+   "explanation": "FeignException.NotFound is caught by the broad FeignException handler in the service. The service returns false normally, so the controller never sees the exception it needs to return 404."
+  }
+ ]
+}

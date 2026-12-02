@@ -1,0 +1,115 @@
+{
+ "title": "Modules Quiz",
+ "questions": [
+  {
+   "q": "Checkout declares `requires com.example.pricing`. Why can `QuoteCalculator` call `TaxRules.taxFor(...)` while `CheckoutMain` cannot make the same ordinary Java call?",
+   "options": [
+    "`requires` lets checkout use the pricing module's public classes, but only through methods that return exported types.",
+    "Exporting the API package lets its classes use sibling packages that would otherwise be inaccessible within pricing.",
+    "`TaxRules` is public across packages within pricing, but its package is not exported to checkout.",
+    "The application class loader gives `QuoteCalculator` access to `TaxRules` but loads checkout under a separate loader."
+   ],
+   "answer": 2,
+   "explanation": "The calculator and tax rules belong to the same module. Checkout reads pricing, but ordinary access from checkout also requires pricing to export the target package."
+  },
+  {
+   "q": "Pricing moves `QuoteCalculator` into `com.example.pricing.api.calculation`, keeps it public, and leaves `Quote` and the descriptor unchanged. Checkout updates its import. What happens when both modules are recompiled?",
+   "options": [
+    "The quote import still compiles, but the calculator import fails because its new package is not exported.",
+    "Both imports fail because a module cannot share types from two packages under one export.",
+    "The new calculator import compiles because its return type remains in the exported API package.",
+    "Both imports compile because the existing export covers packages nested under the API package."
+   ],
+   "answer": 0,
+   "explanation": "An export names exactly one package. Moving a public class to a subpackage changes whether checkout can access it, even when its method signatures stay the same."
+  },
+  {
+   "q": "`CheckoutMain` stays in an unexported package, and the checkout descriptor declares no exports. Why does the lesson's `java --module` command still invoke its main method?",
+   "options": [
+    "The checkout module's readability edge to pricing also makes the checkout entry point accessible to the launcher.",
+    "The launcher adds an unqualified export for the entry point's package when it resolves the application root.",
+    "A public static entry point is visible to other modules even when its package is not exported.",
+    "The launcher can invoke the selected entry point without making its package available for ordinary access by other modules."
+   ],
+   "answer": 3,
+   "explanation": "Launching a module does not require exporting the main class's package. That package remains unexported for ordinary access from other modules."
+  },
+  {
+   "q": "A deployment contains `checkout.jar` but no pricing module. The team moves the first quote call to an endpoint that may never be used. What happens at startup with checkout as the module launch target?",
+   "options": [
+    "The launcher starts checkout, and the first quote request fails when the JVM loads a pricing class.",
+    "Resolution fails before checkout's `main` runs because its descriptor still requires the missing pricing module.",
+    "The launcher starts checkout, but the endpoint cannot be registered until the pricing module is installed.",
+    "Resolution succeeds with a placeholder for pricing, and the JVM rejects the placeholder when it links the quote call."
+   ],
+   "answer": 1,
+   "explanation": "Startup resolution follows checkout's `requires` declaration independently of which application methods will execute. Moving the call off the startup path does not make pricing optional."
+  },
+  {
+   "q": "An older checkout JAR directly calls `TaxRules.taxFor(...)` and was compiled when pricing exported that package. A replacement pricing JAR keeps the same module name, class, and method but removes the export. What can happen?",
+   "options": [
+    "Module resolution succeeds, but resolving the compiled reference to `TaxRules` can fail with `IllegalAccessError`.",
+    "Module resolution rejects pricing before `main` because it verifies every package used by checkout's compiled code.",
+    "The call continues to work because checkout's compiled bytecode retains the package access granted at compilation.",
+    "The JVM loads `TaxRules` but throws `InaccessibleObjectException` when checkout invokes its public static method."
+   ],
+   "answer": 0,
+   "explanation": "The required module is present, so removing the export need not prevent startup resolution. The JVM checks the current package access rules when it resolves the ordinary symbolic reference."
+  },
+  {
+   "q": "A teammate says the compiled quote call stores the name `com.example.pricing` and resolves the module graph on each invocation. Which description matches the lesson?",
+   "options": [
+    "The call stores the provider module name, and module resolution translates it to a method when checkout first invokes it.",
+    "The call stores a package export, and the JVM resolves a fresh readability graph whenever that call runs.",
+    "The call uses an ordinary symbolic class and method reference, which the JVM links under the run-time access rules.",
+    "The call stores the provider's class loader, and a shared loader removes the need to check package exports."
+   ],
+   "answer": 2,
+   "explanation": "The descriptors drive module graph resolution at startup. The compiled call uses a symbolic class and method reference; linking that reference does not rebuild the module graph."
+  },
+  {
+   "q": "The debugger shows that `CheckoutMain` and `QuoteCalculator` have the same defining class loader. What does that imply about their module boundary?",
+   "options": [
+    "Their module names still differ, but the JVM now treats all public pricing classes as accessible to checkout.",
+    "They can still belong to different named modules, and the JVM still checks pricing's exports for ordinary cross-module access.",
+    "Their module identities stay distinct only until the JVM links a symbolic reference from one class to the other.",
+    "Their application packages now belong to one unnamed module, even though both JARs contain descriptors."
+   ],
+   "answer": 1,
+   "explanation": "One class loader can define classes in multiple named modules. Sharing that loader does not collapse module identities or weaken package exports."
+  },
+  {
+   "q": "An IDE compiles a direct import of `TaxRules` when it treats both JARs as ordinary classpath dependencies. A module-path build rejects the same import. What explains the difference?",
+   "options": [
+    "On the classpath, every modular JAR becomes an automatic module and exports all of its packages.",
+    "The classpath enforces the descriptor's dependencies but grants each consumer access to every public class.",
+    "The classpath compiler checks package exports only when the consumer and provider share a class loader.",
+    "A modular JAR on the classpath is treated as unnamed-module content, so its declared exports do not constrain the import."
+   ],
+   "answer": 3,
+   "explanation": "A modular JAR used as classpath content does not enforce its descriptor's exports. An automatic module is a different case: it comes from a nonmodular JAR placed on the module path."
+  },
+  {
+   "q": "Without any access overrides, checkout obtains `Quote.class.getDeclaredField(\"tax\")` and then calls `trySetAccessible()` on that field. What happens?",
+   "options": [
+    "The field lookup fails because checkout may discover only public members of a type in an exported package.",
+    "The field lookup succeeds, and `trySetAccessible()` returns `false` because pricing has not opened the package to checkout.",
+    "The field lookup succeeds, and `trySetAccessible()` returns `true` because checkout can import the record type.",
+    "The field lookup succeeds, but `trySetAccessible()` throws `InaccessibleObjectException` because the field is private."
+   ],
+   "answer": 1,
+   "explanation": "Discovering the private field does not grant access to it. With no applicable opening, `trySetAccessible()` returns `false`; `setAccessible(true)` is the call that can throw `InaccessibleObjectException`."
+  },
+  {
+   "q": "A named mapper, `com.example.mapper`, needs deep reflection on pricing's unexported `com.example.pricing.binding` package. No consumer should be able to import its types. Which descriptor change grants the narrowest access that meets both requirements?",
+   "options": [
+    "Add `exports com.example.pricing.binding to com.example.mapper;` to the pricing descriptor.",
+    "Add `opens com.example.pricing.binding;` to the pricing descriptor without naming a target.",
+    "Add `opens com.example.pricing.binding to com.example.mapper;` to the pricing descriptor.",
+    "Declare `open module com.example.pricing` and keep the existing package exports unchanged."
+   ],
+   "answer": 2,
+   "explanation": "A qualified `opens` grants deep reflection on one package to one named module without making the package available for ordinary imports."
+  }
+ ]
+}

@@ -1,0 +1,154 @@
+{
+ "slug": "java-testing",
+ "title": "Testing Java Applications",
+ "description": "JUnit, Mockito, Spring test slices, Testcontainers and the habits that keep a suite trustworthy.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "why-and-what-to-test",
+     "title": "Why and What to Test",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "junit-fundamentals",
+     "title": "JUnit Fundamentals",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "parameterized-and-nested-tests",
+     "title": "Parameterized and Nested Tests",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "assertions-with-assertj",
+     "title": "Assertions with AssertJ",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Test Doubles",
+   "lessons": [
+    {
+     "slug": "mocks-stubs-spies-and-fakes",
+     "title": "Mocks, Stubs, Spies and Fakes",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "mockito-in-practice",
+     "title": "Mockito in Practice",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "mocking-pitfalls",
+     "title": "Mocking Pitfalls",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Testing Spring Applications",
+   "lessons": [
+    {
+     "slug": "test-slices-web-and-data",
+     "title": "Test Slices: Web and Data",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "mockmvc-and-resttestclient",
+     "title": "MockMvc and RestTestClient",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "full-context-tests-and-context-caching",
+     "title": "Full Context Tests and Context Caching",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "testing-security",
+     "title": "Testing Security",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Real Dependencies",
+   "lessons": [
+    {
+     "slug": "testcontainers",
+     "title": "Testcontainers",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "database-test-data-and-isolation",
+     "title": "Database Test Data and Isolation",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "stubbing-http-services-with-wiremock",
+     "title": "Stubbing HTTP Services with WireMock",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "testing-kafka-consumers",
+     "title": "Testing Kafka Consumers",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "testing-asynchronous-code",
+     "title": "Testing Asynchronous Code",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Quality",
+   "lessons": [
+    {
+     "slug": "test-driven-development",
+     "title": "Test-Driven Development",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "coverage-and-mutation-testing",
+     "title": "Coverage and Mutation Testing",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "flaky-tests",
+     "title": "Flaky Tests",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "contract-and-load-testing",
+     "title": "Contract and Load Testing",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "architecture-tests-with-archunit",
+     "title": "Architecture Tests with ArchUnit",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

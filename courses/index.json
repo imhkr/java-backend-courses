@@ -1,30 +1,162 @@
 [
  {
+  "slug": "core-java",
+  "title": "Core Java",
+  "description": "The language and the JVM from first principles to virtual threads, garbage collection and tuning.",
+  "lessons": 64,
+  "chapters": 9,
+  "stage": 1
+ },
+ {
+  "slug": "build-and-git",
+  "title": "Git, Maven and Gradle",
+  "description": "Version control and build tooling every Java team relies on.",
+  "lessons": 21,
+  "chapters": 4,
+  "stage": 1
+ },
+ {
+  "slug": "sql-databases",
+  "title": "SQL and Databases",
+  "description": "SQL, indexes, transactions and migrations, the way a Java backend developer needs them.",
+  "lessons": 25,
+  "chapters": 5,
+  "stage": 1
+ },
+ {
+  "slug": "web-fundamentals",
+  "title": "Web and Networking Fundamentals",
+  "description": "HTTP, TLS, DNS and the infrastructure every backend request travels through.",
+  "chapters": 3,
+  "lessons": 12,
+  "stage": 1
+ },
+ {
   "slug": "spring-framework",
   "title": "Spring Framework",
   "description": "The core of Spring: IoC, dependency injection, beans, AOP, events, and the abstractions everything else is built on.",
   "lessons": 48,
-  "chapters": 11
+  "chapters": 11,
+  "stage": 2
  },
  {
   "slug": "spring-boot",
   "title": "Spring Boot",
   "description": "Build production-grade Spring applications fast: auto-configuration, REST APIs, data, security, testing, observability, and deployment.",
-  "lessons": 66,
-  "chapters": 15
+  "lessons": 72,
+  "chapters": 16,
+  "stage": 2
  },
  {
   "slug": "jpa-hibernate",
   "title": "JPA and Hibernate",
   "description": "Master Jakarta Persistence and Hibernate ORM: mapping, relationships, the persistence context, fetching, transactions, and performance.",
   "lessons": 51,
-  "chapters": 13
+  "chapters": 13,
+  "stage": 2
+ },
+ {
+  "slug": "spring-security",
+  "title": "Spring Security",
+  "description": "Authentication, authorization, the filter chain, JWT, OAuth2 and the attacks they stop.",
+  "lessons": 34,
+  "chapters": 6,
+  "stage": 2
+ },
+ {
+  "slug": "java-testing",
+  "title": "Testing Java Applications",
+  "description": "JUnit, Mockito, Spring test slices, Testcontainers and the habits that keep a suite trustworthy.",
+  "lessons": 21,
+  "chapters": 5,
+  "stage": 2
+ },
+ {
+  "slug": "design-patterns",
+  "title": "Design Principles and Patterns",
+  "description": "SOLID, the patterns interviewers ask about, and where Spring uses each of them.",
+  "lessons": 20,
+  "chapters": 5,
+  "stage": 3
+ },
+ {
+  "slug": "redis",
+  "title": "Redis and Caching",
+  "description": "Redis data structures, caching strategies, locks and rate limiting from Java.",
+  "lessons": 14,
+  "chapters": 5,
+  "stage": 3
+ },
+ {
+  "slug": "kafka",
+  "title": "Apache Kafka and Messaging",
+  "description": "Topics, partitions, consumer groups, delivery guarantees and Spring Kafka.",
+  "lessons": 20,
+  "chapters": 5,
+  "stage": 3
  },
  {
   "slug": "spring-cloud-microservices",
   "title": "Spring Cloud and Microservices",
   "description": "Design and run Spring microservices: Eureka service discovery, gateways, config, resilience, messaging, tracing, and Kubernetes.",
-  "lessons": 46,
-  "chapters": 12
+  "lessons": 50,
+  "chapters": 12,
+  "stage": 4
+ },
+ {
+  "slug": "spring-ai",
+  "title": "Spring AI",
+  "description": "Build LLM features in Spring: ChatClient, structured output, tool calling, RAG, MCP, agents and running them in production.",
+  "lessons": 31,
+  "chapters": 8,
+  "stage": 4
+ },
+ {
+  "slug": "linux",
+  "title": "Linux for Backend Developers",
+  "description": "The command line skills needed to run and debug Java services on servers and in containers.",
+  "chapters": 3,
+  "lessons": 10,
+  "stage": 5
+ },
+ {
+  "slug": "docker",
+  "title": "Docker",
+  "description": "Containers for Java applications: images, Dockerfiles, networking, Compose and security.",
+  "lessons": 19,
+  "chapters": 5,
+  "stage": 5
+ },
+ {
+  "slug": "kubernetes",
+  "title": "Kubernetes",
+  "description": "Deploy and operate Java services: workloads, networking, configuration, scaling and troubleshooting.",
+  "lessons": 29,
+  "chapters": 6,
+  "stage": 5
+ },
+ {
+  "slug": "github-actions",
+  "title": "CI/CD with GitHub Actions",
+  "description": "From a first workflow to tested, secured and automated deployments of Java services.",
+  "lessons": 22,
+  "chapters": 5,
+  "stage": 5
+ },
+ {
+  "slug": "observability",
+  "title": "Observability and Production",
+  "description": "Logs, metrics, traces, alerting and incident debugging for Java services.",
+  "lessons": 12,
+  "chapters": 4,
+  "stage": 5
+ },
+ {
+  "slug": "aws",
+  "title": "AWS and Infrastructure for Java",
+  "description": "The cloud services a Java backend developer meets, plus infrastructure as code.",
+  "chapters": 4,
+  "lessons": 13,
+  "stage": 5
  }
 ]

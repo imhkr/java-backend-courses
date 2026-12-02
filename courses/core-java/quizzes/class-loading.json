@@ -1,0 +1,115 @@
+{
+ "title": "Class Loading Quiz",
+ "questions": [
+  {
+   "q": "The host and plugin JAR contain byte-for-byte identical copies of `ReportExporter`. The plugin loader has a null parent. Why does `asSubclass(ReportExporter.class)` fail?",
+   "options": [
+    "The JVM compares the code source URLs of the two interface definitions.",
+    "The plugin interface was loaded but not initialized before the subtype check.",
+    "The plugin resolved its interface to a type defined by a different loader.",
+    "The plugin loader cannot expose a public interface through a null parent."
+   ],
+   "answer": 2,
+   "explanation": "The runtime identity of a type includes its binary name and defining loader. Matching names and bytes do not make the plugin's copy the interface that the host uses."
+  },
+  {
+   "q": "Blue and Green both load `com.example.loading.CsvExporter`. Their shared parent can find `ReportExporter` but not `CsvExporter`. What happens when the host tries to cast a Blue instance to the Green implementation type?",
+   "options": [
+    "The cast fails because each implementation has a different defining loader.",
+    "The cast succeeds because both types implement the same shared interface.",
+    "The cast fails because neither instance can cross into the host's runtime.",
+    "The cast succeeds because both implementations use the same parent loader."
+   ],
+   "answer": 0,
+   "explanation": "Blue and Green each define their own implementation type. Both instances can be used as the shared `ReportExporter`, but neither is an instance of the other loader's implementation."
+  },
+  {
+   "q": "A plugin bundles the same formatter library as the host, but requires a method only its bundled version has. With the lesson's parent-first loader, what best explains a `NoSuchMethodError` on the first export?",
+   "options": [
+    "The child finds the formatter class, but verification defers its methods until construction.",
+    "The child supplies its formatter version, but resolving methods requires class initialization.",
+    "The parent supplies the formatter class, but the child must resolve its methods locally.",
+    "The parent supplies its formatter version, which lacks the method the plugin calls."
+   ],
+   "answer": 3,
+   "explanation": "Parent-first delegation can select the host's formatter even when the plugin JAR contains another version. The exporter can load successfully and still fail when it first calls a method missing from the selected class."
+  },
+  {
+   "q": "A new `ReportExporter` method takes an `ExportRequest`. A custom plugin loader delegates the interface but defines its own copy of `ExportRequest`. What change fixes the type boundary?",
+   "options": [
+    "Initialize both request definitions before linking calls through the shared interface.",
+    "Put `ExportRequest` in the shared API and delegate that name to the parent.",
+    "Compile both request copies from identical source and package each with its caller.",
+    "Set the thread context loader to the host loader whenever an export is called."
+   ],
+   "answer": 1,
+   "explanation": "The full method signature crosses the boundary, so both sides need the same runtime `ExportRequest` type. Inconsistent definitions can cause a linkage error even when the exporter interface itself is shared."
+  },
+  {
+   "q": "In `SharedExporterHost`, suppose `CsvExporter` can be found and has not yet been initialized. What has happened immediately after `asSubclass` succeeds but before reflective construction?",
+   "options": [
+    "The host has confirmed the subtype without running the exporter's static initializer.",
+    "The JVM has resolved every exporter dependency but has not run the initializer.",
+    "The host has confirmed the type by constructing and discarding a temporary instance.",
+    "The JVM has initialized the exporter but has not allocated an instance."
+   ],
+   "answer": 0,
+   "explanation": "`Class.forName` with `false` does not request initialization, and `asSubclass` checks compatibility without constructing an instance. Reflective construction is what triggers initialization in this sequence."
+  },
+  {
+   "q": "The plugin loader searches for `ReportExporter` and obtains it from the host loader. What does `getClassLoader()` report on that interface's `Class` object?",
+   "options": [
+    "The plugin loader, because it initiated the successful lookup.",
+    "The context loader of the thread that first looked up the interface.",
+    "The host loader, because it defined the interface's runtime type.",
+    "The loader that first resolved a method declared on the interface."
+   ],
+   "answer": 2,
+   "explanation": "`getClassLoader()` reports the defining loader. A plugin loader can initiate a successful lookup without defining the resulting class."
+  },
+  {
+   "q": "The only reference to a missing formatter is inside the body of `export`. The exporter loads, passes `asSubclass`, and constructs successfully, but calling `export` fails. Why is that sequence possible?",
+   "options": [
+    "Verification is postponed until each instance method is first called.",
+    "Resolution of the formatter reference can be deferred until that code runs.",
+    "Preparation allocates static fields only after the first interface call.",
+    "Reflective construction uses a different defining loader from interface calls."
+   ],
+   "answer": 1,
+   "explanation": "The JVM needs the exporter's direct supertypes to derive the class, but it need not resolve every symbolic reference in its method bodies at that point. Successful construction does not prove that all export paths can link."
+  },
+  {
+   "q": "One request triggers a slow static initializer. A second request needs the same runtime class initialized, and the initializing thread also recursively requests its initialization. What happens?",
+   "options": [
+    "The second request starts the initializer; the initializing thread skips its recursive request.",
+    "The second request waits; the initializing thread starts the initializer again.",
+    "The second request proceeds; the initializing thread waits for its original call.",
+    "The second request waits; the initializing thread does not wait on itself."
+   ],
+   "answer": 3,
+   "explanation": "Initialization is coordinated per runtime type. Other threads that need the type initialized wait for the result, while a recursive request by the thread already initializing it neither waits nor reruns the initializer."
+  },
+  {
+   "q": "A host inspects `CsvExporter` before its first export. Which operation triggers initialization of that class if it has not already been initialized?",
+   "options": [
+    "Evaluating the class literal `CsvExporter.class` in host code.",
+    "Invoking the public constructor with `getConstructor().newInstance()`.",
+    "Looking up the candidate with `Class.forName(name, false, loader)`.",
+    "Checking the candidate with `asSubclass(ReportExporter.class)`."
+   ],
+   "answer": 1,
+   "explanation": "Invoking the constructor through reflection requires the class to be initialized before construction. A class literal, a subtype check, and a lookup with initialization disabled do not trigger it."
+  },
+  {
+   "q": "`StaticSchemaExporter` fails initialization because its required property is absent. A separate driver catches the first failure, sets the property, and tries to instantiate the same runtime type again. What does it observe?",
+   "options": [
+    "A `NullPointerException` first, then successful construction with the property.",
+    "An `ExceptionInInitializerError` first, then successful construction with the property.",
+    "An `ExceptionInInitializerError` first, then a `NoClassDefFoundError`.",
+    "A `NoClassDefFoundError` first, then an `ExceptionInInitializerError`."
+   ],
+   "answer": 2,
+   "explanation": "The initializer's `NullPointerException` is wrapped in `ExceptionInInitializerError` for the first attempt. The type is then erroneous, so later attempts fail with `NoClassDefFoundError` instead of retrying initialization."
+  }
+ ]
+}

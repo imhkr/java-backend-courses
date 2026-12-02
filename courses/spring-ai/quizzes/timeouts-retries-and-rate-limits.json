@@ -1,0 +1,115 @@
+{
+ "title": "Timeouts, Retries and Rate Limits Quiz",
+ "questions": [
+  {
+   "q": "Prompt preparation takes 500 ms, and the first attempt takes another 500 ms before throwing TransientAiException. The selected backoff is 400 ms. With the lesson’s two-second budget and 700 ms attempt allowance, what does the service do?",
+   "options": [
+    "Sleep for 400 ms, then start the retry because the backoff fits.",
+    "Sleep for 400 ms, then reject the retry when it checks the budget again.",
+    "Skip the sleep and return empty because the delay plus allowance cannot fit.",
+    "Skip the sleep and start the retry because the attempt allowance still fits."
+   ],
+   "answer": 2,
+   "explanation": "Only 1,000 ms remain. The retry helper requires room for both the 400 ms delay and the 700 ms allowance before sleeping."
+  },
+  {
+   "q": "Two threads hold summary permits, read the same last-start timestamp, and both calculate that the 350 ms interval has elapsed. What happens at the rate gate?",
+   "options": [
+    "One starts, while the other returns empty after losing the atomic update.",
+    "One starts, while the other waits for the next interval with its permit held.",
+    "Both return empty because neither can safely update a timestamp read by another thread.",
+    "Both start because each measured enough time before updating the timestamp."
+   ],
+   "answer": 0,
+   "explanation": "Only one compare-and-set can replace the observed timestamp. The losing caller does not spin or wait at the gate and releases its permit when it returns."
+  },
+  {
+   "q": "At 0 ms, one operation starts an attempt that immediately fails with TransientAiException. Its retry delay is 400 ms. At 360 ms, another operation is admitted. The retry wakes at 400 ms with enough budget. What happens?",
+   "options": [
+    "It sends a second call because its held permit reserves the next rate admission.",
+    "It sends a second call because 400 ms have passed since its own first attempt.",
+    "It waits another 310 ms and sends a second call if the allowance still fits.",
+    "It returns empty without a second call because the latest admitted start was only 40 ms ago."
+   ],
+   "answer": 3,
+   "explanation": "The rate gate checks the most recent start across all operations on the instance. A concurrency permit does not reserve a future rate admission, and the gate does not queue retries."
+  },
+  {
+   "q": "A reviewer moves the deadline check to just before content() and removes the check after it returns, arguing that the 650 ms request-factory timeout makes a late success impossible. What is wrong with that reasoning?",
+   "options": [
+    "The 650 ms timeout applies only when the client opens a new TCP connection.",
+    "The transport timeout does not bound the entire summary operation, so usable text can arrive late.",
+    "The request factory starts its timer when the service first accepts the ticket text.",
+    "The request-factory timeout is shared across callers, so one call can reset another’s timer."
+   ],
+   "answer": 1,
+   "explanation": "The transport timeout limits a particular wait, not all work in the summary operation. The post-call check prevents late text from being used; it does not make the blocking call return sooner."
+  },
+  {
+   "q": "A delayed test response causes RestClient to throw a transport exception that is not a TransientAiException. What does the unmodified summarize method do?",
+   "options": [
+    "Propagate the exception while releasing the permit, without making a retry.",
+    "Return empty after releasing the permit, without making a retry.",
+    "Retry once if the remaining budget fits, then propagate the exception.",
+    "Propagate the exception without making a retry and leave the permit occupied."
+   ],
+   "answer": 0,
+   "explanation": "The method catches only TransientAiException for its retry path. Other exceptions propagate, and the finally block releases the permit."
+  },
+  {
+   "q": "The dashboard must stop waiting for a summary after two seconds. A blocking model call may keep running after the dashboard responds. Which design preserves both the caller cutoff and the bound on running work?",
+   "options": [
+    "Use a bounded executor and release each permit as soon as the dashboard returns.",
+    "Use an unbounded executor and rely on the caller’s timed wait to constrain its workload.",
+    "Use a bounded executor and a timed caller wait; hold the permit until the worker exits.",
+    "Keep the call on the request thread and discard any result after the deadline."
+   ],
+   "answer": 2,
+   "explanation": "The timed wait lets the dashboard return on schedule. Keeping the permit charged until the worker exits prevents timed-out calls from freeing capacity while they still run."
+  },
+  {
+   "q": "The service allows two attempts. A configuration change sets Spring AI max-attempts to 3. If every provider response is retryable at both layers, all budget and rate checks pass, and no other layer retries, what is the maximum number of provider requests for one summary?",
+   "options": [
+    "Four requests: the service and model layer each add one retry.",
+    "Six requests: each service attempt can make three provider requests.",
+    "Five requests: the two layers add their separate attempt limits.",
+    "Three requests: the model layer’s limit applies across both service attempts."
+   ],
+   "answer": 1,
+   "explanation": "Each service attempt invokes a new Spring AI retry execution. Three provider requests per execution across two service attempts yields a maximum of six."
+  },
+  {
+   "q": "A team replaces the explicit concurrency gate with @ConcurrencyLimit on a public, non-final service method. Calls go through the configured Spring proxy. The team omits the policy attribute. What changes under saturation?",
+   "options": [
+    "Excess calls throw InvocationRejectedException instead of returning an empty summary.",
+    "Excess calls return immediately, and the proxy supplies the method’s empty result.",
+    "Excess calls are paced by the proxy and admitted at regular intervals.",
+    "Excess calls wait for invocation capacity instead of falling back immediately."
+   ],
+   "answer": 3,
+   "explanation": "The default policy is BLOCK. It waits for invocation capacity and does not pace starts. REJECT throws an exception; it does not automatically return a fallback."
+  },
+  {
+   "q": "A developer puts @Retryable(maxRetries = 1) on a public, non-final send method. The unannotated summarize method invokes this.send(...) on the same service instance, using a class-based Spring proxy. There is no other retry mechanism. What happens when send throws an otherwise retryable exception?",
+   "options": [
+    "The proxy retries because the original summarize call entered through the proxy.",
+    "The failure propagates after one send because the direct call bypasses proxy advice.",
+    "The proxy retries the entire summarize call because send failed inside it.",
+    "The proxy retries send because public, non-final methods always pass through advice."
+   ],
+   "answer": 1,
+   "explanation": "The annotation can apply when the call to send passes through the proxy. A direct call from the target to itself does not cross that boundary, even if the caller entered summarize through the proxy."
+  },
+  {
+   "q": "After scaling from two replicas to six, each replica still spaces starts by 350 ms and holds at most four summaries. The provider enforces a shared project-level token quota. Which change directly addresses the quota?",
+   "options": [
+    "Use a shared concurrency pool sized to the total number of application replicas.",
+    "Synchronize replica clocks and retain the same per-instance spacing and permit counts.",
+    "Admit work against a shared project-level budget that accounts for estimated token usage.",
+    "Raise per-instance spacing until each replica stays below the project’s request rate."
+   ],
+   "answer": 2,
+   "explanation": "Admission must match both the quota scope and its unit. A shared project-level token budget accounts for work across replicas and for differences in ticket size."
+  }
+ ]
+}

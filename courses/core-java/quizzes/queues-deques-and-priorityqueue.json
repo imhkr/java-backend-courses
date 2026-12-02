@@ -1,0 +1,115 @@
+{
+ "title": "Queues, Deques and PriorityQueue Quiz",
+ "questions": [
+  {
+   "q": "An `ArrayList` holds 10,000 jobs. A worker calls `remove(0)` 2,000 times, with no inserts. Counting only the references shifted to close each gap, how many reference copies does the worker cause?",
+   "options": [
+    "1,999,000",
+    "16,000,000",
+    "17,999,000",
+    "20,000,000"
+   ],
+   "answer": 2,
+   "explanation": "The first removal shifts 9,999 references and the last shifts 8,000, for a total of 17,999,000. An `ArrayDeque` can remove from the front without shifting the remaining jobs."
+  },
+  {
+   "q": "A producer using a bounded `ArrayBlockingQueue` wants a `false` result rather than an exception or a wait when the queue is full. A diagnostic routine must inspect the head without removing it and throw if the queue is empty. Which pair meets both requirements?",
+   "options": [
+    "`offer(job)` and `element()`",
+    "`add(job)` and `element()`",
+    "`offer(job)` and `peek()`",
+    "`offer(job)` and `remove()`"
+   ],
+   "answer": 0,
+   "explanation": "`offer` returns `false` when there is no room. `element` reads the head without removing it and throws `NoSuchElementException` if the queue is empty."
+  },
+  {
+   "q": "An `ArrayDeque` named `stages` contains `compile`, `test`, and `package` from front to back. Set `reverse = stages.reversed()` and call `reverse.push(\"deploy\")`. What do `stages.pollLast()`, `reverse.pollLast()`, and `stages.peekFirst()` return when called in that order?",
+   "options": [
+    "`package`, `compile`, `compile`",
+    "`package`, `deploy`, `compile`",
+    "`deploy`, `package`, `compile`",
+    "`deploy`, `compile`, `test`"
+   ],
+   "answer": 3,
+   "explanation": "Pushing onto the front of the reversed view appends `deploy` to the original deque, where the first call removes it. The back of the view is the front of the original, so the second call removes `compile`, leaving `test` at the front."
+  },
+  {
+   "q": "In a long burst of `ArrayDeque.offerLast` calls, one append takes time proportional to the number of queued jobs. How can that happen if appending takes amortized constant time?",
+   "options": [
+    "Wrapping the tail copies references; increasing capacity only changes the index.",
+    "Increasing capacity copies references; ordinary appends write a slot and advance the tail.",
+    "Filling the final slot shifts references; the next append reuses the space created.",
+    "Reaching capacity blocks the caller; a consumer must remove an element first."
+   ],
+   "answer": 1,
+   "explanation": "Most appends do constant work. An occasional resize copies the backing storage, but that cost is spread across the many appends between resizes."
+  },
+  {
+   "q": "A natural-order `PriorityQueue` has the binary heap layout `[1, 4, 2, 7, 6, 3, 5]`. After one `poll()` and the usual sift down, what is the occupied portion of the backing array?",
+   "options": [
+    "`[2, 4, 3, 7, 6, 5]`",
+    "`[2, 4, 5, 7, 6, 3]`",
+    "`[4, 5, 2, 7, 6, 3]`",
+    "`[2, 4, 3, 7, 5, 6]`"
+   ],
+   "answer": 0,
+   "explanation": "Removing `1` leaves `5` as the replacement candidate. The smaller child `2` moves up first, then `3` moves up beneath it, and `5` settles in the remaining slot."
+  },
+  {
+   "q": "Retries must run by earliest deadline first. For jobs with the same deadline, submission order must break ties, even when job IDs differ or repeat. Each submission receives a unique, increasing sequence number. Which comparator order meets the requirement?",
+   "options": [
+    "Earliest deadline, then job ID, then lowest sequence number.",
+    "Lowest submission sequence number, then earliest deadline.",
+    "Earliest deadline, then lowest submission sequence number.",
+    "Earliest deadline, then highest submission sequence number."
+   ],
+   "answer": 2,
+   "explanation": "The deadline must be the primary key. Among equal deadlines, the lowest sequence number identifies the earliest submission without relying on heap stability."
+  },
+  {
+   "q": "A `PriorityQueue` ranks jobs by a mutable integer priority, smallest first. It holds `compile:1`, `test:4`, and `deploy:7`. Code changes `test` to priority `0` without calling any queue method. What does the next `peek()` return, and why?",
+   "options": [
+    "`test`, because `peek()` compares current priorities before returning.",
+    "`compile`, because changing a stored priority leaves the root in place.",
+    "`test`, because changing a stored priority triggers a sift.",
+    "`compile`, because the queue copied each job on insertion."
+   ],
+   "answer": 1,
+   "explanation": "`peek()` reads the root without reranking the heap. The queue holds references to the jobs, but changing one of their priorities does not notify the queue or restore heap order."
+  },
+  {
+   "q": "A `PriorityQueue<Job>` compares jobs by priority alone, but `Job.equals` compares both ID and priority. The queue contains jobs with priority `4` but none with ID `export`. What happens when `remove(new Job(\"export\", 4))` runs on a queue of size `n`?",
+   "options": [
+    "It returns `true` after an O(log n) heap search.",
+    "It returns `false` after an O(log n) heap search.",
+    "It returns `true` after an O(n) array scan.",
+    "It returns `false` after an O(n) array scan."
+   ],
+   "answer": 3,
+   "explanation": "`remove(Object)` scans for an element that is equal, not one that merely compares as tied. No element matches, so it scans all `n` entries without removing anything."
+  },
+  {
+   "q": "A comparator receives `left` and `right` orders whose `amountCents()` values can span the full signed `int` range. Which expression correctly orders them from smallest amount to largest?",
+   "options": [
+    "`Integer.signum(left.amountCents() - right.amountCents())`",
+    "`Integer.compare(left.amountCents(), right.amountCents())`",
+    "`Integer.compare(right.amountCents(), left.amountCents())`",
+    "`(int) ((long) left.amountCents() - right.amountCents())`"
+   ],
+   "answer": 1,
+   "explanation": "`Integer.compare` compares the signed values without subtracting them. Taking the sign cannot fix an already-overflowed difference, and casting a wide difference back to `int` can lose its sign."
+  },
+  {
+   "q": "An `ArrayList<Integer>` contains `n` distinct values in descending order. You can pass the whole list to `new PriorityQueue<>(values)` or offer the values one by one in the same order. What are the tight running-time bounds for the two builds?",
+   "options": [
+    "Constructor: Θ(n log n); individual offers: Θ(n).",
+    "Constructor: Θ(n log n); individual offers: Θ(n log n).",
+    "Constructor: Θ(n); individual offers: Θ(n log n).",
+    "Constructor: Θ(n); individual offers: Θ(n)."
+   ],
+   "answer": 2,
+   "explanation": "Bottom-up heap construction is linear because most nodes are near the leaves and can move only a short distance. With descending input, each individually offered value is the new minimum and sifts from its leaf to the root."
+  }
+ ]
+}

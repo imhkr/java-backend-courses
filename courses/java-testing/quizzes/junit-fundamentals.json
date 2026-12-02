@@ -1,0 +1,115 @@
+{
+ "title": "JUnit Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "A developer replaces `subtotalCents >= 5_000` with `subtotalCents == 5_000`. Which test first distinguishes the two versions when the boundary cases are checked in ascending subtotal order?",
+   "options": [
+    "The test expecting a 500-cent fee at 4,999 cents",
+    "The test expecting a zero-cent fee at 5,000 cents",
+    "The test expecting a zero-cent fee at 5,001 cents",
+    "The test expecting a zero-cent fee at 4,999 cents"
+   ],
+   "answer": 2,
+   "explanation": "Both comparisons charge 500 cents at 4,999 and return zero at 5,000. At 5,001, only the inclusive comparison still returns zero."
+  },
+  {
+   "q": "A test calls the shipping rule with `FREE_SHIPPING_THRESHOLD_CENTS` read from production code and expects zero. Which unintended edit can this test miss?",
+   "options": [
+    "Changing the cutoff to 7,500 while keeping `>=`",
+    "Changing the comparison to `>` while keeping 5,000",
+    "Charging 500 cents on both sides of the cutoff",
+    "Rejecting subtotals that are exactly at the cutoff"
+   ],
+   "answer": 0,
+   "explanation": "When the test reads the production constant, its input moves with the cutoff. The new cutoff still qualifies for free shipping, so the test misses the broken $50 promise."
+  },
+  {
+   "q": "A developer writes `assertEquals(actualFee, 0)` at the $50 boundary. If the rule returns 500, what does Jupiter report?",
+   "options": [
+    "A failure with expected 0 and actual 500",
+    "A success because the zero is a literal",
+    "A success because argument order does not affect equality",
+    "A failure with expected 500 and actual 0"
+   ],
+   "answer": 3,
+   "explanation": "`assertEquals` treats its first argument as expected and its second as actual. Reversing them does not change whether the integers are equal, but it reverses their labels in the report."
+  },
+  {
+   "q": "A test wraps both `draft.addItem(-1)` and `shippingFee.quoteCents(-1)` in one `assertThrows(IllegalArgumentException.class, ...)` lambda. Why can the test pass even if quoting a negative subtotal is broken?",
+   "options": [
+    "The assertion ignores exceptions from calls that return a value.",
+    "The draft throws before the shipping rule is reached.",
+    "The assertion checks only the final expression in the lambda.",
+    "Jupiter stops checking the lambda after constructing the draft."
+   ],
+   "answer": 1,
+   "explanation": "`addItem(-1)` throws the expected exception immediately. The lambda exits before reaching `quoteCents`, so the assertion has not verified the shipping rule."
+  },
+  {
+   "q": "A package-access class named `ShippingFeeChecks` compiles under `src/test/java`. Its package-access test method has `@Test`, but `mvn test` does not report it. Which change addresses the likely cause in the lesson's Maven project?",
+   "options": [
+    "Rename the class and its file to `ShippingFeeTest`.",
+    "Make the class public so Surefire can select it.",
+    "Make the method public so Jupiter can discover it.",
+    "Rename the method to begin with the prefix `test`."
+   ],
+   "answer": 0,
+   "explanation": "Surefire's default naming patterns include `ShippingFeeTest` but not `ShippingFeeChecks`. Jupiter accepts package-access test classes and methods, and `@Test` marks the method without a naming prefix."
+  },
+  {
+   "q": "Maven reports an unresolved import in `ShippingFeeTest` after you temporarily change `>=` to `>`. What can you conclude about the boundary test in that run?",
+   "options": [
+    "It was discovered and then skipped by Jupiter.",
+    "It executed but failed before reaching its assertion.",
+    "It did not execute because test compilation failed.",
+    "It passed but Surefire could not write its report."
+   ],
+   "answer": 2,
+   "explanation": "Maven compiles the test sources before Surefire runs them. A compilation error provides no evidence that the boundary assertion catches the defect."
+  },
+  {
+   "q": "An IDE asks the JUnit Platform to discover `ShippingFeeTest` without executing it. What can the IDE obtain at this point?",
+   "options": [
+    "A fresh test instance with its fixture initialized",
+    "A test plan with a node for each discovered method",
+    "A failure report containing expected and actual fees",
+    "The fee returned for the 5,000-cent subtotal"
+   ],
+   "answer": 1,
+   "explanation": "Discovery identifies tests and represents them in a descriptor tree that the Platform can expose as a test plan. Constructing instances, initializing fixtures, and calculating fees happen during execution."
+  },
+  {
+   "q": "Surefire selects `ShippingFeeTest` and passes a request through the JUnit Platform. Which component interprets `@Test` and invokes the annotated method?",
+   "options": [
+    "Surefire's class selection logic",
+    "The Maven compiler plugin",
+    "The Platform's report listener",
+    "The Jupiter test engine"
+   ],
+   "answer": 3,
+   "explanation": "Surefire selects candidate classes, and the Platform coordinates discovery and execution. Jupiter understands its own annotations and invokes the test method."
+  },
+  {
+   "q": "In the lifecycle probe, you change the expected fee to 1 while the rule still returns 0. What happens when the assertion runs?",
+   "options": [
+    "The assertion throws and Jupiter skips the teardown method.",
+    "The assertion throws and Jupiter still runs the teardown method.",
+    "The assertion returns and Surefire marks the probe failed.",
+    "The assertion returns and the probe continues as successful."
+   ],
+   "answer": 1,
+   "explanation": "The mismatch throws `AssertionFailedError`, stopping the test body. Jupiter still runs `@AfterEach` after this test-body failure, so the probe prints its teardown marker."
+  },
+  {
+   "q": "In the shared-draft example, suppose `quotesTwoItemShipment` runs before `quotesSingleItemShipment`. What happens in a fresh, sequential run of both methods?",
+   "options": [
+    "The two-item test passes; the single-item test sees 2,000 cents and passes.",
+    "The two-item test fails; the single-item test sees 5,000 cents and passes.",
+    "The two-item test passes; the single-item test sees 5,000 cents and fails.",
+    "The two-item test fails; the single-item test sees 2,000 cents and passes."
+   ],
+   "answer": 2,
+   "explanation": "The first method leaves 3,000 cents in the static draft. The second adds 2,000, so it receives a zero-cent fee instead of the expected 500-cent fee."
+  }
+ ]
+}

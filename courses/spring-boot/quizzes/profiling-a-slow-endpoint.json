@@ -1,0 +1,115 @@
+{
+ "title": "Profiling a Slow Endpoint Quiz",
+ "questions": [
+  {
+   "q": "Client p95 rises sharply, but the p95 estimated from the server histogram stays flat. Both measurements cover the same route and time window. What is the best next step?",
+   "options": [
+    "Subtract server p95 from client p95 to estimate the p95 of the time spent outside the application.",
+    "Compare client timing with PostgreSQL execution time and assign the remaining delay to servlet queueing.",
+    "Check which phases each timer covers and measure suspect gaps, such as connection setup or response download.",
+    "Use server p95 as the primary result because it excludes delays unrelated to the request."
+   ],
+   "answer": 2,
+   "explanation": "Client and server timers cover different parts of the request. Measuring an unobserved phase can narrow the cause; subtracting two percentiles does not yield the percentile of the difference."
+  },
+  {
+   "q": "With the baseline reader, exactly 25 orders are returned, no Spring transaction is active, and all calls succeed. What must happen even if Hikari lends the same physical connection every time?",
+   "options": [
+    "The request borrows a connection 26 times and executes 26 application statements.",
+    "The request borrows a connection once and executes 26 application statements before releasing it.",
+    "The request borrows a connection 26 times but executes only two statements because the SQL repeats.",
+    "The request borrows a connection twice: once for the order query and once for the entire lookup loop."
+   ],
+   "answer": 0,
+   "explanation": "Each nontransactional JdbcTemplate call acquires and releases a connection. The order query and the 25 customer lookups are separate executions, even when they reuse one physical connection."
+  },
+  {
+   "q": "Both reader classes implement OrdersReader and have the profiles shown in the lesson, but startup fails with only joined active. The controller still requires a RecentOrdersReader. Which change restores startup in both modes?",
+   "options": [
+    "Change the constructor to accept JoinedOrdersReader and leave the controller active under both profiles.",
+    "Remove the baseline profile and leave the controller constructor typed as RecentOrdersReader.",
+    "Mark JoinedOrdersReader as primary and keep the controller constructor typed as RecentOrdersReader.",
+    "Change the controller field and constructor parameter to OrdersReader and keep both reader profiles."
+   ],
+   "answer": 3,
+   "explanation": "With joined active, the baseline bean is absent. Injecting the shared interface lets Spring supply the reader selected by the profile. Removing the baseline profile would allow startup but would leave the controller using the baseline."
+  },
+  {
+   "q": "During slow requests, a JFR recording shows long jdk.ThreadPark events with stacks in Hikari connection acquisition and few execution samples in the reader. What does that establish?",
+   "options": [
+    "PostgreSQL spent the duration of those parks executing SQL for the same waiting requests.",
+    "Workers spent recorded time awaiting connections; the recording alone does not show why connections stayed busy.",
+    "The four-connection cap is the root cause because reader code rarely appears in execution samples.",
+    "JSON serialization is negligible because the longest recorded waits occur before the response is written."
+   ],
+   "answer": 1,
+   "explanation": "The stack locates the wait at connection acquisition. It does not identify what held the available connections or show that increasing the pool would improve the endpoint."
+  },
+  {
+   "q": "In the joined reader, what happens to the borrowed connection relative to JSON serialization?",
+   "options": [
+    "JdbcTemplate releases the connection after mapping the rows, before MVC serializes the materialized summaries.",
+    "The converter reads rows from the open result set and releases the connection after writing the JSON array.",
+    "The connection stays borrowed until Tomcat finishes writing the response because checkout is tied to dispatch.",
+    "JdbcTemplate releases the connection after sending the SQL, then maps the rows as the converter requests them."
+   ],
+   "answer": 0,
+   "explanation": "The query maps all result rows inside the nontransactional JdbcTemplate call and returns the connection before handing back the list. MVC serializes that list without accessing JDBC."
+  },
+  {
+   "q": "The Actuator pending gauge reads zero immediately after a run with poor client p95. What is the strongest follow-up if you suspect connection contention?",
+   "options": [
+    "Treat the zero reading as evidence against pool contention and inspect only PostgreSQL execution time.",
+    "Compare cumulative acquisition totals at shutdown without accounting for process uptime or operation count.",
+    "Sample pending during load and compare acquisition timing over the same workload window.",
+    "Take an active-connection snapshot after the run and use it to estimate the maximum queue during load."
+   ],
+   "answer": 2,
+   "explanation": "The pending gauge reports the current number of waiters, so a snapshot after traffic stops can miss contention. Observing pending and acquisition timing during the run gives evidence from the relevant window."
+  },
+  {
+   "q": "Two instances serve the endpoint, and one receives much more traffic. Their server-side latency histograms use compatible buckets. How should you estimate fleet p95 for a given time window?",
+   "options": [
+    "Average the two instance p95 values, giving each instance equal influence on the estimate.",
+    "Aggregate the matching bucket counts across instances, then estimate p95 from the combined distribution.",
+    "Use the busier instance's p95, since it contributes the largest share of the observed requests.",
+    "Average the two instance p95 values, weighting each by how many requests it handled."
+   ],
+   "answer": 1,
+   "explanation": "The fleet percentile comes from the combined request distribution. Combining compatible bucket counts approximates that distribution; weighting instance percentiles by traffic does not reconstruct it."
+  },
+  {
+   "q": "EXPLAIN (ANALYZE, BUFFERS) for the joined statement shows a customer index lookup with 25 loops. What does that mean for the claim that the fix removed round trips?",
+   "options": [
+    "The JDBC driver still sent 25 customer statements, and the plan groups them under the join.",
+    "The join eliminated database work on customer rows, so the loop count refers only to result mapping.",
+    "The pool lent 25 connections for the joined query, even though Java called JdbcTemplate once.",
+    "PostgreSQL repeated a local lookup inside one statement, so the separate JDBC executions are still gone."
+   ],
+   "answer": 3,
+   "explanation": "A plan node can execute repeatedly inside PostgreSQL without another application statement or network round trip. The change removes repeated trips from Java, not necessarily repeated lookups inside the database."
+  },
+  {
+   "q": "A teammate limits the latest orders before joining customers, but drops id from the ordering and sorts by created_at alone. Why can the response change even when there are no writes?",
+   "options": [
+    "An inner join resolves equal timestamps using customer IDs, even when the query does not request that ordering.",
+    "Orders tied at the cutoff have no defined relative order, so different valid executions can select different IDs.",
+    "A multicolumn index changes timestamp comparisons whenever a query omits the index's second column from its sort.",
+    "A limit applied before a many-to-one join can select multiple copies of the same order ID."
+   ],
+   "answer": 1,
+   "explanation": "Ordering only by created_at leaves ties unresolved. The id tie-breaker defines both which orders make the cut and how orders with matching timestamps are ordered."
+  },
+  {
+   "q": "The baseline is tested with a four-connection pool and the joined reader with a sixteen-connection pool. The joined run has lower client p95 and shorter acquisition waits. What does the experiment support?",
+   "options": [
+    "The SQL change caused the improvement because statement count is more direct evidence than pool timing.",
+    "The pool increase caused the improvement because acquisition waits respond directly to available connections.",
+    "The combined change helped in that run, but a comparison at a fixed pool size is needed to isolate the SQL change.",
+    "Both changes helped independently because client latency and connection acquisition moved in the same direction."
+   ],
+   "answer": 2,
+   "explanation": "Both variables changed, so the observed performance difference cannot be attributed to either one independently. Keeping the pool cap fixed lets you test the effect of reducing SQL work."
+  }
+ ]
+}

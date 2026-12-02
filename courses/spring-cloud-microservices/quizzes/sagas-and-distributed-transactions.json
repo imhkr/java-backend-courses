@@ -1,0 +1,115 @@
+{
+ "title": "Sagas and Distributed Transactions Quiz",
+ "questions": [
+  {
+   "q": "Inventory owns a separate database, and the card provider cannot join a database commit protocol. What can the checkout saga promise while it waits for payment?",
+   "options": [
+    "It can hide a committed reservation from other shoppers until payment answers.",
+    "It can undo a committed reservation by rolling back the order transaction.",
+    "It can keep the order pending while a committed reservation affects stock availability.",
+    "It can make reservation and authorization commit together by waiting for both replies."
+   ],
+   "answer": 2,
+   "explanation": "Inventory commits independently, so its hold can affect availability before checkout finishes. If payment declines, releasing the hold requires a new inventory transaction."
+  },
+  {
+   "q": "The first call to start(8421) inserts a saga row, but the outbox insert throws an unchecked exception. A retry with the same order ID then succeeds. What is durable after the retry?",
+   "options": [
+    "One waiting saga and one reservation command, both created by the retry.",
+    "One waiting saga from the first call and one reservation command from the retry.",
+    "One waiting saga from the first call and no reservation command from either call.",
+    "One waiting saga and two reservation commands, one created by each call."
+   ],
+   "answer": 0,
+   "explanation": "The first transaction rolls back the saga insert along with the failed outbox write. With no existing saga row, the retry inserts the saga and its reservation command in one transaction."
+  },
+  {
+   "q": "A result for an existing order carries its active command ID. The order is in WAITING_PAYMENT, but the result reports STOCK_RELEASED. What does accept do?",
+   "options": [
+    "It returns without changes because a stock outcome is stale during payment.",
+    "It marks the order cancelled because the result carries the active command ID.",
+    "It reissues authorization because the stock release supersedes the current payment request.",
+    "It throws an exception and leaves the saga waiting for the payment result."
+   ],
+   "answer": 3,
+   "explanation": "The matching command ID gets the result past the replay check. STOCK_RELEASED then requires WAITING_RELEASE, so the state guard throws rather than treating the contradiction as a harmless replay."
+  },
+  {
+   "q": "Two transactions at READ COMMITTED call accept with the same valid payment decline. The first commits while the second waits for the row lock. What does the second invocation do?",
+   "options": [
+    "It reads the original command ID and enqueues a second release command.",
+    "It reads the new command ID and returns without making any writes.",
+    "It reads the new state and rejects the decline with a state-check exception.",
+    "It aborts with a serialization error because the first transaction updated the row."
+   ],
+   "answer": 1,
+   "explanation": "After acquiring the lock, the second invocation reads the updated row. The saga now expects the release command ID, so the replay returns before reaching the outcome's state check."
+  },
+  {
+   "q": "A developer proposes dropping expected_command_id because every Kafka record already uses the order ID as its key. What does this proposal overlook?",
+   "options": [
+    "The key helps partition records within a topic, but it does not identify the command being answered.",
+    "The key orders every record for the checkout, but it cannot serialize database updates.",
+    "The key distinguishes an original delivery from a replay only after the consumer commits its offset.",
+    "The key identifies the active checkout step only when the participants share a consumer group."
+   ],
+   "answer": 0,
+   "explanation": "All steps for the same order share the key. Kafka's partition ordering does not tell the saga whether a result answers the command it is currently waiting for."
+  },
+  {
+   "q": "A relay starts committing published_at before it sends each command to Kafka. What can happen if it crashes between those operations?",
+   "options": [
+    "Kafka redelivers the command because the inventory consumer has not committed its offset.",
+    "Inventory receives the command twice because the relay did not record Kafka's acknowledgment.",
+    "The restarted relay skips an unsent command because its row already appears published.",
+    "Orders rolls back the waiting state because Kafka has not accepted the command."
+   ],
+   "answer": 2,
+   "explanation": "A committed publication marker removes the row from the pending work even if no send occurred. Marking after acknowledgment avoids that loss window, at the cost of possible duplicate sends."
+  },
+  {
+   "q": "To shorten listener calls, a developer changes accept to submit all its JDBC work to an executor and return without waiting. What happens to the original transaction guarantee?",
+   "options": [
+    "The worker inherits the JDBC transaction through JdbcClient, so the proxy still commits its writes.",
+    "The worker does not inherit the JDBC transaction, and the listener can finish before the writes.",
+    "The worker starts a transaction on submission, and the proxy waits for it before returning.",
+    "The worker joins the original JDBC transaction when it locks the same order row."
+   ],
+   "answer": 1,
+   "explanation": "Spring binds the JDBC connection to the calling thread. Submitting work to another thread does not carry over that binding, and returning from accept lets the listener proceed without waiting for the worker."
+  },
+  {
+   "q": "A modified accept method throws a checked exception after updating the saga row but before inserting its next outbox command. No custom rollback rule applies, and the database commit succeeds if attempted. What does Spring do?",
+   "options": [
+    "It rolls back the saga update and propagates the checked exception to the listener.",
+    "It keeps the saga update uncommitted until the listener acknowledges the Kafka record.",
+    "It defers the saga update until the relay inserts the missing outbox command.",
+    "It commits the saga update and propagates the checked exception to the listener."
+   ],
+   "answer": 3,
+   "explanation": "Checked exceptions do not trigger rollback by default. The caller can receive an exception even though the saga update committed, leaving the saga waiting for a command that was never recorded."
+  },
+  {
+   "q": "While accept processes a payment decline, what is the earliest point at which the relay can read the new release command from the outbox?",
+   "options": [
+    "As soon as the target method inserts the row, before the JDBC transaction commits.",
+    "As soon as the JDBC commit is visible, even before the proxy returns.",
+    "Only after the consumer group commits the offset for the decline record.",
+    "Only after the transaction proxy returns successfully to the result listener."
+   ],
+   "answer": 1,
+   "explanation": "The relay reads committed database state on a separate worker. It does not wait for the proxy to return or for the consumer group to commit its Kafka offset."
+  },
+  {
+   "q": "The payment deadline passes. A status check finds no authorization record yet, but the original command may still be queued. Which policy preserves the checkout guarantees?",
+   "options": [
+    "Treat the missing record as a decline and request a stock release.",
+    "Start an authorization under a new key and wait for its result.",
+    "Keep the order pending and reconcile the original authorization command.",
+    "Release the stock reservation now and continue checking the original authorization."
+   ],
+   "answer": 2,
+   "explanation": "A missing record does not prove the original authorization cannot succeed later. Keep the reservation in place and seek a terminal answer for the same authorization rather than starting another one."
+  }
+ ]
+}

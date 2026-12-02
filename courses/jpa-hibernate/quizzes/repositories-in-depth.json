@@ -1,0 +1,115 @@
+{
+ "title": "Repositories in Depth Quiz",
+ "questions": [
+  {
+   "q": "The team replaces CrudRepository with Repository<PurchaseOrder, Long>, keeps the exact findById and save signatures, and removes deleteAll from the public interface. What does that change?",
+   "options": [
+    "The retained methods become derived queries, but the application's database privileges stay the same.",
+    "The retained methods still use base implementations, and the application loses its database delete privilege.",
+    "The retained methods still use base implementations, but callers can no longer invoke deleteAll through this interface.",
+    "The retained methods require a custom fragment, but callers can still invoke deleteAll through the marker interface."
+   ],
+   "answer": 2,
+   "explanation": "Repository is a marker interface. Matching signatures still route to base implementations, but methods not exposed by the interface are unavailable to its callers. That Java API change does not modify database privileges."
+  },
+  {
+   "q": "With eager repository initialization, a derived method misspells buyerId as buyrId. A separate @Query contains valid JPQL, but its mapped table is absent. What can repository query validation itself detect?",
+   "options": [
+    "It can reject the misspelled property at startup without establishing whether the mapped table exists.",
+    "It can detect the missing table at startup but needs a buyer ID to resolve the misspelled property.",
+    "It can reject both defects at startup because it executes each query against the mapped schema.",
+    "It defers both checks until the first call because neither query has parameter values at startup."
+   ],
+   "answer": 0,
+   "explanation": "Spring Data resolves property paths when it builds the derived query. The provider also parses declared JPQL at startup, but parsing entity and property references does not verify the physical table."
+  },
+  {
+   "q": "A registered fragment adds a custom method with the same signature as the base save method. The derived buyer-list method is unchanged. How does the proxy route the two calls?",
+   "options": [
+    "Both calls go to the fragment because fragment precedence applies to the entire repository.",
+    "Save goes to the base implementation because its signature is reserved; the list uses the derived query.",
+    "Save goes to the base and then the fragment; the list uses the derived query.",
+    "Save goes to the fragment instead of the base; the list uses the derived query."
+   ],
+   "answer": 3,
+   "explanation": "Fragment precedence applies to matching implementation methods. The custom save replaces the base behavior for that signature, while an unrelated derived query stays on the query path."
+  },
+  {
+   "q": "A buyer has 41 orders. The data stays fixed, and the desk calls findByBuyerIdOrderByIdDesc with PageRequest.of(1, 20). What happens?",
+   "options": [
+    "The query skips 20 matches, requests up to 20, and runs a count to set hasNext().",
+    "The query skips 20 matches, requests up to 21, and returns 20 with hasNext() set to true.",
+    "The query skips 21 matches, requests up to 21, and returns 20 with hasNext() set to false.",
+    "The query skips 20 matches, requests up to 21, and includes all 21 in the returned slice."
+   ],
+   "answer": 1,
+   "explanation": "Page indexes start at zero, so page 1 starts after 20 matches. Slice execution uses the extra match to detect another slice, then omits it from the content. It does not need a count query."
+  },
+  {
+   "q": "In one service transaction, findById has already loaded an order and the order is still managed. The service calls findById again, then runs a derived query for the same ID. Which SQL behavior is consistent with the lesson?",
+   "options": [
+    "The second findById can skip SQL; the derived query can run SQL and still return the same managed instance.",
+    "Both calls can skip SQL solely because the ID is already present in the persistence context.",
+    "The second findById can skip SQL; if the derived query runs SQL, it must return a different instance.",
+    "The second findById must run SQL to verify the version; the derived query can use the managed instance directly."
+   ],
+   "answer": 0,
+   "explanation": "EntityManager.find can resolve a managed entity by ID without a database read. A derived query takes the query path, but Hibernate can still resolve a returned row to the existing managed instance."
+  },
+  {
+   "q": "Inside a write transaction, a service passes a detached PurchaseOrder with a non-null ID to save. It then wants to change the order again. Which reference should it edit, and what does save returning tell it about SQL?",
+   "options": [
+    "Edit the argument, which merge reattaches; save returning does not establish that an UPDATE has run.",
+    "Edit the returned instance, which merge manages; save returning establishes that an UPDATE has run.",
+    "Edit the returned instance, which merge manages; save returning does not establish that an UPDATE has run.",
+    "Edit either instance, since both become managed; save returning establishes that an UPDATE has run."
+   ],
+   "answer": 2,
+   "explanation": "Merge returns a managed instance without making the detached argument managed. Hibernate may defer the SQL until a flush, so a successful save call does not prove the database has received the update."
+  },
+  {
+   "q": "A scheduled component calls PurchaseOrders.releaseExpiredHolds directly with no active transaction. The method has @Query and @Modifying exactly as shown. What is the right fix?",
+   "options": [
+    "Leave the call unchanged because @Modifying starts a write transaction for the declared query.",
+    "Call a transactional service method through its Spring proxy and let that method invoke the repository.",
+    "Leave the call unchanged because transaction settings from base save methods also cover declared writes.",
+    "Call the repository from a read-only service transaction and let @Modifying switch it to read-write."
+   ],
+   "answer": 1,
+   "explanation": "@Modifying selects write execution; it does not create or change a transaction. The base CRUD methods' transaction settings do not supply a transaction for this declared query."
+  },
+  {
+   "q": "A write transaction loads a HELD order whose hold is already expired. The cleanup call updates that row and clears the persistence context. The code reads the old reference's status, then calls findById and reads the status again. What does it observe?",
+   "options": [
+    "The old reference reports OPEN, and the lookup reports OPEN because cleanup refreshes managed objects before clearing.",
+    "The old reference reports HELD, and the lookup reports HELD because the update is invisible until commit.",
+    "The old reference throws when read, and the lookup reports OPEN because only managed entities expose their state.",
+    "The old reference reports HELD, and the lookup reports OPEN because it reads the updated row."
+   ],
+   "answer": 3,
+   "explanation": "Bulk JPQL changes the row, not the loaded object. Clearing detaches that object without rewriting its fields, and a fresh lookup in the same transaction can see the transaction's own update."
+  },
+  {
+   "q": "A service edits a managed non-order entity, calls cleanup with both automatic flags enabled, then edits the same reference again without reloading or merging it. Assuming the transaction commits successfully, which edits reach the database?",
+   "options": [
+    "Both edits reach the database because cleanup detaches only the purchase orders affected by the statement.",
+    "The first edit reaches the database during the pre-update flush; the second is not tracked after the clear.",
+    "Both edits reach the database because the first flush keeps the entity managed until commit.",
+    "Neither edit reaches the database because cleanup clears pending changes before it flushes the context."
+   ],
+   "answer": 1,
+   "explanation": "The automatic flush synchronizes pending changes before cleanup without committing them. The automatic clear then detaches every managed entity in the context, including unrelated ones, so the second edit is not tracked."
+  },
+  {
+   "q": "One transaction loads a versioned order. Another commits a bulk release of that order, including the explicit version increment. The first transaction later flushes a normal entity update using the version it loaded. What does the increment accomplish?",
+   "options": [
+    "Cleanup compares an expected version, but the later entity update cannot detect the change.",
+    "Cleanup compares an expected version, and the later entity update can fail its version check.",
+    "Cleanup does not compare an expected version, but the later entity update can fail its version check.",
+    "Cleanup does not compare an expected version, and the later entity update cannot detect the change."
+   ],
+   "answer": 2,
+   "explanation": "The bulk statement increments the stored version without comparing it to a version previously read for each entity. A later version-checked write can detect that its loaded version is now stale."
+  }
+ ]
+}

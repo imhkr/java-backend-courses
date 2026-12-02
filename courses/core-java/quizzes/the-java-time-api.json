@@ -1,0 +1,115 @@
+{
+ "title": "The java.time API Quiz",
+ "questions": [
+  {
+   "q": "An inbound receipt contains `2026-10-25T02:30+01:00`. The service must compare it with other receipts and preserve the supplied offset, but it has no regional zone. Which type fits that contract?",
+   "options": [
+    "`Instant`, because it preserves the moment together with the offset used to parse it.",
+    "`LocalDateTime`, because it retains the clock reading and the parsed offset.",
+    "`OffsetDateTime`, because it identifies the moment and retains the supplied offset.",
+    "`ZonedDateTime` in Berlin, because the supplied offset identifies the originating region."
+   ],
+   "answer": 2,
+   "explanation": "`OffsetDateTime` combines the local fields with a numeric offset, which is enough to identify an instant. The offset alone does not identify a region, and converting to `Instant` discards it."
+  },
+  {
+   "q": "A developer bypasses `PickupTimes` and calls `LocalDateTime.parse(\"2026-03-29T02:30\").atZone(ZoneId.of(\"Europe/Berlin\"))`. What happens?",
+   "options": [
+    "Resolution advances the reading to 03:30 and applies the offset after the jump.",
+    "Resolution keeps 02:30 and attaches the offset in effect before the jump.",
+    "Resolution keeps 02:30 and attaches the offset in effect after the jump.",
+    "Resolution throws because Berlin has no valid offset at the requested reading."
+   ],
+   "answer": 0,
+   "explanation": "`atZone` shifts a local time in a gap forward by the length of the gap. Berlin skips that hour, so the result is 03:30 at `+02:00` rather than a rejection."
+  },
+  {
+   "q": "For the Berlin input `2026-10-25 02:30`, what does the lesson's `PickupTimes.resolve` do if the client explicitly supplies `+03:00`?",
+   "options": [
+    "It rejects the booking during formatter resolution because the offset is invalid in Berlin.",
+    "It parses the local fields, then substitutes the earlier valid offset and returns `00:30Z`.",
+    "It parses the local fields, then retains `+03:00` and returns the previous day's `23:30Z`.",
+    "It parses the local fields, then `ofStrict` throws a `DateTimeException` for the supplied offset."
+   ],
+   "answer": 3,
+   "explanation": "The formatter parses only the local text. Because a choice was supplied, the missing-choice branch does not run; `ofStrict` checks the choice and rejects `+03:00` because it is not valid for that local time in Berlin."
+  },
+  {
+   "q": "A refactor replaces the booking formatter's `uuuu` with `yyyy`, keeps `ResolverStyle.STRICT`, and still parses into `LocalDateTime`. Why can valid-looking text such as `2026-10-25 02:30` now fail?",
+   "options": [
+    "Strict resolution requires a numeric offset whenever the pattern includes a year field.",
+    "`yyyy` reads a year-of-era, which strict resolution cannot turn into a year without an era.",
+    "Strict resolution requires seconds whenever the pattern includes an hour and minute.",
+    "`yyyy` reads a regional year, which strict resolution cannot interpret without a zone."
+   ],
+   "answer": 1,
+   "explanation": "`yyyy` provides a year-of-era, while `uuuu` provides the year directly. The formatter does not supply an era, so strict resolution can leave the date unresolved."
+  },
+  {
+   "q": "A customer selects the second occurrence of Berlin `2026-10-25 02:30`. Which offset and instant should the booking record?",
+   "options": [
+    "Offset `+01:00` and instant `2026-10-25T01:30:00Z`.",
+    "Offset `+01:00` and instant `2026-10-25T00:30:00Z`.",
+    "Offset `+02:00` and instant `2026-10-25T01:30:00Z`.",
+    "Offset `+02:00` and instant `2026-10-25T00:30:00Z`."
+   ],
+   "answer": 0,
+   "explanation": "The second occurrence uses `+01:00`, after the clocks move back. Subtracting that offset from 02:30 gives 01:30 UTC; the `+02:00` occurrence happens an hour earlier."
+  },
+  {
+   "q": "A valid Berlin `ZonedDateTime` already contains the selected `+01:00` offset for the repeated 02:30. What does `toInstant()` use to determine the result?",
+   "options": [
+    "The local date-time and the first valid offset returned by a fresh zone-rules lookup.",
+    "The local date-time and the offset in effect in Berlin at the time of conversion.",
+    "The local date-time and the stored offset, carrying over the nanosecond fraction.",
+    "The local date-time and a default overlap choice selected by the system clock."
+   ],
+   "answer": 2,
+   "explanation": "`toInstant()` subtracts the stored offset from the local date-time's epoch-relative seconds and preserves the fractional part. It does not resolve the overlap again or read the current time."
+  },
+  {
+   "q": "A Berlin pickup starts at noon on October 24, 2026. What happens when the service separately adds `Duration.ofDays(1)` and `Period.ofDays(1)`?",
+   "options": [
+    "The duration lands at noon after 25 hours; the period lands at 11:00 after 24 hours.",
+    "The duration lands at 11:00 after 24 hours; the period lands at noon after 25 hours.",
+    "The duration lands at noon after 24 hours; the period lands at noon after 25 hours.",
+    "The duration lands at 11:00 after 25 hours; the period lands at noon after 24 hours."
+   ],
+   "answer": 1,
+   "explanation": "The duration advances the timeline by exactly 24 hours. The period advances the local date and keeps noon, which is 25 elapsed hours later because Berlin's offset decreases by one hour."
+  },
+  {
+   "q": "A daily Berlin pickup must remain at 02:30. If that reading is skipped, the service must reject it; if it is repeated, the customer must choose. How should the service generate each occurrence?",
+   "options": [
+    "Add one day to the previous instant and display the resulting moment in Berlin.",
+    "Add one calendar day to the previous zoned pickup and accept the resulting offset.",
+    "Advance the local date, combine it with 02:30, and reuse the previous pickup's offset.",
+    "Advance the local date, combine it with 02:30, and resolve it using the booking policy."
+   ],
+   "answer": 3,
+   "explanation": "The recurring rule specifies a local reading, not a fixed elapsed interval or offset. Resolve each date's reading separately so the service can reject gaps and ask for a choice in overlaps."
+  },
+  {
+   "q": "A booking request arrives at `2026-10-25T00:55:00Z`, but a queued worker begins processing it at `01:02:00Z`. What deadline does the 15-minute receipt rule produce, and how does it display in Berlin?",
+   "options": [
+    "`01:17Z`, displayed as `02:17+01:00`.",
+    "`01:10Z`, displayed as `02:10+01:00`.",
+    "`01:10Z`, displayed as `03:10+02:00`.",
+    "`00:10Z`, displayed as `02:10+02:00`."
+   ],
+   "answer": 1,
+   "explanation": "Adding 15 minutes to the receipt instant gives `01:10Z`, regardless of the queue wait. By then Berlin has switched to `+01:00`, so the deadline displays as 02:10, even though receipt displayed as 02:55."
+  },
+  {
+   "q": "A developer rewrites `canConfirm` as `!clock.instant().isAfter(booking.confirmBy())`. Which check using a fixed clock exposes the regression?",
+   "options": [
+    "Fix the clock one nanosecond before the deadline; the new code rejects confirmation.",
+    "Fix the clock one nanosecond after the deadline; the new code allows confirmation.",
+    "Fix the clock exactly at the deadline; the new code allows confirmation.",
+    "Fix the clock before the deadline in the pickup zone; the new code rejects confirmation."
+   ],
+   "answer": 2,
+   "explanation": "At equality, `isAfter` returns false, so its negation allows confirmation. The contract requires a strictly earlier instant, making `isBefore` the correct comparison."
+  }
+ ]
+}

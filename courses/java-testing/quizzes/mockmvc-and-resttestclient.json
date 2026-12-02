@@ -1,0 +1,115 @@
+{
+ "title": "MockMvc and RestTestClient Quiz",
+ "questions": [
+  {
+   "q": "A direct call to ParcelController.get(\"PK-42\", \"west\") returns a ready parcel. The controller mapping changes, but the Java method does not. Which regression test catches the change at the smallest useful boundary?",
+   "options": [
+    "Call the controller directly and assert that its ResponseEntity has status 200.",
+    "Serialize the returned parcel directly and assert both of its public JSON fields.",
+    "Send the original GET through the MVC slice and assert status 200 and the expected JSON.",
+    "Start the embedded server and assert that the original GET still returns status 200."
+   ],
+   "answer": 2,
+   "explanation": "The MVC slice resolves the original URL and serializes the response. A direct call skips routing, while a live listener is unnecessary for a controller mapping regression."
+  },
+  {
+   "q": "In the lesson's MVC success test, the stub still matches find(\"PK-42\", \"west\"), but the request now sends depot=east. No other stubs are configured. What happens?",
+   "options": [
+    "MVC invokes the lookup with east and returns 404 because the stub does not match.",
+    "MVC rejects east during argument resolution and returns 400 before invoking the lookup.",
+    "MVC treats east as a mapping mismatch and returns 404 without invoking the controller.",
+    "MVC invokes the controller with east and returns 200 using the stubbed parcel."
+   ],
+   "answer": 0,
+   "explanation": "The required parameter is present and can be bound as a String. Mockito returns an empty Optional for the unstubbed lookup call, and ResponseEntity.of maps it to 404."
+  },
+  {
+   "q": "Why does the missing-depot test combine a 400 assertion with verifyNoInteractions(lookup)?",
+   "options": [
+    "Together they prove the default error body will stay the same after adding exception handlers.",
+    "Together they prove the request matched the route rather than being rejected by a filter.",
+    "Together they identify which exception resolver handled the error without inspecting the exception.",
+    "Together they distinguish rejection before lookup from a 400 produced after lookup."
+   ],
+   "answer": 3,
+   "explanation": "A 400 alone does not tell you whether the dependency was called. For this endpoint, MVC rejects the missing required parameter during argument resolution, before the controller can call the lookup."
+  },
+  {
+   "q": "An MVC test uses RestTestClient.bindTo(mockMvc). A developer adds a localhost base URL and a request path that looks exactly like the deployed URL. What can a passing test establish?",
+   "options": [
+    "It establishes that the localhost listener accepted the connection but not that Tomcat parsed the request.",
+    "It establishes the simulated MVC behavior but not that a live server serves the path.",
+    "It establishes that the embedded server accepted the path but not that a production proxy forwards it.",
+    "It establishes controller method behavior but not whether MVC selected a matching handler."
+   ],
+   "answer": 1,
+   "explanation": "The binding still sends requests through MockMvc. A realistic URL does not open a socket or make Tomcat interpret the context path."
+  },
+  {
+   "q": "The servlet context path changes from /shipping to /dispatch. The client-facing contract still requires /shipping. Which live test setup catches the regression without depending on a fixed port?",
+   "options": [
+    "Inject the assigned port and request the literal /shipping/api/parcels/PK-42?depot=west.",
+    "Inject the assigned port and build the parcel URL from server.servlet.context-path.",
+    "Use the configured server.port and request the literal /shipping/api/parcels/PK-42?depot=west.",
+    "Inject the assigned port and request the controller mapping /api/parcels/PK-42?depot=west."
+   ],
+   "answer": 0,
+   "explanation": "The random port is a runtime detail, but /shipping is an independent expectation. Reading the expected prefix from the same setting that mounts the app would let the test follow the regression."
+  },
+  {
+   "q": "During a RANDOM_PORT test with the lesson's embedded Tomcat setup, when does the application port open, and which port value should the client use?",
+   "options": [
+    "It opens when Tomcat is created in onRefresh(); use the port from server.port.",
+    "It opens when the first test request triggers initialization; use the base URL's default port.",
+    "It opens when WebServerStartStopLifecycle starts during finishRefresh(); use the port from @LocalServerPort.",
+    "It opens while MVC mappings are registered; use the port from server.port."
+   ],
+   "answer": 2,
+   "explanation": "Boot creates Tomcat earlier in the refresh but opens the listener when the lifecycle starts after singleton creation. @LocalServerPort supplies the actual bound port, not the request to use port 0."
+  },
+  {
+   "q": "A synchronous MockMvc request reaches a matching parcel route but omits depot. Which sequence describes where the request fails?",
+   "options": [
+    "Handler mapping checks the required argument, declines the route, and leaves MVC with no handler.",
+    "Handler mapping selects the controller method, then argument resolution fails before the method is invoked.",
+    "The controller method receives a null depot, then the lookup rejects it before returning a result.",
+    "The controller method returns normally, then JSON conversion fails because the depot is not in the body."
+   ],
+   "answer": 1,
+   "explanation": "In the example, depot is a required method argument, not a mapping condition. RequestParamMethodArgumentResolver detects its absence after handler selection and before invocation."
+  },
+  {
+   "q": "The MVC success test still gets 200, but the JSON field trackingId is now named id. Which execution step produces the representation that makes the test fail?",
+   "options": [
+    "RequestMappingHandlerMapping converts the selected HandlerMethod into the public parcel representation.",
+    "RequestParamMethodArgumentResolver converts the supplied depot into the public parcel representation.",
+    "ResponseEntity.of serializes the parcel record before returning it from the controller method.",
+    "A Jackson-backed HTTP message converter writes the parcel returned in the ResponseEntity."
+   ],
+   "answer": 3,
+   "explanation": "HttpEntityMethodProcessor handles the ResponseEntity and uses an HTTP message converter to write its body. The JsonPath assertion checks the resulting JSON, not the Java record."
+  },
+  {
+   "q": "A database-backed RANDOM_PORT test inserts a parcel inside its test-managed transaction and immediately sends an HTTP GET. The row exists in the test thread's transaction, but the server returns 404. What is the best fix?",
+   "options": [
+    "Keep the test transaction open, flush the insert before the GET, and roll it back afterward.",
+    "Insert and commit outside the test transaction before the GET, then explicitly delete the row.",
+    "Keep the test transaction open, move the insert into the test constructor, and retry the GET.",
+    "Insert and commit after the GET completes, then let the test rollback remove the fixture."
+   ],
+   "answer": 1,
+   "explanation": "The server handles the GET on another thread and ordinarily cannot see the uncommitted fixture. Flushing is not committing; a committed fixture needs explicit cleanup."
+  },
+  {
+   "q": "A live HTTP test calls an endpoint that commits a database write. The JUnit test is @Transactional and rolls back at the end. Why can a row remain in the database?",
+   "options": [
+    "The server thread inherits the test transaction only until the HTTP client reads the status.",
+    "The server thread joins the test transaction, but a response flush commits it before rollback.",
+    "The server thread can commit its own transaction, which the test thread's rollback does not undo.",
+    "The server thread delegates transaction completion to the client, and reading the response commits it."
+   ],
+   "answer": 2,
+   "explanation": "Ordinary Spring test transactions are bound to the test thread and do not flow across the HTTP connection. The server's commit is separate and survives the test rollback."
+  }
+ ]
+}

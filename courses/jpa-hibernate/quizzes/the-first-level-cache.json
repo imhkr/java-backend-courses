@@ -1,0 +1,115 @@
+{
+ "title": "The First-Level Cache Quiz",
+ "questions": [
+  {
+   "q": "In a write transaction, a service finds product 42 and renames it from Desk Lamp to Reading Lamp. Before any flush, another method in the same persistence context calls find for product 42 without requesting a lock. What does that method observe?",
+   "options": [
+    "The original object, reset to Desk Lamp by the second lookup.",
+    "A new object showing Reading Lamp from an automatic flush.",
+    "The original object, still showing Reading Lamp without a reread.",
+    "A new object showing Desk Lamp because no flush occurred."
+   ],
+   "answer": 2,
+   "explanation": "An ordinary find reuses the instance already managed under that identity. The rename changes that object immediately, even though no UPDATE has been sent."
+  },
+  {
+   "q": "With the optional caches disabled, the nontransactional runner calls reads.findTwice(42L) twice as shown. What happens across those two calls alone?",
+   "options": [
+    "Two product SELECTs run, and the returned references are distinct.",
+    "Two product SELECTs run, and the returned references are identical.",
+    "Four product SELECTs run, and the returned references are distinct.",
+    "One product SELECT runs, and the returned references are identical."
+   ],
+   "answer": 0,
+   "explanation": "Each proxied call starts its own transaction and opens its own context. The first find in each call loads the row, and the second reuses that call's managed object."
+  },
+  {
+   "q": "One persistence context contains a Product with ID 42 and an unrelated Supplier with ID 42. Both entities have already been loaded. How does Hibernate keep their identities separate?",
+   "options": [
+    "It uses the primary-key value and replaces whichever entry came first.",
+    "It combines each Java object's equals result with its identifier.",
+    "It combines the transaction identity with each entity's identifier.",
+    "It combines each mapped entity identity with its identifier."
+   ],
+   "answer": 3,
+   "explanation": "The identity-map key includes both the mapped entity identity and the identifier. The numeric ID alone does not identify an entity across different mappings."
+  },
+  {
+   "q": "ProductReads keeps the same injected EntityManager field for its entire lifetime. Why can two separate findTwice calls still use different Hibernate sessions?",
+   "options": [
+    "The injected field opens and closes a separate session for every find.",
+    "The injected proxy delegates to the entity manager bound to the current transaction.",
+    "The factory lends both calls a session and clears it before the second call.",
+    "The transaction interceptor replaces the injected field before each service call."
+   ],
+   "answer": 1,
+   "explanation": "The service holds a stable shared proxy, not a stable persistence context. Spring binds an entity manager for each transaction, and the proxy routes find to that transaction's manager."
+  },
+  {
+   "q": "In each modified setup, both calls to findTwice still enter through the Spring proxy. Which change makes those calls join one transaction and reuse the same managed Product?",
+   "options": [
+    "Make both calls inside one outer read-only transaction on the same thread.",
+    "Remove readOnly from findTwice while keeping the caller nontransactional.",
+    "Move both calls into one nontransactional helper method on the runner.",
+    "Pass the first returned entity's ID into the second call instead of a literal."
+   ],
+   "answer": 0,
+   "explanation": "With the default transaction propagation, both calls join the existing outer transaction and use its persistence context. The original runner has no outer transaction, so its calls use separate contexts."
+  },
+  {
+   "q": "ProductQueries.sameReference starts with an empty persistence context and executes getSingleResult twice on the same JPQL query object. With the lesson's cache settings, what should you observe?",
+   "options": [
+    "Two product SELECTs execute, and the reference comparison is false.",
+    "One product SELECT executes, and the reference comparison is true.",
+    "Two product SELECTs execute, and the reference comparison is true.",
+    "One product SELECT executes, and the reference comparison is false."
+   ],
+   "answer": 2,
+   "explanation": "Reusing the TypedQuery does not reuse its results. Each execution queries PostgreSQL, but Hibernate resolves both result rows to the same managed instance."
+  },
+  {
+   "q": "After each window, a maintenance job calls flush and clear. Later in the same transaction, it finds a product from an earlier window while still holding the original Java reference. With the optional caches disabled, what happens?",
+   "options": [
+    "Hibernate returns the original instance and skips reading the row again.",
+    "Hibernate reads the row again and returns a different managed instance.",
+    "Hibernate creates a new managed instance without reading the row again.",
+    "Hibernate reads the row again and automatically reattaches the original instance."
+   ],
+   "answer": 1,
+   "explanation": "Clear detaches the original product and removes its identity from the context. Keeping a Java reference doesn't keep it managed, so the next find reads the row and manages a new instance."
+  },
+  {
+   "q": "A developer reverses the window boundary calls to clear followed by flush. No flush has occurred since the products in this window were renamed. Why can the transaction commit without saving those renames?",
+   "options": [
+    "Clear sends the renames as uncommitted SQL, but the next flush cancels it.",
+    "Clear retains the dirty objects, but flush skips anything loaded earlier.",
+    "Clear starts a new transaction, leaving the changed objects in the old one.",
+    "Clear detaches the changed objects before flush can detect their changes."
+   ],
+   "answer": 3,
+   "explanation": "After clear, Hibernate no longer tracks those objects. A subsequent flush cannot discover their unflushed changes, even though the database transaction is still active."
+  },
+  {
+   "q": "A windowed rename job starts its own transaction, flushes and clears its first window, then throws IllegalArgumentException in the second window. The exception escapes the transactional method. What happens to the first window's updates?",
+   "options": [
+    "They survive because flush committed that window before clear ran.",
+    "They roll back because flush sent the SQL without committing it.",
+    "They disappear because clear reversed the SQL before the exception.",
+    "They survive because rollback only affects entities still managed."
+   ],
+   "answer": 1,
+   "explanation": "The unchecked exception triggers rollback. Earlier flushes sent SQL in the same transaction, so rollback undoes those updates even though the corresponding objects are detached."
+  },
+  {
+   "q": "A Spring service loads a managed Product inside a write transaction, then calls renameInWindows through the ProductMaintenance proxy. The job reaches a full window. What can happen to the Product the outer service loaded before the call?",
+   "options": [
+    "It stays managed because clear affects only entities loaded by the inner call.",
+    "It stays managed because the maintenance proxy always starts a new transaction.",
+    "It detaches at clear because both methods use the same persistence context.",
+    "It detaches at flush because flushing releases every previously loaded entity."
+   ],
+   "answer": 2,
+   "explanation": "The maintenance method joins the existing transaction by default. Clear acts on the entire shared context, not just on entities loaded by the method that calls it."
+  }
+ ]
+}

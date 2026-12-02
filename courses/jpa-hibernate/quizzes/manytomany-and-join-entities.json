@@ -1,0 +1,115 @@
+{
+ "title": "@ManyToMany and Join Entities Quiz",
+ "questions": [
+  {
+   "q": "Editors must record who attached each tag and when. They must be able to correct that information for one attachment without changing the tag or recreating the attachment. Which mapping fits?",
+   "options": [
+    "Store the editor and time on Tag and update the tag for each attachment.",
+    "Store the editor and time on Course and update the course for each attachment.",
+    "Map CourseTag as an entity and store the editor and time on that row.",
+    "Keep Set<Tag> and add a reverse Set<Course> to make the attachment editable."
+   ],
+   "answer": 2,
+   "explanation": "The editor and time describe one course–tag pair. A join entity makes that row directly editable without changing either endpoint."
+  },
+  {
+   "q": "What do the primary key (course_id, tag_id) and the index (tag_id, course_id) each contribute to course_tag?",
+   "options": [
+    "The key prevents duplicate pairs and supports course-first lookups; the index supports tag-first lookups.",
+    "The key prevents duplicate pairs and supports tag-first lookups; the index supports course-first lookups.",
+    "The key prevents duplicate course IDs and supports course-first lookups; the index permits tags to repeat.",
+    "The index prevents duplicate pairs and supports tag-first lookups; the key only supports course-first lookups."
+   ],
+   "answer": 0,
+   "explanation": "The composite primary key enforces uniqueness of the pair, not either ID alone. Its leading column is course_id; the reverse index gives tag_id its own leading position."
+  },
+  {
+   "q": "A developer adds an inverse Tag.courses collection with mappedBy = \"tags\". A transactional command removes a course only from Tag.courses. Why does the link remain in the database?",
+   "options": [
+    "The inverse collection can write the link only after both collections are explicitly flushed.",
+    "The inverse collection can write the link only when both endpoints are newly persisted.",
+    "The inverse collection must declare cascade removal before it can delete a link row.",
+    "The inverse collection does not control link writes; the command must change Course.tags."
+   ],
+   "answer": 3,
+   "explanation": "Course.tags remains the owning side, so Hibernate uses changes to that collection to determine join-table writes. Changing only the inverse collection does not remove the stored link."
+  },
+  {
+   "q": "A course already has the managed Tag for java. A developer calls course.removeTag(new Tag(\"java\")) in the same transaction. What happens?",
+   "options": [
+    "The link is removed because Tag.name is unique in the database.",
+    "The link remains because the new Tag is a different Java object.",
+    "The link remains because removing an attachment requires a remove cascade.",
+    "The link is removed because Hibernate resolves the new Tag by its name."
+   ],
+   "answer": 1,
+   "explanation": "Tag uses default object equality. The set does not treat the new object as the existing member just because their names match."
+  },
+  {
+   "q": "Product now allows a learner to retake a course and requires both enrollment records to remain. What must change in the current schema design?",
+   "options": [
+    "Define what distinguishes attempts and replace pair uniqueness with a rule that allows them.",
+    "Make completion time mandatory for retakes and preserve the existing unique pair constraint.",
+    "Assign a fresh generated ID for each retake and preserve the existing unique pair constraint.",
+    "Add an index on completion time and preserve the existing unique pair constraint."
+   ],
+   "answer": 0,
+   "explanation": "The current unique constraint allows only one row per learner and course, regardless of the generated ID or completion time. A retake needs a rule that distinguishes attempts while enforcing the intended business constraint."
+  },
+  {
+   "q": "The migration adds source varchar(40) not null to course_tag with no default, after backfilling existing rows. The Course.tags mapping is unchanged. What happens on the next new attachment?",
+   "options": [
+    "Hibernate rejects the set change before flush because Tag does not declare source.",
+    "Hibernate copies source from the existing Tag row when it inserts the attachment.",
+    "PostgreSQL rejects the attachment because the join-table insert does not supply source.",
+    "PostgreSQL accepts the attachment because course_id and tag_id form the primary key."
+   ],
+   "answer": 2,
+   "explanation": "The collection mapping supplies the two foreign keys, not arbitrary relationship attributes. Backfilling old rows does not provide a value for new inserts."
+  },
+  {
+   "q": "A managed Course has an uninitialized tags collection. Under the sample mapping, what happens when attachTag adds a tag that is not already attached?",
+   "options": [
+    "Hibernate checks only the target pair on add, then inserts that pair at flush.",
+    "Hibernate loads the current set on add, then inserts the new pair at flush.",
+    "Hibernate queues the add without reading the set, then inserts the pair at flush.",
+    "Hibernate loads the current set on add, then rewrites every pair at flush."
+   ],
+   "answer": 1,
+   "explanation": "Adding to this uninitialized owning PersistentSet initializes it. Hibernate uses the loaded membership snapshot at flush to identify the new pair rather than replacing every row."
+  },
+  {
+   "q": "RelationshipCommands.enroll returns an ID to an outer transactional caller. The caller later triggers a rollback. What can be true about that ID?",
+   "options": [
+    "It identifies a committed enrollment because an identity value is assigned only at commit.",
+    "It identifies a committed enrollment because enroll always starts an independent transaction.",
+    "It was assigned without an insert because Hibernate defers identity inserts until after commit.",
+    "It came from an insert even though the enrollment row is rolled back with the transaction."
+   ],
+   "answer": 3,
+   "explanation": "With the sample identity mapping and an active transaction, Hibernate inserts the row to obtain its ID. The insert joins the outer transaction, whose rollback undoes the row."
+  },
+  {
+   "q": "Two transactions load the same incomplete enrollment at version 3 and both call complete with valid timestamps. The first commits before the second flushes. What happens to the second update?",
+   "options": [
+    "It overwrites the timestamp because both transactions loaded a valid enrollment.",
+    "It fails because the update predicate still requires the row to have version 3.",
+    "It overwrites the timestamp because the version is incremented without comparing it.",
+    "It succeeds without an update because complete rereads the committed timestamp."
+   ],
+   "answer": 1,
+   "explanation": "The second transaction changed its own managed instance. The first commit advanced the stored version to 4, so the second transaction's versioned update matches no row and Hibernate reports an optimistic locking failure."
+  },
+  {
+   "q": "In CheckThenEnroll, both requests find no existing ID. One insert commits, and the other fails on uk_enrollment_learner_course. Why can the losing request not simply catch the error and query for the ID in that same transaction?",
+   "options": [
+    "The initial query locks the pair until that transaction explicitly clears its persistence context.",
+    "The nested service call commits separately, leaving the original transaction unable to see its writes.",
+    "The failed insert leaves the transaction unusable; any recovery lookup must run after rollback.",
+    "The unique constraint generates a second ID that must be removed before another query can run."
+   ],
+   "answer": 2,
+   "explanation": "The existence check did not reserve the pair. Once PostgreSQL rejects the ordinary insert, the transaction must roll back; catching the exception does not make it usable again."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Fork/Join Framework Quiz",
+ "questions": [
+  {
+   "q": "Two ranges search for the earliest alarm by array index. The left range reports index 2, but the right range reports index 5 first. Which reduction remains correct for every split and completion order?",
+   "options": [
+    "Return the match from the child that completes first.",
+    "Return the match whose index is nearest the split.",
+    "Return the smallest reported index, ignoring absent matches.",
+    "Return the largest reported index, ignoring absent matches."
+   ],
+   "answer": 2,
+   "explanation": "Earliest means smallest array index. Taking the minimum among present matches gives the same answer regardless of how the ranges are split or scheduled."
+  },
+  {
+   "q": "A task covers [3, 12) with leafSize set to 4. Using the lesson's midpoint formula, which ranges does it eventually scan as leaves, listed by index rather than execution order?",
+   "options": [
+    "[3, 7), [7, 9), and [9, 12)",
+    "[3, 5), [5, 8), and [8, 12)",
+    "[3, 7), [7, 10), and [10, 12)",
+    "[3, 6), [6, 9), and [9, 12)"
+   ],
+   "answer": 0,
+   "explanation": "The first midpoint is 3 + (9 >>> 1), which is 7. The four-item left range stops, while the five-item right range splits at 7 + (5 >>> 1), which is 9."
+  },
+  {
+   "q": "After a normal return from right.compute(), a developer replaces the use of rightTotal with right.join(). The right task object has never been forked or submitted. What is the bug?",
+   "options": [
+    "The join can retrieve the subtotal only from a different worker.",
+    "The join reads the subtotal before converting it to Long.",
+    "The join needs the left task to complete the right task.",
+    "The join waits for completion that the direct call never recorded."
+   ],
+   "answer": 3,
+   "explanation": "A direct call to compute() returns a value without completing the task object. The scheduled exec() path stores the result and participates in publishing task completion; the direct call does not."
+  },
+  {
+   "q": "In the default scheduling mode, a worker forks a large left range, then descends to the right and forks a smaller range. Both tasks remain queued. Which pair describes the usual queue preferences?",
+   "options": [
+    "The owner prefers the older range; a thief prefers the newer range.",
+    "The owner prefers the newer range; a thief prefers the older range.",
+    "The owner prefers the newer range; a thief prefers the newer range.",
+    "The owner prefers the older range; a thief prefers the older range."
+   ],
+   "answer": 1,
+   "explanation": "The owner normally takes newer work from one end of its deque, while a thief tries the opposite end for older work. The pool does not inspect range sizes to make that choice."
+  },
+  {
+   "q": "Worker A finishes the right computation and joins the unfinished left task. The left task is still at the accessible end of A's local queue. What can happen next?",
+   "options": [
+    "A removes the task and runs it before returning from join.",
+    "A moves the task to the pool's external submission queue.",
+    "A leaves the task queued and waits for a thief.",
+    "A starts a replacement worker before any task can continue."
+   ],
+   "answer": 0,
+   "explanation": "A joining worker can remove and execute an accessible local task itself. A join need not park or trigger compensation just because the result was not ready when the call began."
+  },
+  {
+   "q": "A producer fills an array before calling sum, then starts overwriting the same buffer while a forked child scans it. What does the documented fork/join memory relationship imply?",
+   "options": [
+    "The final array field makes every element read consistent for the scan.",
+    "The fork captures the array contents as they exist at submission time.",
+    "The fork publishes prior writes but does not make later overwrites safe.",
+    "The join reconciles concurrent writes before the parent combines the subtotals."
+   ],
+   "answer": 2,
+   "explanation": "Actions before the fork are visible to the forked task, and successful joining makes the child's actions visible afterward. Neither guarantee creates a snapshot or protects the scan from concurrent mutation."
+  },
+  {
+   "q": "A request handler running on an ordinary thread constructs a root task next to a dedicated pool reference, then calls root.fork().join(). Which change makes the root enter the dedicated pool?",
+   "options": [
+    "Keep the fork and join but construct the pool first.",
+    "Replace the fork and join with dedicatedPool.invoke(root).",
+    "Call root.compute() directly and let its child forks run.",
+    "Keep the fork and join but make the pool reference final."
+   ],
+   "answer": 1,
+   "explanation": "From an ordinary thread, fork() uses the common pool. Invoking the root through the dedicated pool explicitly selects that pool; construction order and field modifiers do not bind a task to it."
+  },
+  {
+   "q": "A leaf threshold change causes many more tasks to be allocated, but the filter has not changed. Which statement accurately describes the boxing behavior of the lesson's implementation?",
+   "options": [
+    "Each accepted reading is boxed before addition to the subtotal.",
+    "Each array element is boxed when the leaf reads it.",
+    "Only the root is boxed because internal calls return primitives.",
+    "Task results are boxed, but the leaf loop accumulates in a primitive."
+   ],
+   "answer": 3,
+   "explanation": "The scan uses a primitive long accumulator. Returning through RecursiveTask<Long> introduces boxing at task result boundaries, not for individual readings or additions inside the loop."
+  },
+  {
+   "q": "The direct right computation throws after left.fork() succeeds but before the parent reaches left.join(). What can the caller of pool.invoke(root) observe?",
+   "options": [
+    "The root reports failure only after joining the left task.",
+    "The root reports failure, while the forked left task may still run.",
+    "The root reports failure only after the pool cancels the left task.",
+    "The root returns the left subtotal if that task completes successfully."
+   ],
+   "answer": 1,
+   "explanation": "The exception completes the root exceptionally, and invoke reports the failure. The already-forked left task is separate work; it is not automatically joined or cancelled."
+  },
+  {
+   "q": "A parent holds its monitor while forking and joining a child that calls a synchronized method on that same object. Why can the code pass a small test and later hang?",
+   "options": [
+    "An uncontended join releases the monitor, but a contended join retains it.",
+    "The child inherits monitor ownership until it calls another synchronized method.",
+    "The parent can reenter the monitor, but a thief executing the child cannot.",
+    "The child can enter the monitor only after its task is marked complete."
+   ],
+   "answer": 2,
+   "explanation": "Java monitors are reentrant for the thread that owns them. If another worker runs the child, it must acquire the monitor the parent is holding while waiting for that child."
+  }
+ ]
+}

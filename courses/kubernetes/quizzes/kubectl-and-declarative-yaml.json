@@ -1,0 +1,115 @@
+{
+ "title": "kubectl and Declarative YAML Quiz",
+ "questions": [
+  {
+   "q": "The live Deployment specifies two replicas. You commit `replicas: 3` to Git without running a deployment process. A Pod then disappears. What count will Kubernetes work to restore?",
+   "options": [
+    "Three, because a Pod loss triggers a refresh from the repository.",
+    "Three, because the newest manifest supersedes the stored Deployment.",
+    "Two, because the controller reconciles the stored Deployment spec.",
+    "One, because replacing a lost Pod requires another apply request."
+   ],
+   "answer": 2,
+   "explanation": "Controllers reconcile the Deployment stored in the cluster. A Git commit does not change that object, and replacing a lost Pod does not require another apply."
+  },
+  {
+   "q": "A teammate changes both `spec.selector.matchLabels.app` and `spec.template.metadata.labels.app` from `price-api` to `price-api-v2` in an existing `apps/v1` Deployment. The labels still match. What is the bug?",
+   "options": [
+    "The existing Deployment's selector is immutable even when both values match.",
+    "The Deployment's selector must match the name of the container image.",
+    "The new Pod label must also be declared under `metadata.name`.",
+    "The Pod template labels cannot change after any replicas become ready."
+   ],
+   "answer": 0,
+   "explanation": "Matching the Pod template is necessary, but it does not make an existing Deployment selector editable. To ship a new Java release, change the image reference instead."
+  },
+  {
+   "q": "The manifest declares `containerPort: 8080`, but a configuration change makes Spring Boot listen on `9090`. A port-forward to Pod port `8080` fails. What explains the failure?",
+   "options": [
+    "The declared port creates a listener only after the rollout completes.",
+    "The declared port rewrites the listener only when a Service exists.",
+    "The declared port publishes `8080` only outside the cluster.",
+    "The declared port does not configure or redirect the Java listener."
+   ],
+   "answer": 3,
+   "explanation": "`containerPort` documents the expected port. It does not configure Spring Boot or redirect connections from `8080` to `9090`."
+  },
+  {
+   "q": "Your current context is `production`, but the lesson manifest omits `metadata.namespace` and the change belongs in `pricing-dev` on `training`. Which invocation targets the intended destination without changing your defaults?",
+   "options": [
+    "`kubectl -n pricing-dev apply --server-side -f deployment.yaml`",
+    "`kubectl --context=training -n pricing-dev apply --server-side -f deployment.yaml`",
+    "`kubectl --context=training apply --server-side -f deployment.yaml`",
+    "`kubectl --context=production -n pricing-dev apply --server-side -f deployment.yaml`"
+   ],
+   "answer": 1,
+   "explanation": "An explicit context selects `training`, and an explicit namespace selects `pricing-dev`. Supplying only one leaves the other to the active configuration."
+  },
+  {
+   "q": "A release script uses `set -e` and runs `kubectl diff --server-side`. It prints the expected image change and exits with status `1`. How should the script handle the result?",
+   "options": [
+    "Treat it as differences and preserve the review step.",
+    "Treat it as no differences and skip the review step.",
+    "Treat it as a failed patch and retry before showing the output.",
+    "Treat it as an ownership conflict and retry with forced ownership."
+   ],
+   "answer": 0,
+   "explanation": "`kubectl diff` returns `1` when it finds differences, `0` when it finds none, and a value greater than `1` for an error. Handle `1` explicitly so `set -e` does not abort the intended review."
+  },
+  {
+   "q": "Both server-side dry-run and diff succeed using field manager `pricing-preview`. The release uses `pricing-course` on the same file and receives a field conflict. What change makes the preview exercise the release's ownership rules?",
+   "options": [
+    "Add `--force-conflicts` only to the dry-run and diff commands.",
+    "Use a new field-manager name for each preview and release.",
+    "Use the release's field-manager name for the dry-run and diff.",
+    "Run the previews with the release credentials but keep `pricing-preview`."
+   ],
+   "answer": 2,
+   "explanation": "Server-Side Apply checks ownership against the named field manager. Sharing credentials is not enough: the preview must use the release's manager to test the same ownership rules."
+  },
+  {
+   "q": "A server-side dry-run accepts an image update, and the real apply saves it. The new Pods are then scheduled but fail to pull the image. Why did the preview not catch that?",
+   "options": [
+    "The preview checks ownership only; admission runs on Pod creation.",
+    "The preview processes the Deployment request without creating its Pods.",
+    "The preview checks the startup of existing Pods, not replacement Pods.",
+    "The preview pulls images only on nodes with cached layers."
+   ],
+   "answer": 1,
+   "explanation": "Server-side dry-run can catch Deployment request errors, but it does not persist the Deployment change or create real Pods. It cannot verify that a node can pull the image."
+  },
+  {
+   "q": "After scaling from two replicas to three, the Deployment shows `GEN=8`, `SEEN=8`, `WANTED=3`, and `READY=2`. What can you conclude from that snapshot?",
+   "options": [
+    "The controller has not observed the scale change because a replica is missing.",
+    "The third replica could not be scheduled because only two report ready.",
+    "The rollout has completed because the observed and desired generations match.",
+    "The controller has observed the scale change, but only two replicas report ready."
+   ],
+   "answer": 3,
+   "explanation": "Matching generations show that the controller has observed the current configuration. The ready count is a separate observation and does not reveal why the third replica is not ready."
+  },
+  {
+   "q": "A team plans to hand replica control to an automatic scaler by removing `spec.replicas` from its manifest. The release manager currently owns that field. What should the team account for before applying?",
+   "options": [
+    "Omitting the field leaves the release manager as its owner until deletion.",
+    "Omitting the field relinquishes ownership and may reset it if no other manager owns it.",
+    "Omitting the field transfers ownership to the scaler without changing its value.",
+    "Omitting the field makes the Deployment invalid until the scaler writes it."
+   ],
+   "answer": 1,
+   "explanation": "A manager that omits a field it previously applied gives up ownership. If nobody else owns the field, it can be removed or revert to a default, so the handoff needs coordination."
+  },
+  {
+   "q": "An incident responder scales the live Deployment to four replicas. The reviewed file still says two, and reapplying it reports a conflict on `spec.replicas`. What is the best next step?",
+   "options": [
+    "Retry the apply until the live scale operation leaves the watch stream.",
+    "Force the apply because the reviewed file automatically outranks live changes.",
+    "Decide who should control replicas before changing or taking ownership.",
+    "Switch field managers because a fresh name bypasses existing ownership."
+   ],
+   "answer": 2,
+   "explanation": "The conflict signals that the proposed value disagrees with another manager's ownership. Coordinate the intended count and owner first; `--force-conflicts` deliberately takes ownership rather than merely retrying."
+  }
+ ]
+}

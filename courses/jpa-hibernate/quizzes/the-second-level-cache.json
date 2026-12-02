@@ -1,0 +1,115 @@
+{
+ "title": "The Second-Level Cache Quiz",
+ "questions": [
+  {
+   "q": "Context A loads EU and changes its label without flushing. A second ordinary find in context A returns the changed label. What explains that result?",
+   "options": [
+    "Hibernate flushed the rename before resolving the repeat lookup.",
+    "The region published the new label when the field was assigned.",
+    "Context A returned the same managed object from its identity map.",
+    "Hibernate rebuilt the entity from the region's updated field values."
+   ],
+   "answer": 2,
+   "explanation": "The persistence context already manages the object for EU. The repeat find returns that object, including its in-memory change, without needing a region lookup or a flush."
+  },
+  {
+   "q": "The runner evicts EU, clears statistics, performs two finds in context A, then performs one find in context B. Which expected observation demonstrates second-level reuse?",
+   "options": [
+    "The find in B adds a region hit without adding a prepared statement.",
+    "The first find in A adds a region miss and a prepared statement.",
+    "The first find in A adds a cache put before the context closes.",
+    "The repeat find in A returns the same object without adding a prepared statement."
+   ],
+   "answer": 0,
+   "explanation": "Context B cannot reuse the managed object from context A. A region hit with no additional prepared statement shows that B loaded EU from cached state rather than selecting the row again."
+  },
+  {
+   "q": "The runner is changed to put both purportedly cross-context reads inside a single callInTransaction callback. The second find still issues no SQL. What change restores the intended experiment?",
+   "options": [
+    "Flush the entity manager before making the second find call.",
+    "Clear the factory's statistics between the two find calls.",
+    "Evict EU from the shared region between the two finds.",
+    "Put each read in its own completed callInTransaction invocation."
+   ],
+   "answer": 3,
+   "explanation": "A single callback uses one persistence context, so the second find can reuse its managed object. Separate transaction-helper invocations give each read its own context."
+  },
+  {
+   "q": "In the lab, a warm transaction has one region hit and no increase in prepared statements. What conclusion does that evidence support?",
+   "options": [
+    "The transaction completed without borrowing a database connection.",
+    "Hibernate loaded EU without preparing another select for that row.",
+    "The query cache supplied the result of a previously executed select.",
+    "The entity manager reused the previous transaction's managed object."
+   ],
+   "answer": 1,
+   "explanation": "The region hit accounts for the missing row select. It does not establish whether transaction management acquired a connection or performed other work."
+  },
+  {
+   "q": "A cached collection on ShippingZone records the IDs of its member Country entities. A new context needs to read the name of each country. What can it assume from the collection cache hit alone?",
+   "options": [
+    "Membership can come from the cache, but country state may still require SQL.",
+    "Country state can come from the cache, but membership still requires SQL.",
+    "Membership and country state are cached together as one collection entry.",
+    "Membership is cached only if all corresponding country entries are present."
+   ],
+   "answer": 0,
+   "explanation": "A cached collection of entities normally stores membership as entity identifiers. The target entities have separate state, and a collection hit does not guarantee hits for them."
+  },
+  {
+   "q": "A developer changes the annotation's region name to shipping-zone but leaves shipping-zones in application.conf. With the missing-cache strategy still set to fail, what should happen?",
+   "options": [
+    "Startup succeeds, and the first find fails when it requests the entry.",
+    "Startup succeeds, and Hibernate creates the new region with provider defaults.",
+    "Startup fails because the mapping requests a region the provider has not configured.",
+    "Startup fails because the provider tries to validate the EU row before seeding."
+   ],
+   "answer": 2,
+   "explanation": "Hibernate resolves the region requested by the mapping while building the factory. The fail strategy prevents it from silently creating a missing region."
+  },
+  {
+   "q": "A reader obtains an older row version just as another transaction updates EU. When the reader offers its loaded state to the READ_WRITE region, which behavior is consistent with the lesson?",
+   "options": [
+    "The provider accepts the old state because the read began before the update.",
+    "Hibernate can decline the put if the overlapping update made the state unsafe.",
+    "Hibernate holds the reader until the region can replace the entry unconditionally.",
+    "The provider accepts the old state because only database writes check versions."
+   ],
+   "answer": 1,
+   "explanation": "A putFromLoad is an offer rather than an unconditional write. The access strategy can reject loaded state when an overlapping operation makes it unsafe to cache."
+  },
+  {
+   "q": "A managed rename has flushed its UPDATE and soft-locked the region entry, but the transaction rolls back. What should you expect from Hibernate's cache coordination?",
+   "options": [
+    "It publishes the new label after flush and leaves it cached until expiry.",
+    "It restores the previous cached value and guarantees an immediate cache hit.",
+    "It preserves the soft lock until a reader reloads the previous database value.",
+    "It releases the soft lock without publishing the uncommitted label."
+   ],
+   "answer": 3,
+   "explanation": "Successful flush does not imply successful commit. On rollback, Hibernate releases the soft lock rather than publishing the change, and the previous entry is not guaranteed to be immediately readable."
+  },
+  {
+   "q": "Two replicas each run the lab's local Caffeine setup and have warmed EU. Replica A commits a managed rename. With no additional expiry or invalidation policy, what can replica B do on a subsequent ordinary find?",
+   "options": [
+    "Locate A's updated state through the shared Hibernate region name.",
+    "Return its own cached old label without issuing a row select.",
+    "Treat A's soft lock as a signal to reload EU from PostgreSQL.",
+    "Detect the database version change before using its own cached state."
+   ],
+   "answer": 1,
+   "explanation": "The replicas have independent heap caches. The update coordination in A does not notify B, and an ordinary hit in B does not check the database version."
+  },
+  {
+   "q": "An admin job evicts EU before committing a direct SQL rename, and no later eviction occurs. How could the cache still contain the old label after the commit?",
+   "options": [
+    "The region sees a version increment at commit and restores the entry that the job evicted.",
+    "A reader misses after eviction, loads the pending new row, and replaces it with the old managed object.",
+    "A reader misses after eviction, loads the old committed row, and puts it back before the rename commits.",
+    "The SQL update soft-locks the evicted entry and republishes the old label when it commits."
+   ],
+   "answer": 2,
+   "explanation": "Evicting first leaves a window where the old row is still the committed database state. A reader can refill the cache during that window, and the direct SQL commit does not invalidate the refill."
+  }
+ ]
+}

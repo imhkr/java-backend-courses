@@ -1,0 +1,115 @@
+{
+ "title": "Undoing Mistakes Safely Quiz",
+ "questions": [
+  {
+   "q": "The retry limit is one in `HEAD`, two in the index, and five in the working tree. What does `git restore --staged -- \"$file\"` leave behind?",
+   "options": [
+    "`HEAD` has one, the index has two, and the working tree has two.",
+    "`HEAD` has one, the index has five, and the working tree has five.",
+    "`HEAD` has one, the index has one, and the working tree has five.",
+    "`HEAD` has one, the index has one, and the working tree has one."
+   ],
+   "answer": 2,
+   "explanation": "With `--staged` alone, `git restore` copies the path from `HEAD` into the index without changing the working file."
+  },
+  {
+   "q": "The retry limit is one in `HEAD`, two in the index, and five in the working tree. A developer runs plain `git restore` on the file, then runs `git restore --staged` on it. What do the two diffs show afterward?",
+   "options": [
+    "The ordinary diff shows one to two; the staged diff shows no change.",
+    "The ordinary diff shows no change; the staged diff shows one to two.",
+    "The ordinary diff shows no change; the staged diff shows no change.",
+    "The ordinary diff shows two to five; the staged diff shows no change."
+   ],
+   "answer": 0,
+   "explanation": "The first restore copies the staged value of two into the working file. The second copies the committed value of one into the index, leaving the value of two as an unstaged edit."
+  },
+  {
+   "q": "A clean private branch has one experimental commit at its tip. You want to move the branch back one commit and review all of that experiment's edits as unstaged changes. Which command does that?",
+   "options": [
+    "`git restore --staged -- .`",
+    "`git reset --soft HEAD~1`",
+    "`git reset --hard HEAD~1`",
+    "`git reset --mixed HEAD~1`"
+   ],
+   "answer": 3,
+   "explanation": "A mixed reset moves the branch and resets the index to the target commit while leaving the working files alone. The experiment's edits are therefore unstaged."
+  },
+  {
+   "q": "You create `rescue/retry-experiment` at `HEAD`, then run a hard reset to the previous commit. Before the reset, the retry policy had an unstaged edit and an untracked scratch file was in the way of a tracked path being restored. What can the rescue branch recover by itself?",
+   "options": [
+    "The old committed snapshot and the policy edit, but not the scratch file.",
+    "The old committed snapshot, but neither the policy edit nor the scratch file.",
+    "The old committed snapshot and the scratch file, but not the policy edit.",
+    "The policy edit and the scratch file, but not the old committed snapshot."
+   ],
+   "answer": 1,
+   "explanation": "The rescue branch points to the old commit. It does not capture unstaged edits or untracked files, either of which a hard reset can overwrite in this scenario."
+  },
+  {
+   "q": "In the linear history `A → B → C`, `B` raises the retry limit and `C` adds metrics. You revert `B` while checked out at `C`. Which snapshots does Git use in the three-way merge?",
+   "options": [
+    "`B` is the base, `C` is the current side, and `A` is the other side.",
+    "`A` is the base, `C` is the current side, and `B` is the other side.",
+    "`B` is the base, `A` is the current side, and `C` is the other side.",
+    "`C` is the base, `B` is the current side, and `A` is the other side."
+   ],
+   "answer": 0,
+   "explanation": "Git uses the commit being reverted as the base and its parent as the other side. The change from `B` to `A` reverses the retry edit and is merged into the current snapshot at `C`."
+  },
+  {
+   "q": "After `A → B → C`, Git cleanly reverts `B` and creates commit `D`. Which observation matches both the stored parent of `D` and its policy change?",
+   "options": [
+    "`D` names `B` as parent, and the diff from `C` to `D` shows five retries becoming one.",
+    "`D` names `A` as parent, and the diff from `C` to `D` shows five retries becoming one.",
+    "`D` names `C` as parent, and the diff from `C` to `D` shows five retries becoming one.",
+    "`D` names `C` as parent, and the diff from `C` to `D` shows one retry becoming five."
+   ],
+   "answer": 2,
+   "explanation": "The revert advances the branch by adding a child of its current tip, `C`. The new commit reverses the limit change while leaving `B` in the branch's history."
+  },
+  {
+   "q": "Reverting `B` at `C` conflicts in the policy file, which exists in all three snapshots. Why is `git restore --theirs --worktree -- \"$file\"` risky if `C` also edited that file?",
+   "options": [
+    "It copies the whole stage-2 file from `C`, which can leave the unwanted retry limit in place.",
+    "It copies the whole stage-3 file from `A`, which can discard the later edits in `C`.",
+    "It copies the whole stage-1 file from `B`, which can discard the later edits in `C`.",
+    "It copies only the conflicting lines from `A`, which can leave the file unresolved in the index."
+   ],
+   "answer": 1,
+   "explanation": "In this revert, stage 3 contains the parent snapshot from `A`. Taking that whole file is not the same as reversing only the retry change while retaining later edits."
+  },
+  {
+   "q": "You started a revert from a clean repair branch, hit a conflict, and staged a proposed resolution. Before continuing, you realize you cannot verify the intended behavior. Which action restores the pre-revert state and discards that resolution?",
+   "options": [
+    "Run `git revert --continue` and then inspect the completed correction.",
+    "Run `git restore --staged` on the resolved path and leave its contents in place.",
+    "Run `git restore --worktree` on the resolved path using the staged version.",
+    "Run `git revert --abort` and inspect the policy again from the original tip."
+   ],
+   "answer": 3,
+   "explanation": "Aborting the in-progress revert restores the pre-revert state in this clean-start scenario. Restoring a path alone does not end the revert, and continuing attempts to finish it."
+  },
+  {
+   "q": "A commit on `origin/main` raised the retry limit and added a provider safeguard the service still needs. Later commits added metrics. What correction has the right scope?",
+   "options": [
+    "Revert the entire commit and verify that the later metrics still work.",
+    "Branch from the fetched shared tip and commit a change to the retry limit alone.",
+    "Restore the entire policy file from the commit's parent and record that snapshot.",
+    "Branch from the commit's parent and reapply only the later metrics commits."
+   ],
+   "answer": 1,
+   "explanation": "The commit contains both a mistake and a needed change. A targeted correction on top of shared history preserves the safeguard and later work without relying on them being in separate files."
+  },
+  {
+   "q": "A two-parent merge introduced an unwanted change. You verified that parent 1 is the intended baseline and ran `git revert -m 1 \"$merge_commit\"`. What did the revert do?",
+   "options": [
+    "It reversed changes relative to parent 2 and kept the original merge's parent links.",
+    "It reversed changes relative to parent 1 and removed the original merge's link to parent 2.",
+    "It reversed changes relative to parent 1 and kept the original merge's parent links.",
+    "It restored the entire parent-1 snapshot and kept the original merge's parent links."
+   ],
+   "answer": 2,
+   "explanation": "The mainline selects the parent against which Git computes the changes to reverse. The revert adds a commit without changing the original merge's ancestry, so merging the same branch again does not by itself restore the reverted changes."
+  }
+ ]
+}

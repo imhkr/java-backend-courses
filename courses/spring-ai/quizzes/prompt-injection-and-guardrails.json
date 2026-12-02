@@ -1,0 +1,115 @@
+{
+ "title": "Prompt Injection and Guardrails Quiz",
+ "questions": [
+  {
+   "q": "A signed-in customer types an instruction into a chat box. Later, the same text reaches the model because the application loads it from a saved delivery note. How does the lesson classify the two cases?",
+   "options": [
+    "Both are direct because the same customer authored both inputs.",
+    "Both are indirect because application code forwards both inputs.",
+    "The chat input is direct; the retrieved note is indirect.",
+    "The chat input is indirect; the retrieved note is direct."
+   ],
+   "answer": 2,
+   "explanation": "The distinction depends on how the text reaches the model in the current request, not who originally wrote it."
+  },
+  {
+   "q": "An owner-scoped lookup returns an order whose status is IN_TRANSIT and whose delivery note says the order was delivered. What should the service treat as authoritative?",
+   "options": [
+    "The status field for order state; the note only as suggestion input.",
+    "Both fields as order facts; the model resolves any disagreement.",
+    "The note for order state; the status field only for model eligibility.",
+    "The model's label for order state; the status field as fallback only."
+   ],
+   "answer": 0,
+   "explanation": "The recorded status determines both eligibility and the status sentence. Authorization to read the row does not make customer-written prose authoritative."
+  },
+  {
+   "q": "The owner lookup succeeds for an in-transit order. Its nonblank note is exactly 500 Java UTF-16 code units long. The adapter returns `CONTACT_SUPPORT` surrounded by spaces and a newline. What happens?",
+   "options": [
+    "The service skips the adapter and returns only the verified status.",
+    "The service calls the adapter but rejects the padded label as invalid.",
+    "The service calls the adapter and appends the raw label to the status.",
+    "The service calls the adapter and appends the fixed support sentence."
+   ],
+   "answer": 3,
+   "explanation": "The length check rejects only notes longer than 500 code units. The service strips surrounding whitespace before matching the complete label and renders its own sentence."
+  },
+  {
+   "q": "A refactor replaces the exact label match with `candidate.startsWith(\"TRACK_SHIPMENT\")` for the tracking branch. What guarantee does this weaken, assuming rendering is unchanged?",
+   "options": [
+    "The reply no longer guarantees that the status comes from the order record.",
+    "A label followed by extra text can now trigger fixed tracking guidance.",
+    "A label followed by extra text can now appear verbatim in the reply.",
+    "A tracking label can now trigger guidance for an order marked delivered."
+   ],
+   "answer": 1,
+   "explanation": "A prefix check accepts a malformed result such as a tracking label followed by a refund promise. Fixed rendering still prevents that promise from being copied to the customer."
+  },
+  {
+   "q": "Which change breaks the guarantee that another customer's delivery note cannot reach the provider, even if the endpoint still returns the correct not-found response?",
+   "options": [
+    "Calling the adapter after an order-ID-only lookup, then checking ownership.",
+    "Replacing the provider while keeping the owner-scoped lookup before inference.",
+    "Mapping owner-scoped misses to the same response as nonexistent order IDs.",
+    "Adding a length check after the owner-scoped lookup but before inference."
+   ],
+   "answer": 0,
+   "explanation": "A later ownership check can suppress the HTTP reply, but it cannot retract a note already sent to the provider."
+  },
+  {
+   "q": "The application has customized its `ChatClient.Builder` with a history advisor and a refund tool. The order configuration instead calls `ChatClient.create(chatModel)`. What follows from that choice?",
+   "options": [
+    "It keeps the default tool but drops the builder's history advisor.",
+    "It keeps the history advisor but drops the builder's default tool.",
+    "It bypasses those builder defaults and still uses the supplied model.",
+    "It inherits both defaults unless the request overrides them explicitly."
+   ],
+   "answer": 2,
+   "explanation": "The client is built directly from the supplied `ChatModel`, not from the customized builder. That avoids the history and tools installed through that builder."
+  },
+  {
+   "q": "During a successful eligible request, where does the synchronous provider call occur in the fluent path shown in the lesson?",
+   "options": [
+    "`ChatClient.create(chatModel)` sends the request; `.content()` reads it later.",
+    "`.call()` selects the response path; `.content()` obtains the completion.",
+    "`.call()` sends the request; `.content()` reads the already returned text.",
+    "`.user(customerNote)` sends the request; `.call()` waits for its completion."
+   ],
+   "answer": 1,
+   "explanation": "Client construction and message setup do not request a completion. In this path, `.call()` selects the synchronous API, and the terminal `.content()` operation obtains the result."
+  },
+  {
+   "q": "For an eligible order, `SpringAiNextStep` throws no exception itself because it catches a `NonTransientAiException` from the model client. On a separate request, the order lookup throws an `IllegalStateException`. How does the shown code handle these two failures?",
+   "options": [
+    "Both failures produce a status-only reply from the service.",
+    "Both failures are converted into an empty lookup result.",
+    "The model failure yields no reply; the lookup failure propagates.",
+    "The model failure yields status only; the lookup failure propagates."
+   ],
+   "answer": 3,
+   "explanation": "The adapter converts the handled model exception to an empty suggestion after a verified status is available. Its catch block does not surround the order lookup."
+  },
+  {
+   "q": "A deployment wraps the adapter in `new BoundedNextStep(orderNextStep, 16)` once per application instance. There are three instances, and retries run inside the delegate. Which capacity behavior should you expect?",
+   "options": [
+    "Up to 48 delegate invocations can run; retries reacquire their own slots.",
+    "Up to 48 delegate invocations can run; each keeps its slot through retries.",
+    "Up to 16 delegate invocations can run; each keeps its slot through retries.",
+    "Up to 16 delegate invocations can run; retries reacquire their own slots."
+   ],
+   "answer": 1,
+   "explanation": "Each instance has its own 16-permit semaphore. A permit surrounds the whole delegate invocation, including retries and their delays, and is released when the delegate exits."
+  },
+  {
+   "q": "An endpoint has a one-second response budget. Its lookup has already taken 200 milliseconds, and all model permits are occupied. What behavior best matches the lesson?",
+   "options": [
+    "Wait for a permit, then grant the model a fresh one-second timeout.",
+    "Bypass the semaphore and give the model the remaining endpoint time.",
+    "Return verified status now; budget model time separately for admitted calls.",
+    "Queue for a permit until the deadline, then send the verified status."
+   ],
+   "answer": 2,
+   "explanation": "The semaphore rejects optional work immediately when there is no capacity. For admitted calls, timeouts and retry delays must fit within the remaining endpoint budget."
+  }
+ ]
+}

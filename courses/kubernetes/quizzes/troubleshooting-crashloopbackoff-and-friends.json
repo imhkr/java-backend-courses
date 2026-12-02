@@ -1,0 +1,115 @@
+{
+ "title": "Troubleshooting CrashLoopBackOff and Friends Quiz",
+ "questions": [
+  {
+   "q": "The Pod's API phase is `Running`. For the `catalog` container, `state.waiting.reason` is `CrashLoopBackOff` and `lastState.terminated.exitCode` is `1`. Which incident note describes the evidence accurately?",
+   "options": [
+    "The current attempt is running; the waiting reason records the previous attempt's exit.",
+    "The current attempt is terminated; the waiting reason describes the Pod's next placement.",
+    "The container is waiting now; the exit code describes an earlier attempt in this Pod.",
+    "The container is waiting now; the exit code describes an attempt in a replaced Pod."
+   ],
+   "answer": 2,
+   "explanation": "The Pod phase is a coarse summary. The named container's current state records the restart delay, while `lastState.terminated` records an earlier attempt in that same Pod."
+  },
+  {
+   "q": "A Pod displays `Init:CrashLoopBackOff`. The `prepare-catalog` init container is waiting and has a prior termination record. Which command explicitly selects the logs from its previous attempt?",
+   "options": [
+    "labctl logs \"$failing_pod\" -c prepare-catalog --previous --timestamps",
+    "labctl logs \"$failing_pod\" -c prepare-catalog --timestamps",
+    "labctl logs \"$failing_pod\" -c catalog --previous --timestamps",
+    "labctl logs \"$failing_pod\" -c catalog --timestamps"
+   ],
+   "answer": 0,
+   "explanation": "`-c prepare-catalog` selects the failing init container, and `--previous` requests output from its preceding instance rather than the current one."
+  },
+  {
+   "q": "The node has the image, the ConfigMap contains `region`, and the template mounts it at `/etc/catalog-old`. The only configured probe is readiness. What happens when this revision starts?",
+   "options": [
+    "The volume setup fails before Java starts because the mount path differs from the application's path.",
+    "Java reads the file from the new directory, then fails when readiness checks the original path.",
+    "Java opens port 8080, then a failed readiness check stops it before it can read the file.",
+    "The volume mounts and Java starts, but the file read throws before port 8080 opens."
+   ],
+   "answer": 3,
+   "explanation": "Kubernetes does not check which path `CatalogApi.main` reads. Java looks for `/etc/catalog/region` before creating the HTTP server and exits when that read throws `NoSuchFileException`."
+  },
+  {
+   "q": "`docker build` created `catalog-api:lab` on your machine, but the Pod reports `ErrImageNeverPull`. The template must keep its current image tag and `imagePullPolicy: Never`. What should you do next?",
+   "options": [
+    "Rebuild the local image with `docker build -t catalog-api:lab .`.",
+    "Import the image with `kind load docker-image catalog-api:lab --name crashlab`.",
+    "Restart the rollout with `labctl rollout restart deployment/catalog`.",
+    "Replace the failing Pod with `labctl delete pod \"$failing_pod\"`."
+   ],
+   "answer": 1,
+   "explanation": "The build puts the image on your machine, not in the `kind` nodes' image store. With pulls disabled, the node must already have the image before it can launch Java."
+  },
+  {
+   "q": "With `maxUnavailable: 0` and `maxSurge: 1`, the old replica stays ready while the new one repeatedly exits. `labctl rollout status deployment/catalog --timeout=90s` times out. What does that timeout establish?",
+   "options": [
+    "The client has stopped waiting; the controller can still reconcile the new template while the old replica serves.",
+    "The controller has paused the rollout, so another apply is required before reconciliation can resume.",
+    "The controller has rolled back the template, but it has not yet removed the failed Pod.",
+    "The kubelet has stopped restarting the container, so recovery now requires replacing the failing Pod."
+   ],
+   "answer": 0,
+   "explanation": "The timeout applies to the command, not the Deployment. The rollout strategy lets the old replica remain available while the new one is unready; a client timeout does not pause or undo the update."
+  },
+  {
+   "q": "A restart changes the runtime container ID without changing the Pod UID. Deleting that Pod produces a replacement that fails again without first waiting out the old delay. What explains both observations?",
+   "options": [
+    "The Deployment retries each JVM launch in place and clears its retry timer when the Pod is deleted.",
+    "The ReplicaSet replaces each failed container and starts a fresh rollout timer when the Pod is deleted.",
+    "The kubelet restarts containers within a Pod and tracks backoff using a key that includes the Pod's identity.",
+    "The scheduler tracks retry delays for container instances and clears them when it assigns a replacement Pod."
+   ],
+   "answer": 2,
+   "explanation": "The kubelet asks the runtime to start another container instance in the same Pod. A replacement Pod has a different identity, so it does not inherit the old backoff entry, even if the template still contains the same bug."
+  },
+  {
+   "q": "A migration prints success and exits with code `0`. Its Deployment runs it again after each exit. You want Kubernetes to treat a successful exit as completion. Which change fits that requirement?",
+   "options": [
+    "Keep the Deployment and have readiness mark the migration as finished.",
+    "Run the migration as a Job and let the command exit after success.",
+    "Keep the Deployment and keep the process alive after the migration finishes.",
+    "Run the migration from an init container in the same Deployment."
+   ],
+   "answer": 1,
+   "explanation": "A Deployment's Pod uses `restartPolicy: Always`, so an exit code of `0` does not prevent a restart. A Job models finite work and can treat the successful exit as completion."
+  },
+  {
+   "q": "Under production CPU limits, a cold start needs about 80 seconds before `/livez` responds. The startup probe checks every 2 seconds with `failureThreshold: 30`. Events show startup probe failures followed by `Killing`. Which adjustment addresses this failure?",
+   "options": [
+    "Increase the readiness failure threshold using cold-start measurements from a representative rollout.",
+    "Increase the liveness failure threshold using cold-start measurements from a representative rollout.",
+    "Increase the startup probe allowance using `/livez` response times from already-ready replicas.",
+    "Increase the startup probe allowance using cold-start measurements from a representative rollout."
+   ],
+   "answer": 3,
+   "explanation": "The startup probe can trigger a restart before readiness or liveness runs. Its current settings allow roughly a minute of failed checks, so size the allowance from measured cold starts under comparable CPU limits, not warm endpoint latency."
+  },
+  {
+   "q": "The API cannot serve useful requests without PostgreSQL. During a shared database outage, the JVMs remain locally healthy, but both probes call the same database-aware endpoint. Which split takes unavailable replicas out of normal Service routing without restarting healthy JVMs?",
+   "options": [
+    "Keep the database check in liveness and use a local check for readiness.",
+    "Keep the database check in readiness and use a local check for liveness.",
+    "Use local checks for both probes and check the database only during startup.",
+    "Use database checks for both probes and give liveness a longer failure window."
+   ],
+   "answer": 1,
+   "explanation": "Readiness can remove replicas from normal routing when they cannot serve requests. A local liveness check avoids restarting healthy processes and creating fresh connection attempts during a shared dependency outage."
+  },
+  {
+   "q": "A watch missed several transitions, and `logs --previous` returns no output for the failing container. The Pod is about to be replaced. Which action preserves useful evidence without claiming more than you know?",
+   "options": [
+    "Record the waiting reason and use it to conclude that the process failed before Java started.",
+    "Save the restart count and use the default delay sequence to reconstruct each exact termination time.",
+    "Save the available termination record and Pod events without inferring whether Java ran from empty logs.",
+    "Wait for the replacement and request its previous logs to recover the original Pod's last attempt."
+   ],
+   "answer": 2,
+   "explanation": "Empty previous logs do not prove that Java never ran. Preserve the termination details and events while the original Pod is available; neither the restart count nor the replacement Pod supplies a complete history."
+  }
+ ]
+}

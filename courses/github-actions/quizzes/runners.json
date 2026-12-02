@@ -1,0 +1,115 @@
+{
+ "title": "Runners Quiz",
+ "questions": [
+  {
+   "q": "The `verify` job has no `Set up job` output, and an upstream job listed in `needs` is still running. What can Nina conclude?",
+   "options": [
+    "No matching runner exists, because setup output appears as soon as one is registered.",
+    "All matching runners are busy, because the job has not produced setup output.",
+    "The job may not be ready for assignment, so missing logs do not establish a runner problem.",
+    "The job already has a runner, but checkout waits for the upstream job to finish."
+   ],
+   "answer": 2,
+   "explanation": "A job can wait for its prerequisites before it is ready for runner assignment. Missing setup output alone does not tell Nina whether an eligible runner exists or is busy."
+  },
+  {
+   "q": "A job requests `[self-hosted, linux, x64, orders-java25]`. Which runner can take the job immediately?",
+   "options": [
+    "An idle runner with all four labels that this repository is allowed to use.",
+    "An idle runner with all four labels that only another repository can use.",
+    "An idle runner with repository access and every label except `orders-java25`.",
+    "A busy runner with all four labels that this repository is allowed to use."
+   ],
+   "answer": 0,
+   "explanation": "Immediate assignment requires a runner that matches every requested label, is accessible to the repository, and is available to take the job."
+  },
+  {
+   "q": "Nina replaces `ubuntu-latest` with `ubuntu-24.04` and keeps `java-version: '25'`. What does the resulting workflow specify?",
+   "options": [
+    "An Ubuntu 24.04 package snapshot and the Java 25 release line, but no Java patch.",
+    "An Ubuntu 24.04 image family and the exact Java patch installed on its first run.",
+    "A moving Ubuntu release and the Java 25 release line, but no Java patch.",
+    "An Ubuntu 24.04 image family and the Java 25 release line, but no Java patch."
+   ],
+   "answer": 3,
+   "explanation": "The runner label selects the Ubuntu 24.04 image family, which still receives updates. The Java setup input selects the Java 25 line, not an exact patch release."
+  },
+  {
+   "q": "On a fresh hosted runner, Java setup and `java -version` succeed. The next step reports `./mvnw: No such file or directory`. The executable wrapper is tracked at the repository root, but the workflow never runs checkout. What should Nina change?",
+   "options": [
+    "Pin an exact Temurin patch so the setup action can find the wrapper script.",
+    "Add a checkout step before the first command that invokes the wrapper script.",
+    "Install Maven on the runner so the existing relative wrapper path resolves.",
+    "Stage the wrapper's executable bit again so the runner can discover the script."
+   ],
+   "answer": 1,
+   "explanation": "Java setup provides the JDK, not the repository files. Checkout must put the tracked wrapper in the workspace before the job can invoke `./mvnw`."
+  },
+  {
+   "q": "After checkout, `./mvnw` is present, but Linux reports `Permission denied`. Git records the script as non-executable. Which fix lets future clean checkouts run the command unchanged?",
+   "options": [
+    "Stage `git add --chmod=+x mvnw` and include the file-mode change in the pull request.",
+    "Run `chmod +x mvnw` locally and rerun CI without updating the tracked file mode.",
+    "Run `git add --chmod=-x mvnw` and include the file-mode change in the pull request.",
+    "Run `chmod +x mvnw` after each checkout and leave the tracked file mode unchanged."
+   ],
+   "answer": 0,
+   "explanation": "Staging the executable bit records the fix in Git. A clean checkout then gets an executable wrapper without needing a permission workaround in the workflow."
+  },
+  {
+   "q": "A teammate sees `ActionManager` prepare the checkout action and assumes `mvnw` is already available. What is wrong with that assumption?",
+   "options": [
+    "Preparation checks out the source but defers writing the wrapper until Java setup finishes.",
+    "Preparation creates the working tree but defers selecting the revision until Maven starts.",
+    "Preparation makes the action available; the working tree appears when the checkout step runs.",
+    "Preparation validates the wrapper path; the working tree appears when the listener assigns the job."
+   ],
+   "answer": 2,
+   "explanation": "Preparing an action makes its implementation available to the worker. Checkout writes the selected repository revision to the workspace only when its step executes."
+  },
+  {
+   "q": "The scheduler has assigned a job to an online runner. Which sequence correctly traces execution of its Maven `run` step?",
+   "options": [
+    "The listener starts the shell, Maven starts the worker, and the worker collects the step result.",
+    "The listener starts the worker, the worker runs the step through a shell, and the runner receives the exit status.",
+    "The worker starts the listener, the listener runs the step through a shell, and GitHub receives Maven's exit status directly.",
+    "The service starts the worker, the worker delegates the step to the listener, and the listener runs Maven directly."
+   ],
+   "answer": 1,
+   "explanation": "The listener dispatches the assigned job to a worker. The worker executes the step through the runner's script handling, which launches a shell and receives the process exit status."
+  },
+  {
+   "q": "Inside one `run` step, Nina appends `ORDERS_BUILD_MODE=ci` to `\"$GITHUB_ENV\"` and immediately prints `${ORDERS_BUILD_MODE:-unset}`. The next step in the same job prints the same expression. The variable was not set beforehand. What appears?",
+   "options": [
+    "`ci` in the writing step, then `ci` in the next step.",
+    "`ci` in the writing step, then `unset` in the next step.",
+    "`unset` in the writing step, then `unset` in the next step.",
+    "`unset` in the writing step, then `ci` in the next step."
+   ],
+   "answer": 3,
+   "explanation": "The runner processes the environment file at the step boundary. Writing to it does not change the current shell, but the runner adds the variable to later steps in the same job."
+  },
+  {
+   "q": "In one step, a shell exports `ORDERS_BUILD_MODE=ci` and writes `report.txt` to the workspace. A later step in the same job reads the file and checks the variable. The job never sets the variable elsewhere. What should Nina expect?",
+   "options": [
+    "The report exists in the workspace, and the variable is set in the later shell.",
+    "The report exists in the workspace, but the variable is unset in the later shell.",
+    "The report is absent from the workspace, but the variable is set in the later shell.",
+    "The report is absent from the workspace, and the variable is unset in the later shell."
+   ],
+   "answer": 1,
+   "explanation": "Steps in a job can share files through the workspace, but each `run` step starts a separate shell. Exporting a variable makes it available to descendants of that shell, not to the next step's shell."
+  },
+  {
+   "q": "The `review` job lists `verify` in `needs`. Verification succeeds, but `review` cannot find the report that `verify` wrote locally. How should the team pass the report while keeping two jobs?",
+   "options": [
+    "Use the same hosted image for both jobs and read the report from the same relative path.",
+    "Write the report path to `GITHUB_ENV` in `verify` and read that variable in `review`.",
+    "Upload the report as an artifact in `verify` and download it in `review`.",
+    "Check out the same revision in both jobs and read the report from the checkout."
+   ],
+   "answer": 2,
+   "explanation": "`needs` controls job ordering; it does not transfer files. Uploading and downloading an artifact moves the generated report between the two job workspaces."
+  }
+ ]
+}

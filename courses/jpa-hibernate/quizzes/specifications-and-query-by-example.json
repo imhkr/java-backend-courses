@@ -1,0 +1,115 @@
+{
+ "title": "Specifications and Query by Example Quiz",
+ "questions": [
+  {
+   "q": "An agent authorized for `retail` calls the example search with a null status and the title input `\"  \"`. Which filter does `Example.of(probe, MATCHER)` represent?",
+   "options": [
+    "Exact workspace equality and a title prefix of the empty string.",
+    "Exact workspace equality and an `IS NULL` check on status.",
+    "Exact workspace equality with neither a status nor a title condition.",
+    "No workspace, status, or title condition because both optional inputs are absent."
+   ],
+   "answer": 2,
+   "explanation": "The service normalizes blank title input to null. The matcher ignores null probe values, but the authorized workspace is populated and still contributes an equality predicate."
+  },
+  {
+   "q": "The team changes `Ticket.priority` from `Integer` to `int` and adjusts the probe construction so its priority is zero. What happens if the lesson's example matcher is otherwise unchanged?",
+   "options": [
+    "Priority still does not participate because the matcher ignores its property path.",
+    "Priority now matches zero because primitive values override ignored property paths.",
+    "Priority now becomes a lower bound because the property is a primitive number.",
+    "Priority matches zero only when a status is also supplied in the probe."
+   ],
+   "answer": 0,
+   "explanation": "The matcher explicitly ignores `priority`, so its value does not matter. If that ignore rule were removed, a primitive zero could contribute an equality predicate; it would not mean an absent value."
+  },
+  {
+   "q": "The example probe contains workspace `retail`, status `OPEN`, and title prefix `pay`. A developer changes `matchingAll()` to `matchingAny()` and retains the other matcher rules. Which ticket would still be excluded?",
+   "options": [
+    "A resolved ticket in `retail` titled `Invoice ready`.",
+    "An open ticket in `billing` titled `Invoice ready`.",
+    "A resolved ticket in `billing` titled `PAYMENT pending`.",
+    "A resolved ticket in `billing` titled `Repayment pending`."
+   ],
+   "answer": 3,
+   "explanation": "`matchingAny()` admits a row if any included property matches. The last title contains `pay` but does not start with it, and the row matches neither the workspace nor the status."
+  },
+  {
+   "q": "Assume a `Ticket` probe is changed after `Example.of(probe, matcher)` returns but before the repository builds the query. What should a reviewer conclude?",
+   "options": [
+    "The query uses the original values because `Example.of` copies the populated properties.",
+    "The query can use the changed values because `Example` retains the probe object.",
+    "The query uses the original values because `Example.of` builds the Criteria predicate immediately.",
+    "The content query uses the original values, while the count query uses the changed values."
+   ],
+   "answer": 1,
+   "explanation": "`Example.of` packages the probe and matcher; it does not snapshot the field values or build the predicate. Spring Data reads the probe when constructing the query."
+  },
+  {
+   "q": "The example search receives the title prefix `\"  Pay%  \"`. Assuming the workspace and status match in every case, which title satisfies the title predicate?",
+   "options": [
+    "`PAY% pending`",
+    "`PrePay% pending`",
+    "`Payment pending`",
+    "`PAY pending`"
+   ],
+   "answer": 0,
+   "explanation": "The service strips the surrounding whitespace, and the title matcher ignores case. Spring Data escapes the percent sign supplied by the user before adding the wildcard for the prefix search, so the title must actually start with `pay%`."
+  },
+  {
+   "q": "A developer removes `assignee` from the matcher's ignored paths and calls `withIncludeNullValues()` to support an unassigned-only search. The probe contains `retail` and `OPEN`, with title and assignee both null. What happens with `matchingAll()`?",
+   "options": [
+    "Only title requires `IS NULL`, so the nullable assignee column remains unrestricted.",
+    "Only assignee requires `IS NULL`, so titles remain unrestricted for unassigned tickets.",
+    "Both title and assignee require `IS NULL`, so the non-null title column prevents any match.",
+    "Neither property requires `IS NULL`, so only workspace and status affect the result."
+   ],
+   "answer": 2,
+   "explanation": "The include-null policy applies to all non-ignored null properties, not just `assignee`. With `matchingAll()`, the title null check must also pass, which no persisted ticket can satisfy in this schema."
+  },
+  {
+   "q": "The triage search receives workspace `retail`, a null minimum priority, an assignee of `\"  \"`, and `includeUnassigned = true`. Which rows qualify before sorting and paging?",
+   "options": [
+    "All retail tickets, regardless of their priority or assignment.",
+    "Unassigned retail tickets at any priority.",
+    "Retail tickets assigned to the empty string at any priority.",
+    "Unassigned retail tickets with priority at least four."
+   ],
+   "answer": 1,
+   "explanation": "A null minimum omits the priority predicate. A blank assignee with the flag on contributes `assignee IS NULL`, and that predicate is combined with the required workspace."
+  },
+  {
+   "q": "A developer builds `inWorkspace(\"retail\").and(hasMinimumPriority(4)).and(assignedTo(\"maya\")).or(unassigned())`. Which ticket newly qualifies compared with the intended filter?",
+   "options": [
+    "A priority-4 retail ticket assigned to Maya.",
+    "A priority-5 retail ticket assigned to Noah.",
+    "A priority-5 billing ticket assigned to Maya.",
+    "A priority-1 billing ticket with no assignee."
+   ],
+   "answer": 3,
+   "explanation": "The final `or` applies to the whole conjunction on its left. The unassigned branch therefore bypasses both the workspace and priority conditions."
+  },
+  {
+   "q": "For the search `retail AND priority >= 4 AND (Maya OR unassigned)`, which pair of fixtures best detects both an unscoped `OR` and a completely omitted assignment filter?",
+   "options": [
+    "A priority-5 retail ticket assigned to Maya and a priority-4 retail ticket with no assignee.",
+    "A priority-5 billing ticket with no assignee and a priority-5 retail ticket assigned to Noah.",
+    "A priority-1 retail ticket assigned to Maya and a priority-5 billing ticket assigned to Noah.",
+    "A priority-5 billing ticket assigned to Maya and a priority-1 retail ticket with no assignee."
+   ],
+   "answer": 1,
+   "explanation": "Both fixtures should be excluded. An unscoped `OR` admits the unassigned billing ticket, while dropping the assignment filter admits Noah's high-priority retail ticket."
+  },
+  {
+   "q": "A ticket gains a collection of tags. The search must return only tickets in the authorized workspace that have both `fraud` and `refund`, even if they have additional tags. Which design expresses that requirement?",
+   "options": [
+    "Use a fresh probe containing both tags and require all included properties to match.",
+    "Join tags in an explicit query and require the same joined tag name to equal both values.",
+    "Require the workspace in an explicit query and check that each requested tag exists.",
+    "Require the workspace in an explicit query and check that a tag exists with either name."
+   ],
+   "answer": 2,
+   "explanation": "Query by Example does not match collections. Separate existence conditions allow different related rows to satisfy the two tag requirements without excluding tickets that have additional tags."
+  }
+ ]
+}

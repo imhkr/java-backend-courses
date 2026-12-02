@@ -1,0 +1,115 @@
+{
+ "title": "Resolving Conflicts Quiz",
+ "questions": [
+  {
+   "q": "Both branches edited the same policy declaration. The base is `(5_000, 500)`, stage 2 is `(4_000, 500)`, and stage 3 is `(5_000, 650)`. Which resolution preserves both changes?",
+   "options": [
+    "Use `(4_000, 500)`: keep the feature threshold and fee.",
+    "Use `(5_000, 650)`: keep the incoming threshold and fee.",
+    "Use `(4_000, 650)`: keep the feature threshold and incoming fee.",
+    "Use `(5_000, 500)`: keep the threshold and fee from the base."
+   ],
+   "answer": 2,
+   "explanation": "Relative to the base, the feature branch changed only the threshold and main changed only the fee. The combined policy keeps both edits."
+  },
+  {
+   "q": "After `git fetch origin`, `origin/main` points to a descendant of your feature tip. Your working tree and index are clean. What can a default `git merge origin/main` do in this case?",
+   "options": [
+    "Advance your feature branch to `origin/main` without creating a merge commit.",
+    "Advance your feature branch by replaying its commits on top of `origin/main`.",
+    "Keep your feature branch in place because fetch already integrated the commits.",
+    "Create a two-parent merge commit because the branches have different names."
+   ],
+   "answer": 0,
+   "explanation": "A fast-forward is possible because the incoming commit already contains the current tip in its history. Fetch updates the remote-tracking reference without integrating it into the checked-out branch."
+  },
+  {
+   "q": "You choose the exact contents already in `HEAD` for a both-modified file and run `git add`. What should you see for that path?",
+   "options": [
+    "An unmerged stage 2 entry and no change in the staged diff.",
+    "No index entry and no change in the staged diff.",
+    "An ordinary stage 0 entry and a change in the staged diff.",
+    "An ordinary stage 0 entry and no change in the staged diff."
+   ],
+   "answer": 3,
+   "explanation": "Staging resolves the conflict by recording an ordinary index entry. Since its contents match `HEAD`, there is no staged difference for that path."
+  },
+  {
+   "q": "Which pair of JUnit assertions would fail if you took either whole file instead of combining the new 4,000-cent threshold and the 650-cent fee?",
+   "options": [
+    "Expect zero cents at 4,000 and zero cents at 7,500.",
+    "Expect 650 cents at 3,999 and zero cents at 4,000.",
+    "Expect 650 cents at 3,999 and zero cents at 7,500.",
+    "Expect 650 cents at 3,998 and 650 cents at 3,999."
+   ],
+   "answer": 1,
+   "explanation": "The feature version still charges 500 cents at 3,999. The main version still charges for delivery at 4,000. The two assertions catch those failures independently."
+  },
+  {
+   "q": "You stage a working file that accidentally still contains conflict markers. What does `git diff --name-only --diff-filter=U` tell you about that path?",
+   "options": [
+    "It omits the path because staging replaced the unmerged index entries.",
+    "It omits the path only when the staged Java source compiles.",
+    "It lists the path because marker text keeps a stage 1 entry active.",
+    "It lists the path until the merge commit moves the branch pointer."
+   ],
+   "answer": 0,
+   "explanation": "The filter checks index state, not file contents. Git can stage literal conflict markers, so an empty list of unmerged paths does not establish that the resolution is valid Java."
+  },
+  {
+   "q": "You stage the resolution and then run `mvn verify`. The build passes, but a formatter rewrites the resolved file. You want the formatted version in the merge commit. What should you do next?",
+   "options": [
+    "Rerun the focused test, inspect the working diff, and continue the merge.",
+    "Check that no paths are unmerged, then continue with the existing index.",
+    "Inspect the formatter edits, stage the intended file, and recheck the staged diff.",
+    "Review the cached diff again, then continue without restaging the file."
+   ],
+   "answer": 2,
+   "explanation": "The merge commit takes its snapshot from the index. A formatter changes the working file, so the intended changes must be staged and reviewed again."
+  },
+  {
+   "q": "You close the terminal after `git merge origin/main` stops on a conflict. What identifies the two parents of the eventual merge commit when you return and finish the merge?",
+   "options": [
+    "The merge base supplies the first parent; the incoming commit supplies the second.",
+    "The original `HEAD` supplies the first parent; `MERGE_HEAD` supplies the second.",
+    "`MERGE_HEAD` supplies the first parent; the original `HEAD` supplies the second.",
+    "The original `HEAD` supplies the first parent; the latest fetched `origin/main` supplies the second."
+   ],
+   "answer": 1,
+   "explanation": "Until the merge finishes, `HEAD` still identifies the current branch tip and `MERGE_HEAD` records the incoming commit. Fetching again would not replace that recorded merge input."
+  },
+  {
+   "q": "A merge-backend rebase onto `origin/main` successfully replays one feature commit, then stops while applying the second. What does stage 2 contain for the conflicted path?",
+   "options": [
+    "The version from `origin/main` before any feature commit was replayed.",
+    "The version from the original feature tip before the rebase started.",
+    "The version from the second feature commit that Git is applying now.",
+    "The version from `origin/main` with the first feature commit already replayed."
+   ],
+   "answer": 3,
+   "explanation": "During this rebase, stage 2 is the result built so far on the new base. Stage 3 represents the feature commit being applied at the current stop."
+  },
+  {
+   "q": "A rebase stops on the pricing declaration. Inspection shows that its intended change is already present, but the same commit adds a checkout test that is still needed. What should you do?",
+   "options": [
+    "Skip the commit because the only conflicting change is already present.",
+    "Keep the current pricing, verify the test is staged, and continue.",
+    "Restore the entire incoming pricing file and continue with the test.",
+    "Keep the current pricing and remove the test so the commit becomes empty."
+   ],
+   "answer": 1,
+   "explanation": "`git rebase --skip` omits the whole commit, including the test that did not conflict. Resolving the pricing path without changing its behavior lets the needed test survive."
+  },
+  {
+   "q": "`main` deletes `LegacyDeliveryPolicy.java` after replacing it with `DeliveryPricing`. Your branch changes a rule in the legacy file, and checkout still needs that rule. What should the resolution record?",
+   "options": [
+    "Restore the legacy class and keep the replacement unchanged, provided both compile.",
+    "Keep the deletion and leave `DeliveryPricing` unchanged because main replaced the class.",
+    "Move the rule into `DeliveryPricing`, verify its callers, and stage the legacy deletion.",
+    "Keep both classes and retain the original rule until Git can reconcile the paths."
+   ],
+   "answer": 2,
+   "explanation": "Resolve the behavior and the path separately. The rule should live where checkout now reads it, while the obsolete file can stay deleted."
+  }
+ ]
+}

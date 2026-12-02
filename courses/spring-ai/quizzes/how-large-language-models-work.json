@@ -1,0 +1,115 @@
+{
+ "title": "How Large Language Models Work Quiz",
+ "questions": [
+  {
+   "q": "A draft changes from “shipped” to “being packed” after Java adds `PACKING` to the prompt. A later request omits that fact. What best explains the first change without guaranteeing the same result later?",
+   "options": [
+    "The first call updates a conversation-specific copy of the weights that a fresh request cannot access.",
+    "The first call saves the status in the provider’s KV cache for later requests with the same order ID.",
+    "The first call predicts from different input using the same weights; the later call may lack that input.",
+    "The first call verifies the status against the database; the later call skips verification because the field is missing."
+   ],
+   "answer": 2,
+   "explanation": "Ordinary inference uses existing weights to make predictions from the current input. Adding a fact changes the input, not the weights, and a separate request cannot rely on receiving that fact unless its effective context includes it."
+  },
+  {
+   "q": "During next-token training on “The parcel arrived,” the model assigns a low probability to the token that actually follows the given prefix. What supplies the correction signal?",
+   "options": [
+    "The observed next token supplies the target, and low probability for that target increases prediction error.",
+    "The highest-scoring token supplies the target, and low probability for that token increases prediction error.",
+    "The sentence’s meaning supplies the target, and any equally plausible continuation receives the same score.",
+    "The tokenizer’s position index supplies the target, and choosing an adjacent vocabulary entry reduces prediction error."
+   ],
+   "answer": 0,
+   "explanation": "The training text already contains the target token. The prediction error is larger when the model gives that observed token less probability, even if another continuation would make sense."
+  },
+  {
+   "q": "An engineer counts one token for `A1042` because the application stores it as one order ID, then adds the character count of the facts to estimate input usage. What is the flaw?",
+   "options": [
+    "The order ID counts as one token, but the estimate must add the character length of the system message.",
+    "The order ID splits at the letter-digit boundary, but the remaining text can be counted reliably by words.",
+    "The facts are counted by the model’s tokenizer, but role formatting is removed before tokenization.",
+    "The tokenizer can split the order ID, and provider-added message formatting can also consume input tokens."
+   ],
+   "answer": 3,
+   "explanation": "Application identifiers and character counts do not determine token boundaries. The provider’s effective input can also include role markers or other formatting not present in the Java strings."
+  },
+  {
+   "q": "What can the caller conclude from `GroundedOrderReply.draft` returning a nonempty `Optional<String>`?",
+   "options": [
+    "The model preserved the supplied order status, but the caller still needs to check the delivery claim.",
+    "The model returned nonblank text, but the caller still needs to check what the text claims.",
+    "The model returned a complete sentence, but the caller still needs to check whether it is concise.",
+    "The model followed the system instruction, but the caller still needs to authorize sending the reply."
+   ],
+   "answer": 1,
+   "explanation": "The method filters out null and blank content. It does not check factual accuracy, sentence completeness, or whether the model followed the system instruction."
+  },
+  {
+   "q": "A caller wants to use `OrderStatusTemplate` whenever drafting fails. It falls back only when `GroundedOrderReply.draft` returns `Optional.empty()`. Which case does that design miss?",
+   "options": [
+    "The provider call throws an exception, so execution never reaches the caller’s empty-result check.",
+    "The provider returns null content, so no `Optional` is created for the caller to inspect.",
+    "The provider returns only whitespace, so the draft exits before the caller can inspect the `Optional`.",
+    "The order record has no delivery date, so the draft exits before calling the model provider."
+   ],
+   "answer": 0,
+   "explanation": "The draft method handles null and blank reply text, but it does not catch provider exceptions. The caller needs separate handling for provider failures it intends to treat as fallback cases."
+  },
+  {
+   "q": "A service calls `chatClient.prompt().user(facts).call()` and stores the result. An engineer puts a timer around that expression and stops it before invoking `content()`. Why does this not measure the model round trip?",
+   "options": [
+    "The provider request executes in `user()`; the timer needs to start before the facts string is built.",
+    "The fluent chain queues the remote call; `content()` reads a reply already buffered by the provider.",
+    "The fluent chain prepares the call; the synchronous provider request executes when `content()` is invoked.",
+    "The provider request executes in `call()`; `content()` only waits for the reply to be tokenized again."
+   ],
+   "answer": 2,
+   "explanation": "In this fluent path, `call()` does not itself make the request. Asking for `content()` triggers the synchronous execution, so the timer needs to cover that operation."
+  },
+  {
+   "q": "In the decoder-only model described in the lesson, how can “Estimated delivery: not available” affect the scores for the first reply token?",
+   "options": [
+    "The tokenizer assigns the phrase a missing-date token whose vocabulary entry specifies what reply to produce.",
+    "Attention lets the representation used for prediction incorporate information from earlier positions containing the phrase.",
+    "Attention validates the phrase against the order record before passing its result to the next layer.",
+    "The phrase’s embeddings directly remove date-related tokens from the output vocabulary before attention runs."
+   ],
+   "answer": 1,
+   "explanation": "Causal attention lets a position draw information from itself and earlier positions. That makes the phrase available to the prediction, but it does not verify the record or force particular wording."
+  },
+  {
+   "q": "A model repeatedly says a `PACKING` order has shipped. The team switches to selecting the highest-scoring token at each step. What problem remains?",
+   "options": [
+    "The new selection rule still draws from the same distribution, so it may select a low-scoring token.",
+    "The new selection rule verifies individual tokens, but cannot verify claims spanning multiple words.",
+    "The new selection rule fixes the first token, but later steps still use temperature to sample the reply.",
+    "The new selection rule can consistently choose misleading wording because the scores do not verify order facts."
+   ],
+   "answer": 3,
+   "explanation": "Selecting the highest-scoring token changes how the continuation is chosen, not what the model has verified. A high-scoring continuation can still make a false business claim."
+  },
+  {
+   "q": "Call A includes a long ticket history but asks for one short sentence. Call B sends only the current facts but generates a long explanation. Which comparison follows from the lesson without assuming which call finishes first?",
+   "options": [
+    "Call A adds decoding steps through its longer input; Call B adds prefill work through its longer output.",
+    "Call A adds prefill work through its longer input; Call B adds decoding steps through its longer output.",
+    "Call A adds prefill work through its longer input; Call B adds decoding memory but no decoding steps.",
+    "Call A adds decoding memory but no prefill work; Call B adds decoding steps through its longer output."
+   ],
+   "answer": 1,
+   "explanation": "Prefill processes the input sequence, whereas decoding generates the output through successive token choices. Those costs alone do not determine which request finishes first."
+  },
+  {
+   "q": "A teammate wants to use the model’s KV cache to answer “What about the other one?” in a later, unrelated request. What is the right correction?",
+   "options": [
+    "Use the KV cache to retrieve the prior prompt, then look up the other order before drafting.",
+    "Increase the context window so the cache automatically retains prior requests from the same application.",
+    "Have the application resolve the reference and include current facts; the KV cache reuses attention data during inference.",
+    "Pass the same customer identifier so the cache can restore the prior conversation without sending its messages."
+   ],
+   "answer": 2,
+   "explanation": "The KV cache saves attention computation within generation. It is not a conversation store that unrelated requests can rely on; the application must supply the relevant context and current facts."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Contract and Load Testing Quiz",
+ "questions": [
+  {
+   "q": "Pricing changes its record component from amountInCents to priceInCents without preserving the JSON key. The fixture and checkout code stay unchanged. What happens when both contract tests run?",
+   "options": [
+    "Both tests fail because checkout and pricing use the same fixture.",
+    "The consumer test fails because it now reads the renamed provider field.",
+    "The consumer test passes, but the provider test fails on the missing key.",
+    "The provider test passes, but the consumer test fails on the extra field."
+   ],
+   "answer": 2,
+   "explanation": "Checkout still receives the original field from the stub. The provider test reads the real HTTP response and fails because amountInCents is absent."
+  },
+  {
+   "q": "Assuming HTTP 200 and Content-Type: application/json, which response passes both the checkout client's validation and the provider test for SKU-42?",
+   "options": [
+    "{\"currency\":\"USD\",\"source\":\"catalog\",\"amountInCents\":1299}",
+    "{\"currency\":\"USD\",\"source\":\"catalog\",\"amountInCents\":1299.0}",
+    "{\"currency\":\"USD\",\"source\":\"catalog\",\"amountInCents\":\"1299\"}",
+    "{\"currency\":\"USD\",\"source\":\"catalog\",\"amountInCents\":1300}"
+   ],
+   "answer": 0,
+   "explanation": "The extra field and property order do not matter. Both sides accept the integer 1299; a decimal or string has the wrong Java type, and 1300 differs from the fixture even though the client can parse it."
+  },
+  {
+   "q": "A developer adds ?trace=true to every quote request. Pricing still handles the request and returns the correct JSON. Which outcome follows from the two tests as written?",
+   "options": [
+    "Both tests pass because the route path and response fields stay the same.",
+    "Both tests fail because the provider replays the checkout client's request.",
+    "Only the provider test fails because its fixture excludes the query string.",
+    "Only the consumer test fails because its stub rejects any query string."
+   ],
+   "answer": 3,
+   "explanation": "The consumer test exercises the modified client, and the stub returns 404 when it sees a query string. The provider test constructs its own request from the unchanged fixture."
+  },
+  {
+   "q": "Pricing adds a catalogVersion field that checkout does not read. Which assertion change would incorrectly turn that addition into a provider contract failure?",
+   "options": [
+    "Compare the parsed media type without its charset parameter.",
+    "Compare the entire parsed response map to the fixture body map.",
+    "Compare each fixture entry to the actual value under that key.",
+    "Check that the actual map contains all keys in the fixture body."
+   ],
+   "answer": 1,
+   "explanation": "Whole-map equality requires the same entries on both sides. The lesson checks required entries individually so the provider can add fields without breaking the contract."
+  },
+  {
+   "q": "You enable mapping and dispatch logs for the random-port provider test. Which sequence explains why mapping registration can appear before the first test request?",
+   "options": [
+    "MVC registers the mapping during initialization; Tomcat opens the port during finishRefresh().",
+    "Tomcat binds during onRefresh(), then MVC registers the mapping after @LocalServerPort injection.",
+    "Tomcat accepts the request, then MVC registers its mapping before calling the controller.",
+    "The test constructor reserves a port and triggers MVC to register the mapping before startup."
+   ],
+   "answer": 0,
+   "explanation": "Spring MVC builds its route registry during context initialization. Boot creates Tomcat in onRefresh(), but its connectors open when the server lifecycle starts during finishRefresh(), after singleton initialization."
+  },
+  {
+   "q": "Pricing slows down while the 30-VU script runs one request and then sleeps for one second on each iteration. What makes this script unsuitable for verifying a fixed arrival rate?",
+   "options": [
+    "The sleep delays the first request only, so the script gradually exceeds its intended arrival rate.",
+    "Slow responses become dropped iterations, so the script excludes their timings from its latency results.",
+    "Slower responses extend each VU's cycle, so the script generally starts fewer requests per second.",
+    "The VU count fixes the arrival rate, so only the connection setup time changes under load."
+   ],
+   "answer": 2,
+   "explanation": "Each VU waits for the response and then sleeps before starting again. This closed workload offers less traffic as responses slow down, unlike an arrival-rate workload that keeps scheduling starts independently."
+  },
+  {
+   "q": "The arrival-rate run reports p95 of 190 ms, 0.2% failed HTTP requests, 99.6% usable quotes, and 840 dropped iterations. What should the release team conclude?",
+   "options": [
+    "Promote because latency and usability met their thresholds for the requests pricing handled.",
+    "Hold because scheduled work was missed, then investigate VU occupancy and generator resources.",
+    "Hold because each dropped iteration proves pricing received a request and did not answer it.",
+    "Promote after excluding dropped iterations from the HTTP failure rate and recalculating p95."
+   ],
+   "answer": 1,
+   "explanation": "The gate requires zero dropped iterations. A drop means no VU was available to start scheduled work, not that pricing received a request and timed out. Investigate both response times and generator capacity."
+  },
+  {
+   "q": "A run has zero drops, p95 of 180 ms, and no HTTP request failures. Exactly 1.0% of responses are HTTP 200 with the wrong price. What happens at the gate?",
+   "options": [
+    "It passes because HTTP 200 responses do not count against the usability limit.",
+    "It passes because the permitted unusable-response rate includes exactly 1.0%.",
+    "It fails the HTTP failure threshold because a wrong price changes the expected status.",
+    "It fails the check threshold because 99.0% usable does not exceed 99%."
+   ],
+   "answer": 3,
+   "explanation": "The script requires checks to pass at a rate strictly greater than 0.99. A wrong price fails the usability check even when the HTTP status is expected."
+  },
+  {
+   "q": "A regression serves the correct JSON body with HTTP 200 but changes Content-Type to text/plain. Assuming latency and scheduling are unchanged, what would the lesson's code detect?",
+   "options": [
+    "The checkout client and load script reject it, but the provider test accepts the body.",
+    "The provider test and checkout client reject it, but the load script can still pass.",
+    "The provider test and load script reject it, but checkout parses the body anyway.",
+    "All three reject it because the expected HTTP status includes the response media type."
+   ],
+   "answer": 1,
+   "explanation": "The provider test and checkout client explicitly validate Content-Type. The load script checks the status and parsed body values but does not inspect the media type, so this regression can escape the load gate."
+  },
+  {
+   "q": "In a comparison run, connections take longer to establish, but sending, waiting, and receiving take the same time once a connection is ready. What can happen to the gated HTTP duration p95?",
+   "options": [
+    "It must rise by the full connection setup delay because it measures the whole iteration.",
+    "It must fall because the timer begins only after the first response byte arrives.",
+    "It can stay unchanged because the metric excludes connection establishment time.",
+    "It can stay unchanged only if k6 discards every request that opens a new connection."
+   ],
+   "answer": 2,
+   "explanation": "The gated HTTP duration covers sending, waiting, and receiving. It excludes connection establishment, so the gated percentile can stay flat even when creating a connection takes longer."
+  }
+ ]
+}

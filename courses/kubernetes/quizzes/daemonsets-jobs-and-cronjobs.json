@@ -1,0 +1,115 @@
+{
+ "title": "DaemonSets, Jobs and CronJobs Quiz",
+ "questions": [
+  {
+   "q": "The shop adds a fourth approved Linux node. The API needs no extra capacity, but the maintenance agent must run on the new node. Which design handles this without changing a replica count?",
+   "options": [
+    "Use one Deployment for both processes and spread its Pods across the approved nodes.",
+    "Keep the API in a Deployment and run the agent in a Job with one completion per node.",
+    "Keep the API in a Deployment and select approved Linux nodes in the agent’s DaemonSet.",
+    "Keep the API in a Deployment and use a CronJob to launch an agent on each node nightly."
+   ],
+   "answer": 2,
+   "explanation": "A Deployment maintains a replica count for the API, while a DaemonSet responds to changes in eligible nodes. A matching node can gain an agent Pod without an edit to the workload."
+  },
+  {
+   "q": "An approved Linux node matches both nodeSelector labels. Its agent Pod is Pending because the node cannot fit the memory request. Another approved node has spare memory and already runs an agent. What happens to the Pending Pod?",
+   "options": [
+    "It stays Pending because its placement rule targets the node that cannot fit it.",
+    "It moves to the second node because both nodes match the original node selector.",
+    "It moves to the second node after the controller exhausts its placement retries.",
+    "It starts on the target node because the scheduler ignores DaemonSet memory requests."
+   ],
+   "answer": 0,
+   "explanation": "The DaemonSet controller gives the Pod required node affinity for a specific node. The scheduler still checks resource requests there; spare capacity elsewhere cannot provide coverage for that node."
+  },
+  {
+   "q": "An operator removes the opt-in label from a node while its agent is still running. What should the operator expect?",
+   "options": [
+    "The kubelet stops the container during the label update, before kubectl returns.",
+    "The agent keeps running until it exits because node eligibility is checked only at startup.",
+    "The scheduler moves the existing Pod to another node that still matches the labels.",
+    "The DaemonSet controller deletes the Pod after it observes that the node no longer qualifies."
+   ],
+   "answer": 3,
+   "explanation": "The DaemonSet controller checks whether existing Pods are on nodes that still qualify. Removing the label triggers reconciliation, not a synchronous stop."
+  },
+  {
+   "q": "The manual Job uses restartPolicy: Never, completions: 1, and backoffLimit: 2. Its first Pod exits with code 1 while the Job is within its deadline and still has retry budget. What can happen next?",
+   "options": [
+    "The kubelet can restart the failed container in the same Pod using the Job’s retry budget.",
+    "The Job controller can create a different Pod after a delay to seek a successful completion.",
+    "The scheduler can rebind the failed Pod to another node for its next container attempt.",
+    "The Job controller can count the failed Pod as a completion because the command stopped."
+   ],
+   "answer": 1,
+   "explanation": "With restartPolicy: Never, the failed container does not restart in that Pod. The Job still needs a successful Pod, so the controller can create a new attempt within its retry and deadline limits."
+  },
+  {
+   "q": "A failed Job named reconcile-2026-11-30 still exists. The operator wants to rerun the same business date and keep the failed Job available for diagnosis. What should the operator do?",
+   "options": [
+    "Create a Job with a different name and keep the argument set to 2026-11-30.",
+    "Create a Job with a different name and let the command choose the previous UTC day.",
+    "Create a Job with the same name and change only its business-date argument.",
+    "Apply the unchanged manifest again so the existing Job starts a fresh execution."
+   ],
+   "answer": 0,
+   "explanation": "A new name identifies a separate execution without deleting the failed Job. The explicit argument keeps both executions tied to the same business input."
+  },
+  {
+   "q": "The nightly CronJob is due at 02:15 UTC and has startingDeadlineSeconds: 900. The controller creates its Job at 02:26, but the Java process starts at 02:34 after an image pull. What does this timing show?",
+   "options": [
+    "The starting deadline was missed because Java started more than 15 minutes after 02:15.",
+    "The starting deadline was missed because the image pull did not finish by 02:30.",
+    "The starting deadline was met because the Job was created before 02:30.",
+    "The starting deadline was met because Java started within 15 minutes of Job creation."
+   ],
+   "answer": 2,
+   "explanation": "The starting deadline is measured from the scheduled occurrence to Job creation. It does not bound the time the Pod spends waiting for placement or pulling an image."
+  },
+  {
+   "q": "The controller is choosing whether to create the 02:15 run for a CronJob with concurrencyPolicy: Forbid. An earlier Job created by that CronJob is still active, and an operator submits a standalone Job using the same template. What does Forbid do?",
+   "options": [
+    "It allows both new Jobs while the earlier scheduled Job is active because all three have different names.",
+    "It prevents the new scheduled Job while the earlier scheduled Job is active, but does not block the standalone Job.",
+    "It prevents both new Jobs while the earlier scheduled Job is active because all three use the same template.",
+    "It prevents the standalone Job while the earlier scheduled Job is active, but does not block the new scheduled Job."
+   ],
+   "answer": 1,
+   "explanation": "Forbid checks for overlapping Jobs created by the same CronJob. A standalone Job created from its template is outside that policy."
+  },
+  {
+   "q": "At a scheduled occurrence, a CronJob using concurrencyPolicy: Replace still has an active Job. The old Java process takes time to shut down. What must the application assume?",
+   "options": [
+    "The controller waits for the old process to exit successfully before creating the replacement.",
+    "The controller waits for the old Pod to terminate before letting the replacement Pod start.",
+    "The controller skips the new occurrence if the old process has not finished shutting down.",
+    "The controller can create the replacement before the old process has finished shutting down."
+   ],
+   "answer": 3,
+   "explanation": "Replace directs the controller to replace the active Job. Deleting that Job does not make its process stop synchronously, so the policy cannot enforce exclusive access to a business operation."
+  },
+  {
+   "q": "A nightly Job is created successfully, but its Pod has no node assignment and reports insufficient CPU. Which component is responsible for the next step that has not yet happened?",
+   "options": [
+    "The Job controller binds the existing Pod once it observes a node with enough CPU.",
+    "The scheduler binds the existing Pod once it finds a node that can satisfy the request.",
+    "The kubelet binds the existing Pod once its container runtime can reserve enough CPU.",
+    "The CronJob controller binds the existing Pod once the next scheduled occurrence arrives."
+   ],
+   "answer": 1,
+   "explanation": "The Job controller has already created the Pod. The scheduler checks placement constraints and binds the Pod; only then does the assigned node’s kubelet start its containers."
+  },
+  {
+   "q": "The controller manager restarts while a reconciliation Job and its running Pod still exist. How does the Job controller recover the information it needs to reconcile that Job?",
+   "options": [
+    "It uses the newest watch event to reconstruct all the Job’s previous Pod state.",
+    "It asks the scheduler to replay the Pod’s original placement and status events.",
+    "It lists existing API objects to populate its cache and watches for subsequent changes.",
+    "It asks the Java command to report the Job name and rebuilds ownership from that report."
+   ],
+   "answer": 2,
+   "explanation": "An informer loads existing objects with a list and tracks later changes with a watch. The controller waits for its caches and reconciles from stored state rather than replaying every earlier event."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Null Safety with JSpecify Quiz",
+ "questions": [
+  {
+   "q": "In a checked build, a caller holds its catalog in a CarrierCatalog variable. The configured Spring bean happens to be an implementation that always returns a string. Why can the checker still flag catalog.findLabel(code).strip()?",
+   "options": [
+    "The call resolves to the JDBC mapper, whose optional row makes every string operation nullable.",
+    "The call resolves to the bean method, but Spring constructor injection makes its return type nullable.",
+    "The call resolves to the interface method, whose return type explicitly permits null.",
+    "The call resolves to the current implementation, but the checker treats all application strings as nullable."
+   ],
+   "answer": 2,
+   "explanation": "Type attribution resolves the call using the receiver's declared type. CarrierCatalog permits a null result, regardless of which bean Spring will inject."
+  },
+  {
+   "q": "In the marked package, a method should accept null instead of a list, but reject lists whose elements are declared nullable. Which parameter type expresses that contract?",
+   "options": [
+    "@Nullable List<String> labels",
+    "@Nullable List<@Nullable String> labels",
+    "List<String> labels",
+    "List<@Nullable String> labels"
+   ],
+   "answer": 0,
+   "explanation": "The annotation on List permits the reference itself to be null. The unannotated String in the marked scope requires non-null elements whenever a list is present."
+  },
+  {
+   "q": "LabelValue declares Value extends @Nullable Object. What changes if its accessor is declared @Nullable Value value() instead of Value value(), while its constructor stays unchanged?",
+   "options": [
+    "LabelValue<String> begins accepting null in its constructor, but its accessor stays non-null.",
+    "LabelValue<String> keeps a non-null accessor because its type argument overrides the accessor annotation.",
+    "LabelValue<@Nullable String> becomes invalid because nullability appears on both the bound and accessor.",
+    "LabelValue<String> still requires a non-null constructor argument, but its accessor now permits null."
+   ],
+   "answer": 3,
+   "explanation": "Plain Value preserves the nullness of the type argument. Adding @Nullable to the accessor weakens its return contract without changing the constructor parameter."
+  },
+  {
+   "q": "A refactor uses `if (catalog.findLabel(code) == null) return \"Standard\";` followed by `return catalog.findLabel(code).strip();`. What is the problem with this change?",
+   "options": [
+    "Checking an expression for null works only when its declared type is non-null.",
+    "The first check says nothing about the distinct result of the second lookup.",
+    "The fallback makes every value returned later in the method nullable.",
+    "The checker tracks the second lookup, but strip() can return null for whitespace."
+   ],
+   "answer": 1,
+   "explanation": "The two calls can return different values. Store the result of one lookup in a local variable, then check and dereference that same value."
+  },
+  {
+   "q": "When JdbcCarrierCatalog queries the fixtures for ECO and NEW, what does it see immediately after optional() returns, before it translates either result?",
+   "options": [
+    "ECO produces a row object with a null label; NEW produces an empty optional.",
+    "ECO produces an empty optional; NEW produces a row object with a null label.",
+    "Both queries produce an empty optional because neither has a non-null display label.",
+    "Both queries produce a row object, but only the ECO object's label is null."
+   ],
+   "answer": 0,
+   "explanation": "ECO has a row, so the mapper constructs a CarrierRow even though getString returns null. NEW has no row, so the mapper does not run and the optional is empty."
+  },
+  {
+   "q": "Operations wants separate counts for missing service rows and SQL NULL labels. The public catalog API must stay unchanged. Where can the application make that distinction without another query?",
+   "options": [
+    "In checkout, derive each reason from the nullable return value and the resulting display label.",
+    "In the row mapper, use its row number to distinguish a missing row from a null column.",
+    "In the catalog, count each reason while it still has both row presence and the mapped label.",
+    "In the exception handler, classify an empty result separately from a failed database connection."
+   ],
+   "answer": 2,
+   "explanation": "The catalog can distinguish an empty optional from a present row with a null field. Once it returns null, checkout cannot recover the reason, and the mapper never runs for a missing row."
+  },
+  {
+   "q": "A plain javac build compiles UnsafeQuoteService, and javap shows METHOD_RETURN type-annotation metadata for CarrierCatalog.findLabel. What does this demonstrate?",
+   "options": [
+    "Type attribution proved the dereference safe, and the metadata records that proof.",
+    "The compiled interface preserves the nullness contract without javac enforcing it at the call site.",
+    "Compiling the implementation separately prevented javac from importing the interface's nullness metadata.",
+    "The annotation inserts a runtime guard, so compile-time enforcement is unnecessary for this call."
+   ],
+   "answer": 1,
+   "explanation": "Plain javac can preserve @Nullable in the class file and still compile a dereference of the result. A checker can use that metadata, but the JVM does not turn it into a guard."
+  },
+  {
+   "q": "A team wants NullAway findings to fail its Error Prone build, restrict checks to marked code, and enable JSpecify analysis for generic types. Which settings match those goals?",
+   "options": [
+    "Set severity to ERROR, OnlyNullMarked to false, and JSpecifyMode to true.",
+    "Set severity to WARN, OnlyNullMarked to true, and JSpecifyMode to true.",
+    "Set severity to ERROR, OnlyNullMarked to true, and JSpecifyMode to false.",
+    "Set severity to ERROR, OnlyNullMarked to true, and JSpecifyMode to true."
+   ],
+   "answer": 3,
+   "explanation": "ERROR makes findings fail the build, OnlyNullMarked limits checking to marked code, and JSpecifyMode enables the generic nullness analysis used in the lesson."
+  },
+  {
+   "q": "A debugger starts before Spring creates the two singleton beans, then steps through the first labelFor(\"ECO\") call. When does the catalog execute its SQL?",
+   "options": [
+    "During JdbcCarrierCatalog construction, after Spring supplies the JdbcClient dependency.",
+    "During the calling thread's optional() call, after it binds the code and supplies the mapper.",
+    "During QuoteService construction, after Spring resolves the CarrierCatalog dependency.",
+    "During the query(mapper) call, before optional() wraps the already fetched result."
+   ],
+   "answer": 1,
+   "explanation": "The constructors only store their dependencies. The fluent calls describe the query and its mapping; optional() executes the lookup on the synchronous request path."
+  },
+  {
+   "q": "LegacyCarrierImport.displayLabel accepts an explicitly non-null map. Why must PartnerLabelDecoder still handle a null result even if every stored map value is a non-null string?",
+   "options": [
+    "The decoder's marked package treats every return from an unmarked class as explicitly nullable.",
+    "The non-null map annotation applies to stored values, but it still allows a null map reference.",
+    "The map can lack the requested key, and the legacy return declaration leaves nullness unspecified.",
+    "The legacy lookup converts an existing blank string to null before returning it to the decoder."
+   ],
+   "answer": 2,
+   "explanation": "Map.get can return null for an absent key even if all stored values are non-null. The adapter checks the actual result before promising a non-null, nonblank label."
+  }
+ ]
+}

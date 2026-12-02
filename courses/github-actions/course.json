@@ -1,0 +1,159 @@
+{
+ "slug": "github-actions",
+ "title": "CI/CD with GitHub Actions",
+ "description": "From a first workflow to tested, secured and automated deployments of Java services.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "ci-and-cd-explained",
+     "title": "CI and CD Explained",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "workflows-jobs-and-steps",
+     "title": "Workflows, Jobs and Steps",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "events-and-triggers",
+     "title": "Events and Triggers",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "runners",
+     "title": "Runners",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Building Java",
+   "lessons": [
+    {
+     "slug": "building-and-testing-a-java-project",
+     "title": "Building and Testing a Java Project",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "caching-dependencies",
+     "title": "Caching Dependencies",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "matrix-builds",
+     "title": "Matrix Builds",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "artifacts-and-test-reports",
+     "title": "Artifacts and Test Reports",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "service-containers-for-integration-tests",
+     "title": "Service Containers for Integration Tests",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Reuse and Control",
+   "lessons": [
+    {
+     "slug": "expressions-contexts-and-outputs",
+     "title": "Expressions, Contexts and Outputs",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "reusable-workflows-and-composite-actions",
+     "title": "Reusable Workflows and Composite Actions",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "environments-and-approvals",
+     "title": "Environments and Approvals",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Delivery",
+   "lessons": [
+    {
+     "slug": "building-and-pushing-docker-images",
+     "title": "Building and Pushing Docker Images",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "deploying-to-kubernetes",
+     "title": "Deploying to Kubernetes",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "release-versioning-and-tags",
+     "title": "Release Versioning and Tags",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "blue-green-and-canary-releases",
+     "title": "Blue-Green and Canary Releases",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "code-quality-gates-with-sonarqube",
+     "title": "Code Quality Gates with SonarQube",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "jenkins-and-other-ci-tools",
+     "title": "Jenkins and Other CI Tools",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Security",
+   "lessons": [
+    {
+     "slug": "secrets-and-permissions",
+     "title": "Secrets and Permissions",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "openid-connect-for-cloud-credentials",
+     "title": "OpenID Connect for Cloud Credentials",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "supply-chain-security-and-pinning-actions",
+     "title": "Supply Chain Security and Pinning Actions",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "debugging-failed-workflows",
+     "title": "Debugging Failed Workflows",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

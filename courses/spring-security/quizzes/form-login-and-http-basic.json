@@ -1,0 +1,115 @@
+{
+ "title": "Form Login and HTTP Basic Quiz",
+ "questions": [
+  {
+   "q": "A script expecting JSON uses `curl --location` against `/api/dispatch` and sees a final `200 OK` with the generated login page. Which check best tests whether the request selected the wrong chain?",
+   "options": [
+    "Repeat the call with `Accept: application/json` and inspect the final content type.",
+    "Repeat the call with valid Basic credentials and inspect only the final status code.",
+    "Repeat the call without `--location` and inspect the first status and `Location` header.",
+    "Repeat the call with a browser session cookie and inspect the final response body."
+   ],
+   "answer": 2,
+   "explanation": "Following redirects hides the initial response. A redirect to `/login` is evidence of the browser contract, whereas the configured API chain challenges an unauthenticated GET with a `401`."
+  },
+  {
+   "q": "A refactor moves `/api/**` from `securityMatcher` into `authorizeHttpRequests` and removes the API chain's `securityMatcher` call without adding another chain-level matcher. The API chain remains first. What changes?",
+   "options": [
+    "The API chain matches every request, so the browser chain never gets a chance to run.",
+    "The API chain runs for `/api/**`, then delegates denied requests to the browser chain.",
+    "The browser chain runs first for `/login` because form login registers that URL automatically.",
+    "The API chain still runs only for `/api/**` because its authorization rules also select the chain."
+   ],
+   "answer": 0,
+   "explanation": "Without a chain-level matcher, the first chain matches all requests. Authorization rules decide access inside the selected chain; they do not determine which chain runs."
+  },
+  {
+   "q": "In the unchanged application, what handles a GET to `/api/dispatch` with no `Authorization` header, and what handles the same GET with a well-formed Basic header containing a wrong password?",
+   "options": [
+    "The exception translation filter starts the challenge in both cases after downstream authorization denies access.",
+    "The Basic filter starts the challenge in both cases before downstream authorization can run.",
+    "The Basic filter starts the missing-header challenge; the exception translation filter starts the bad-password challenge.",
+    "The exception translation filter starts the missing-header challenge; the Basic filter starts the bad-password challenge."
+   ],
+   "answer": 3,
+   "explanation": "When the header is absent, the Basic filter continues and the downstream denial reaches `ExceptionTranslationFilter`. When authentication fails inside the Basic filter, that filter invokes the entry point itself."
+  },
+  {
+   "q": "A signed-in browser that has never used Basic credentials on this origin sends its session cookie to `/api/dispatch`. Separately, curl sends valid Basic credentials, but no cookie, to `/dispatch`. What are the first responses?",
+   "options": [
+    "The API returns `200` with JSON, and `/dispatch` redirects to `/login`.",
+    "The API returns `401` with a Basic challenge, and `/dispatch` redirects to `/login`.",
+    "The API returns `401` with a Basic challenge, and `/dispatch` returns the queue.",
+    "The API returns `403` without a challenge, and `/dispatch` returns `401`."
+   ],
+   "answer": 1,
+   "explanation": "The API chain does not load authentication from the browser session. The browser chain does not have a Basic filter, so the header does not sign the curl caller in."
+  },
+  {
+   "q": "An unauthenticated browser opens `/dispatch?shift=night`, follows the redirect, and signs in. A second browser goes directly to `/login` and signs in without any saved request. Where does the success handler send each browser?",
+   "options": [
+    "The first returns to the saved destination with `shift=night`; the second goes to `/dispatch`.",
+    "Both go to `/dispatch` because the configured default overrides any saved destination.",
+    "The first stays on `/login`; the second goes to `/dispatch` because it has no saved destination.",
+    "The first returns to `/dispatch`; the second returns to `/dispatch?shift=night`."
+   ],
+   "answer": 0,
+   "explanation": "The saved request takes precedence when present. `defaultSuccessUrl(\"/dispatch\")` supplies the destination only when there is no saved request."
+  },
+  {
+   "q": "A fresh browser receives a session cookie when its first `GET /dispatch` redirects to `/login`. The login POST later succeeds. Which interpretation fits both events?",
+   "options": [
+    "The initial session saves the login URL, and the provider writes the authenticated identity before checking the password.",
+    "The initial session can hold the saved request, and login keeps its identifier so the destination remains accessible.",
+    "The initial session can hold the saved request, and login changes its identifier before saving the authenticated context.",
+    "The initial session holds an authenticated context, and login changes its identifier after sending the success redirect."
+   ],
+   "answer": 2,
+   "explanation": "The request cache can create a session before authentication. On successful login, the default session fixation protection changes the existing session identifier before the filter saves the authenticated context."
+  },
+  {
+   "q": "A dispatcher submits the correct username and password to `/login`, but a customized form omits the CSRF token. What happens with the lesson's security settings?",
+   "options": [
+    "The login filter checks the password, then the success handler rejects the redirect with `403`.",
+    "`CsrfFilter` rejects the POST with `403` before the login filter checks the password.",
+    "The login filter treats the missing token as a bad password and redirects to `/login?error`.",
+    "`AuthorizationFilter` treats the POST as an unsigned navigation and saves it before redirecting."
+   ],
+   "answer": 1,
+   "explanation": "The login POST is subject to CSRF protection. The CSRF filter runs before the filter that extracts the submitted credentials, so correct credentials cannot make this request succeed."
+  },
+  {
+   "q": "After a successful form login and a successful Basic GET, where can the authenticated identity come from on each client's next independent request?",
+   "options": [
+    "Both chains can reload it from the security context left on the worker that handled the previous request.",
+    "Both chains can reload it from the servlet session if the client received a cookie on the previous request.",
+    "The browser chain reloads it from the saved request; the API chain reloads it from the previous Basic challenge.",
+    "The browser chain can reload it from the session; the API chain must authenticate the new request's credentials."
+   ],
+   "answer": 3,
+   "explanation": "The context holder is cleared when request processing leaves the chain. The browser chain uses a repository backed by the session across requests, while the stateless API chain does not recover authentication from a session."
+  },
+  {
+   "q": "A developer replaces `PasswordEncoder.matches` with `encoder.encode(submitted).equals(stored)` to keep the comparison explicit. Why can a valid password now fail?",
+   "options": [
+    "The Basic converter leaves the submitted password Base64-encoded until the provider compares it.",
+    "The new encoding can use a different salt; `matches` verifies against the existing stored encoding.",
+    "The stored encoding incorporates the session identifier, which changes when the user signs in.",
+    "The form filter removes the submitted password before the provider receives the authentication token."
+   ],
+   "answer": 1,
+   "explanation": "A fresh salted encoding of the same raw password can produce a different string. `matches` uses the stored encoding, including its salt, to verify the submitted password."
+  },
+  {
+   "q": "A single browser signs in once and refreshes `/dispatch` three times with its valid session. A script makes three independent GETs to `/api/dispatch` with valid Basic credentials, then one GET with no header. How many requests reach the authentication provider for a password check?",
+   "options": [
+    "Three: the script's credentialed GETs, with the browser session handling the entire form flow.",
+    "Five: the login POST and all four API GETs, with the refreshes served from the session.",
+    "Four: the login POST and three credentialed API GETs, with neither the refreshes nor the headerless GET.",
+    "Seven: the login POST, three browser refreshes, and three credentialed API GETs."
+   ],
+   "answer": 2,
+   "explanation": "The form login POST checks the password once, and each credentialed API GET checks it independently. The browser refreshes reuse the session context, and the headerless GET supplies no credentials to verify."
+  }
+ ]
+}

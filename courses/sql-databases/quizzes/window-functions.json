@@ -1,0 +1,115 @@
+{
+ "title": "Window Functions Quiz",
+ "questions": [
+  {
+   "q": "The report must show at most two jobs per team and repeat the team's total runtime for the entire UTC day beside each job. Which query structure preserves both rules?",
+   "options": [
+    "Filter to the day, keep two jobs per team, then calculate the window sum over the surviving jobs.",
+    "Rank and sum jobs by team over all dates, then apply the day bounds and position cutoff together.",
+    "Filter to the day, calculate the position and team sum, then apply the cutoff in an outer query.",
+    "Filter to the day, group by team and job ID, then rank jobs and display each group's sum."
+   ],
+   "answer": 2,
+   "explanation": "The date filter defines the input to both windows. The outer cutoff removes rows only after the team totals have been calculated, so hidden jobs still contribute."
+  },
+  {
+   "q": "A developer adds `ORDER BY runtime_ms DESC, job_id` to the team-total window without specifying a frame. What totals appear beside jobs 101 and 102 in the original report?",
+   "options": [
+    "Job 101 shows 900 ms, and job 102 shows 1,800 ms.",
+    "Job 101 shows 1,800 ms, and job 102 shows 1,800 ms.",
+    "Job 101 shows 2,150 ms, and job 102 shows 2,150 ms.",
+    "Job 101 shows 900 ms, and job 102 shows 900 ms."
+   ],
+   "answer": 0,
+   "explanation": "Adding a window order gives the sum a default frame from the start of the partition through the current row's peers. The unique job ID makes the two 900 ms jobs non-peers, so they show different running totals."
+  },
+  {
+   "q": "Suppose job 105 also finishes on November 12 for team 10 and takes 900 ms. Which team 10 jobs survive `rank() <= 2` if the window orders only by `runtime_ms DESC` and the output breaks ties by job ID?",
+   "options": [
+    "Jobs 101 and 102, in that order.",
+    "Jobs 101, 102, 103, and 105, in that order.",
+    "Jobs 101, 102, 105, and 103, in that order.",
+    "Jobs 101, 102, and 105, in that order."
+   ],
+   "answer": 3,
+   "explanation": "The three 900 ms jobs share rank 1, so the next distinct duration starts at rank 4. The final job-ID tie-breaker orders the surviving peers without changing their ranks."
+  },
+  {
+   "q": "The report must show every job in each team's two highest distinct durations, with tied jobs displayed by ascending ID. Which design implements that contract?",
+   "options": [
+    "Use `rank()` by duration alone, filter to rank at most two, and sort the output by team, rank, and ID.",
+    "Use `dense_rank()` by duration alone, filter to rank at most two, and sort the output by team, rank, and ID.",
+    "Use `dense_rank()` by duration and ID, filter to rank at most two, and sort the output by team, rank, and ID.",
+    "Use `row_number()` by duration and ID, filter to position at most two, and sort the output by team, position, and ID."
+   ],
+   "answer": 1,
+   "explanation": "With duration as the only window sort key, equal durations share a dense rank and the next distinct duration advances it by exactly one. Adding the ID only to the output order preserves those peer groups."
+  },
+  {
+   "q": "For team 10, a running sum uses `ORDER BY finished_at` with an explicit `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` frame. The outer query sorts by `finished_at, job_id`. What is guaranteed about jobs 101 and 102?",
+   "options": [
+    "Job 101 is displayed first, but either job could receive the 900 ms total in the window.",
+    "Job 101 is displayed first and must show 1,800 ms; job 102 must show 900 ms.",
+    "Job 101 is displayed first and both jobs must show 1,800 ms because they share a timestamp.",
+    "Job 101 is displayed first and must show 900 ms; job 102 must show 1,800 ms."
+   ],
+   "answer": 0,
+   "explanation": "The `ROWS` frame advances one row at a time, but timestamp alone does not specify which tied job comes first in the window. The outer sort controls display order, not which job receives the first running total."
+  },
+  {
+   "q": "The final output sorts each team by completion time and job ID. Which `last_value(job_id)` window repeats that team's final displayed job ID on every row when the input contains all jobs from the day?",
+   "options": [
+    "`PARTITION BY team_id ORDER BY finished_at, job_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`",
+    "`PARTITION BY team_id ORDER BY runtime_ms DESC, job_id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`",
+    "`PARTITION BY team_id ORDER BY finished_at, job_id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`",
+    "`PARTITION BY team_id ORDER BY finished_at DESC, job_id DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`"
+   ],
+   "answer": 2,
+   "explanation": "`last_value()` reads the last row in the frame. Ordering by completion time and ID identifies the final job, and ending the frame at `UNBOUNDED FOLLOWING` lets every row see it."
+  },
+  {
+   "q": "The team asks to hide displayed jobs shorter than 500 ms without changing positions or team totals. What happens if `runtime_ms >= 500` is added to the inner `WHERE` instead?",
+   "options": [
+    "The same job IDs appear as with an outer filter, and both teams keep their original totals.",
+    "The same job IDs appear as with an outer filter, but the team totals become 1,800 ms and 500 ms.",
+    "The same job IDs appear as with an outer filter, but only team 20's total drops, to 500 ms.",
+    "A different set of job IDs appears than with an outer filter, and the totals become 1,800 ms and 500 ms."
+   ],
+   "answer": 1,
+   "explanation": "Either placement displays jobs 101, 102, and 201 with this fixture. The inner filter also removes shorter jobs from the sums, cutting team 10 to 1,800 ms and team 20 to 500 ms."
+  },
+  {
+   "q": "A teammate puts `row_number() OVER (...) <= 2` in the same query level's `WHERE`. Why does moving the calculation to a subquery and filtering its alias fix the error?",
+   "options": [
+    "The inner query sorts before its `WHERE`, while the outer `WHERE` filters rows after the final `ORDER BY`.",
+    "The inner query materializes into a temporary table, giving the outer `WHERE` a stored column to test.",
+    "Projecting the alias causes the planner to apply the outer cutoff before the inner window assigns positions.",
+    "The inner `WHERE` defines the window input, while the outer `WHERE` reads an already computed result column."
+   ],
+   "answer": 3,
+   "explanation": "`WHERE` at a given query level determines which rows the window can see. The outer query can test the inner result as a column, and this logical separation does not require materialization."
+  },
+  {
+   "q": "One `WindowAgg` needs order by team ID, descending runtime, and job ID. Another computes a whole-team sum with only `PARTITION BY team_id`. If the input already has the longer order, what can PostgreSQL do?",
+   "options": [
+    "Merge both calculations into one `WindowAgg` because both windows partition by the same team key.",
+    "Use separate `WindowAgg` nodes that reuse the longer order because it already keeps each team contiguous.",
+    "Use separate `WindowAgg` nodes but sort again on team ID because the sum has no window `ORDER BY`.",
+    "Use separate `WindowAgg` nodes but discard the longer order before evaluating the unordered team sum."
+   ],
+   "answer": 1,
+   "explanation": "The two window specifications use separate nodes. The longer order starts with team ID, so it satisfies the sum's need for contiguous team rows without imposing that order on the sum's frame."
+  },
+  {
+   "q": "An `EXPLAIN (ANALYZE, BUFFERS)` plan shows a window run condition for the top-two report. A teammate concludes that PostgreSQL can stop reading each team after two jobs. Which response is correct?",
+   "options": [
+    "The cutoff bounds each team to two input rows only when no additional sort is needed for output.",
+    "The cutoff bounds each team to two input rows once an index supplies the complete ranking order.",
+    "The cutoff can reduce some window work, but the full-team sum still needs every qualifying job for that team.",
+    "The cutoff makes the team total reusable as soon as the two highest-ranked jobs have been read."
+   ],
+   "answer": 2,
+   "explanation": "A run condition can limit some window work, but it cannot make the total independent of jobs that are absent from the output. The first correct team total requires the runtime of every qualifying job in that team."
+  }
+ ]
+}

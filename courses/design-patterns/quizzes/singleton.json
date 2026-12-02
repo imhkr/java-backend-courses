@@ -1,0 +1,115 @@
+{
+ "title": "Singleton Quiz",
+ "questions": [
+  {
+   "q": "QuoteService and CheckoutService each construct a DeliveryFeePolicy from identical fee values. What does moving construction to one Spring bean definition add?",
+   "options": [
+    "It makes the existing fee values immutable for the first time.",
+    "It preserves the fee shown to a customer across later deployments.",
+    "It gives both services the same instance built and validated by Spring.",
+    "It prevents other code from constructing that type inside the process."
+   ],
+   "answer": 2,
+   "explanation": "Separate policies can already be immutable and produce identical results. One managed bean definition gives both services the same policy reference and makes Spring responsible for its creation during startup."
+  },
+  {
+   "q": "A caller constructs DeliveryFeePolicy from a mutable map containing LOCAL = 499 and REMOTE = 899. After construction, it changes the original LOCAL entry to 599 and removes REMOTE. What does the policy return?",
+   "options": [
+    "499 for LOCAL and 899 for REMOTE; neither edit affects the policy.",
+    "599 for LOCAL and 899 for REMOTE; changing a value updates the policy.",
+    "499 for LOCAL and an error for REMOTE; removing a key affects the policy.",
+    "599 for LOCAL and an error for REMOTE; both edits affect the policy."
+   ],
+   "answer": 0,
+   "explanation": "Map.copyOf gives the policy an unmodifiable table independent of later edits to the input map. The final field prevents reassignment, but it is not what isolates the stored entries."
+  },
+  {
+   "q": "In CheckoutConfiguration, you change only checkoutService() to take no argument and call deliveryFeePolicy() directly. With proxyBeanMethods = false, what happens during a successful refresh?",
+   "options": [
+    "Both services use the registered policy because Spring intercepts the direct call.",
+    "Both services use the registered policy because checkoutService runs after its creation.",
+    "Checkout uses the policy it creates, which Spring then registers and injects into quotes.",
+    "Checkout uses an extra policy, while quotes use the policy Spring creates and registers."
+   ],
+   "answer": 3,
+   "explanation": "With proxyBeanMethods = false, the direct method call executes the factory body as ordinary Java. That creates a separate policy; it does not retrieve or replace the managed bean injected into QuoteService."
+  },
+  {
+   "q": "One context registers two separate, non-lazy singleton bean definitions of type DeliveryFeePolicy. Each factory method constructs a policy with the same fees. What should you expect?",
+   "options": [
+    "The context shares one instance across both definitions because their types match.",
+    "The context shares one instance per definition; an injection point may need to select one.",
+    "The context shares one instance across both definitions because their fee values match.",
+    "The context creates a fresh instance per lookup because the type has two definitions."
+   ],
+   "answer": 1,
+   "explanation": "Spring singleton scope belongs to a bean definition in its owning container. Identical types and fee values do not merge two definitions, and an injection point with more than one matching candidate needs a way to select the intended bean."
+  },
+  {
+   "q": "In the lesson's AnnotationConfigApplicationContext example, the definition for deliveryFeePolicy has just been registered. What is true at that point?",
+   "options": [
+    "The original bean factory holds the recipe; registering it has not invoked the factory method.",
+    "Refresh has created a new bean factory and already cached the policy instance.",
+    "The configuration reader has constructed the policy but has not registered its definition.",
+    "The singleton registry holds the policy, but the bean factory has not made it available by name."
+   ],
+   "answer": 0,
+   "explanation": "GenericApplicationContext creates its bean factory in its constructor. Configuration processing registers the @Bean recipe in that factory; ordinary non-lazy singleton creation happens later in the refresh."
+  },
+  {
+   "q": "During refresh, Spring starts creating CheckoutService before deliveryFeePolicy has been cached. How does the checkoutService factory method get its required argument?",
+   "options": [
+    "Spring passes null, then replaces the constructor-injected reference after creating the policy.",
+    "Spring waits for the quote service to finish and reuses the policy stored in that service.",
+    "Spring resolves the named policy bean, creates it if needed, and passes the finished reference.",
+    "Spring invokes checkoutService first and defers policy resolution until the first business call."
+   ],
+   "answer": 2,
+   "explanation": "Dependency resolution happens before Spring invokes the checkoutService factory method. A singleton cache miss can trigger creation of the policy, so this wiring does not depend on which service definition Spring starts with."
+  },
+  {
+   "q": "After refresh completes, two requests call totalInCents() on the same CheckoutService at the same time. How does each invocation obtain its policy?",
+   "options": [
+    "It resolves the policy by type from the bean factory before invoking it.",
+    "It reads the constructor-injected reference and invokes the policy directly.",
+    "It retrieves the policy under the same registry lock used for singleton creation.",
+    "It calls the configuration's policy factory to obtain a request-local instance."
+   ],
+   "answer": 1,
+   "explanation": "The service already holds the policy reference from construction. Spring's singleton registry coordinates bean reuse and creation, not calls to totalInCents() or feeInCents()."
+  },
+  {
+   "q": "You make UnsafeJvmDeliveryFees.current volatile but change nothing else. Both callers read null before either writes. Which outcome is still possible?",
+   "options": [
+    "Only the first caller constructs an object because the volatile read reserves the field.",
+    "Both callers construct objects, but their return reads must see the same final write.",
+    "Only the second caller constructs an object because its volatile read supersedes the first.",
+    "Both callers construct objects and each can return its own before or after the overwrite."
+   ],
+   "answer": 3,
+   "explanation": "Volatile provides visibility but does not make the null check and assignment atomic. The first caller can store and return its object before the second caller stores and returns a different object."
+  },
+  {
+   "q": "Assume JvmDeliveryFees and Holder have not yet been initialized. What triggers Holder initialization on the first successful call to JvmDeliveryFees.instance()?",
+   "options": [
+    "Loading the outer class initializes its nested classes before exposing any static methods.",
+    "Reading Holder.INSTANCE requires Holder initialization because the reference is not a compile-time constant.",
+    "Entering instance() initializes every class referenced by a field anywhere in the method body.",
+    "Initializing the outer class initializes Holder because it appears in the same source file."
+   ],
+   "answer": 1,
+   "explanation": "Invoking the static method requires initialization of JvmDeliveryFees, not of its nested class. The subsequent getstatic read of Holder.INSTANCE is what requires Holder to initialize."
+  },
+  {
+   "q": "The first caller has entered Holder initialization, but the assignment to INSTANCE has not happened yet. A second caller reaches the same field read. What happens?",
+   "options": [
+    "The second caller starts another initialization, and the JVM publishes whichever finishes first.",
+    "The second caller reads the default null, and only later calls can see the assigned reference.",
+    "The second caller waits for initialization and, on success, receives the same reference.",
+    "The second caller receives the reference as soon as it is allocated, before construction completes."
+   ],
+   "answer": 2,
+   "explanation": "The JVM coordinates initialization for the same class identity. On success, both callers see the instance and the writes made during its construction, rather than a default or partially initialized reference."
+  }
+ ]
+}

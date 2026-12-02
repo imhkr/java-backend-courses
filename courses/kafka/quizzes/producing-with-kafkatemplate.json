@@ -1,0 +1,115 @@
+{
+ "title": "Producing with KafkaTemplate Quiz",
+ "questions": [
+  {
+   "q": "Two threads publish different events for the same order. Both sends succeed with the default keyed partition selection, identical serialized key bytes, and an unchanged partition count. What can you infer from the offsets?",
+   "options": [
+    "The higher offset identifies the event whose application thread called publish later.",
+    "The lower offset identifies the event whose occurredAt timestamp came first.",
+    "The offsets show append order within the partition, not the order of business actions.",
+    "The offsets show which event fulfillment processed first, even if it processed them concurrently."
+   ],
+   "answer": 2,
+   "explanation": "The stable key routes both records to the same partition. Offsets show how Kafka appended them, but racing publishers can produce an append order that differs from business causality."
+  },
+  {
+   "q": "A partition has a replication factor of three and min.insync.replicas=2. One follower falls out of sync, leaving the leader and one follower in sync. With acks=all and no further failures, when can Kafka acknowledge the write?",
+   "options": [
+    "After both current in-sync replicas append it, even if the third remains out of sync.",
+    "As soon as the leader appends it, because two replicas are currently in sync.",
+    "Only after the lagging follower rejoins, because the replica floor excludes the leader.",
+    "After all three configured replicas append it, because the replication factor governs acknowledgment."
+   ],
+   "answer": 0,
+   "explanation": "The leader counts toward the minimum. The two current in-sync replicas meet the floor, and acks=all waits for those replicas rather than every configured replica."
+  },
+  {
+   "q": "The first request after startup spends 850 ms inside publish before it returns a pending future. The future completes successfully 1,200 ms later, with no other timeout. How does the example controller respond?",
+   "options": [
+    "It returns 202 because a successful enqueue is enough even before the acknowledgment arrives.",
+    "It returns 503 because the 1,500 ms wait starts when the controller receives the request.",
+    "It returns 503 because max.block.ms caps the acknowledgment wait at 1,000 ms.",
+    "It returns 202 because the acknowledgment arrives within the wait that starts after publish returns."
+   ],
+   "answer": 3,
+   "explanation": "The controller starts the 1,500 ms timer on the copied future after publish returns. The 850 ms caller-side delay adds to HTTP latency but does not consume that timer."
+  },
+  {
+   "q": "A refactor removes copy() and calls orTimeout directly on the future returned by publish. The timeout wins, and Kafka acknowledges the record later. What changes?",
+   "options": [
+    "The timeout cancels producer delivery, so Kafka cannot acknowledge the record after the response.",
+    "The original future completes exceptionally, so its observers cannot see the later success through it.",
+    "The original future stays pending, but later observers cannot attach continuations to it.",
+    "The original future reports the timeout first and then replaces it with the successful result."
+   ],
+   "answer": 1,
+   "explanation": "orTimeout completes the future it is called on exceptionally if the deadline wins. It does not cancel Kafka delivery, but a completed future cannot later replace the timeout with a successful result."
+  },
+  {
+   "q": "A reviewer removes the publisher's try/catch and argues that the controller's handle stage already catches send failures. What happens if KafkaTemplate.send throws before returning a future?",
+   "options": [
+    "The exception escapes the controller expression before it can attach handle to a future.",
+    "The handle stage receives the exception because the controller returns a CompletionStage.",
+    "Spring MVC routes the exception through the controller's existing 503 response body.",
+    "The exception is reported on the producer I/O thread while the request waits for its deadline."
+   ],
+   "answer": 0,
+   "explanation": "The call to publish must return before the controller can copy the future or attach handle. The publisher's catch converts a synchronous exception into a failed future that follows the same response path as a callback failure."
+  },
+  {
+   "q": "Checkout keeps enqueueing records quickly, but broker responses are delayed. Which setting bounds the producer's overall time to report a delivery outcome after send returns, including batching and retries?",
+   "options": [
+    "max.block.ms, which limits caller-side waits for metadata and producer buffer space.",
+    "request.timeout.ms, which limits the wait for a response to a broker request.",
+    "delivery.timeout.ms, which limits the producer's overall delivery budget for the record.",
+    "linger.ms, which allows the producer to wait briefly for more records to batch."
+   ],
+   "answer": 2,
+   "explanation": "delivery.timeout.ms covers batching, acknowledgment waits, and retries. A broker request timeout applies to a request attempt, not to the whole delivery lifecycle."
+  },
+  {
+   "q": "A team adds a serializer that sometimes takes 1.4 seconds. Even with metadata and buffer space already available, a send call exceeds the configured 1,000 ms max.block.ms. Which explanation fits?",
+   "options": [
+    "max.block.ms starts after serialization and then measures the wait for the broker acknowledgment.",
+    "max.block.ms bounds metadata and buffer waits, not time spent running the serializer.",
+    "max.block.ms stops applying once producer idempotence is enabled for the current session.",
+    "max.block.ms applies to metadata waits, but a shared producer has no bound on buffer waits."
+   ],
+   "answer": 1,
+   "explanation": "max.block.ms limits the time the caller waits for metadata and buffer allocation. Serializer and partitioner execution are outside that bound, so it is not a wall-clock limit on the send method."
+  },
+  {
+   "q": "Checkout has started and Spring has created its KafkaTemplate and producer factory. The first publication request is slow while the client discovers topic metadata. Why did successful startup not rule this out?",
+   "options": [
+    "Startup opens the producer and verifies topic metadata, but the first send must still wait for a batch to fill.",
+    "Startup validates the topic through the factory, but each send creates an independent producer and fetches metadata again.",
+    "Startup creates the producer eagerly, but the serializers cannot run until the first broker acknowledgment arrives.",
+    "Startup wires the beans, but the default nontransactional producer is normally created and shared on first use."
+   ],
+   "answer": 3,
+   "explanation": "Boot can wire the factory and template without contacting Kafka. The default nontransactional factory normally creates its shared KafkaProducer on first use, when the caller may need to wait for topic metadata."
+  },
+  {
+   "q": "In the lesson's successful send path, KafkaProducer.send returns a Kafka future before the broker replies. How does the caller's Spring future later receive a SendResult?",
+   "options": [
+    "Spring MVC polls the Kafka future and builds a SendResult once the HTTP wait expires.",
+    "KafkaTemplate's callback wraps the original record and returned metadata, then completes the Spring future.",
+    "The accumulator completes the Spring future at enqueue time and fills in the offset after acknowledgment.",
+    "The sender completes the Spring future directly with metadata, and KafkaTemplate reconstructs the record later."
+   ],
+   "answer": 1,
+   "explanation": "KafkaTemplate passes a callback to the producer. When delivery succeeds, that callback uses the original ProducerRecord and the broker's RecordMetadata to complete the Spring-facing future with a SendResult."
+  },
+  {
+   "q": "The team uses thenAcceptAsync with a bounded audit executor, but configures it to run rejected tasks on the submitting thread. Why can a saturated audit queue still delay unrelated Kafka acknowledgments?",
+   "options": [
+    "A full audit queue makes Kafka wait for audit success before treating the broker response as final.",
+    "A full audit queue makes Spring MVC move the producer callback onto the servlet request thread.",
+    "The producer I/O thread can submit the task and end up running the blocking audit itself.",
+    "A full audit queue makes the producer retry the batch before submitting the audit work again."
+   ],
+   "answer": 2,
+   "explanation": "A non-HTTP completion can occur on the producer I/O thread, which may submit the async continuation. A caller-runs policy can execute the rejected audit task on that same thread, delaying its handling of other responses."
+  }
+ ]
+}

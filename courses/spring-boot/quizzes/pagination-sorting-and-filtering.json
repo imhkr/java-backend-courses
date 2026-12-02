@@ -1,0 +1,115 @@
+{
+ "title": "Pagination, Sorting, and Filtering Quiz",
+ "questions": [
+  {
+   "q": "The controller creates a Sort and a PageRequest before calling findCatalog. Which statement correctly describes those objects and the Page returned by the repository?",
+   "options": [
+    "Sort orders the matching entities in memory, PageRequest selects a group, and Page holds that group and its totals.",
+    "Sort describes the order, PageRequest carries the group bounds and total, and Page holds only the returned items.",
+    "Sort describes the order, PageRequest carries the group bounds and order, and Page holds the returned items and metadata.",
+    "Sort describes the order, PageRequest carries the group bounds, and Page holds every match for the controller to trim."
+   ],
+   "answer": 2,
+   "explanation": "Sort and PageRequest describe the work without executing it. The repository returns a Page containing the fetched items and metadata, including the total number of matches."
+  },
+  {
+   "q": "The catalog has 80 matches. With the filters and ordering unchanged, what does page=2&size=25 select when positions are counted from 1?",
+   "options": [
+    "It skips 50 matching rows and returns positions 51 through 75.",
+    "It skips 49 matching rows and returns positions 50 through 74.",
+    "It skips 25 matching rows and returns positions 26 through 50.",
+    "It skips 75 matching rows and returns positions 76 through 80."
+   ],
+   "answer": 0,
+   "explanation": "Page numbers start at zero, so page 2 is the third group. The offset is 2 × 25 = 50, making position 51 the first returned row."
+  },
+  {
+   "q": "A caller requests sort=price,desc. Three matching products have (id, price) values (7, 20.00), (3, 20.00), and (9, 30.00). In what order does this endpoint return their IDs?",
+   "options": [
+    "7, 3, 9: lower prices first, with larger IDs first on ties.",
+    "9, 7, 3: higher prices first, with larger IDs first on ties.",
+    "3, 7, 9: lower prices first, with smaller IDs first on ties.",
+    "9, 3, 7: higher prices first, with smaller IDs first on ties."
+   ],
+   "answer": 3,
+   "explanation": "The price,desc branch reverses only the price order. Its tie-breaker remains ascending ID, so product 3 precedes product 7 at the same price."
+  },
+  {
+   "q": "How does GET /products?active=false differ from GET /products when both requests omit category, page, size, and sort?",
+   "options": [
+    "Both requests include active and inactive products, because false disables the active predicate.",
+    "The first request includes only inactive products, while the second includes both active states.",
+    "The first request includes only active products, while the second includes both active states.",
+    "The first request includes only inactive products, while the second defaults to active products."
+   ],
+   "answer": 1,
+   "explanation": "The query treats null as an omitted filter. An explicit false is a value to match, so only inactive products qualify for the first request."
+  },
+  {
+   "q": "Why does the controller cast page to long before multiplying by size and comparing the result with Integer.MAX_VALUE?",
+   "options": [
+    "It keeps the multiplication from wrapping before checking whether the offset fits JPA's int first-result argument.",
+    "It keeps the multiplication from wrapping before checking whether the page number fits PageRequest's int page argument.",
+    "It makes JPA accept a long first-result argument whenever the page number itself still fits in an int.",
+    "It limits the number of rows PostgreSQL can examine while producing the content and count results."
+   ],
+   "answer": 0,
+   "explanation": "Two valid int inputs can produce a product larger than an int. Multiplying as long preserves the offset for the range check; it does not make a representable offset cheap."
+  },
+  {
+   "q": "An edit removes the active predicate from the count query but leaves it in the content query. A request for active books returns a full page, the count query runs, and inactive books also exist. What goes wrong?",
+   "options": [
+    "The items include inactive books, but the total counts only active books.",
+    "The items and total both include inactive books, because the count query controls both.",
+    "The items are all active books, but the total includes inactive books as well.",
+    "The items and total both exclude inactive books, because the content predicate applies to both."
+   ],
+   "answer": 2,
+   "explanation": "The content query still filters on active, but the separate count query no longer does. Its total therefore describes a larger set than the one being paged."
+  },
+  {
+   "q": "A rewrite fetches an unfiltered page of 25 products, removes non-books in Java, and preserves the original page metadata. Why can it return a short page even when many more books exist?",
+   "options": [
+    "The database counts all products first, which reduces the limit available to the content query.",
+    "The database applies the bounds before selecting books, so qualifying rows outside that group are never considered.",
+    "The database orders by price before ID, so equal-priced books are excluded when Java applies the filter.",
+    "The database returns the correct group of books, but mapping the page reduces its requested capacity."
+   ],
+   "answer": 1,
+   "explanation": "Filtering after pagination selects books from one group of all products, not a group from all books. The retained total also describes all products rather than books."
+  },
+  {
+   "q": "With unchanged data and a requested size of 25, page 1 returns one product. Why can Spring Data report a total of 26 without running the count query?",
+   "options": [
+    "A short page proves there are 25 matches, because the requested size defines the total.",
+    "A short page proves there is one match, because only the current page contributes to the total.",
+    "A nonempty page proves there are 26 matches, even if the requested group comes back full.",
+    "A short, nonempty page reaches the end, so the total is the offset plus the number of returned items."
+   ],
+   "answer": 3,
+   "explanation": "Page 1 skips 25 matches. Returning one item when up to 25 were requested shows the end of the result set, giving a total of 25 + 1."
+  },
+  {
+   "q": "There are exactly 26 matches. What does the endpoint return for page=2&size=25?",
+   "options": [
+    "200 OK, empty items, page 2, size 0, 26 total elements, and 2 total pages.",
+    "200 OK, empty items, page 2, size 25, 26 total elements, and 2 total pages.",
+    "200 OK, empty items, page 2, size 25, 0 total elements, and 0 total pages.",
+    "200 OK, one item, page 1, size 25, 26 total elements, and 2 total pages."
+   ],
+   "answer": 1,
+   "explanation": "The valid request skips 50 matches and returns no items. A count supplies the total for this empty later page, and the response preserves the requested page number and size."
+  },
+  {
+   "q": "What can happen during eager repository initialization, and what waits until an HTTP request invokes findCatalog?",
+   "options": [
+    "Startup can validate JPQL and count all matches; the request supplies only the offset and limit.",
+    "Startup can choose the database plan from the default filters; the request supplies only parameter values.",
+    "Startup can create the proxy and validate JPQL; the request supplies filters, ordering, and row bounds for execution.",
+    "Startup can run the default content query; the request applies its filters and ordering to those cached entities."
+   ],
+   "answer": 2,
+   "explanation": "Repository initialization prepares the proxy and resolves the declared query. Validation does not fetch catalog rows or use request-specific values."
+  }
+ ]
+}

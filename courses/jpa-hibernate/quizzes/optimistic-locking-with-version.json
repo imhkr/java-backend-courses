@@ -1,0 +1,115 @@
+{
+ "title": "Optimistic Locking with @Version Quiz",
+ "questions": [
+  {
+   "q": "Maya read GROUND at revision 7. Leo committed OVERNIGHT at revision 8 before Maya called BlindShippingEdit with TWO_DAY. With no other writers, what happens?",
+   "options": [
+    "The update uses revision 7 and fails because Leo already advanced it to 8.",
+    "The update uses revision 8 and commits TWO_DAY without advancing the revision.",
+    "The update uses revision 8 and commits TWO_DAY at revision 9.",
+    "The update is refused before flush because the request does not carry a revision."
+   ],
+   "answer": 2,
+   "explanation": "BlindShippingEdit loads revision 8 during the save and uses it as the basis for the versioned update. Hibernate cannot know Maya made her decision at revision 7."
+  },
+  {
+   "q": "A request supplies expected revision 7 to ShippingEdits.change. The method loads revision 8, but the requested shipping method already matches the stored value. What does the service do?",
+   "options": [
+    "It throws StaleShippingEdit before changing the entity or reaching the explicit flush.",
+    "It flushes the unchanged entity and lets the database decide whether revision 7 matches.",
+    "It updates only the version and returns a view at revision 9.",
+    "It returns the current view at revision 8 because the edit is a no-op."
+   ],
+   "answer": 0,
+   "explanation": "The service checks the expected revision before applying the requested value. It rejects a stale request even when the requested method matches the stored method."
+  },
+  {
+   "q": "ShippingEdits loads revision 7 and validates the caller's expected revision. Another transaction then commits revision 8. At READ COMMITTED, what stops the first transaction from overwriting that change?",
+   "options": [
+    "The persistence context replaces the managed entity with the winner's copy before flush.",
+    "Dirty checking reloads revision 8 and refuses to schedule an update for the order.",
+    "The transaction interceptor compares the request's revision with the row just before commit.",
+    "The update requires revision 7 and affects zero rows once revision 8 is committed."
+   ],
+   "answer": 3,
+   "explanation": "Hibernate uses the version it originally loaded in the update predicate. The database evaluates that predicate against the current row, and Hibernate treats the zero-row result as a stale write."
+  },
+  {
+   "q": "ShippingEdits loads GROUND at revision 7. The request expects revision 7 and also asks for GROUND. With no concurrent writers or other pending changes, what can a normal flush do?",
+   "options": [
+    "Write the same method and advance the revision because the setter ran.",
+    "Issue no update and allow the service to return a view at revision 7.",
+    "Write only revision 8 because an explicit flush always advances the version.",
+    "Raise an optimistic locking failure because the flush updated no rows."
+   ],
+   "answer": 1,
+   "explanation": "A normal flush does not force a version increment when the entity has no change to write. An update that matched zero rows is different from no update being issued."
+  },
+  {
+   "q": "ShippingEdits.change joins an existing transaction. Its explicit flush succeeds, and it builds a view at revision 8. What does that view establish for the outer caller?",
+   "options": [
+    "The update succeeded at flush, but the outer transaction can still roll it back.",
+    "The order update committed at flush, even if the outer transaction later fails.",
+    "The outer transaction committed when the inner service returned the new view.",
+    "The update is only queued in memory and will first reach PostgreSQL at commit."
+   ],
+   "answer": 0,
+   "explanation": "Flush sends the pending update to the database without committing it. A method that joins an existing transaction does not control its final outcome."
+  },
+  {
+   "q": "A transaction loads order 42 at revision 7. Another transaction commits revision 8. A developer adds a second find call on the same EntityManager before editing. Why is that not a reliable freshness check?",
+   "options": [
+    "READ COMMITTED fixes one database snapshot for every statement in the transaction.",
+    "Hibernate reloads the row but changes the managed version only when the transaction commits.",
+    "The persistence context can return the same managed instance without another SELECT.",
+    "The second find reads revision 8 but returns a separate detached copy of the order."
+   ],
+   "answer": 2,
+   "explanation": "The persistence context already tracks the order by its identity. A repeat find can reuse that instance, so it does not replace the version predicate in the update."
+  },
+  {
+   "q": "At READ COMMITTED, Writer B issues an update requiring revision 7 while Writer A holds the row lock after updating the same order. Writer A rolls back. What can Writer B do when the lock is released?",
+   "options": [
+    "It must fail because waiting invalidates the version originally loaded by Writer B.",
+    "It can update the row if the stored revision still matches revision 7.",
+    "It must start again because a competing rollback triggers a serialization failure.",
+    "It can update only after reloading the row and adopting Writer A's attempted revision."
+   ],
+   "answer": 1,
+   "explanation": "Writer A's rollback leaves its attempted revision change uncommitted. After waiting, Writer B can proceed if the row still satisfies its predicate."
+  },
+  {
+   "q": "A developer removes the explicit flush from ShippingEdits.change. Another writer wins before Hibernate writes the losing transaction's edit. Where can the losing call fail?",
+   "options": [
+    "In requireOrder, because find guarantees that the loaded revision will remain current.",
+    "In changeShippingMethod, because the setter checks the stored revision before changing the field.",
+    "In the caller's next transaction, because commit does not check the affected row count.",
+    "At the transaction boundary, when commit triggers a flush after the target method returns."
+   ],
+   "answer": 3,
+   "explanation": "Without an explicit flush, Hibernate can defer the update until commit. Spring can then report a failure to the caller even though the target method already built a return value."
+  },
+  {
+   "q": "A migration changes an order's shipping method using native SQL but leaves its version at 7. An existing transaction had already loaded the order at 7. What can happen when it flushes a different shipping method?",
+   "options": [
+    "Hibernate rejects the update because it also checks the loaded shipping method in this mapping.",
+    "The version predicate still matches, and the Hibernate update can overwrite the migration.",
+    "Hibernate refreshes the order because native SQL automatically invalidates managed instances.",
+    "PostgreSQL rejects the update because the row was modified after the transaction's original read."
+   ],
+   "answer": 1,
+   "explanation": "The illustrated update compares the identifier and version, not the old shipping method. Leaving the revision unchanged lets an older writer pass the version check."
+  },
+  {
+   "q": "A batch job uses a direct conditional UPDATE that checks revision 7 and increments the version. It affects one row, but the same persistence context already manages that order at revision 7. What should the job assume?",
+   "options": [
+    "The result count is provisional, and flushing the managed copy confirms the database match.",
+    "The statement matched, and the managed copy will reflect the new state after commit.",
+    "The statement matched, but the managed copy needs reconciliation before it is reused.",
+    "The method remains stale in memory, but the version field advances automatically in the managed copy."
+   ],
+   "answer": 2,
+   "explanation": "A direct update changes the row without refreshing the managed instance. The row count reports whether the statement matched; it does not synchronize the persistence context."
+  }
+ ]
+}

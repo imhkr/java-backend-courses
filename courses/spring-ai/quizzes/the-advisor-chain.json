@@ -1,0 +1,115 @@
+{
+ "title": "The Advisor Chain Quiz",
+ "questions": [
+  {
+   "q": "The web endpoint, escalation endpoint, and batch job all draft returns replies. The catalog assistant also uses Spring AI. Where should the shared refund instruction be attached?",
+   "options": [
+    "As a request advisor that each returns caller attaches when building its prompt.",
+    "As a default advisor on every client built from the auto-configured builder.",
+    "As a default advisor on the dedicated returns client used by all three callers.",
+    "As a servlet filter that supplies the instruction before each returns endpoint runs."
+   ],
+   "answer": 2,
+   "explanation": "A default advisor on the dedicated returns client covers all its callers, including the batch job, without affecting the catalog assistant or relying on callers to remember the rule."
+  },
+  {
+   "q": "You change the timer's order from 0 to 200 and leave the policy's order at 100. What does the timer now measure on a successful draft?",
+   "options": [
+    "The downstream model call, but neither the policy's prompt rewrite nor its return path.",
+    "The policy's prompt rewrite and its return path, but not the model call.",
+    "The model call and the policy's return path, but not the policy's prompt rewrite.",
+    "The policy's prompt rewrite and the model call, but not the policy's return path."
+   ],
+   "answer": 0,
+   "explanation": "Smaller order values run first, so the policy now wraps the timer. The policy rewrites the prompt before timing starts and resumes after the timer finishes."
+  },
+  {
+   "q": "The timer saves the request reference it receives at order 0. After delegation returns, it reads the system message from that reference. Which comparison is correct?",
+   "options": [
+    "The saved request and the model prompt both contain only the original instruction after delegation returns.",
+    "The saved request contains the augmented instruction; the model received only the original instruction.",
+    "The saved request and the model prompt both contain the augmented instruction after delegation returns.",
+    "The saved request still contains the original instruction; the model received the augmented instruction."
+   ],
+   "answer": 3,
+   "explanation": "The policy creates an updated prompt and forwards a replacement request. That replacement does not change the original request reference held by the timer."
+  },
+  {
+   "q": "An advisor tries to retry a failed model call by catching the exception and calling nextCall(request) again on the same chain. What is the flaw?",
+   "options": [
+    "The chain restarts at the first advisor, so the timer and retry advisor would reenter themselves.",
+    "The chain has already consumed downstream entries, so the second call cannot replay the same path.",
+    "The chain retries the model only if the advisor passes the exact request instance it first received.",
+    "The chain rebuilds the prompt from client defaults, so the retry loses the caller's question."
+   ],
+   "answer": 1,
+   "explanation": "Each nextCall advances the current traversal by consuming an advisor entry. Reusing that traversal does not restore the entries a failed call already consumed."
+  },
+  {
+   "q": "A cache advisor at order 50 returns a stored response on a hit without delegating. The timer remains at 0 and the policy at 100. What happens on a hit?",
+   "options": [
+    "The timer logs the hit path, while the policy and the model are both skipped.",
+    "The cache runs before the timer, so neither the timer nor the policy observes the hit.",
+    "The timer logs the hit path, and the policy still augments the request before it returns.",
+    "The timer skips logging because the model did not run, but the policy still executes."
+   ],
+   "answer": 0,
+   "explanation": "The timer has already entered when the cache returns. Its finally block still runs, but the cache's short-circuit prevents the later policy and model advisors from running."
+  },
+  {
+   "q": "The terminal model call throws, and neither custom advisor catches the exception. What does the sample do?",
+   "options": [
+    "The timer logs the duration, and the client returns an empty draft as a fallback.",
+    "The policy handles the exception, and the timer records the resulting draft as a success.",
+    "The timer logs the duration, and the exception continues out to the service boundary.",
+    "The exception reaches the service, but the timer logs only when downstream returns normally."
+   ],
+   "answer": 2,
+   "explanation": "The timer logs in a finally block, which runs when delegation throws as well as when it succeeds. Neither custom advisor converts the provider failure into a draft."
+  },
+  {
+   "q": "A team changes the caller from .call() to .stream() and keeps the same default advisors. How should it restore equivalent policy and timing coverage?",
+   "options": [
+    "Keep the call-only advisors and time the interval until the client hands back the stream.",
+    "Implement the policy on the stream path and time the subscription through completion, failure, or cancellation.",
+    "Implement the policy on the stream path and stop the timer when the first piece arrives.",
+    "Keep the call-only policy and add stream timing that ends when the subscriber first requests data."
+   ],
+   "answer": 1,
+   "explanation": "Call-only advisors do not participate in streaming. The policy needs a stream implementation, and timing must cover the subscription lifetime rather than stream creation or the first piece."
+  },
+  {
+   "q": "An advisor puts a verified refund status in the advisor context map. No advisor copies that value into the prompt. What can the model infer from that map entry?",
+   "options": [
+    "The model receives the status as user text because the map belongs to the client request.",
+    "The model receives the status as a system instruction because a trusted advisor wrote it.",
+    "The model receives the status as metadata because the terminal advisor forwards the entire request.",
+    "The model receives no status from that entry because advisor context is separate from model input."
+   ],
+   "answer": 3,
+   "explanation": "The context map is for coordination within one invocation. The terminal model call receives the prompt, so a context entry is not model input unless a component explicitly copies it into the prompt."
+  },
+  {
+   "q": "An agent requests a status-specific draft, but the authorized lookup cannot establish whether the refund was issued. What should the application do?",
+   "options": [
+    "Generate the status-specific draft and rely on the advisor to remove unsupported claims.",
+    "Stop the status-specific draft rather than asking the model to supply the missing fact.",
+    "Treat the failed lookup as evidence that the refund is pending and generate from that status.",
+    "Ask the model to infer the refund status from the customer's description while marking its confidence."
+   ],
+   "answer": 1,
+   "explanation": "The application owns verification and decides whether to proceed. A missing fact is not a negative payment result, and the policy advisor cannot turn it into verified evidence."
+  },
+  {
+   "q": "A reviewer argues that binding a customer's question through .param(\"question\", customerQuestion) prevents prompt injection. Which response is accurate?",
+   "options": [
+    "Binding neutralizes instruction-like text before the model sees it, but only for blocking calls.",
+    "Binding prevents the model from following customer instructions whenever the system message appears first.",
+    "Binding keeps the template fixed and the text in the user role, but the model may still follow it.",
+    "Binding sends the question as advisor context, so the model sees only the fixed system message."
+   ],
+   "answer": 2,
+   "explanation": "The question is a value inserted into a fixed user-message template, not the template itself. Preserving the user role does not guarantee that the model ignores instructions embedded in that value."
+  }
+ ]
+}

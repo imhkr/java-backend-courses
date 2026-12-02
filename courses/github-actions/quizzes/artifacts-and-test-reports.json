@@ -1,0 +1,115 @@
+{
+ "title": "Artifacts and Test Reports Quiz",
+ "questions": [
+  {
+   "q": "Maven packages `order-service.jar`, but a check later in `verify` fails. Surefire already wrote XML, the run is not cancelled, and the report upload succeeds. What does the workflow publish?",
+   "options": [
+    "Both artifacts, because packaging and report generation finished before the failure.",
+    "Only the JAR artifact, because the unit tests passed before packaging.",
+    "Only the report artifact, because Maven did not finish verification successfully.",
+    "Neither artifact, because a failed Maven step blocks every later upload."
+   ],
+   "answer": 2,
+   "explanation": "The report step uses `!cancelled()`, so it can upload existing XML after Maven fails. The JAR step uses `success()`, so a JAR already on disk does not qualify for handoff."
+  },
+  {
+   "q": "A compile error stops `mvn --batch-mode clean verify` before the test phase. What does the sample workflow show if the run is not cancelled?",
+   "options": [
+    "The report step warns that no files matched, the JAR step is skipped, and the job stays failed.",
+    "The report step is skipped by the default success check, the JAR step is skipped, and the job stays failed.",
+    "The report step uploads an empty archive, the JAR step is skipped, and the job stays failed.",
+    "The report step warns that no files matched, the JAR step checks its path, and the job stays failed."
+   ],
+   "answer": 0,
+   "explanation": "The explicit status condition makes the report step eligible, but compilation stopped before Surefire could write XML. The warning does not change Maven’s failure, and the JAR step is skipped."
+  },
+  {
+   "q": "The report upload uses `if: ${{ env.COLLECT_REPORTS == 'true' }}`. The variable is `true`, but the step is skipped after a failed assertion. Which change fixes the bug without changing Maven’s outcome?",
+   "options": [
+    "Require `success()` and keep the environment check on the report step.",
+    "Keep the environment check and set `if-no-files-found` to `warn`.",
+    "Move the environment check to the build step and remove the report condition.",
+    "Require `!cancelled()` and keep the environment check on the report step."
+   ],
+   "answer": 3,
+   "explanation": "An environment comparison alone does not remove the implicit success check. Adding `!cancelled() &&` before the comparison makes the step eligible after an ordinary failure while still honoring the opt-in flag."
+  },
+  {
+   "q": "Maven succeeds and the expected JAR exists, but the report upload fails during transfer. Why does the sample workflow skip the JAR upload?",
+   "options": [
+    "The report action removes the JAR from the workspace when its transfer fails.",
+    "`success()` reflects prior step failures, not just the outcome of the Maven command.",
+    "`if-no-files-found: error` checks the report archive before checking the JAR path.",
+    "Uploading the report and uploading the JAR share a single remote artifact ID."
+   ],
+   "answer": 1,
+   "explanation": "The report upload runs before the JAR step. Its failure makes `success()` false even though Maven passed and the binary exists."
+  },
+  {
+   "q": "You want a green Maven step with no matching Surefire XML to fail the job, but you want missing XML after a compile failure to remain a warning. Which change meets both requirements?",
+   "options": [
+    "Add a success-only check for matching XML and keep the diagnostic upload’s warning policy.",
+    "Set `if-no-files-found: error` on the existing report upload and keep `!cancelled()`.",
+    "Add a success-only check for the Surefire directory and keep the diagnostic upload’s warning policy.",
+    "Make the report upload success-only and set `if-no-files-found: error` on that step."
+   ],
+   "answer": 0,
+   "explanation": "A separate check can require a matching XML file only after a successful build. The diagnostic upload can still collect reports after failure and warn instead of failing when no files match."
+  },
+  {
+   "q": "A build step finds matching XML, but the runner disconnects while the upload action is streaming the archive. What can a reader conclude from the fact that the upload started?",
+   "options": [
+    "GitHub can reconstruct the archive from the recorded workspace path after the runner disconnects.",
+    "The artifact name guarantees a downloadable archive, even if some bytes never reached the service.",
+    "The condition allowed the upload to begin, but it does not prove the service finalized an archive.",
+    "The warning policy makes the interrupted upload equivalent to a successful upload with no matches."
+   ],
+   "answer": 2,
+   "explanation": "Eligibility, file discovery, transfer, and finalization are separate events. Starting an upload does not prove that a completed remote artifact exists."
+  },
+  {
+   "q": "A maintainer adds `continue-on-error: true` to `Build and test` and removes the report step’s explicit condition. What is the most consequential flaw in this fix?",
+   "options": [
+    "It makes the report step run before Maven finishes, so XML can be uploaded before it is complete.",
+    "It lets a failed Maven step count as successful for later status checks, weakening the JAR gate.",
+    "It preserves the job failure but makes the report action ignore its configured missing-file policy.",
+    "It preserves the JAR gate but makes report matching depend on the shell expanding the wildcard."
+   ],
+   "answer": 1,
+   "explanation": "Continuing on error changes how downstream status checks treat Maven’s failure. If a later verification check fails after packaging, the workflow can hand off an existing JAR that did not pass verification."
+  },
+  {
+   "q": "Linux and Windows jobs upload reports under distinct artifact names, but both archives contain `TEST-com.example.orders.OrderTotalsTest.xml`. How should a downstream job extract them to preserve provenance?",
+   "options": [
+    "Extract both archives into one directory in a fixed order so their origin is reproducible.",
+    "Extract each archive into the same attempt directory and rely on the distinct artifact names.",
+    "Extract both archives into one directory and use the XML suite name to distinguish their origin.",
+    "Extract each archive into its own producer directory and keep the original XML filenames."
+   ],
+   "answer": 3,
+   "explanation": "Distinct artifact names prevent upload conflicts, not filename collisions during extraction. Producer-specific directories retain both files and show which job created each one."
+  },
+  {
+   "q": "A runner still has `target/order-service.jar` and Surefire XML from an earlier build. The current code will fail compilation. Which choice keeps those old files from being mistaken for current output?",
+   "options": [
+    "Run `verify` and make both uploads fail if their configured paths match nothing.",
+    "Run `clean verify` and let the uploads use the current build’s output paths.",
+    "Run `verify` and put the current run attempt in both artifact names.",
+    "Run `verify` and use exact filenames rather than wildcards in the upload paths."
+   ],
+   "answer": 1,
+   "explanation": "`clean` removes prior Maven build outputs before the current build runs. Naming an artifact for the current attempt or tightening its path does not make the matched files fresh."
+  },
+  {
+   "q": "A failed test report exists at `service/target/surefire-reports/TEST-com.example.orders.OrderTotalsTest.xml`. Maven ran with `working-directory: service`, but the upload input is `target/surefire-reports/TEST-*.xml`. What is the direct fix?",
+   "options": [
+    "Quote the existing upload path so the Maven shell does not expand the wildcard.",
+    "Add `working-directory: service` to the upload action’s `with` inputs.",
+    "Set the upload path to `service/target/surefire-reports/TEST-*.xml`.",
+    "Change the report condition from `!cancelled()` to `failure()` to select the module directory."
+   ],
+   "answer": 2,
+   "explanation": "The upload action resolves its own path from the workspace; Maven’s shell working directory does not carry over to the action. The workspace-relative path must include `service/`."
+  }
+ ]
+}

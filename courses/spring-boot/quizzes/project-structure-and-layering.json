@@ -1,0 +1,115 @@
+{
+ "title": "Project Structure and Layering Quiz",
+ "questions": [
+  {
+   "q": "The support console moves from com.example.shop.orders to com.example.shop.orders.support. It calls the public OrderLifecycle but also imports the package-private OrderStore. What changes after the move?",
+   "options": [
+    "Both references still compile because the new package is nested under orders.",
+    "Only the OrderStore reference compiles because repository proxies cross package boundaries.",
+    "Only the OrderLifecycle reference compiles because a subpackage has separate access rules.",
+    "Neither reference compiles because the move places the caller outside the orders package."
+   ],
+   "answer": 2,
+   "explanation": "Java subpackages do not share package-private access with their parent. The support console can still call the public OrderLifecycle, but it cannot name OrderStore."
+  },
+  {
+   "q": "The support console must now reject cancellation when the order has shipped. The browser endpoint already enforces that rule through PurchaseOrder.cancel(). Which change keeps future policy updates in one place?",
+   "options": [
+    "Have the support adapter call OrderLifecycle.cancel() and keep the state check in PurchaseOrder.",
+    "Have the support adapter invoke the browser endpoint and translate its HTTP response.",
+    "Have OrderStore filter out shipped orders so both adapters treat them as missing.",
+    "Have both adapters check the order status before calling OrderLifecycle.cancel()."
+   ],
+   "answer": 0,
+   "explanation": "Both callers should enter the same application operation. Keeping the state check in PurchaseOrder gives them the same rule without duplicating it or routing an in-process caller through HTTP."
+  },
+  {
+   "q": "The controller invokes an injected OrderLifecycle with no existing transaction. Why can changing the order's status persist it even though OrderStore has no save method?",
+   "options": [
+    "MVC keeps the entity managed until the response and writes the change when the request ends.",
+    "The repository registers a callback that saves the returned entity after the service method exits.",
+    "The version annotation sends the update when the entity assigns a new value to its status.",
+    "The entity stays managed in the service transaction, so Hibernate detects the change at flush."
+   ],
+   "answer": 3,
+   "explanation": "The service transaction covers both the lookup and mutation. Hibernate tracks the loaded entity in that transaction and detects the changed field during flush. Open EntityManager in View is disabled in this example."
+  },
+  {
+   "q": "Cancellation and shipping each read order 42 as PLACED at version 0. Both Java transitions succeed, and shipping commits first. What happens when cancellation tries to commit?",
+   "options": [
+    "Cancellation replaces SHIPPED with CANCELLED because its transaction started from a valid state.",
+    "The cancellation update matches no rows, so cancellation fails and SHIPPED remains committed.",
+    "Hibernate reloads the order and invokes cancel() again, which then rejects the SHIPPED state.",
+    "Cancellation commits without an update, so the caller receives success while SHIPPED remains committed."
+   ],
+   "answer": 1,
+   "explanation": "The cancellation update includes the loaded version in its predicate. Shipping has already advanced the version, so the stale update affects no rows and Hibernate reports an optimistic locking failure rather than re-running the business method."
+  },
+  {
+   "q": "Order 42 is CANCELLED at version 1. With no concurrent changes, what should a second POST to /orders/42/cancellation do?",
+   "options": [
+    "Return 204 and leave version 1 because the entity does not change.",
+    "Return 409 and leave version 1 because the order is no longer PLACED.",
+    "Return 204 and advance to version 2 because another transaction commits.",
+    "Return 409 and advance to version 2 because the version check still runs."
+   ],
+   "answer": 0,
+   "explanation": "PurchaseOrder.cancel() returns normally for an already cancelled order. With no changed entity state to write, Hibernate does not issue an update or increment the version."
+  },
+  {
+   "q": "A breakpoint shows that the target OrderLifecycle.cancel() has returned normally. The controller still sends 409. Which sequence explains that outcome?",
+   "options": [
+    "MVC checks the persisted status after the controller returns and replaces the declared 204.",
+    "The repository commits during findById, but delays reporting its failure until the controller exits.",
+    "The service proxy encounters a stale write during commit and throws before returning to the controller.",
+    "The target writes the response before commit, and Tomcat replaces it if the transaction fails."
+   ],
+   "answer": 2,
+   "explanation": "The target can finish its in-memory work before Hibernate flushes. The proxy still has to commit the transaction; if Spring reports an optimistic locking failure, MVC can invoke the controller's conflict handler instead of applying the declared 204."
+  },
+  {
+   "q": "A managed bean has an unannotated cancelFromSupport() method that calls its own public @Transactional persistCancellation() method. There is no existing transaction, and Open EntityManager in View is disabled. Why can the method change the order in memory without changing the row?",
+   "options": [
+    "The internal call opens a read-only transaction because the first persistence operation is findById.",
+    "The internal call bypasses the proxy, so the repository's read transaction can end before the mutation.",
+    "The internal call starts a transaction after the mutation, so Hibernate first sees the new state.",
+    "The internal call starts a nested transaction, but no outer transaction is present to commit it."
+   ],
+   "answer": 1,
+   "explanation": "Self-invocation does not cross the transaction proxy. Without a service transaction spanning both steps, the repository's read transaction can finish before cancel() runs, leaving the entity detached."
+  },
+  {
+   "q": "A test annotated with @Transactional calls the flawed self-invoking cancellation bean. A second lookup inside the test sees CANCELLED. Why does this not prove that a production caller without a transaction will persist the change?",
+   "options": [
+    "The test rolls back at the end, which means its assertions never observe an entity mutation.",
+    "The second lookup starts a fresh transaction, which can see state production callers cannot see.",
+    "The test's transaction makes the inner method cross the proxy, which production calls cannot do.",
+    "The test's transaction can keep the entity managed even though the inner call misses the proxy."
+   ],
+   "answer": 3,
+   "explanation": "A test-managed transaction can keep the entity tracked across both the lookup and mutation. It does not fix self-invocation, and an assertion inside that transaction does not verify the service's real commit boundary."
+  },
+  {
+   "q": "A managed support operation starts a transaction, then calls the injected OrderLifecycle.cancel() with default propagation. The service call returns normally. What can the support operation conclude?",
+   "options": [
+    "Cancellation has committed independently, so a rollback in the support operation cannot undo it.",
+    "Cancellation has joined the outer transaction, so its database outcome is not final yet.",
+    "Cancellation has opened a savepoint, so its outcome is final once the inner method returns.",
+    "Cancellation has suspended the outer transaction, so only the support operation's own work can fail."
+   ],
+   "answer": 1,
+   "explanation": "With default propagation, OrderLifecycle joins the existing transaction. The outer operation owns the commit, so a normal return from the inner call does not establish that cancellation is durable."
+  },
+  {
+   "q": "OrderLifecycle uses a class-based transaction proxy. A maintainer considers making only cancel() final or making the whole class final. What is the difference?",
+   "options": [
+    "A final method prevents startup, while a final class starts with transaction advice disabled.",
+    "A final method and a final class both prevent startup because neither can be overridden.",
+    "A final method can run without advice, while a final class prevents the proxy from being created.",
+    "A final method and a final class both start successfully but run without transaction advice."
+   ],
+   "answer": 2,
+   "explanation": "A class-based proxy subclasses the target type. It cannot override a final method, so that method is not advised. A final class cannot be subclassed at all, so creating the required proxy fails at startup."
+  }
+ ]
+}

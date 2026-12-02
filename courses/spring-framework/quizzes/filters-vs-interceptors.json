@@ -1,0 +1,115 @@
+{
+ "title": "Filters vs Interceptors Quiz",
+ "questions": [
+  {
+   "q": "An unauthenticated request to the read endpoint receives a response written directly by Spring Security. The response has X-Request-Id, but there is no invoice.read log. Which execution path explains both observations?",
+   "options": [
+    "MVC selected the handler, but security stopped the adapter before it resolved the path variable.",
+    "Security rejected the request, but the container ran the ID filter while unwinding the chain.",
+    "The ID filter set the header before security rejected the request without invoking DispatcherServlet.",
+    "The interceptor set the request attribute before security prevented it from logging the operation."
+   ],
+   "answer": 2,
+   "explanation": "The ID filter sets the header before continuing to security. When security writes a response without calling DispatcherServlet, MVC never selects an invoice handler or runs its interceptor."
+  },
+  {
+   "q": "A developer removes ASYNC from the filter registration but leaves shouldNotFilterAsyncDispatch() returning false. During a successful export, what happens on the resumed dispatch?",
+   "options": [
+    "The container omits the ID filter, but the ID remains available as a request attribute.",
+    "The container invokes the ID filter because its override takes precedence over the registration.",
+    "MVC copies the ID into the resumed thread's MDC from the request attribute automatically.",
+    "MVC invokes the controller again because the ID filter did not participate in the resumed dispatch."
+   ],
+   "answer": 0,
+   "explanation": "The container mapping determines whether the filter is in the dispatch chain. The override only affects dispatches that reach the filter, and the request attribute outlives the initial pass."
+  },
+  {
+   "q": "The ID filter runs doFilterInternal on both the initial REQUEST and the resumed ASYNC dispatch. Why does OncePerRequestFilter allow the second invocation without the application clearing the request ID?",
+   "options": [
+    "The base class stores its execution marker in MDC, so only the initial servlet thread can see it.",
+    "The container discards all request attributes on redispatch, then MVC restores just the request ID.",
+    "The async override tells the base class to ignore the execution marker whenever processing resumes.",
+    "The base class removes its execution marker as the initial pass unwinds, while the request ID remains."
+   ],
+   "answer": 3,
+   "explanation": "OncePerRequestFilter uses a temporary already-filtered attribute and removes it when its call unwinds. The application stores the ID under a separate attribute that survives redispatch."
+  },
+  {
+   "q": "MVC selects a handler with interceptors named Audit, Locale, and Quota, in that order. Audit and Locale return true from preHandle; Quota writes a response and returns false. What happens next?",
+   "options": [
+    "MVC skips the handler and invokes afterCompletion on Quota, Locale, and Audit in that order.",
+    "MVC skips the handler and invokes afterCompletion on Locale and then Audit, but not Quota.",
+    "MVC skips the handler and invokes postHandle on Locale and then Audit, but not Quota.",
+    "MVC skips the handler and invokes afterCompletion on Quota only, leaving Audit and Locale untouched."
+   ],
+   "answer": 1,
+   "explanation": "MVC tracks which interceptors returned true from preHandle. When a later interceptor returns false, MVC invokes afterCompletion on the previously entered interceptors in reverse order."
+  },
+  {
+   "q": "An authenticated caller requests GET /invoices/not-a-number. MVC selects the read method, but MVC's resolver turns the path-variable conversion failure into a 400 response. Which observation is consistent with this path?",
+   "options": [
+    "MVC logs invoice.read without invoking read, and afterCompletion can receive a null exception.",
+    "MVC logs invoice.read and invokes read, then converts the handler's failure to a 400.",
+    "MVC omits the invoice.read log because path-variable conversion runs before preHandle.",
+    "MVC logs invoice.read without invoking read, and afterCompletion must receive the conversion exception."
+   ],
+   "answer": 0,
+   "explanation": "The interceptor logs the selected method before argument conversion. Conversion can fail before the method runs, and a failure resolved by MVC need not be passed to afterCompletion as an exception."
+  },
+  {
+   "q": "An AsyncHandlerInterceptor binds thread-local state in preHandle. Which cleanup strategy covers the initial export dispatch and the resumed dispatch without leaving state on the initial servlet thread?",
+   "options": [
+    "Restore it in postHandle on the initial pass and in afterConcurrentHandlingStarted on the resumed pass.",
+    "Leave it bound on the initial pass and restore it in afterCompletion when the resumed pass finishes.",
+    "Restore it in afterConcurrentHandlingStarted on the initial pass and in afterCompletion on the resumed pass.",
+    "Leave it bound through the initial pass and restore it when the Callable exits on the executor thread."
+   ],
+   "answer": 2,
+   "explanation": "On the initial async pass, MVC skips the normal postHandle and afterCompletion callbacks and calls afterConcurrentHandlingStarted instead. The resumed pass binds its own state and can restore it in afterCompletion."
+  },
+  {
+   "q": "A test pool runs two export tasks on the same worker. The second task reads an unrelated request ID from MDC even though its ASYNC dispatch has the correct header. What is the best way to make the worker log reliable without modifying worker MDC?",
+   "options": [
+    "Read MDC inside the Callable after the original dispatch restores the servlet thread's previous value.",
+    "Capture the request attribute as a string on the initial thread and pass it into the Callable.",
+    "Read the request ID from the response header inside the Callable after MVC starts async processing.",
+    "Store the latest request ID in an interceptor field and have each Callable read it when it starts."
+   ],
+   "answer": 1,
+   "explanation": "The servlet filter binds MDC to dispatch threads, not to the executor worker. Capturing the ID as a string gives each task its own correlation value without depending on worker state or doing servlet I/O."
+  },
+  {
+   "q": "The debugger shows preHandle twice for a successful export, but InvoiceController.export runs once. What does MVC do on the second dispatch?",
+   "options": [
+    "It reuses the original handler chain and continues directly to postHandle before writing the result.",
+    "It selects a separate handler for the Callable and lets that handler call the original controller.",
+    "It selects the handler again but skips the adapter because the Callable already serialized the result.",
+    "It selects the handler again and invokes the adapter, which handles the saved async result."
+   ],
+   "answer": 3,
+   "explanation": "An ASYNC redispatch goes through handler selection and preHandle again. The adapter processes the saved result rather than invoking the original controller method a second time."
+  },
+  {
+   "q": "A dashboard sums the filter's initial and resumed dispatch durations and reports the result as total export latency. Why can the value stay low while users wait much longer?",
+   "options": [
+    "The resumed pass includes the full worker run but excludes serialization; exchange timing must surround the converter.",
+    "Queue wait and task execution can occur between the measured passes; exchange timing must cover async completion.",
+    "The initial pass waits only for the worker to finish; exchange timing must start before handler selection.",
+    "The two passes measure server processing through completion; the missing time must be network delivery."
+   ],
+   "answer": 1,
+   "explanation": "A timer around chain.doFilter measures the current dispatch. Time spent waiting for an executor and doing work between dispatches can be absent, so exchange timing needs an async-aware completion signal."
+  },
+  {
+   "q": "A feature needs to inspect the Java response object and replace it before the selected JSON converter writes it. Which hook fits this requirement?",
+   "options": [
+    "A servlet filter before chain.doFilter, using the response as the object to inspect.",
+    "An MVC interceptor in preHandle, using the selected method as the returned object.",
+    "ResponseBodyAdvice before the HTTP message converter writes the returned object.",
+    "An MVC interceptor in postHandle, using the completed adapter call to find the returned object."
+   ],
+   "answer": 2,
+   "explanation": "ResponseBodyAdvice receives the response body value before conversion. In the lesson's JSON endpoint, the adapter can already have written the body by the time postHandle runs."
+  }
+ ]
+}

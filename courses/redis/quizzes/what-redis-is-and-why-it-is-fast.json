@@ -1,0 +1,115 @@
+{
+ "title": "What Redis Is and Why It Is Fast Quiz",
+ "questions": [
+  {
+   "q": "The number of stored keys stays fixed, but the value returned by a GET grows from 7 bytes to 200 KB. What does Redis's published O(1) complexity tell you?",
+   "options": [
+    "The server's total work stays fixed, though the client may spend longer decoding the value.",
+    "The network transfer stays fixed, though the dictionary lookup may take longer for the larger value.",
+    "The key lookup remains constant-time with respect to key count, but sending more bytes can take longer.",
+    "The full Java call stays constant-time as long as Lettuce reuses the same TCP connection."
+   ],
+   "answer": 2,
+   "explanation": "The complexity describes the lookup as the number of stored keys grows. It does not bound the work of preparing, transferring, or decoding a larger reply."
+  },
+  {
+   "q": "A shipping-option lookup misses, PostgreSQL returns standard, and the subsequent cache write times out. The request still has time to respond. What should the checkout service do?",
+   "options": [
+    "Return standard from PostgreSQL and record the failed cache write separately from the lookup miss.",
+    "Read PostgreSQL again because the unsuccessful cache write made the first query result unreliable.",
+    "Retry Redis until the copy is confirmed because the request began with a cache lookup.",
+    "Return an empty result because the service could not establish a usable copy in Redis."
+   ],
+   "answer": 0,
+   "explanation": "PostgreSQL already supplied the authoritative value. Populating Redis is optional for this response, and a failed write does not change the original lookup outcome."
+  },
+  {
+   "q": "A direct GET for order 42 returns a stored empty string, order 99 has no key, and the command for order 100 times out. What does findCopiedOption return or throw for those orders, respectively?",
+   "options": [
+    "A present Optional containing an empty string, an empty Optional, and an empty Optional.",
+    "An empty Optional, a present Optional containing an empty string, and an exception.",
+    "A present Optional containing an empty string, an exception, and an empty Optional.",
+    "A present Optional containing an empty string, an empty Optional, and an exception."
+   ],
+   "answer": 3,
+   "explanation": "The store wraps the result with Optional.ofNullable, so a non-null empty string remains present and a missing key becomes an empty Optional. The store does not catch command failures."
+  },
+  {
+   "q": "Spring has created CheckoutShippingStore, and a normal GET later runs over an already established default Lettuce connection. Which description fits that sequence?",
+   "options": [
+    "Constructing the store checks Redis reachability, and the GET opens a fresh socket before waiting for the reply.",
+    "Constructing the store does not issue a GET, and the GET can reuse the socket while the caller waits.",
+    "Constructing the store does not issue a GET, and the GET returns before Lettuce receives the reply.",
+    "Constructing the store checks Redis reachability, and the GET reads bytes already held by the template."
+   ],
+   "answer": 1,
+   "explanation": "Store construction supplies the template, not a Redis read or a guarantee of reachability. An ordinary synchronous GET can use Lettuce's shared connection, but the calling thread still waits for its result."
+  },
+  {
+   "q": "A developer constructs the RESP request themselves and writes *2\\r\\n$3\\r\\nGET\\r\\n$26\\r\\ncheckout:42:shipping-option\\r\\n. What should they fix?",
+   "options": [
+    "Change $26 to $27 because the complete key contains 27 bytes before its terminating line break.",
+    "Change $3 to $5 because the length of GET must include the following carriage return and line feed.",
+    "Keep $26 and append another carriage return and line feed so the parser can find the key boundary.",
+    "Change *2 to *3 because the command name and the two key separators count as separate elements."
+   ],
+   "answer": 0,
+   "explanation": "The request contains two elements: the three-byte command name and the 27-byte key. Bulk string lengths count the data bytes, not the terminating carriage return and line feed."
+  },
+  {
+   "q": "Checkout's Java Redis-call p99 rises to 120 ms, but SLOWLOG GET 10 shows no recent entries. What is the best interpretation?",
+   "options": [
+    "The missing entries prove Redis had no queueing, so the delay occurred entirely in the Java process.",
+    "The server records only cache misses, so a high hit rate can explain why the slow log is empty.",
+    "The client measures more than command execution, so queueing, network transfer, or decoding can still explain the increase.",
+    "The measured delay must come from PostgreSQL fallback, because Redis times each round trip in its slow log."
+   ],
+   "answer": 2,
+   "explanation": "The slow log records command execution that meets its threshold. It does not measure time waiting to execute, time in the client, or time transferring the reply."
+  },
+  {
+   "q": "The order ID is already available, but a developer uses KEYS 'checkout:42:shipping-*' before fetching the shipping option. What change addresses the performance bug?",
+   "options": [
+    "Remove the wildcard from the pattern and keep using KEYS to confirm that the full name exists.",
+    "Build checkout:42:shipping-option directly and issue GET without a preliminary keyspace search.",
+    "Use several narrower KEYS patterns so each command returns a smaller set of matching entries.",
+    "Follow KEYS with MGET so fewer fetch commands are needed after the keyspace search completes."
+   ],
+   "answer": 1,
+   "explanation": "The application can compute the exact name from the order ID. GET performs a direct lookup, whereas KEYS searches the keyspace even when its pattern looks narrow."
+  },
+  {
+   "q": "The dashboard requests orders 42, 43, and 44 in that order. Redis stores express for 42 and standard for 44; 43 has no key. What does readTogether() return?",
+   "options": [
+    "Three entries: an Optional containing express, an Optional containing standard, and an empty Optional.",
+    "Two entries: an Optional containing express and an Optional containing standard, with the missing key omitted.",
+    "Three entries: an Optional containing express, a null list element, and an Optional containing standard.",
+    "Three entries: an Optional containing express, an empty Optional, and an Optional containing standard."
+   ],
+   "answer": 3,
+   "explanation": "MGET preserves the request order and leaves a null in the missing key's position. Mapping each element through Optional.ofNullable replaces that null with an empty Optional without removing it."
+  },
+  {
+   "q": "On the lesson's single Redis server, the dashboard switches from three sequential GET calls to one MGET for the same three keys. What work does the switch save?",
+   "options": [
+    "It saves two dictionary lookups while retaining three sequential round trips on the same connection.",
+    "It saves two sequential round trips while retaining three lookups and sending all three results.",
+    "It saves two result transfers by returning only the first value found among the three keys.",
+    "It saves two TCP connection setups while retaining three separately dispatched requests and replies."
+   ],
+   "answer": 1,
+   "explanation": "MGET combines the requests and results into one round trip. Redis still checks each key and returns a result for each position, and the original GET calls could already reuse a connection."
+  },
+  {
+   "q": "Redis persistence is enabled. PostgreSQL commits a shipping change from express to standard, but the Redis update fails and the old copy remains. What should checkout use to make the final charge decision?",
+   "options": [
+    "Use express from Redis because persistence makes the cached value safe to use across restarts.",
+    "Use express while GET succeeds because database fallback is needed only on misses or command failures.",
+    "Read PostgreSQL for the charge until a tested freshness policy makes use of the cache safe.",
+    "Read Redis twice and use express if both replies match, since agreement confirms the value is current."
+   ],
+   "answer": 2,
+   "explanation": "Redis persistence does not join the PostgreSQL transaction or make the copy current. Repeated successful reads can return the same stale value, so the charge should use the trusted record."
+  }
+ ]
+}

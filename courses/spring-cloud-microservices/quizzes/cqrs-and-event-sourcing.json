@@ -1,0 +1,115 @@
+{
+ "title": "CQRS and Event Sourcing Quiz",
+ "questions": [
+  {
+   "q": "The summary says PLACED at version 1, but cancellation has committed at version 2. A request with a fresh command ID attempts to cancel at version 1. What happens?",
+   "options": [
+    "The writer accepts version 3 because the summary still shows a placed order.",
+    "The writer returns version 2 because both commands request the same final status.",
+    "The writer rejects the request because the locked stream head is already at version 2.",
+    "The writer delays the decision until the summary reaches version 2, then checks eligibility."
+   ],
+   "answer": 2,
+   "explanation": "The writer compares a new command's expected version with the locked stream head. Projection lag has no bearing on whether the command can change the order."
+  },
+  {
+   "q": "Placement committed at version 1, but its response was lost. Cancellation later committed at version 2. What does an identical retry of the original placement return?",
+   "options": [
+    "It acknowledges version 1 without appending another event.",
+    "It acknowledges version 2 without appending another event.",
+    "It returns a conflict because the order is already cancelled.",
+    "It returns a conflict because the expected version is now stale."
+   ],
+   "answer": 0,
+   "explanation": "The writer finds the original event by command ID before checking the current head. A matching retry recovers the original acknowledgement, even though the order has advanced."
+  },
+  {
+   "q": "During a refactor, the writer stops comparing `expectedVersion` with the prior event's version minus one when it finds a matching command ID. What now slips through?",
+   "options": [
+    "A cancellation retry that keeps its command ID but supplies a nonzero amount.",
+    "A placement retry that keeps its command ID but changes the order total.",
+    "A cancellation retry that reuses the placement command ID for the same order.",
+    "A placement retry that keeps its command ID and total but changes the expected version."
+   ],
+   "answer": 3,
+   "explanation": "Each successful command emits exactly one event, so the event's version minus one identifies the original expected version. Without that comparison, a changed version can pass as an identical retry."
+  },
+  {
+   "q": "A worker claims an order's work row at target 1. A concurrent cancellation reaches the work-row upsert and waits. The worker projects version 1, deletes the work row, and commits. What can the writer do next?",
+   "options": [
+    "Commit version 2 without queueing it, because the worker already processed the order.",
+    "Insert a new work row at target 2 and commit it with the cancellation.",
+    "Roll back version 2, because a conflicting work row disappeared during the wait.",
+    "Restore the old work row at target 1 and let the next worker discover version 2."
+   ],
+   "answer": 1,
+   "explanation": "Once the worker commits the deletion, the waiting upsert can insert a new work row. The cancellation cannot commit without its projection signal."
+  },
+  {
+   "q": "Another aggregate adopts the same batching algorithm. Its summary is at version 70, its claimed target is 230, and events through 230 are available. What does one successful worker transaction leave behind?",
+   "options": [
+    "A summary at version 170 and a work row still targeting version 230.",
+    "A summary at version 170 and a work row now targeting version 170.",
+    "A summary at version 230 and a work row still targeting version 230.",
+    "A summary at version 230 and no remaining work row for the aggregate."
+   ],
+   "answer": 0,
+   "explanation": "The worker applies at most 100 events after the checkpoint. Because the new checkpoint of 170 is below 230, it keeps the original target and refreshes `queued_at`."
+  },
+  {
+   "q": "A worker's summary upsert succeeds and its work-row deletion succeeds, but the worker process dies before commit. What does the next worker find after PostgreSQL rolls back the transaction?",
+   "options": [
+    "The advanced summary and the work row, ready to replay the same range.",
+    "The old summary and no work row, requiring an operator to enqueue it.",
+    "The old summary and the work row, ready to project from the old checkpoint.",
+    "The advanced summary and no work row, with the projection already finished."
+   ],
+   "answer": 2,
+   "explanation": "The summary update and work-row deletion belong to the same transaction. Neither survives a rollback, so the stored checkpoint and pending work still agree."
+  },
+  {
+   "q": "A poller saves the largest visible identity value as its cursor and scans strictly above it. Writer A allocates 41 but stays open; writer B commits 42, which the poller reads. What happens when A later commits?",
+   "options": [
+    "The next scan returns 41 because it committed after the cursor was saved.",
+    "The next scan skips 41 because its allocated value is below the saved cursor.",
+    "The next scan returns 41 and 42 because an earlier gap has been filled.",
+    "The earlier scan waits for 41 before it can return the committed event 42."
+   ],
+   "answer": 1,
+   "explanation": "Identity values reflect allocation order, not commit order. Event 41 becomes visible after the cursor advances to 42, but the cursor predicate excludes it from future scans."
+  },
+  {
+   "q": "A client has an acknowledgement for version 1. By the time it calls `GET /orders/{orderId}?minVersion=1`, the summary says `CANCELLED` at version 2. What does the endpoint return?",
+   "options": [
+    "`200` with `PLACED` at version 1, reconstructed from the event history.",
+    "`202` with `Retry-After`, because the summary no longer matches version 1 exactly.",
+    "`409` with a version conflict, because the minimum version is stale.",
+    "`200` with `CANCELLED` at version 2, using the stored summary."
+   ],
+   "answer": 3,
+   "explanation": "`minVersion` is a lower bound on the summary's checkpoint, not a request for a historical snapshot. Version 2 satisfies a request for at least version 1."
+  },
+  {
+   "q": "A placement has committed, but no summary row exists yet. One client sends an ordinary GET, and another sends a GET with `minVersion=1`. What does this implementation return?",
+   "options": [
+    "The ordinary GET returns `202` with `Retry-After`; the minimum-version GET returns `404`.",
+    "The ordinary GET returns `404`; the minimum-version GET returns `202` with `Retry-After`.",
+    "Both GET requests return `404` because the summary table has no matching row.",
+    "Both GET requests return `200` because the committed event establishes that the order exists."
+   ],
+   "answer": 1,
+   "explanation": "An ordinary GET reports an absent summary as `404`. A positive minimum version turns the same absence into `202`, because the read model cannot yet satisfy the requested checkpoint."
+  },
+  {
+   "q": "A refactor puts `poll()` and `@Transactional projectNext()` in the same bean. The unannotated `poll()` calls `this.projectNext()`. With the lesson's proxy-based setup, what breaks?",
+   "options": [
+    "The scheduler opens one transaction around the entire polling turn instead of around each batch.",
+    "The worker joins the transaction of whichever HTTP command most recently queued the order.",
+    "The direct call bypasses transaction advice, so the batch loses its transaction boundary.",
+    "The work-row claim starts a transaction, but later JDBC calls cannot reuse its connection."
+   ],
+   "answer": 2,
+   "explanation": "A call through `this` does not cross the Spring proxy. The annotation alone does not start a transaction, so the claim, summary update, and work-row change no longer share the intended boundary."
+  }
+ ]
+}

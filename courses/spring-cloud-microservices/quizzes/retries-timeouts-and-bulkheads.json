@@ -1,0 +1,115 @@
+{
+ "title": "Retries, Timeouts, and Bulkheads Quiz",
+ "questions": [
+  {
+   "q": "Checkout spends 210 ms validating a request and still needs to reserve 150 ms to write the result. What should it conclude before starting the Inventory lookup?",
+   "options": [
+    "Inventory still has 450 ms because its budget starts when the retry proxy is entered.",
+    "Inventory has at most 390 ms because only time already spent reduces the caller’s remaining budget.",
+    "Inventory has at most 240 ms, and the configured retry policy does not automatically shrink to fit.",
+    "Inventory still has 450 ms because the 150 ms reserve covers both validation and response writing."
+   ],
+   "answer": 2,
+   "explanation": "Subtract both elapsed validation time and the response reserve from the 600 ms caller budget. The fixed 450 ms retry budget does not account for time spent before entering the retry proxy."
+  },
+  {
+   "q": "All 24 Inventory slots are occupied. One lookup is between its failed first attempt and its scheduled retry. What happens when another lookup arrives during that backoff?",
+   "options": [
+    "It is rejected before reaching the retry proxy, because the backing-off lookup still holds its slot.",
+    "It waits behind the backing-off lookup, with that wait charged to its own retry budget.",
+    "It enters the retry proxy and spends its first attempt trying to acquire an Inventory slot.",
+    "It starts its first attempt using the slot that the backing-off lookup has temporarily released."
+   ],
+   "answer": 0,
+   "explanation": "The outer bulkhead holds a slot for the entire lookup, including backoff. The rejecting policy refuses new work before the inner retry operation starts."
+  },
+  {
+   "q": "A fast first attempt receives HTTP 502. The second attempt receives HTTP 500. Both responses arrive within the retry budget. What leaves the `InventoryLookup` boundary?",
+   "options": [
+    "The second attempt’s HTTP 500 exception propagates, but the slot stays held until the budget expires.",
+    "The first attempt’s temporary exception propagates, and the lookup releases its slot.",
+    "The second attempt’s HTTP 500 becomes a temporary exception, and the lookup releases its slot.",
+    "The second attempt’s HTTP 500 exception propagates, and the lookup releases its slot."
+   ],
+   "answer": 3,
+   "explanation": "The client translates 502 into a retryable failure but rethrows 500 unchanged. The bulkhead releases its slot when the lookup unwinds, regardless of whether the call succeeds."
+  },
+  {
+   "q": "Inventory sends a small piece of a valid JSON response every 80 ms. Reading the complete body takes more than 450 ms, and no individual blocking read hits its timeout. Which diagnosis fits the lesson?",
+   "options": [
+    "The read timeout measures cumulative body-read time, so this requires a misconfigured timeout.",
+    "The read timeout limits individual waits, and the retry budget does not forcibly interrupt synchronous I/O.",
+    "The retry timeout should interrupt the body read at 450 ms, so retry advice must have been bypassed.",
+    "The connect timeout should end the response at 70 ms because the connection is still in use."
+   ],
+   "answer": 1,
+   "explanation": "Progress across successive reads can keep each wait below 100 ms while the response takes longer overall. The retry budget is not a hard interrupt for an in-progress synchronous read."
+  },
+  {
+   "q": "A team merges the lookup and HTTP client into one Spring bean. The controller calls its advised `lookup` method, which then calls `this.fetch(sku)`. What happens when `fetch` throws `TemporaryInventoryException`?",
+   "options": [
+    "Admission applies, but the direct call to `fetch` bypasses retry advice and the failure propagates.",
+    "Both policies apply because the controller’s first call crosses the shared bean proxy.",
+    "Retry applies, but admission is skipped because the HTTP request originates inside the target bean.",
+    "Neither policy applies because using a direct call disables advice for the entire invocation."
+   ],
+   "answer": 0,
+   "explanation": "The controller crosses the proxy when it calls `lookup`, so admission still works. The target’s call through `this` does not cross the proxy, so it does not trigger retry advice."
+  },
+  {
+   "q": "The sample uses class-based proxies. A refactor makes `fetch` final in one build and instead makes `RetryingInventoryClient` final in another. What changes?",
+   "options": [
+    "Making `fetch` final fails startup; making the class final only disables retry advice.",
+    "Both builds start, but neither can apply retry advice to the `fetch` invocation.",
+    "Making `fetch` final silently skips its advice; making the class final fails startup.",
+    "Both builds fail startup because class-based proxies reject any final declaration."
+   ],
+   "answer": 2,
+   "explanation": "A class-based proxy cannot override a final method, so that method is not advised. It cannot subclass a final class at all, so creating the required proxy fails."
+  },
+  {
+   "q": "The caller and gateway each allow one retry, and Checkout allows one retry of its Inventory call. If every layer makes both attempts and neither deadlines nor admission cut the chain short, how many Inventory attempts can one original request produce?",
+   "options": [
+    "Six, because each of the three layers contributes an initial attempt and one retry.",
+    "Eight, because every attempt at one layer can trigger two attempts at the next layer.",
+    "Four, because Checkout’s retry budget is shared across both attempts made by the gateway.",
+    "Two, because holding a bulkhead slot prevents a repeated request from starting its own lookup."
+   ],
+   "answer": 1,
+   "explanation": "Two caller attempts can produce four gateway attempts against Checkout. Each Checkout invocation can make two Inventory attempts, for a total of eight."
+  },
+  {
+   "q": "A background workflow changes the bulkhead from `REJECT` to `BLOCK` but keeps the same separate beans. A call waits 120 ms for admission. How does that wait affect the inner retry budget?",
+   "options": [
+    "It leaves 330 ms for the inner operation because the timer starts when the lookup proxy is entered.",
+    "It counts against the first HTTP attempt because the request thread has already begun the lookup.",
+    "It suspends the caller’s deadline until admission because no remote work has started yet.",
+    "It consumes caller time without reducing the configured 450 ms budget that starts after admission."
+   ],
+   "answer": 3,
+   "explanation": "With the bulkhead outside the retry proxy, the waiting call has not entered the retry operation. The caller’s end-to-end clock still runs while admission waits."
+  },
+  {
+   "q": "Checkout scales from five to ten replicas while keeping 24 slots per replica. Some Inventory work continues after Checkout times out. Which capacity conclusion is justified?",
+   "options": [
+    "Checkout still admits at most 120 lookups because the limit belongs to the same advised method on every replica.",
+    "Checkout can hold 240 lookup slots across replicas, and Inventory work can outlive the slots that started it.",
+    "Inventory can run at most 240 operations because a transport timeout ends work on both sides of the connection.",
+    "Checkout can hold 480 lookup slots across replicas because the first attempt and retry each reserve a slot."
+   ],
+   "answer": 1,
+   "explanation": "The limit applies per Checkout instance, and one lookup holds one slot for both attempts. Local timeout and slot release do not prove that Inventory has stopped processing the request."
+  },
+  {
+   "q": "Checkout starts retrying a stock reservation instead of a stock read. Inventory might commit the reservation before the response is lost. What makes another attempt safe against an extra reservation?",
+   "options": [
+    "Generate a new idempotency key on each attempt and have Inventory enforce uniqueness for those keys.",
+    "Send the same reservation payload again and let the retry policy classify the lost response as temporary.",
+    "Reuse one idempotency key for the logical reservation and have Inventory enforce deduplication for that key.",
+    "Keep both attempts inside one bulkhead slot so Checkout cannot send them at the same instant."
+   ],
+   "answer": 2,
+   "explanation": "The same key lets Inventory identify both attempts as one command, but only server-side enforcement prevents duplicate effects. Sequential attempts can still reserve twice."
+  }
+ ]
+}

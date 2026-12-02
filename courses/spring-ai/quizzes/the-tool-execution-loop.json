@@ -1,0 +1,115 @@
+{
+ "title": "The Tool Execution Loop Quiz",
+ "questions": [
+  {
+   "q": "In the automatic loop, the first model response requests a parcel lookup and hours for a desk named in the question. The second requests hours for the parcel's pickup desk. The third contains only answer text. How many logical model turns and tool calls occurred?",
+   "options": [
+    "Two model turns and three tool calls.",
+    "Three model turns and two tool calls.",
+    "Three model turns and three tool calls.",
+    "Four model turns and three tool calls."
+   ],
+   "answer": 2,
+   "explanation": "Each model request and response is one turn. The first response requests two tool calls, the second requests one, and the final response requests none."
+  },
+  {
+   "q": "One assistant message requests findDeskHours twice with different arguments. When building the follow-up prompt, how should the application preserve which result belongs to which request?",
+   "options": [
+    "Keep the assistant's request message and associate each result with its original call ID.",
+    "Replace the assistant's request message with a user message listing each desk and result.",
+    "Keep the assistant's request message and assign fresh result IDs in the original request order.",
+    "Keep the assistant's request message and associate both results with the shared tool name."
+   ],
+   "answer": 0,
+   "explanation": "The call ID identifies a particular invocation, even when several invocations share a tool name. The follow-up retains the assistant's requests and the results matched to those IDs."
+  },
+  {
+   "q": "A metric increments immediately before chatModel.call in UnboundedParcelAttempt. It records one for a request that runs both lookups and produces an answer. Why can the provider still record three requests even with retries disabled?",
+   "options": [
+    "The metric counts completed answers, but the provider counts each callback invocation as a request.",
+    "The metric counts the initial prompt, but the remaining requests run after chatModel.call returns.",
+    "The metric counts calls that include tool schemas, but the provider also counts local callback dispatches.",
+    "The metric counts entry into chatModel.call, but the integration sends follow-up requests before returning."
+   ],
+   "answer": 3,
+   "explanation": "With internal tool execution enabled, the model integration sends the initial prompt and both follow-up prompts inside a single Java call. The extra requests advance the conversation; they are not retries."
+  },
+  {
+   "q": "A developer adds a lastDeskCode field to the singleton ParcelTools and argues it is safe because the default synchronous manager does not execute a batch in parallel. What does that argument miss?",
+   "options": [
+    "Each model turn creates a new ParcelTools instance, so the field is reset between lookups.",
+    "Separate customer requests can overlap and read or overwrite the field on the same bean.",
+    "Callbacks in a batch run on separate workers whenever they invoke the same method.",
+    "Each prompt isolates writes to the singleton field, but only until its next model turn."
+   ],
+   "answer": 1,
+   "explanation": "Sequential execution within a request does not serialize different requests. Per-request data belongs in arguments, results, or request-local state, not in a shared field."
+  },
+  {
+   "q": "In the original BoundedParcelAssistant, turn one requests one parcel lookup and it succeeds. Turn two requests two desk lookups in a single response. What happens next?",
+   "options": [
+    "It returns the fallback on turn two without dispatching either desk lookup.",
+    "It dispatches both desk lookups, then makes a third turn with both results.",
+    "It dispatches the first desk lookup, then makes a third turn with that result.",
+    "It skips both desk lookups, then makes a third turn asking for answer text."
+   ],
+   "answer": 0,
+   "explanation": "Only one tool call remains after the parcel lookup. The code checks the entire batch before dispatch and returns the fallback rather than executing part of it or making another model call."
+  },
+  {
+   "q": "MAX_TOOL_CALLS is raised to four, while MAX_MODEL_TURNS stays at three. The first two turns each execute one tool call. Turn three returns both nonblank text and a tool request. What does the code do?",
+   "options": [
+    "It returns the accompanying text without dispatching the tool on the final turn.",
+    "It dispatches the tool and returns the accompanying text without another model turn.",
+    "It returns the fallback without dispatching the tool or using the accompanying text.",
+    "It dispatches the tool and makes a fourth turn because tool budget remains."
+   ],
+   "answer": 2,
+   "explanation": "The code only considers answer text when there are no tool calls. On the third turn it rejects a tool request before dispatch, even when the tool-call budget has room."
+  },
+  {
+   "q": "A refactor changes new Prompt(execution.conversationHistory(), options) to new Prompt(execution.conversationHistory()). Which guarantee does the follow-up prompt lose?",
+   "options": [
+    "It retains the original question and the assistant message that requested the tool.",
+    "It retains the request's callback list and the explicit setting disabling internal execution.",
+    "It retains the tool result and its association with the originating call ID.",
+    "It retains the order of the previous assistant requests and matching tool responses."
+   ],
+   "answer": 1,
+   "explanation": "The execution history contains messages, not the chat options. Passing the same options forward preserves the registered callbacks and keeps execution under application control."
+  },
+  {
+   "q": "A tool is changed to return directly. BoundedParcelAssistant permits the batch, and executeToolCalls returns successfully. What does the loop as written do next?",
+   "options": [
+    "It returns the serialized callback result as the final answer without another turn.",
+    "It returns any text from the assistant message that requested the tool call.",
+    "It repeats the previous model prompt without including the executed tool's result.",
+    "It builds a prompt from the returned history and makes another model call."
+   ],
+   "answer": 3,
+   "explanation": "The bounded example assumes results go back to the model. It unconditionally builds the next prompt after execution, so honoring a direct result would require an explicit branch."
+  },
+  {
+   "q": "The bounded assistant stays within its count limits but exceeds the HTTP request deadline when provider retries or a slow lookup consume the remaining time. Which change addresses that gap?",
+   "options": [
+    "Give each model call and lookup the full HTTP request timeout and retain both count limits.",
+    "Check remaining time before starting work and constrain operation timeouts and retries to that budget.",
+    "Check remaining time before each model turn and leave provider retries and lookup timeouts unchanged.",
+    "Count each provider retry as a logical turn and check elapsed time after each lookup returns."
+   ],
+   "answer": 1,
+   "explanation": "Count limits bound how many operations start, not how long they run. Checking the clock can stop new work, but timeouts and retry limits are needed to bound work already in progress."
+  },
+  {
+   "q": "A parcel tool starts returning entire routing records, and input token usage rises across follow-up turns. Which change reduces that cost while preserving the tool exchange the model needs?",
+   "options": [
+    "Keep the complete records but replace the earlier assistant tool requests with short summaries.",
+    "Keep the complete records but send only the most recent result on each follow-up turn.",
+    "Return only the fields needed for the next decision and retain the matched message history.",
+    "Keep the complete records but instruct the model to ignore all fields unrelated to pickup."
+   ],
+   "answer": 2,
+   "explanation": "Tool results become part of the history and can be sent again on later turns. Returning smaller results reduces repeated input without removing the requests and results that make the exchange coherent."
+  }
+ ]
+}

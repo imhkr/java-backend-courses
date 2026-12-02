@@ -1,0 +1,115 @@
+{
+ "title": "Transactions in Boot Applications Quiz",
+ "questions": [
+  {
+   "q": "Starting at 100.00 and 50.00, a caller with no surrounding transaction transfers 25.00 from account 101 to 202, then attempts to transfer 25.00 from 101 to missing account 999. If the service uses plain @Transactional and Spring's default rollback policy, what does the second call leave behind?",
+   "options": [
+    "It throws RecipientNotFoundException and leaves balances of 75.00 and 75.00.",
+    "It throws RecipientNotFoundException and leaves balances of 50.00 and 100.00.",
+    "It throws RecipientNotFoundException and leaves balances of 50.00 and 75.00.",
+    "It throws RecipientNotFoundException and leaves balances of 100.00 and 50.00."
+   ],
+   "answer": 2,
+   "explanation": "The first call commits both updates. In the second call, the debit succeeds and the credit updates zero rows. The checked exception does not trigger rollback under the default policy, so the debit commits before Spring propagates the exception."
+  },
+  {
+   "q": "A developer keeps rollbackFor = RecipientNotFoundException.class but moves the exception into a private helper. The public transfer method catches it and returns false after the debit succeeds. No other code marks the transaction rollback-only. What happens?",
+   "options": [
+    "Spring attempts to commit the debit because the intercepted method returned normally.",
+    "Spring rolls back the debit because false signals failure to the transaction interceptor.",
+    "Spring keeps the transaction open because the helper handled the exception before returning.",
+    "Spring rolls back the debit because the matching exception was thrown inside the transaction."
+   ],
+   "answer": 0,
+   "explanation": "The rollback rule applies to an exception that reaches the interceptor. Catching the exception inside the boundary and returning false hides the failure from Spring; a boolean return value does not mark a transaction for rollback."
+  },
+  {
+   "q": "An outer transactional service calls the transfer bean through its proxy. The transfer joins with REQUIRED, debits the sender, and throws RecipientNotFoundException under a matching rollbackFor rule. The outer method catches it and returns normally. What can the outer caller observe?",
+   "options": [
+    "RecipientNotFoundException when the outer boundary tries to commit the shared transaction.",
+    "Normal completion with the debit committed because the outer method caught the exception.",
+    "Normal completion with only the inner writes undone because REQUIRED creates a savepoint.",
+    "UnexpectedRollbackException when the outer boundary tries to commit the shared transaction."
+   ],
+   "answer": 3,
+   "explanation": "The participating call marks the shared transaction rollback-only. Catching the checked exception does not clear that marker, so an attempted outer commit can produce UnexpectedRollbackException."
+  },
+  {
+   "q": "The two repository update methods are annotated with @Modifying. A developer makes each method transactional with REQUIRED but removes the transaction from the transfer service. Why can the original partial-write bug return?",
+   "options": [
+    "Both repository calls defer their writes until the service returns and flush in reverse order.",
+    "Each repository call can finish its own transaction before the service knows whether both updates succeeded.",
+    "The credit joins the debit transaction but makes its rollback decision before checking the row count.",
+    "The debit commits immediately because JPQL bulk updates bypass an active database transaction."
+   ],
+   "answer": 1,
+   "explanation": "Without a service transaction, each transactional repository call can open and finish a separate transaction. The debit can commit before the credit is attempted, and the service's later exception cannot undo it."
+  },
+  {
+   "q": "An external caller invokes the unannotated move method on SelfInvokingTransfer while another transaction is already active on the same thread. What does the call to this.write do?",
+   "options": [
+    "It runs the updates in the existing transaction without applying the rollback rule on write.",
+    "It applies the rollback rule on write because an active transaction makes self-invocation interceptable.",
+    "It opens an independent transaction because the first annotated method owns a new boundary.",
+    "It fails for lack of a transaction because a direct call cannot access thread-bound resources."
+   ],
+   "answer": 0,
+   "explanation": "Self-invocation bypasses the interceptor, so the annotation on write has no effect. The repository can still use the transaction already bound to the current thread."
+  },
+  {
+   "q": "A team uses class-based proxies and considers making either the transactional transfer method or its service class final. How do those changes differ?",
+   "options": [
+    "A final method prevents proxy creation; a final class permits creation but skips advice.",
+    "A final method and a final class both permit proxy creation but skip transaction advice.",
+    "A final method is skipped by advice; a final class prevents the required proxy from being created.",
+    "A final method and a final class both prevent proxy creation and cause startup to fail."
+   ],
+   "answer": 2,
+   "explanation": "A class-based proxy is a subclass. It cannot override a final method, so that method is not advised. It cannot subclass a final class at all, so startup fails if Spring needs that proxy."
+  },
+  {
+   "q": "A read endpoint loads managed entities and traverses a lazy association before returning. It currently does so inside a regular read-write transaction. Why might a new read-only service transaction be a better fit?",
+   "options": [
+    "It preserves the transaction boundary while giving every statement the same snapshot at READ COMMITTED.",
+    "It preserves the transaction boundary while letting Hibernate avoid automatic flushing and reduce change tracking.",
+    "It preserves the transaction boundary while letting Hibernate fetch every lazy association in the initial query.",
+    "It preserves the transaction boundary while enforcing database write restrictions independently of connection configuration."
+   ],
+   "answer": 1,
+   "explanation": "The transaction lets the service finish lazy loading before the persistence context closes. In the usual Spring and Hibernate setup, a new read-only transaction can also reduce ORM work. Snapshot consistency depends on isolation, and database enforcement depends on how the hint reaches PostgreSQL."
+  },
+  {
+   "q": "An outer service starts a read-write transaction at PostgreSQL READ COMMITTED, then calls balances through its proxy. The inner method declares REQUIRED, readOnly = true, and REPEATABLE_READ. Using the default participation behavior, what applies to those reads?",
+   "options": [
+    "A separate read-only REPEATABLE READ transaction opens while the outer transaction is suspended.",
+    "The existing transaction becomes read-only and keeps READ COMMITTED until it completes.",
+    "The existing transaction stays read-write but the inner method gets a single REPEATABLE READ snapshot.",
+    "The existing transaction stays read-write at READ COMMITTED and can use a fresh snapshot per statement."
+   ],
+   "answer": 3,
+   "explanation": "REQUIRED joins the existing transaction rather than replacing its characteristics. At PostgreSQL READ COMMITTED, the two statements can therefore observe different committed snapshots."
+  },
+  {
+   "q": "A balance screen needs both account balances from the same committed state. Both values fit naturally in one query. Which approach meets the requirement with the least transaction overhead?",
+   "options": [
+    "Issue two scalar queries inside one read-only transaction at READ COMMITTED.",
+    "Fetch both balances in one SQL statement at READ COMMITTED.",
+    "Issue each scalar query inside a separate transaction at REPEATABLE READ.",
+    "Fetch both balances in two statements and flush the persistence context between them."
+   ],
+   "answer": 1,
+   "explanation": "One PostgreSQL statement at READ COMMITTED sees one snapshot. Two statements at that isolation level can see different snapshots, and neither readOnly nor a flush changes that."
+  },
+  {
+   "q": "At PostgreSQL READ COMMITTED, two requests each try to debit 25.00 from a sender with 30.00. The first request acquires the sender row lock and commits successfully. The second was waiting on that row. What happens to its conditional debit?",
+   "options": [
+    "It uses the 30.00 balance it first saw and relies on the check constraint to reject the update.",
+    "It updates the row using the original balance and reports one row affected after the wait.",
+    "It rechecks the condition against the 5.00 balance and reports zero rows affected.",
+    "It receives a serialization failure because the row changed while the statement was waiting."
+   ],
+   "answer": 2,
+   "explanation": "At READ COMMITTED, PostgreSQL reevaluates the update condition against the committed row version after the lock wait. The balance no longer qualifies, so zero rows is an insufficient-funds result, not a transient error."
+  }
+ ]
+}

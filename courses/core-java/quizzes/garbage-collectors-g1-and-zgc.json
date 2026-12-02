@@ -1,0 +1,115 @@
+{
+ "title": "Garbage Collectors: G1 and ZGC Quiz",
+ "questions": [
+  {
+   "q": "A burst doubles the rate at which the quote service replaces entries. Payload size, ring capacity, and other references are unchanged. Which observation best fits this change?",
+   "options": [
+    "The allocation rate stays steady while the retained payload size doubles.",
+    "The allocation rate doubles while the retained payload ceiling falls.",
+    "The allocation rate doubles while the retained payload ceiling stays steady.",
+    "The allocation rate stays steady while promotion necessarily doubles."
+   ],
+   "answer": 2,
+   "explanation": "Twice as many same-sized arrays arrive per second, but the full ring still holds only 4,096 payloads. Discarded arrays can occupy heap space until collection reclaims them."
+  },
+  {
+   "q": "During a 400 ms burst, the service allocates at 600 MiB per second. A teammate proposes adding exactly 240 MiB to the live-set size to determine the heap size. What does the calculation actually establish?",
+   "options": [
+    "It gives the volume of new allocations requested during the burst.",
+    "It gives the peak amount of unreachable data during the burst.",
+    "It gives the maximum space needed to copy survivors during the burst.",
+    "It gives the minimum free heap needed when the burst begins."
+   ],
+   "answer": 0,
+   "explanation": "The multiplication describes allocation demand, not peak occupancy. The collector may reclaim space during the burst, and moving live objects may require additional room."
+  },
+  {
+   "q": "A developer changes the bounded history capacity to 2,048 and leaves the quote generator unchanged. What checksum should a completed bounded run print?",
+   "options": [
+    "522240, the sum of sixteen full unsigned-byte cycles.",
+    "261168, the sum of eight cycles plus the final byte.",
+    "259072, the sum of eight cycles with 255 excluded.",
+    "261120, the sum of eight full unsigned-byte cycles."
+   ],
+   "answer": 3,
+   "explanation": "The last 2,048 consecutive quote numbers span exactly eight periods of 256 first-byte values. Each period contributes 32,640 because the checksum interprets the bytes as unsigned."
+  },
+  {
+   "q": "A refactor removes the assignment to `entries[next]` from `BoundedQuoteHistory.record` and leaves the index update intact. What follows from the resulting code?",
+   "options": [
+    "The index keeps wrapping, but the checksum reads the last 4,096 payloads.",
+    "The index keeps wrapping, but no payload reaches the ring and the checksum is zero.",
+    "The index keeps wrapping, but the checksum fails on its first null slot.",
+    "The index keeps wrapping, but the checksum counts each skipped slot as one."
+   ],
+   "answer": 1,
+   "explanation": "Moving the index does not store the array reference. The slots remain null, and `checksum()` skips null entries."
+  },
+  {
+   "q": "The bounded ZGC run finishes sooner than the bounded G1 run and prints the same checksum. Which conclusion is justified by the experiment?",
+   "options": [
+    "The faster run requested the same payload volume in less elapsed time.",
+    "Both runs had the same allocation rate because the quote count matched.",
+    "The faster run had lower HTTP p99 at the same offered load.",
+    "Both runs performed the same amount of copying because the checksum matched."
+   ],
+   "answer": 0,
+   "explanation": "The workload creates the same number of same-sized payloads in each run, but it does not pace their arrival. The elapsed time reflects the local workload, not HTTP latency or collector copy volume."
+  },
+  {
+   "q": "A profiler attributes collector bookkeeping to the ring assignment `entries[next] = payload` rather than to `payload[0] = (byte) quoteNumber`. Why does that distinction make sense?",
+   "options": [
+    "The byte assignment writes into old space, while the ring assignment writes into young space.",
+    "The byte assignment runs after allocation, while the ring assignment is part of allocation.",
+    "The byte assignment writes a value, while the ring assignment changes a reference.",
+    "The byte assignment changes object age, while the ring assignment changes object size."
+   ],
+   "answer": 2,
+   "explanation": "Heap reference writes can require barriers because they change the graph the collector tracks. The primitive byte store does not create or remove a reference to another object."
+  },
+  {
+   "q": "The ring array has been promoted, and one of its entries now points to a newly allocated quote. How can G1 find that edge during a young collection without scanning the entire old generation?",
+   "options": [
+    "It keeps the overwritten reference as the location of the new quote.",
+    "It uses card and remembered-set information to locate relevant reference slots.",
+    "It promotes the new quote as soon as the old array points to it.",
+    "It treats every promoted array as a root and scans all of its entries each time."
+   ],
+   "answer": 1,
+   "explanation": "G1's post-write barrier can dirty a card for the reference store. Card processing helps maintain remembered sets, which narrow the search for references into the collection set."
+  },
+  {
+   "q": "While G1 is marking concurrently, the application overwrites the last reference to a quote that was reachable when marking began. Why might the old quote still count as live for that cycle?",
+   "options": [
+    "The write can delay the reference change until all mixed pauses finish.",
+    "The post-write barrier can make the outgoing reference a permanent root.",
+    "The write can promote the outgoing quote so marking no longer applies.",
+    "The pre-write barrier can preserve the outgoing reference for the marker."
+   ],
+   "answer": 3,
+   "explanation": "G1's marking barrier can record the reference about to be overwritten. This preserves a conservative view of what was live at the start of marking, even if the application has since dropped its last reference."
+  },
+  {
+   "q": "A G1 log shows a concurrent-start pause, concurrent marking, remark, cleanup, and then several mixed pauses. Where does the logged sequence evacuate selected old regions?",
+   "options": [
+    "During concurrent marking, as workers discover live old objects.",
+    "During mixed pauses, alongside the evacuation of young regions.",
+    "During cleanup, as workers assess which old regions are worth collecting.",
+    "During remark, as workers finish outstanding marking work."
+   ],
+   "answer": 1,
+   "explanation": "Marking and cleanup provide the information G1 needs to choose old regions. Mixed pauses then evacuate selected old regions together with young regions."
+  },
+  {
+   "q": "A ZGC worker has already moved a quote, but the ring slot still contains a reference to its old location. How can an application thread read the quote correctly?",
+   "options": [
+    "The read waits for a pause that updates every slot in the history.",
+    "The read uses the old address until the next write to that slot.",
+    "The load barrier resolves the reference using forwarding information.",
+    "The store barrier repairs the slot even though the application only reads it."
+   ],
+   "answer": 2,
+   "explanation": "The load barrier can detect a reference that needs repair and resolve it to the new location. It can also repair the source slot so a later load does not need to do the same work."
+  }
+ ]
+}

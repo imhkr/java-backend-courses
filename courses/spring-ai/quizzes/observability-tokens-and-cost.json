@@ -1,0 +1,115 @@
+{
+ "title": "Observability, Tokens and Cost Quiz",
+ "questions": [
+  {
+   "q": "The first provider attempt times out after generation may have begun. A transport retry succeeds within the same OpenAiChatModel invocation. What does the lesson's instrumentation establish?",
+   "options": [
+    "Two feature operations succeeded, one model invocation succeeded, and one response supplied usage.",
+    "One feature operation succeeded, two model invocations completed, and the first had zero usage.",
+    "One feature operation and one model invocation succeeded, and only the returned response supplied usage.",
+    "One feature operation and one model invocation succeeded, and the timeout ruled out a first-attempt charge."
+   ],
+   "answer": 2,
+   "explanation": "A transport retry stays inside the model invocation. The feature records usage from the response it receives and cannot tell from that response whether the provider charged for the first attempt."
+  },
+  {
+   "q": "A feature span lasts 900 ms and fully contains a 760 ms client span. The client span fully contains a 700 ms model span. What do these timings establish?",
+   "options": [
+    "The feature elapsed time is 900 ms, with 200 ms outside the model span.",
+    "The feature elapsed time is 900 ms, with 140 ms outside the model span.",
+    "The feature elapsed time is 900 ms, with 60 ms outside the model span.",
+    "The feature elapsed time is 900 ms, with 200 ms outside the client span."
+   ],
+   "answer": 0,
+   "explanation": "The feature span already includes its children. Subtracting the 700 ms model span from the 900 ms feature span leaves 200 ms outside the model span, including time both inside and outside the client span."
+  },
+  {
+   "q": "Boot exposes the Actuator metrics endpoint, and the feature timer appears after a request. No spans appear in the tracing backend. What should you verify next?",
+   "options": [
+    "Whether the feature timer publishes histogram buckets instead of publishing only a count and total time.",
+    "Whether the feature starts a new observation around each adapter call rather than nesting observations.",
+    "Whether the management endpoint's reader has permission to query the feature's low-cardinality tags.",
+    "Whether tracing handlers, sampling, and an export path to the tracing backend are configured."
+   ],
+   "answer": 3,
+   "explanation": "Metrics and tracing use separate handlers and export paths. A visible timer confirms metric recording, not that spans are being created, sampled, or delivered."
+  },
+  {
+   "q": "An adapter normalizes unavailable usage to zero for both prompt and completion tokens. What does OrderHelpService.recordUsage() do with that response?",
+   "options": [
+    "It increments the missing-response counter and leaves both token counters unchanged.",
+    "It increments the complete-response counter and leaves both token counters unchanged.",
+    "It increments the partial-response counter and leaves both token counters unchanged.",
+    "It increments the complete-response counter and registers both token counters at zero."
+   ],
+   "answer": 1,
+   "explanation": "Both fields pass the non-null and nonnegative checks, so the code labels the response complete. The token-counter branches require strictly positive counts. The label cannot distinguish adapter defaults from provider-reported zeros."
+  },
+  {
+   "q": "A ChatResponse arrives and recordUsage() finishes, but extracting the answer text then throws. Assuming the observation handlers are configured, what does the feature record?",
+   "options": [
+    "It records the response usage and stops the feature observation with an error.",
+    "It discards the response usage and stops the feature observation with an error.",
+    "It records the response usage and leaves the feature observation open after the error.",
+    "It records the response usage and stops the feature observation as a success."
+   ],
+   "answer": 0,
+   "explanation": "Usage counters are updated before text extraction, and the later exception does not undo those increments. The exception escapes the observed operation, so the observation records the error and stops."
+  },
+  {
+   "q": "An advisor adds retrieved order history without changing the string passed to .user(question). Which explanation best fits a rise in reported input tokens?",
+   "options": [
+    "The model receives the original Prompt, and the client counts the advisor's added text as output.",
+    "The model receives the expanded Prompt, and the feature computes input usage from message lengths.",
+    "The model receives the expanded Prompt, and the adapter maps the provider's reported input usage.",
+    "The model receives the original Prompt, and the registry combines the advisor's usage with model usage."
+   ],
+   "answer": 2,
+   "explanation": "An advisor can modify the request before the model call. The provider can therefore receive more input even when the user message is unchanged, and Spring AI exposes the usage reported in the provider response."
+  },
+  {
+   "q": "The feature now submits the client call to another executor and waits for the result. The client's span appears in a separate trace. What change preserves the original parent-child relationship?",
+   "options": [
+    "Inject the same ObservationRegistry into both threads and make both observations use the same name.",
+    "Carry the current observation context into the worker task and restore it around the client call.",
+    "Copy the feature's low-cardinality tags onto the client observation before submitting the worker task.",
+    "Keep the feature scope open on the submitting thread until the worker completes the client call."
+   ],
+   "answer": 1,
+   "explanation": "The current scope on the submitting thread is not automatically current on the worker. Propagating and restoring that context lets tracing attach the client span to the feature span."
+  },
+  {
+   "q": "Support needs to investigate specific orders, while operations needs to graph request volume. Which design meets both needs without expanding routine telemetry to include customer identifiers?",
+   "options": [
+    "Use a stable feature metric and attach the raw order ID to every sampled feature span.",
+    "Use a stable feature metric and store hashed order IDs as labels on a second metric.",
+    "Use a stable feature metric and include raw order IDs only in routine failure logs.",
+    "Use a stable feature metric and link a restricted support record to an opaque correlation ID."
+   ],
+   "answer": 3,
+   "explanation": "The feature label has bounded cardinality, while the restricted support record supports individual investigations. Hashing order IDs does not bound their cardinality, and moving raw IDs to traces or logs does not make them safe to collect."
+  },
+  {
+   "q": "A response reports 1,500 input and 250 output tokens. The applicable rates are $2 and $8 per million input and output tokens, respectively. What estimate should be retained before aggregation?",
+   "options": [
+    "$0.0035, from pricing the combined token count at the input rate before aggregation.",
+    "$0.005, from pricing the input and output counts separately and retaining the exact sum.",
+    "$0.00875, from pricing the combined token count at the average of the two rates.",
+    "$0.01, from pricing the two categories separately and rounding the request to cents."
+   ],
+   "answer": 1,
+   "explanation": "The input costs $0.003 and the output costs $0.002. Their exact sum is $0.005. Rounding individual requests to cents before aggregation can distort the total."
+  },
+  {
+   "q": "The rate card prices cached and uncached input differently. The response provides only total input and output counts, and finance disallows assumptions about the cache split. How should the application store the result?",
+   "options": [
+    "Save the counts and price all input at the ordinary rate as the reconciled amount.",
+    "Save the counts and enter zero as the estimate until the provider export arrives.",
+    "Save the counts and leave the estimate unset until the required pricing breakdown is available.",
+    "Save the counts and store the output subtotal as the estimate for the full response."
+   ],
+   "answer": 2,
+   "explanation": "The counts do not match the rate card's input categories, so a full estimate is unresolved. Keeping the observed counts and leaving the estimate unset preserves that distinction without suggesting the response was free."
+  }
+ ]
+}

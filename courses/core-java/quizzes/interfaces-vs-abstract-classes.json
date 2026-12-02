@@ -1,0 +1,115 @@
+{
+ "title": "Interfaces vs Abstract Classes Quiz",
+ "questions": [
+  {
+   "q": "A push notification sender takes the same Receipt and makes the same handoff promise as the email sender, but its provider requires structured data instead of text. Which change fits the design?",
+   "options": [
+    "Make checkout detect push senders and call a structured handoff method directly.",
+    "Extend the formatted base and override send to build the structured payload.",
+    "Implement ReceiptSender directly and select the push sender in application wiring.",
+    "Add a structured handoff method to ReceiptSender and require every sender to implement it."
+   ],
+   "answer": 2,
+   "explanation": "Checkout needs the same handoff contract, not a new operation. The push sender can implement that contract without inheriting the base class's final text-formatting sequence."
+  },
+  {
+   "q": "Which checkout test passes without real provider calls and checks that checkout forwards the correct receipt data?",
+   "options": [
+    "Inject a recorder, call checkout with a receipt, and compare its snapshot with List.of(receipt).",
+    "Inject a recorder, take its snapshot, call checkout, and compare that snapshot with List.of(receipt).",
+    "Inject a recorder, call its send method directly, and compare its snapshot with List.of(receipt).",
+    "Inject a recorder, call checkout with a receipt, and check that its snapshot rejects additions."
+   ],
+   "answer": 0,
+   "explanation": "Calling checkout and then inspecting the recorder checks both that checkout made the handoff and that it supplied the expected data. Calling the recorder directly bypasses checkout, and checking snapshot mutability tells you nothing about the forwarded data."
+  },
+  {
+   "q": "What happens when new EarlyHandoffReceiptSender(handoff) runs with a non-null handoff argument?",
+   "options": [
+    "It finishes construction because a non-null constructor argument prevents the field from being null.",
+    "It fails after invoking the supplied consumer because the base constructor has not returned yet.",
+    "It finishes construction by delaying the overridden deliver method until the field is initialized.",
+    "It fails inside the overridden deliver method before the supplied consumer receives a message."
+   ],
+   "answer": 3,
+   "explanation": "The base constructor calls deliver before the subclass constructor assigns the handoff field. Dynamic dispatch selects the subclass override, which calls accept on the still-null field."
+  },
+  {
+   "q": "A local variable declared as ReceiptSender references a RecordingReceiptSender. Why does sender.send(receipt) compile while sender.recordedReceipts() does not?",
+   "options": [
+    "The compiler accepts inherited methods through the interface but rejects methods declared on concrete classes.",
+    "The compiler checks calls against ReceiptSender, which declares send but does not declare recordedReceipts.",
+    "The compiler accepts methods returning void through an interface but rejects methods returning a value.",
+    "The compiler allows calls shared by every current sender class and rejects calls unique to one class."
+   ],
+   "answer": 1,
+   "explanation": "The variable's declared type determines which methods the compiler lets you call. The runtime object determines the implementation of a legal call; it does not add callable methods to the declared type."
+  },
+  {
+   "q": "When checkout sends a receipt through an EmailReceiptSender, which sequence describes the first two calls after checkout validates the receipt?",
+   "options": [
+    "Checkout uses invokeinterface for the inherited send, then send uses invokevirtual for the email hook.",
+    "Checkout uses invokeinterface for the email hook, then the hook uses invokevirtual for the inherited send.",
+    "Checkout uses invokevirtual for the inherited send, then send uses invokeinterface for the email hook.",
+    "Checkout uses invokeinterface for the inherited send, then send uses invokevirtual for a hook on a separate base object."
+   ],
+   "answer": 0,
+   "explanation": "Checkout calls send through ReceiptSender. The inherited method then calls the class hook deliver on the same email object, so dispatch selects EmailReceiptSender.deliver."
+  },
+  {
+   "q": "A BulkReceiptSender uses the default sendAll implementation. The first two send calls return normally, and the third throws. What happens?",
+   "options": [
+    "It retries the third receipt once before deciding whether to send the remaining receipts.",
+    "It sends the remaining receipts and then propagates the third call's exception.",
+    "It stops and propagates the exception without undoing the first two calls' effects.",
+    "It stops and reverses the first two handoffs before propagating the exception."
+   ],
+   "answer": 2,
+   "explanation": "The default method is a loop with no exception handling or rollback. The third exception exits the loop, and the earlier handoffs may already have taken effect."
+  },
+  {
+   "q": "A class already implements ReceiptSender. The team adds BulkReceiptSender as shown in the lesson but does not change the class. Can a caller pass an instance to a method requiring BulkReceiptSender?",
+   "options": [
+    "Yes, because the existing send implementation is enough for Java to infer the extended interface.",
+    "No, because implementing ReceiptSender alone does not establish the BulkReceiptSender type relationship.",
+    "No, because any implementation of BulkReceiptSender must write its own sendAll method.",
+    "Yes, because a default method makes the extended interface available to existing implementations."
+   ],
+   "answer": 1,
+   "explanation": "A class must declare that it implements BulkReceiptSender or inherit that relationship. Once it does, it can use the default sendAll without writing an override."
+  },
+  {
+   "q": "A formatted sender passes the same body to its provider a second time after a timeout. Why might that produce two receipts?",
+   "options": [
+    "The timeout proves the first attempt was rejected, but retrying delivers the same rejected message twice.",
+    "The interface dispatch can switch to a second provider on the retry even when the receiver is unchanged.",
+    "The final send method gives each deliver call a separate transaction, preventing the provider from deduplicating.",
+    "The timeout can hide a successful acceptance, and identical message bodies do not guarantee deduplication."
+   ],
+   "answer": 3,
+   "explanation": "A timeout tells the caller it did not get a timely answer, not that the provider rejected the request. Retrying safely depends on the provider's guarantees for recognizing repeated requests."
+  },
+  {
+   "q": "The team replaces a synchronous provider call with a bounded queue. The worker contacts the provider later. What should a normal return from send mean?",
+   "options": [
+    "The provider accepted the receipt, since enqueueing happens before the method returns.",
+    "The queue accepted the receipt; if the queue rejects it, send reports failure.",
+    "The worker started delivering the receipt, even if the provider has not accepted it.",
+    "The receipt was formatted, even if the full queue discarded it without warning."
+   ],
+   "answer": 1,
+   "explanation": "On this path, the sender can confirm queue acceptance but cannot yet confirm provider acceptance. If the queue rejects the receipt, returning normally would falsely signal a successful handoff."
+  },
+  {
+   "q": "A recorder has stored one receipt. A test saves the result of recordedReceipts(), then the recorder stores a second receipt. What does the saved result contain?",
+   "options": [
+    "Both receipts, because a read-only list still reflects later additions to the original list.",
+    "Only the first receipt, but the test can replace that entry in its own copy.",
+    "Only the first receipt, and the test cannot add or remove entries through the saved list.",
+    "Both receipts, but the test cannot add or remove entries through the saved list."
+   ],
+   "answer": 2,
+   "explanation": "List.copyOf returns an unmodifiable snapshot, not a live view. Later writes to the recorder's internal list do not appear in the saved result."
+  }
+ ]
+}

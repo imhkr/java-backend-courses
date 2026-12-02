@@ -1,0 +1,115 @@
+{
+ "title": "Kafka Connect Quiz",
+ "questions": [
+  {
+   "q": "The source checkpoint advances while the export store is unavailable. What does that tell the on-call engineer?",
+   "options": [
+    "The sink has accepted those records but has not yet flushed them to the export store.",
+    "The worker has saved newer sink offsets, but the source may not have published those records.",
+    "The source has saved newer input progress, but the sink may not have delivered those records.",
+    "The source has confirmed that the export store can recover those records after it restarts."
+   ],
+   "answer": 2,
+   "explanation": "The source checkpoint tracks progress through the input feed. The sink writes to the destination and commits its Kafka offsets independently."
+  },
+  {
+   "q": "The lab keeps one input file and three topic partitions. If both connectors set tasks.max=6 and the sink can create six tasks, what limits active reading?",
+   "options": [
+    "The source still reads with one task, and at most three sink tasks read partitions.",
+    "The source can read with six tasks, and the sink can read with three tasks.",
+    "The source can read with six tasks, and the sink can read with one task.",
+    "The source can read with three tasks, and the sink can read with six tasks."
+   ],
+   "answer": 0,
+   "explanation": "FileStream creates one source task for the sequential input. Within the sink consumer group, each of the three partitions can be assigned to only one reader at a time."
+  },
+  {
+   "q": "The lab pre-creates orders.export.v1 but never creates orders.export. Why can the configured source still publish events?",
+   "options": [
+    "The sink subscribes to the rewritten topic and forwards records from the original topic before writing.",
+    "The source worker converts the record first, then the producer applies the configured topic rewrite.",
+    "The Kafka broker redirects the original topic name to the existing topic when it accepts the send.",
+    "The source worker rewrites the topic on the Connect record before converting and sending it."
+   ],
+   "answer": 3,
+   "explanation": "RegexRouter changes the topic on the source record before conversion and producer submission. The producer sends directly to orders.export.v1, so orders.export is not an intermediate topic."
+  },
+  {
+   "q": "The Java app appends two events with different event IDs but the same orderId. Why can't a reader assume Kafka preserves their relative order?",
+   "options": [
+    "The file source uses each eventId as the key, so the two events may reach different partitions.",
+    "The file source supplies no key, so the shared orderId does not ensure a shared partition.",
+    "The string converter hashes the full payload as the key, so differing event IDs can change the partition.",
+    "The topic router uses each source file position as the key, so the two events may be assigned separately."
+   ],
+   "answer": 1,
+   "explanation": "The orderId is inside the value, which StringConverter carries as text. The source provides no Kafka key, and Kafka's ordering guarantee applies within a partition, not across partitions."
+  },
+  {
+   "q": "A connector create request succeeds on worker A. The task is assigned to worker B, where it fails because the plugin is missing. Which change addresses the cause?",
+   "options": [
+    "Install compatible plugin artifacts on every eligible worker and verify discovery on each worker directly.",
+    "Submit the connector configuration directly to worker B so it can fetch the plugin during registration.",
+    "Recreate the connector on worker A with tasks.max=1 so its task stays with the connector instance.",
+    "Replicate the configuration topic across the brokers so its plugin dependencies reach every eligible worker."
+   ],
+   "answer": 0,
+   "explanation": "Connect shares configuration and assigns work, but it does not distribute plugin binaries. A successful create response does not prove that the worker assigned the task can load its plugin."
+  },
+  {
+   "q": "Which mapping correctly identifies where the distributed lab keeps desired configuration, source file progress, and sink read progress, in that order?",
+   "options": [
+    "The Connect status topic, the Connect configuration topic, and the sink consumer group's committed offsets.",
+    "The Connect configuration topic, the sink consumer group's committed offsets, and the Connect offset topic.",
+    "The Connect configuration topic, the Connect offset topic, and the sink consumer group's committed offsets.",
+    "The Connect configuration topic, the Connect status topic, and the worker group's committed consumer offsets."
+   ],
+   "answer": 2,
+   "explanation": "The configuration backing store holds desired configuration, and the offset backing store holds source checkpoints. The sink commits Kafka positions under its own consumer group, which is separate from the worker group."
+  },
+  {
+   "q": "For one input file, Kafka has acknowledged a later source record but not an earlier one. An offset flush begins. What must remain true for recovery to be safe?",
+   "options": [
+    "The later acknowledgment makes all earlier positions eligible because the records share an input partition.",
+    "The saved position must not advance past the unacknowledged record, despite the later acknowledgment.",
+    "The earlier position becomes eligible as soon as its record enters the producer's send buffer.",
+    "The later position becomes eligible if both records were returned by the same call to poll()."
+   ],
+   "answer": 1,
+   "explanation": "Saving the later position would allow recovery to resume beyond an earlier record whose publication is not confirmed. A later acknowledgment does not close that gap."
+  },
+  {
+   "q": "In the nontransactional lab, Kafka accepts event 7001 and the source worker crashes before saving its file position. What can happen after restart?",
+   "options": [
+    "The source skips 7001 because a producer acknowledgment also persists the corresponding file position.",
+    "The source resumes after 7001 if the sink has already committed a Kafka offset that covers it.",
+    "The source rereads 7001, but Kafka rejects the new record because its eventId is already present.",
+    "The source rereads 7001 from the older position and can publish another Kafka record for it."
+   ],
+   "answer": 3,
+   "explanation": "Kafka publication and source checkpointing are separate in the lab. Recovery uses the saved file position, and Kafka does not use the eventId inside the payload to deduplicate a new publication."
+  },
+  {
+   "q": "A sink's put() returns after queuing writes. For one Kafka partition, a later write completes while an earlier write remains pending. What should preCommit() report?",
+   "options": [
+    "The next offset after the highest completed write, even if an earlier write remains pending.",
+    "A next-read offset no greater than the offset of the first write that remains unconfirmed.",
+    "The next offset after the highest queued write, provided the write queue accepts new entries.",
+    "The consumer's current fetch position, provided the task has not thrown an exception from put()."
+   ],
+   "answer": 1,
+   "explanation": "A committed offset is where the consumer will resume. Committing beyond the unconfirmed write could skip it after a crash, even if a later write has already completed."
+  },
+  {
+   "q": "The FileStream sink flushes its output stream and commits its Kafka offsets. What risk remains if the host immediately loses power?",
+   "options": [
+    "Kafka is guaranteed to redeliver the lines because it checks whether the output survived the restart.",
+    "The source is guaranteed to republish the lines because the sink commit also updates source progress.",
+    "The sink can resume beyond lines lost from the file because stream flush does not guarantee host-crash durability.",
+    "The restarted sink task must reconstruct its Kafka offsets from the last readable line in the file."
+   ],
+   "answer": 2,
+   "explanation": "The stream flush and the Kafka offset commit are separate operations. A stream flush alone does not ensure the bytes survive a host failure, and Kafka does not check the file before resuming."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Multiple Filter Chains Quiz",
+ "questions": [
+  {
+   "q": "A new chain for /api/partners/** must take precedence over the existing /api/** chain. Both chain matchers must stay as written. Which change gives the new chain precedence?",
+   "options": [
+    "Give the partner-specific chain a higher @Order value than the broad API chain.",
+    "Put the partner-specific permission rule first in the broad API chain's authorization rules.",
+    "Give the partner-specific chain a lower @Order value than the broad API chain.",
+    "Make the broad API chain deny partner-specific requests in its first authorization rule."
+   ],
+   "answer": 2,
+   "explanation": "Lower @Order values are considered first. Spring Security does not rank chain matchers by path specificity, and authorization rules run only after a chain has been selected."
+  },
+  {
+   "q": "In the sample, a partner sends POST /api/shipments with a valid JWT containing the shipments.read scope. What happens?",
+   "options": [
+    "The API chain authenticates the token, then denies the request with 403.",
+    "The API chain rejects the token for this method and returns 401.",
+    "The office chain takes over and redirects the caller to /login.",
+    "The API chain passes the request to MVC, which returns 405."
+   ],
+   "answer": 0,
+   "explanation": "The API chain's /api/** matcher selects the chain regardless of method. After authentication succeeds, the GET-only permission rule does not match, so denyAll rejects the POST before it reaches MVC."
+  },
+  {
+   "q": "A refactor restricts the office chain to /office/** but keeps formLogin configured with permitAll(). GET /office/home still redirects to /login. Which change lets the generated form load and submit at its default URL?",
+   "options": [
+    "Add a permitAll rule for /login inside the office chain's authorization rules.",
+    "Add a permitAll rule for /login inside the fallback chain's authorization rules.",
+    "Set the office chain's form login processing URL explicitly to /login.",
+    "Add /login to the office chain's securityMatcher for both GET and POST."
+   ],
+   "answer": 3,
+   "explanation": "The office chain contains the filters that generate the page and process the submission. Both requests must select that chain before its filters or authorization rules can do anything."
+  },
+  {
+   "q": "A dispatcher signs in through the office form, then sends only the resulting session cookie to GET /api/shipments. How does the sample respond?",
+   "options": [
+    "403 with a bearer error, because the dispatcher lacks the shipment read scope.",
+    "401 with a bearer challenge, because the API does not restore the office session.",
+    "302 to /login, because the API delegates session authentication to the office chain.",
+    "200 with shipment data, because the shared servlet session supplies the authenticated identity."
+   ],
+   "answer": 1,
+   "explanation": "The path selects the stateless API chain. It does not restore authentication from the office session, so the request lacks API authentication and receives a bearer challenge."
+  },
+  {
+   "q": "Two requests reach GET /api/shipments. The decoder rejects the first JWT; it accepts the second JWT, which has only shipments.write. Where does each refusal originate?",
+   "options": [
+    "The bearer filter for the rejected JWT; the access-denied handler for the valid JWT.",
+    "The authorization filter for the rejected JWT; the authentication entry point for the valid JWT.",
+    "The bearer filter for the rejected JWT; the authentication entry point for the valid JWT.",
+    "The access-denied handler for the rejected JWT; the bearer filter for the valid JWT."
+   ],
+   "answer": 0,
+   "explanation": "A rejected JWT takes the bearer filter's authentication failure path. A valid JWT without the required scope reaches authorization as an authenticated caller, so ExceptionTranslationFilter delegates the refusal to the access-denied handler."
+  },
+  {
+   "q": "The fallback currently permits only an ERROR dispatch to /error. A refactor replaces that condition with a path-only permitAll rule for /error. What regression should a test catch?",
+   "options": [
+    "An internal dispatch to /error now reuses the chain that handled the original request.",
+    "An internal dispatch to /error is now denied before the error handler can run.",
+    "An ordinary request to /error can now reach the error handler instead of being denied.",
+    "An ordinary request to any unassigned path can now proceed past the fallback chain."
+   ],
+   "answer": 2,
+   "explanation": "Both dispatches have the same target path. Removing the dispatcher-type check lets a direct request through too, while the denyAll rule still covers other unassigned paths."
+  },
+  {
+   "q": "A teammate removes securityMatcher(...) from the first API chain but keeps its GET /api/shipments authorization rule and anyRequest().denyAll(). If startup accepts this configuration, which chain handles GET /office/home?",
+   "options": [
+    "The office chain handles it because no API endpoint permission applies to the path.",
+    "The API chain handles it because removing its boundary restores the match-all matcher.",
+    "The fallback handles it because a failed API permission check resumes chain selection there.",
+    "Both chains handle it because each can evaluate a different rule for the path."
+   ],
+   "answer": 1,
+   "explanation": "The API chain now matches every request and is considered first. Its endpoint rule does not match /office/home, so its own denyAll rule rejects the request without consulting another chain."
+  },
+  {
+   "q": "A developer moves oauth2ResourceServer(...) above authorizeHttpRequests(...) in the API builder without changing either configuration. Why does that edit leave the filters' execution order unchanged?",
+   "options": [
+    "FilterChainProxy sorts the filters each time a request includes an Authorization header.",
+    "The chain bean's @Order value gives its authentication filters precedence over authorization.",
+    "The order of the endpoint matchers determines where authentication runs in the chain.",
+    "HttpSecurity sorts the configured filters into their security order when build() runs."
+   ],
+   "answer": 3,
+   "explanation": "The DSL calls configure a builder; their placement does not determine filter execution order. HttpSecurity builds an ordered filter list, while the bean's @Order controls precedence between chains."
+  },
+  {
+   "q": "After a successful API request, the servlet container reuses the same worker thread for a request with no token. Why doesn't the second request inherit the first caller's identity?",
+   "options": [
+    "The stateless policy prevents either request from associating a security context with the thread.",
+    "The filter pipeline clears the thread-associated security context as the first request unwinds.",
+    "The bearer filter clears the previous identity only when the next request lacks a token.",
+    "The chain matcher replaces the thread's identity each time it recognizes an API path."
+   ],
+   "answer": 1,
+   "explanation": "Stateless authentication still uses a security context during the request. The filters clear it on exit so that a reused worker thread does not carry authentication into the next request."
+  },
+  {
+   "q": "A reverse proxy strips /api from GET /api/shipments before forwarding the request. The application now sees GET /shipments with the original valid bearer header. What does the sample return?",
+   "options": [
+    "200 from the API chain, which selects the request using its bearer header.",
+    "401 from the API chain, which refuses to verify tokens after a path rewrite.",
+    "403 from the fallback chain, which denies the forwarded path without verifying the token.",
+    "302 from the office chain, which handles requests outside the API path boundary."
+   ],
+   "answer": 2,
+   "explanation": "Chain matchers see the path presented to the application. /shipments matches neither the API nor the office chain, so the fallback denies it without invoking the bearer filter."
+  }
+ ]
+}

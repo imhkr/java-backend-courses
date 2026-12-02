@@ -1,0 +1,115 @@
+{
+ "title": "Spring Cloud Stream Quiz",
+ "questions": [
+  {
+   "q": "A one-partition topic has two warehouse replicas in `warehouse-v1` and one audit replica in `audit-v1`. Which assignment can Kafka make?",
+   "options": [
+    "The warehouse replicas split the partition by offset, and the audit replica reads it independently.",
+    "Only the warehouse group reads the partition until it commits through the end of the log.",
+    "One replica in each group reads the partition, and the other warehouse replica stays idle.",
+    "The audit replica reads the partition when neither warehouse replica has records left to process."
+   ],
+   "answer": 2,
+   "explanation": "Partition assignment is exclusive within a group, not across groups. The audit group can read the same partition while one warehouse replica owns it for its group."
+  },
+  {
+   "q": "Both services must move from `orders.accepted.v1` to `orders.intake.v1` without changing the configured function, the bridge call, or either binding name. Which edit accomplishes that?",
+   "options": [
+    "Change `destination` under `orderAccepted-out-0` and `reserveStock-in-0` to `orders.intake.v1`.",
+    "Set checkout's `output-bindings` and the warehouse's function definition to `orders.intake.v1`.",
+    "Change the two keys under `bindings` to `orders.intake.v1` and preserve their destinations.",
+    "Set the checkout record key and the warehouse group to `orders.intake.v1`."
+   ],
+   "answer": 0,
+   "explanation": "`destination` maps a binding to a broker address. The explicit checkout binding and the function-derived warehouse binding can keep their names when the topic changes."
+  },
+  {
+   "q": "Checkout calls `StreamBridge.send` with `sync: false` and `acks: all`. The call returns `true`. What does checkout know at that point?",
+   "options": [
+    "The partition leader appended the record, but followers may still be copying it.",
+    "The in-sync replicas acknowledged the write, but no consumer offset has necessarily advanced.",
+    "The producer finished its delivery attempts, but the warehouse may not have fetched the record.",
+    "The local output channel accepted the message, but broker acknowledgement may still be pending."
+   ],
+   "answer": 3,
+   "explanation": "With asynchronous publishing, the boolean reports local channel acceptance. The Kafka acknowledgement or a later send failure is a separate result."
+  },
+  {
+   "q": "Checkout publishes two distinct events for the same order. Both use the order ID as the key, neither specifies a partition, and the partition count stays fixed. What follows from default key-based partitioning?",
+   "options": [
+    "The events land together only if the producer batches them in the same network request.",
+    "The events land in the same partition, where their offsets establish their relative log order.",
+    "The events land together and their offsets establish their order relative to every topic record.",
+    "The events land in different partitions because each event has a different event ID."
+   ],
+   "answer": 1,
+   "explanation": "The partitioner uses the Kafka key, not the event ID in the JSON body. Offsets establish order within a partition, not across the topic."
+  },
+  {
+   "q": "Checkout adds `salesChannel` to the JSON contract. Which test checks backward compatibility for the new warehouse reader?",
+   "options": [
+    "Read the original fixture with the new reader and verify that the missing channel means `UNKNOWN`.",
+    "Read the new fixture with the released reader and verify that the original fields retain their meaning.",
+    "Read the new fixture with the new reader and verify that an explicit channel value is preserved.",
+    "Write a new fixture with the released producer and verify that its original fields are unchanged."
+   ],
+   "answer": 0,
+   "explanation": "Backward compatibility means a new reader can interpret old records. The test should verify what the missing field means, not just that deserialization succeeds."
+  },
+  {
+   "q": "The Kafka console displays a JSON body, but `reserveStock` receives an `OrderAccepted`. Which component uses the declared `Consumer<OrderAccepted>` input type to make that happen?",
+   "options": [
+    "The message channel uses the input binding name to resolve the Java type before receiving Kafka records.",
+    "The `FunctionCatalog` configures the producer's key serializer to encode the target Java type in the key.",
+    "The function invocation path uses the declared input type to convert the message payload before calling the handler.",
+    "The consumer group coordinator uses its partition assignment to select the target Java payload type."
+   ],
+   "answer": 2,
+   "explanation": "The function's declared input type guides message conversion before invocation. Neither the Kafka key nor the group assignment determines the Java payload type."
+  },
+  {
+   "q": "Profiling shows the checkout request thread spending time inside `StreamBridge.send` even though `sync` is `false`. Which explanation fits the lesson?",
+   "options": [
+    "The calling thread waits for every in-sync replica whenever the producer uses `acks: all`.",
+    "The calling thread can wait for producer metadata or buffer space before the network thread sends the record.",
+    "The calling thread waits for the listener to finish processing the records returned by its current poll.",
+    "The calling thread waits for the shared error channel to confirm that no send failure occurred."
+   ],
+   "answer": 1,
+   "explanation": "An asynchronous send does not wait for the broker acknowledgement, but the caller can still block while the producer obtains metadata or waits for buffer capacity."
+  },
+  {
+   "q": "A poll returns offsets 20, 21, and 22 from one partition. The committed position is 20. PostgreSQL commits the work for 20 and 21, then the process dies before handling 22 or committing the poll batch. Where does the replacement start?",
+   "options": [
+    "At 21, because the commit for offset 20 advances Kafka progress by one record.",
+    "At 22, because the listener already returned successfully for offsets 20 and 21.",
+    "At 23, because polling the batch already advanced the group's durable position.",
+    "At 20, because the group's committed position did not advance past the processed records."
+   ],
+   "answer": 3,
+   "explanation": "The replacement resumes at the committed position, not the previous consumer's in-memory position. The database marker lets the handler skip the stock changes it already committed."
+  },
+  {
+   "q": "The warehouse switches from `BATCH` to `RECORD` acknowledgement mode. Which failure window remains on the successful processing path?",
+   "options": [
+    "The listener can commit past the event before invoking the handler, then crash.",
+    "The database can commit before the record's offset is committed, and the process can crash between them.",
+    "The database can commit the stock change while the event marker remains outside the transaction.",
+    "The listener can commit the Kafka offset and rely on that commit to roll back PostgreSQL."
+   ],
+   "answer": 1,
+   "explanation": "`RECORD` narrows the redelivery window by committing after each successful handler call. It does not make the database commit and the offset commit atomic."
+  },
+  {
+   "q": "A partition has three configured replicas and `min.insync.replicas=2`. Exactly two replicas, including the leader, are in sync. With `acks=all`, which condition permits a successful acknowledgement?",
+   "options": [
+    "The leader appends the record while the other in-sync replica still has it pending.",
+    "All three configured replicas receive the record even though only two are currently in sync.",
+    "Both current in-sync replicas receive the record while the third replica remains out of sync.",
+    "The leader appends the record and a consumer commits a position beyond that record."
+   ],
+   "answer": 2,
+   "explanation": "The minimum of two in-sync replicas is met, and `acks=all` waits for all current in-sync replicas. It does not wait for a replica outside that set."
+  }
+ ]
+}

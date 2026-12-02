@@ -1,0 +1,115 @@
+{
+ "title": "When Not to Cache Quiz",
+ "questions": [
+  {
+   "q": "Checkout bypasses Hibernate's shared caches and reads available = 1 directly from PostgreSQL. It later writes SET available = 0 without a stock predicate. What can still go wrong?",
+   "options": [
+    "The primary key can allow both writes to change different copies of the SKU row.",
+    "The nonnegative check can allow the stored count to fall below zero during commit.",
+    "Both callers can read one unit and later overwrite the count with the same value.",
+    "The direct read can leave the reservation insert outside the checkout transaction."
+   ],
+   "answer": 2,
+   "explanation": "A direct read reports what the statement can see at that moment. Two transactions can both read one, then each assign zero and insert a reservation. The nonnegative check accepts both assignments."
+  },
+  {
+   "q": "Both optional Hibernate caches are off. A transaction loads an InventoryItem, another transaction changes its row and commits, and the first transaction calls find() again without refreshing or clearing its context. Why can it see the old count?",
+   "options": [
+    "The persistence context can return the managed object it already holds for that key.",
+    "Spring retains the JDBC result on the thread until the transaction ends.",
+    "PostgreSQL serves the first result for every subsequent query on that connection.",
+    "Hibernate retains the result of every find() in its optional query cache."
+   ],
+   "answer": 0,
+   "explanation": "The persistence context keeps one managed object per entity type and identifier. Turning off optional caches does not require find() to reload an object that is already managed."
+  },
+  {
+   "q": "Two READ COMMITTED transactions try the conditional update against the last unit. The first changes the row, the second waits, and the first commits. What happens to the second update?",
+   "options": [
+    "It reaches the check constraint with a negative count and fails the statement.",
+    "It subtracts from the value visible when its statement began and changes one row.",
+    "It gets a serialization failure solely because it waited for a competing writer.",
+    "It rechecks the predicate against the committed row and changes zero rows."
+   ],
+   "answer": 3,
+   "explanation": "At READ COMMITTED, PostgreSQL can wait for the competing writer and then recheck the WHERE predicate against the updated row. With zero available, that row no longer qualifies."
+  },
+  {
+   "q": "The guarded update changes one row, but the insert fails because the reservation ID already exists. The exception propagates out of the transaction. What does a new transaction observe if no other writer intervenes?",
+   "options": [
+    "The stock remains reduced because the update finished before the insert failed.",
+    "The stock returns to its prior count, and the existing reservation is unchanged.",
+    "The stock remains reduced, and the existing reservation now represents both attempts.",
+    "The stock returns to its prior count, and the existing reservation is removed."
+   ],
+   "answer": 1,
+   "explanation": "The decrement and insert are in the same transaction. Rolling back the failed attempt undoes its decrement without changing the reservation that was already committed."
+  },
+  {
+   "q": "An outer transactional service calls ConditionalWriteReservations through its Spring proxy. The reservation method returns true, but the outer method still has more work. When can the API confirm the reservation?",
+   "options": [
+    "After the outer transaction commits, because both writes belong to that transaction.",
+    "After Hibernate reports a successful insert, because the row count confirms durability.",
+    "After the outer method finishes its business logic, even if commit is still pending.",
+    "After the inner method returns true, because its proxy commits every successful call."
+   ],
+   "answer": 0,
+   "explanation": "The reservation method joins the existing transaction. Its return value indicates that the statements succeeded, but the outer transaction can still roll back or fail to commit."
+  },
+  {
+   "q": "An outer transaction loads a stock entity with available = 1. The conditional reservation succeeds in the same transaction, but the managed object still says 1. Which action reconciles that object with the row, and at what cost?",
+   "options": [
+    "Flush the object; this reloads the database count and discards its local changes.",
+    "Find the object again; this reloads the database count while retaining its local changes.",
+    "Refresh the object; this reloads the database count and can overwrite its local changes.",
+    "Disable shared caching; this reloads the database count while keeping the object managed."
+   ],
+   "answer": 2,
+   "explanation": "Native SQL does not update fields on managed entities. Refresh reloads the row into the existing object and can overwrite its unflushed edits."
+  },
+  {
+   "q": "In one Spring-managed JPA transaction, the service calls item.decrement() and immediately reads the count with JdbcTemplate on the same data source. No flush has occurred. Why can the JDBC query return the original count?",
+   "options": [
+    "The JDBC query runs against the snapshot from before the entity was loaded.",
+    "The decrement exists only in the managed object, and JdbcTemplate does not flush JPA.",
+    "The JDBC query reads Hibernate's loaded-state snapshot rather than the managed fields.",
+    "The database hides changes made by the same transaction until that transaction commits."
+   ],
+   "answer": 1,
+   "explanation": "Changing the managed object does not immediately issue SQL. The JDBC query reads database state and does not trigger the JPA flush that would send the pending update."
+  },
+  {
+   "q": "A team argues that adding CHECK (available >= 0) is enough to make the read-then-write reservation safe. What is the flaw in that argument?",
+   "options": [
+    "The check rejects a second decrement only when both transactions use the same reservation ID.",
+    "The check validates the value read by Java rather than the value written by Hibernate.",
+    "The check applies to SQL written by hand but not to updates generated by Hibernate.",
+    "Both writes can assign zero, satisfying the check while creating two reservation rows."
+   ],
+   "answer": 3,
+   "explanation": "The check constrains the stored count, not the relationship between reservations and decrements. Both transactions can assign zero without violating the check."
+  },
+  {
+   "q": "An inventory search has high total traffic, but its key includes warehouse, availability, sort order, and page. Which observation most directly argues against caching the results?",
+   "options": [
+    "The database reuses many of the same pages in memory across different searches.",
+    "Most complete keys are not requested again before their entries become unusable.",
+    "The query returns scalar values rather than creating managed inventory entities.",
+    "Some search requests ask for values updated by an external inventory import."
+   ],
+   "answer": 1,
+   "explanation": "Caching saves work only when a usable result is reused for the same key. High traffic spread across mostly one-off keys can produce many cache fills and few hits."
+  },
+  {
+   "q": "A catalog cache expires entries after ten seconds. An inventory import updates the database outside Hibernate. What does the TTL alone guarantee?",
+   "options": [
+    "The cached result expires ten seconds after the import commits its source change.",
+    "The next reload sees the import's changes regardless of database visibility rules.",
+    "The entry expires based on when it was stored, without tracking the import's commit.",
+    "Every dependent result is invalidated when the first affected entry expires."
+   ],
+   "answer": 2,
+   "explanation": "TTL is measured from the time the entry was stored, not from an external write. It does not notify Hibernate about the import or guarantee that the next loaded result is fresh."
+  }
+ ]
+}

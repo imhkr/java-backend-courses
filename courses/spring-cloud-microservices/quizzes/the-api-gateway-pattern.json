@@ -1,0 +1,115 @@
+{
+ "title": "The API Gateway Pattern Quiz",
+ "questions": [
+  {
+   "q": "Orders moves to a new private host, and its team also wants unknown order IDs to return 200 with an empty body instead of the documented 404. Which change does the gateway make transparent to existing clients?",
+   "options": [
+    "Both changes, because the public URL and request method stay the same.",
+    "The status change only, because Orders owns the response and its interpretation.",
+    "The host move only, because the documented status is part of the public contract.",
+    "Neither change, because clients depend on both the route destination and the response."
+   ],
+   "answer": 2,
+   "explanation": "Updating the route destination hides the private host move. A documented 404 is observable client behavior, so replacing it with a 200 changes the contract even if the public path stays fixed."
+  },
+  {
+   "q": "Cedar Shop starts the gateway and Orders but leaves Catalog stopped. A developer sends GET requests to /api/catalog/products/9 and /api/unknown on port 8080. How do the two requests differ?",
+   "options": [
+    "The catalog request matches but cannot be forwarded successfully; the unknown request has no matching route and returns 404.",
+    "Both requests have no matching route and return 404 because unreachable destinations are excluded from route matching.",
+    "The catalog request matches and redirects to port 8082; the unknown request has no matching route and returns 404.",
+    "The catalog request matches and returns a cached response; the unknown request returns 404 without contacting a service."
+   ],
+   "answer": 0,
+   "explanation": "Route matching checks the request against predicates, not the destination's health. The catalog request selects a route and attempts forwarding, whereas the unknown request never enters a route's filter chain."
+  },
+  {
+   "q": "A developer changes only the Orders predicate to Path=/orders,/orders/**, reasoning that StripPrefix=1 removes /api anyway. What happens to GET /api/orders/42 at the gateway?",
+   "options": [
+    "It reaches Orders at /orders/42 because the gateway rewrites the path before testing the predicate.",
+    "It reaches Orders at /api/orders/42 because a predicate change disables the configured prefix rewrite.",
+    "It reaches Orders at /42 because the predicate consumes /orders before the prefix filter runs.",
+    "It returns 404 at the gateway because no route matches the original /api/orders/42 path."
+   ],
+   "answer": 3,
+   "explanation": "The original path must match a route before that route's filters can run. Changing the predicate to the downstream path prevents the gateway from selecting the Orders route."
+  },
+  {
+   "q": "A teammate changes the Orders filter to StripPrefix=2 while leaving its predicate and URI unchanged. The direct request to port 8081 at /orders/42 still returns 200. What explains a 404 from the public request?",
+   "options": [
+    "The route no longer matches because the predicate sees the path after two segments have been removed.",
+    "The route matches, but Orders receives /42, which the sample controller does not handle.",
+    "The route matches, but Orders receives /api/orders/42 because the URI overrides the rewritten path.",
+    "The route matches, but Orders receives /orders because the filter removes the order ID and /api."
+   ],
+   "answer": 1,
+   "explanation": "StripPrefix counts segments from the start of the path. Removing api and orders leaves /42, so the gateway forwards the request but the downstream controller does not match it."
+  },
+  {
+   "q": "A broad /api/** fallback and a narrow /api/orders/** route both match /api/orders/42. The fallback has a different destination and comes first in runtime route order. What does the gateway do?",
+   "options": [
+    "It selects the fallback route because the first matching predicate in route order wins.",
+    "It selects the Orders route because a narrower path pattern outranks an earlier broad match.",
+    "It selects the Orders route because a route ID matching a path segment breaks the tie.",
+    "It rejects the request because overlapping route predicates cannot select a unique destination."
+   ],
+   "answer": 0,
+   "explanation": "RoutePredicateHandlerMapping takes the first matching route in order. Selecting a route does not involve ranking all matching path patterns by specificity."
+  },
+  {
+   "q": "A profiler shows less configuration work after the first routed request. Which distinction between route loading and request handling explains that observation?",
+   "options": [
+    "Route loading caches raw YAML; request handling resolves the predicate and filter factories for each match.",
+    "Route loading caches predicates only; request handling rebuilds the route-specific filter from its definition.",
+    "Route loading builds runtime routes and filters; request handling evaluates the cached predicates for the incoming exchange.",
+    "Route loading chooses a destination from a health check; request handling reuses that destination until refresh."
+   ],
+   "answer": 2,
+   "explanation": "Route definitions are converted into runtime routes when routes are loaded or refreshed. The cache holds those routes, so matching a request does not require rebinding YAML or constructing path predicates again."
+  },
+  {
+   "q": "A breakpoint in NettyRoutingFilter is hit for GET /api/orders/42 with the original configuration. Which pair should you find in the selected-route and outbound-URI exchange attributes?",
+   "options": [
+    "Route ID orders and outbound URI http://localhost:8081/api/orders/42.",
+    "Route ID orders and outbound URI http://localhost:8081/orders/42.",
+    "Route ID orders and outbound URI http://localhost:8080/orders/42.",
+    "Route ID orders and outbound URI http://localhost:8081/42."
+   ],
+   "answer": 1,
+   "explanation": "The predicate selects the orders route, StripPrefix removes only /api, and RouteToRequestUrlFilter combines the rewritten path with the route's host and port."
+  },
+  {
+   "q": "A filter trace shows NettyWriteResponseFilter entering the chain before NettyRoutingFilter. How can the writer still send the body that Orders returns?",
+   "options": [
+    "It opens the upstream connection on entry, then the routing filter supplies the selected route and rewritten path.",
+    "It buffers the body on entry, then passes the saved bytes to the routing filter for status and header processing.",
+    "It enters first for logging, then DispatcherHandler invokes it again once the routing filter returns the body.",
+    "It schedules the body write on the return side of the chain, after routing makes the upstream response available."
+   ],
+   "answer": 3,
+   "explanation": "A filter can defer work until the rest of the chain completes. The writer therefore enters before routing but writes the body only after the upstream response is available."
+  },
+  {
+   "q": "After a global filter adds a blocking database lookup, Catalog latency rises even though Catalog itself is healthy and gateway CPU is not saturated. What is the best explanation?",
+   "options": [
+    "Blocking forces the gateway to rebuild cached route definitions, increasing the cost of each Catalog match.",
+    "Blocking can occupy an event-loop thread needed for unrelated requests, even while that thread uses little CPU.",
+    "Blocking shifts the cost into the upstream connect timeout, so Catalog waits longer to establish connections.",
+    "Blocking makes each Catalog socket wait for a dedicated thread that WebFlux has already assigned to Orders."
+   ],
+   "answer": 1,
+   "explanation": "An event-loop thread handles network events for many connections. If it is waiting on a blocking lookup, it cannot make progress on other work assigned to it, even if the wait consumes little CPU."
+  },
+  {
+   "q": "The gateway sets connect-timeout to 300 and response-timeout to 1200ms. A reviewer says this guarantees the client finishes receiving even a large streamed response within 1500 ms. What is wrong with that claim?",
+   "options": [
+    "The response timeout bounds body delivery only, so the reviewer must add a separate budget for response headers.",
+    "The connection timeout already includes all pool waiting and body delivery, so adding the response timeout counts them twice.",
+    "The timeouts bound connection setup and response start, not a complete deadline covering pool waits and body delivery.",
+    "The timeouts apply only when a connection is reused, so the sum cannot cover an exchange on a new connection."
+   ],
+   "answer": 2,
+   "explanation": "The connect timeout limits establishing a new connection, and the response timeout limits waiting for the upstream response to start on this path. Their sum is not an end-to-end budget for acquiring capacity and delivering a streamed body."
+  }
+ ]
+}

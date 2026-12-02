@@ -1,0 +1,115 @@
+{
+ "title": "@OneToOne Done Right Quiz",
+ "questions": [
+  {
+   "q": "A migration already defines passports.person_id as NOT NULL and as a foreign key to people.id. Which change enforces at most one current passport per person without requiring every person to have one?",
+   "options": [
+    "Add a unique constraint on passports.passport_number and leave person_id unchanged.",
+    "Add a unique constraint on the pair (person_id, passport_number).",
+    "Add a unique constraint on passports.person_id and leave people unchanged.",
+    "Add a non-unique index on passports.person_id and leave people unchanged."
+   ],
+   "answer": 2,
+   "explanation": "Uniqueness on person_id prevents any two passport rows from naming the same person. It still permits a person row with no matching passport."
+  },
+  {
+   "q": "A developer changes Passport.person's annotation to @JoinColumn(name = \"holder_id\", nullable = false, unique = true) but does not change the migration. Schema generation is disabled. What mismatch did the developer introduce?",
+   "options": [
+    "Hibernate maps the association to holder_id, but PostgreSQL still stores person_id.",
+    "Hibernate keeps using person_id because mappedBy takes precedence over @JoinColumn.",
+    "Hibernate uses holder_id for reads but retains person_id for writes.",
+    "Hibernate treats holder_id as a column in people rather than passports."
+   ],
+   "answer": 0,
+   "explanation": "@JoinColumn names the local join column on the owning side. Changing the annotation changes the mapping, not the existing database schema."
+  },
+  {
+   "q": "A refactor renames the persistent field Passport.person to Passport.holder without renaming any SQL columns. Which pair of mapping values is correct after the refactor?",
+   "options": [
+    "Use mappedBy = \"person\" and @JoinColumn(name = \"holder_id\").",
+    "Use mappedBy = \"person_id\" and @JoinColumn(name = \"holder\").",
+    "Use mappedBy = \"holder_id\" and @JoinColumn(name = \"person\").",
+    "Use mappedBy = \"holder\" and @JoinColumn(name = \"person_id\")."
+   ],
+   "answer": 3,
+   "explanation": "mappedBy names the owning Java attribute, which is now holder. @JoinColumn still names person_id because the SQL column did not change."
+  },
+  {
+   "q": "Suppose a buggy issuance method puts a new Passport into Person.passport but leaves Passport.person null. With the lesson's mapping, what happens when entityManager.persist(person) runs?",
+   "options": [
+    "The cascade skips the passport because Person.passport is the inverse side.",
+    "The cascade reaches the passport, but its required owning reference is missing.",
+    "The cascade fills Passport.person from Person.passport before inserting the passport.",
+    "The cascade inserts the passport with null person_id because Person.passport is optional."
+   ],
+   "answer": 1,
+   "explanation": "CascadeType.PERSIST can propagate from the inverse side, but it does not synchronize Java references. Passport.person supplies the required foreign key, so the passport cannot be stored as constructed."
+  },
+  {
+   "q": "A managed Person has no passport. Code constructs new Passport(person, number) and explicitly persists it without calling person.issuePassport(number). What can happen after a successful flush in the same persistence context?",
+   "options": [
+    "The row has the correct person_id, while the managed Person still returns null from passport().",
+    "The insert remains queued until the inverse field changes, even after an explicit flush.",
+    "The insert fails because Hibernate requires both Java references to match before flushing.",
+    "The row has the correct person_id, and the flush automatically sets Person.passport."
+   ],
+   "answer": 0,
+   "explanation": "Passport.person is sufficient to write the foreign key. Writing that foreign key does not update the inverse field on an already-managed Java object."
+  },
+  {
+   "q": "The registry keeps cascade = CascadeType.PERSIST on Person.passport. Which behavior follows specifically from that cascade setting?",
+   "options": [
+    "Removing a managed person also removes its passport before deleting the person.",
+    "Merging a detached person also merges changes to its associated passport.",
+    "Persisting a new person also persists its associated new passport.",
+    "Clearing a managed person's passport reference also deletes the passport row."
+   ],
+   "answer": 2,
+   "explanation": "CascadeType.PERSIST propagates persist, not merge or remove. Clearing the inverse reference also does not delete the passport without a separate removal policy."
+  },
+  {
+   "q": "A top-level call enters registerWithPassport through the Spring proxy and stops just before the service method returns person.id(). Which statement correctly describes that moment?",
+   "options": [
+    "The ID is available because the identity insert already committed the entire transaction.",
+    "The ID is available, but Spring still has to commit before returning success to the caller.",
+    "The ID is still null because Hibernate obtains identity values only during commit.",
+    "The ID is available because the lookup of Person.passport triggered the transaction commit."
+   ],
+   "answer": 1,
+   "explanation": "With IDENTITY generation in this transaction, Hibernate inserts the person to obtain the ID. The ID is available inside the service before Spring attempts to commit the transaction."
+  },
+  {
+   "q": "Two independent transactions see no passport for the same person. The first inserts a passport, and the second attempts its insert while the first is still open. The first then rolls back. What can happen to the second insert?",
+   "options": [
+    "It must fail because the first insert permanently reserved the person's unique key.",
+    "It can succeed only if the second transaction changes the proposed passport number.",
+    "It must wait until a new transaction reloads the person after the rollback.",
+    "It can wait for the rollback and then succeed if no other constraint blocks it."
+   ],
+   "answer": 3,
+   "explanation": "PostgreSQL can wait for the first transaction's outcome before resolving the uniqueness check. A rolled-back insert leaves no row that conflicts with the second insert."
+  },
+  {
+   "q": "An issuance request loses a race, and PostgreSQL reports a violation of uq_passports_person. Where should the application translate that failure into an already-issued outcome?",
+   "options": [
+    "Inside the failed transaction, before running another query to confirm the conflict.",
+    "At the application boundary, once the failed transaction has rolled back.",
+    "Inside the service method, by suppressing the error and returning issuance success.",
+    "Before starting the transaction, by treating every missing passport as a conflict."
+   ],
+   "answer": 1,
+   "explanation": "Translate the specific uniqueness violation after rollback. Continuing to issue SQL inside the failed transaction is not a recovery path, and other integrity violations need not mean a passport already exists."
+  },
+  {
+   "q": "Both associations are marked LAZY. Why can loading a Person trigger a passport lookup even before application code calls passport()?",
+   "options": [
+    "The persist cascade forces Hibernate to resolve the passport whenever a person loads.",
+    "The passport row stores a foreign key whose value is assigned only at commit.",
+    "The person row does not reveal whether a passport exists or provide its identifier.",
+    "The unique constraint requires Hibernate to validate the passport on each person read."
+   ],
+   "answer": 2,
+   "explanation": "Unlike a passport row with person_id, a person row has no key for the associated passport. An optional inverse association may therefore require a lookup to distinguish an absent passport from a present one, and LAZY is a hint."
+  }
+ ]
+}

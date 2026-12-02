@@ -1,0 +1,115 @@
+{
+ "title": "Primitives, Wrappers and Autoboxing Quiz",
+ "questions": [
+  {
+   "q": "A request field stores the retry count as an int. An omitted field is left at its Java default, and an explicit zero is assigned normally. Which policy requirement can no longer be implemented from that field alone?",
+   "options": [
+    "Reject an explicit negative count while accepting an explicit zero.",
+    "Accept an explicit count of three while rejecting a count of six.",
+    "Use three retries when the count is omitted and none when zero is sent.",
+    "Allow an explicit zero while enforcing a maximum of five retries."
+   ],
+   "answer": 2,
+   "explanation": "An unassigned int field starts at zero. Once omission and explicit zero produce the same stored value, the service cannot apply different policies without additional information."
+  },
+  {
+   "q": "A class declares `private Integer requested;`. A method declares `int retries;`, assigns `retries = requested;` only inside `if (requested != null)`, and then executes `return retries;`. What happens?",
+   "options": [
+    "Compilation fails because the branch that skips the assignment reaches the return.",
+    "Compilation succeeds because an unassigned primitive local starts at zero.",
+    "Compilation fails because the class never explicitly initializes the reference field.",
+    "Compilation succeeds because the null check guarantees assignment before the return."
+   ],
+   "answer": 0,
+   "explanation": "The reference field starts at null, but the local variable has no default value. The compiler can see a path to the return on which retries was never assigned."
+  },
+  {
+   "q": "An API must use three retries when the field is omitted, reject an explicitly supplied null, and accept an explicit zero. Which representation preserves enough information to implement all three rules?",
+   "options": [
+    "Store a nullable Integer and normalize explicit null to the omitted value.",
+    "Store an int and initialize it to zero before binding the request.",
+    "Store a nullable Integer and infer field presence from whether it is non-null.",
+    "Store a field-presence flag alongside the nullable Integer before resolving it."
+   ],
+   "answer": 3,
+   "explanation": "A presence flag distinguishes an omitted field from a present field whose value is null. The Integer then distinguishes that explicit null from a supplied number such as zero."
+  },
+  {
+   "q": "A service moves a measurement from `double` to `Double` so the field can be absent. What happens to a non-null measurement originally assigned from the literal `0.1`?",
+   "options": [
+    "It becomes exact in the wrapper and is rounded only when unboxed.",
+    "It keeps the same binary approximation; only the representation adds absence.",
+    "It gains precision in the wrapper because a reference has more storage.",
+    "It is rounded again by boxing because the wrapper has a narrower payload."
+   ],
+   "answer": 1,
+   "explanation": "Boxing preserves the double value, including its approximation of 0.1. Null adds a way to represent absence; it does not change floating-point precision."
+  },
+  {
+   "q": "What does this code print: `Integer retries = 3; List<Integer> history = new ArrayList<>(); history.add(retries); retries++; System.out.println(history.get(0) + \":\" + retries);`?",
+   "options": [
+    "`3:4`, because the list keeps the original reference and the variable is reassigned.",
+    "`4:4`, because the list and the variable reference the same mutable number.",
+    "`3:3`, because incrementing a boxed number does not assign the result.",
+    "`4:3`, because the list observes the increment but the variable keeps its reference."
+   ],
+   "answer": 0,
+   "explanation": "The increment unboxes 3, adds one, boxes 4, and assigns the result back to retries. The list still contains the original Integer, which is immutable."
+  },
+  {
+   "q": "A method taking `Integer requestedRetries` is changed to use `if (requestedRetries != null && requestedRetries < 0)` before `return requestedRetries;`. Its return type is still `int`. What happens when it receives null?",
+   "options": [
+    "It returns zero because the primitive return type supplies a default.",
+    "It returns null because the guard keeps the value boxed through the return.",
+    "It skips the comparison but throws when the return converts the reference to int.",
+    "It throws at the comparison because `<` unboxes even inside a short-circuited branch."
+   ],
+   "answer": 2,
+   "explanation": "Short-circuit evaluation prevents the comparison from running. It does not resolve the missing value, so the return statement still tries to unbox null."
+  },
+  {
+   "q": "In `javap -c` output for the lesson's `BoxingTrace`, which pair describes how javac implements `Integer boxed = count;` and `int count = boxed;`?",
+   "options": [
+    "Boxing uses `invokevirtual` for `valueOf`; unboxing uses `invokestatic` for `intValue`.",
+    "Boxing uses `invokestatic` for `valueOf`; unboxing uses `invokevirtual` for `intValue`.",
+    "Boxing invokes an `Integer` constructor directly; unboxing uses `invokevirtual` for `intValue`.",
+    "Boxing uses `invokestatic` for `valueOf`; unboxing reads the payload with `getfield`."
+   ],
+   "answer": 1,
+   "explanation": "javac calls the static factory Integer.valueOf for boxing and invokes Integer.intValue on the wrapper reference for unboxing."
+  },
+  {
+   "q": "A reviewer sees `Integer.valueOf` in the bytecode of a hot method that boxes an int and immediately unboxes it. What can the reviewer conclude about allocations?",
+   "options": [
+    "The call allocates on every execution because the wrapper appears in the bytecode.",
+    "The immediate unboxing guarantees no allocation, even before the JVM optimizes the method.",
+    "The call allocates exactly once per method invocation whenever the input exceeds 127.",
+    "The call alone proves no allocation count: caching or JVM optimization can avoid allocation."
+   ],
+   "answer": 3,
+   "explanation": "A cache hit returns an existing reference. Even on an allocation path, JVM optimization can remove the allocation when the wrapper need not be observable. The bytecode alone does not tell you either outcome."
+  },
+  {
+   "q": "Given `Integer left = Integer.valueOf(127); Integer right = Integer.valueOf(127); Integer missing = null;`, what happens when `left == right` and then `missing == 0` are evaluated?",
+   "options": [
+    "The first comparison is true; the second is false because null and zero differ.",
+    "The first comparison is true; the second throws because it unboxes null.",
+    "The first comparison is false; the second throws because it unboxes null.",
+    "The first comparison is false; the second is false because it compares references."
+   ],
+   "answer": 1,
+   "explanation": "Integer.valueOf guarantees reuse for 127, so the reference comparison is true. Comparing an Integer with an int asks for a numeric comparison, which requires unboxing the null reference."
+  },
+  {
+   "q": "Two nullable Integer settings should compare equal when both are absent or both contain the same number. They should compare unequal when exactly one is absent. Which expression implements that rule?",
+   "options": [
+    "`left == right`, because it compares the represented values and handles null.",
+    "`left != null && left.equals(right)`, because it guards the method receiver.",
+    "`Objects.equals(left, right)`, because it handles nulls and delegates value equality.",
+    "`left == null || left.equals(right)`, because it short-circuits for missing values."
+   ],
+   "answer": 2,
+   "explanation": "Objects.equals returns true for two nulls, false for exactly one null, and compares non-null Integer objects by value rather than by identity."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Shell Scripting for Automation Quiz",
+ "questions": [
+  {
+   "q": "An existing current.csv is writable. Bash runs `java ... > \"$report\"`, but cannot find `java`. What can a reader opening current.csv after the command fails observe?",
+   "options": [
+    "The old report, because command lookup precedes any output redirection.",
+    "The old report, because a failed command rolls back its redirections.",
+    "An empty report, because Bash can truncate the destination before Java starts.",
+    "A missing report, because Bash unlinks the destination when command lookup fails."
+   ],
+   "answer": 2,
+   "explanation": "Bash opens the public file for output as part of setting up the command. A later failure to launch Java does not undo the truncation."
+  },
+  {
+   "q": "A scheduled run and a manual run each stage output in a unique file and publish by atomic rename. Neither takes a lock. The manual run publishes fresher data first. What can happen when the scheduled run finishes?",
+   "options": [
+    "The scheduled report replaces the manual report because the last successful rename wins.",
+    "The scheduled rename fails because the destination changed after staging began.",
+    "Both reports remain current until the next reader selects one by modification time.",
+    "The manual report remains current because the newer snapshot wins an atomic rename."
+   ],
+   "answer": 0,
+   "explanation": "Atomic rename controls how a single replacement becomes visible. It does not compare snapshots or prevent a run with older data from publishing last."
+  },
+  {
+   "q": "On the first invocation, Java writes a header and one valid row, then rejects the next row. Cleanup succeeds. What outcome does the wrapper produce?",
+   "options": [
+    "It returns 74, retains the staging file, and leaves current.csv absent.",
+    "It returns 1, removes the staging file, and leaves current.csv empty.",
+    "It returns 74, removes the staging file, and leaves current.csv absent.",
+    "It returns 1, removes the staging file, and leaves current.csv absent."
+   ],
+   "answer": 3,
+   "explanation": "Invalid input causes an export failure before the wrapper attempts publication. Since there was no prior report, cleanup leaves no public file."
+  },
+  {
+   "q": "All input rows are valid, but a write to stdout fails with an ordinary IOException. Why does Java check `System.out.checkError()` before returning success?",
+   "options": [
+    "It checks whether the staging file can be renamed over the public report.",
+    "It detects an output error that PrintStream may record instead of throwing.",
+    "It verifies that the destination still has enough space for a second report.",
+    "It confirms that the written bytes have reached durable storage before publication."
+   ],
+   "answer": 1,
+   "explanation": "PrintStream records ordinary write failures instead of propagating them. `checkError()` flushes the stream and checks that error state so the wrapper does not publish an incomplete result."
+  },
+  {
+   "q": "`flock -n -E 75 9` acquires the lock and exits successfully. Why is the lock still held while Bash runs the exporter?",
+   "options": [
+    "The wrapper still has a descriptor referring to the same open file description.",
+    "The kernel keeps the lock until an exporter exits with a nonzero status.",
+    "The lock remains attached to the directory entry until the wrapper removes it.",
+    "The shell reacquires the lock automatically when it opens the staging file."
+   ],
+   "answer": 0,
+   "explanation": "Linux ties the lock to the open file description shared through descriptor inheritance. When the `flock` process exits, the wrapper still has its reference."
+  },
+  {
+   "q": "What could go wrong if a wrapper deleted `.export.lock` while it still held descriptor 9 open, treating deletion as the release operation?",
+   "options": [
+    "Another run could inherit descriptor 9 because unlinking makes it available to unrelated shells.",
+    "Another run could acquire the same file's lock because unlinking closes all open descriptors.",
+    "Another run could create a new lock file and lock it while the old file remains locked.",
+    "Another run could be blocked permanently because the deleted pathname reserves the old lock."
+   ],
+   "answer": 2,
+   "explanation": "Unlinking removes the name, not existing references to the file. A new file created under the same name can be locked independently, breaking mutual exclusion."
+  },
+  {
+   "q": "Suppose a descendant of Java outlives a failed run. What problem does `9>&-` on the `timeout` command prevent?",
+   "options": [
+    "The descendant reopening the staging pathname after the wrapper removes it.",
+    "The descendant keeping the wrapper's lock alive after the wrapper exits.",
+    "The timeout command sending the exporter a signal before setup completes.",
+    "The wrapper releasing the lock before it attempts to rename the staging file."
+   ],
+   "answer": 1,
+   "explanation": "The redirection closes descriptor 9 in the export command, not in the wrapper. The exporter and its descendants therefore cannot prolong the lock by inheriting that descriptor."
+  },
+  {
+   "q": "A reader opens current.csv before a successful rename but waits to read it until afterward. A second reader opens current.csv after the rename. Which reports do they read?",
+   "options": [
+    "Both read the new report because all open descriptors follow the renamed pathname.",
+    "Both read the old report because publication waits for existing descriptors to close.",
+    "The first reads the new report; the second waits for the old descriptor to close.",
+    "The first reads the old report; the second reads the newly published report."
+   ],
+   "answer": 3,
+   "explanation": "The first reader's descriptor still refers to the old file. The rename changes what the public pathname resolves to for subsequent opens."
+  },
+  {
+   "q": "`mv -fT` succeeds and the wrapper logs `event=published`. What additional sequence would address a requirement to make the publication durable across power loss?",
+   "options": [
+    "Synchronize the report directory, rename the staging file, then check Java's exit status.",
+    "Synchronize the completed staging file, rename it, then synchronize the report directory.",
+    "Rename the staging file, synchronize the previous report, then close the lock descriptor.",
+    "Synchronize the input file, rename the staging file, then reopen the new public report."
+   ],
+   "answer": 1,
+   "explanation": "The file synchronization makes the new contents durable, and the directory synchronization after rename makes the pathname change durable. Both operations need error handling."
+  },
+  {
+   "q": "Java succeeds and the wrapper renames its staging file over current.csv. The old report was group-readable, but the new one is not. What should the operator change?",
+   "options": [
+    "Set the old report's group and mode immediately before the replacement runs.",
+    "Give the lock file the reader's group so publication carries it forward.",
+    "Arrange staging file access and directory traversal for the intended reader account.",
+    "Grant the reader access to the input file so it carries through to the report."
+   ],
+   "answer": 2,
+   "explanation": "The rename publishes the staging file with its own permissions. The reader also needs permission to traverse the directories on the path to the new file."
+  }
+ ]
+}

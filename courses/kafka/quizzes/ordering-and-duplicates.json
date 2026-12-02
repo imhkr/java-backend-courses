@@ -1,0 +1,115 @@
+{
+ "title": "Ordering and Duplicates Quiz",
+ "questions": [
+  {
+   "q": "Two producers write to the same topic without specifying a partition. One serializes order ID 851 as a binary long; the other uses the string '851'. With a stable partition count, what guarantees that future events for order 851 go to the same partition?",
+   "options": [
+    "Keep both key encodings and standardize the order ID in the payload.",
+    "Keep both key encodings and enable producer idempotence on both clients.",
+    "Standardize the serialized key bytes and use the same key-aware partitioner.",
+    "Standardize the event ID format and use the event ID as the key."
+   ],
+   "answer": 2,
+   "explanation": "Partition selection uses the serialized key bytes, not the logical order ID. Identical bytes give the same result when both producers use the same partitioning behavior and the partition count stays stable."
+  },
+  {
+   "q": "Address edits increment an order's aggregate version but never appear in the tracking topic. Tracking still needs to detect missing shipping transitions. What sequence should the order service persist with each tracking event?",
+   "options": [
+    "A contiguous per-order tracking sequence assigned when the transition occurs.",
+    "The aggregate version, with the consumer configured to accept version gaps.",
+    "A contiguous per-order sequence assigned as the consumer reads each event.",
+    "A per-order tracking sequence reassigned whenever the publisher retries an event."
+   ],
+   "answer": 0,
+   "explanation": "A separate tracking sequence stays contiguous even when unrelated order changes are omitted. Assigning it before publication lets the consumer distinguish a missing transition from an intentional omission."
+  },
+  {
+   "q": "Kafka accepts a batch, but its acknowledgement is lost. The idempotent producer retries that batch, then the application issues a fresh send for the same event. How does Kafka treat the two submissions?",
+   "options": [
+    "It treats both as new because each reaches the broker in a separate request.",
+    "It deduplicates both because the serialized event ID and payload are identical.",
+    "It treats the batch retry as new but deduplicates the fresh application send.",
+    "It deduplicates the batch retry but treats the fresh application send as new."
+   ],
+   "answer": 3,
+   "explanation": "Producer idempotence identifies a protocol retry through producer identity and sequence information. A fresh application send gets new sequence information even if it carries identical bytes."
+  },
+  {
+   "q": "Versions 1 and 2 have committed for order 851. Version 1 is delivered again with its original event ID and identical fields. What does OrderProjection.apply do?",
+   "options": [
+    "It rejects the delivery because the tracking row is already at version 2.",
+    "It validates the existing receipt and leaves the tracking row at version 2.",
+    "It replaces the existing receipt and leaves the tracking row at version 2.",
+    "It reapplies version 1 and leaves both existing inbox receipts in place."
+   ],
+   "answer": 1,
+   "explanation": "The event ID conflict takes the receipt comparison path. Once the stored fields match, the method returns without evaluating the projection's version predicate."
+  },
+  {
+   "q": "A receipt exists for order 851, version 1, status PACKED. Consider two independent deliveries: one reuses that event ID with status SHIPPED; the other uses a new event ID with the original order, version, and status. Which checks reject them, respectively?",
+   "options": [
+    "The stored-field comparison, then the order/version uniqueness constraint.",
+    "The projection version predicate, then the stored-field comparison.",
+    "The order/version uniqueness constraint, then the projection version predicate.",
+    "The stored-field comparison, then the projection version predicate."
+   ],
+   "answer": 0,
+   "explanation": "Reusing an event ID takes the duplicate path, where the changed status fails comparison. A new event ID bypasses that path, but the existing order/version pair makes its insert fail."
+  },
+  {
+   "q": "A refactor wraps pollOnce in an outer JDBC transaction managed by the same transaction manager as the projection. The TransactionTemplate uses default propagation. The Kafka offset commit succeeds, then the outer transaction rolls back. What is the result?",
+   "options": [
+    "The group offset rolls back along with both database writes.",
+    "The group offset advances and both database writes remain committed.",
+    "The group offset advances and neither database write remains committed.",
+    "The group offset advances and only the inbox receipt remains committed."
+   ],
+   "answer": 2,
+   "explanation": "The projection joins the outer transaction, so apply can return before either database write commits. The Kafka offset commit is independent and survives the database rollback."
+  },
+  {
+   "q": "The database commit succeeds, but commitSync throws before the consumer learns whether the coordinator saved the position. The process restarts with the same group. Which recovery procedure is safe?",
+   "options": [
+    "Resume from the saved group position but skip the first record the consumer receives.",
+    "Resume from the saved group position and use the receipt to handle any replay.",
+    "Delete the receipt and resume from the saved group position to retry the write.",
+    "Use the committed order version as the Kafka position and resume from there."
+   ],
+   "answer": 1,
+   "explanation": "A failed commit response does not establish what the coordinator saved. If the position advanced, the group continues with new work. If the record is replayed, its committed receipt prevents a second database effect."
+  },
+  {
+   "q": "A poll returns offsets 20, 21, and 22 from one partition. The consumer applies offset 20 and commits position 21, but processing offset 21 throws. A catch block logs the error and calls pollOnce again without seeking or closing the consumer. What can happen?",
+   "options": [
+    "The next poll can replay offset 20 because the saved position names the last processed record.",
+    "The next poll can roll back offset 20's database update because the batch was incomplete.",
+    "The next poll can resume at offset 21 automatically because it reloads the saved group position.",
+    "The next poll can start after offset 22, and a later commit can skip unfinished work."
+   ],
+   "answer": 3,
+   "explanation": "Polling advances the consumer's in-memory position independently of processing and offset commits. Polling again can move on to later records, whose commits would save progress past the failure."
+  },
+  {
+   "q": "A worker-based consumer has completed offsets 40 and 42 from partition A, while offset 41 is still running. Offsets 90 and 91 from partition B are complete. All earlier delivered records are complete. What are the highest safe next offsets to commit now?",
+   "options": [
+    "Partition A: 43; partition B: 92.",
+    "Partition A: 41; partition B: 92.",
+    "Partition A: 42; partition B: 92.",
+    "Partition A: 41; partition B: 91."
+   ],
+   "answer": 1,
+   "explanation": "Partition A can advance only through offset 40 because offset 41 is unfinished. Partition B can advance through offset 91 independently. The saved position is the next offset to read."
+  },
+  {
+   "q": "A consumer pauses a partition, but the group revokes it while a worker is still inside a database transaction. Why does the new owner still need the inbox and version checks?",
+   "options": [
+    "Pausing discards the group's saved offset, so the new owner must reconstruct progress.",
+    "Revocation transfers the old owner's in-memory position instead of the saved position.",
+    "Neither pausing nor revocation prevents the old worker from finishing its database write.",
+    "Revocation resets the partition's offsets, so the new owner must look up their replacements."
+   ],
+   "answer": 2,
+   "explanation": "Kafka controls record delivery and partition ownership, not PostgreSQL transactions. Work already submitted by the old owner can overlap with processing by the new owner."
+  }
+ ]
+}

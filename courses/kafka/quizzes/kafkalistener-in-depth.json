@@ -1,0 +1,115 @@
+{
+ "title": "KafkaListener in Depth Quiz",
+ "questions": [
+  {
+   "q": "A developer renames the listener id from shipment-listener to shipping-reader but leaves the explicit groupId unchanged. What happens when the application restarts?",
+   "options": [
+    "Spring uses the new registry name, and Kafka creates a group with that name.",
+    "Spring keeps the old registry name, and Kafka resets the existing group's saved positions.",
+    "Spring uses the new registry name, and Kafka keeps the existing group's saved positions.",
+    "Spring uses the new registry name, and Kafka rewinds the group to the earliest retained records."
+   ],
+   "answer": 2,
+   "explanation": "The listener id identifies the container in Spring's registry. The explicit groupId selects the Kafka group, so renaming the listener does not reset that group's offsets."
+  },
+  {
+   "q": "Two replicas each have listener concurrency set to 2. The topic has three partitions, and most traffic goes to partition 0. After the group settles, what can this deployment achieve?",
+   "options": [
+    "At most three consumers can hold assignments, and only one can own partition 0.",
+    "Two consumers can hold assignments because concurrency applies once to the entire group.",
+    "Three consumers can hold assignments, and the fourth can process overflow from partition 0.",
+    "Four consumers can hold assignments because two may share partition 0 across replicas."
+   ],
+   "answer": 0,
+   "explanation": "Concurrency is per replica, so the deployment starts four consumers. Each partition has one owner within the group, leaving at least one consumer idle and preventing the hot partition from being split across workers."
+  },
+  {
+   "q": "A partition's earliest retained offset is 120. The configured group has no committed position for it, while another group has committed offset 145. Where does the configured group start with auto-offset-reset set to earliest?",
+   "options": [
+    "At offset 0, because the reset uses the partition's original starting position.",
+    "At offset 145, because the reset uses the latest position committed by any group.",
+    "At offset 146, because the reset advances past the position committed by another group.",
+    "At offset 120, because the reset uses the earliest retained record for this partition."
+   ],
+   "answer": 3,
+   "explanation": "Offsets are tracked per group and partition. With no valid committed position of its own, the configured group starts at the earliest offset Kafka still retains."
+  },
+  {
+   "q": "During startup, which component installs the adapter that connects record delivery to onShipped?",
+   "options": [
+    "The endpoint registrar installs the adapter while collecting method endpoint descriptions.",
+    "The method endpoint installs the adapter during setup of the factory-created container.",
+    "The listener registry installs the adapter when it starts the configured parent container.",
+    "The child container installs the adapter after its consumer receives partition assignments."
+   ],
+   "answer": 1,
+   "explanation": "The MethodKafkaListenerEndpoint installs the RecordMessagingMessageListenerAdapter during container setup. The adapter is ready before the child consumers start polling and receive assignments."
+  },
+  {
+   "q": "A child polls offsets 40 through 44 from one partition. The listener returns successfully for offset 42 and its synchronous processing commit succeeds. The process then exits before invoking the listener for offset 43. Where does a replacement consumer resume?",
+   "options": [
+    "At offset 43, because Kafka stores the next offset after the last successful commit.",
+    "At offset 42, because Kafka stores the last processed offset as the resume position.",
+    "At offset 44, because the replacement skips the first fetched but unprocessed record.",
+    "At offset 45, because the consumer advanced its current position when the poll returned."
+   ],
+   "answer": 0,
+   "explanation": "The processing commit for record 42 stores offset 43. Polling through offset 44 advances the old consumer's current position, but the replacement resumes from the committed position."
+  },
+  {
+   "q": "A breakpoint in onShipped and a breakpoint in the normal RECORD-mode commitSync path both fire for the same record. What order and thread relationship should you observe?",
+   "options": [
+    "The listener finishes on a separate adapter thread, then the child thread requests the commit.",
+    "The parent thread requests the commit, then the child thread invokes the listener.",
+    "The listener returns on the child thread, then that same thread requests the commit.",
+    "The child thread requests the commit, then invokes the listener on that same thread."
+   ],
+   "answer": 2,
+   "explanation": "The record adapter invokes the listener on the child container's thread. In the normal synchronous RECORD path, that thread requests the offset commit after the listener returns successfully."
+  },
+  {
+   "q": "A consumer gets 40 records in one poll. Each write takes 2.5 seconds including connection acquisition, and each synchronous processing commit takes 0.6 seconds. With a 120-second max.poll.interval.ms budget, what should you expect?",
+   "options": [
+    "The estimated time is 100 seconds because synchronous commits are outside the poll budget.",
+    "The estimated time is 124 seconds, so this poll can exhaust the budget before the next poll.",
+    "The estimated time is 62 seconds because two child threads divide this poll's records.",
+    "The estimated time is 3.1 seconds because the budget restarts after every processing commit."
+   ],
+   "answer": 1,
+   "explanation": "One child handles its own poll sequentially. Forty writes and forty commits take about 124 seconds before other overhead, so the consumer can miss the poll deadline even if the writes do not throw."
+  },
+  {
+   "q": "The synchronous listener is changed to call CompletableFuture.runAsync from its void method and ignore the future. Which failure can this introduce?",
+   "options": [
+    "The consumer can rewind automatically when the discarded future fails.",
+    "The container can wait for a future that the listener never returns.",
+    "The consumer can transfer its partition assignment to the future's worker thread.",
+    "The container can commit the offset before the queued database write runs."
+   ],
+   "answer": 3,
+   "explanation": "Scheduling the task lets the void listener return before the database work finishes. The container sees a normal return, and a later failure in the discarded future does not reach the listener's error-handling path."
+  },
+  {
+   "q": "A team changes ack-mode from record to batch but leaves the original ConsumerRecord listener unchanged. One poll supplies eight records, and all eight writes succeed. What changes?",
+   "options": [
+    "The method receives one list of eight records, with a processing commit after the list returns.",
+    "The method still receives eight calls, with a processing commit after the poll's records finish.",
+    "The method receives one list of eight records, with a processing commit after each insert.",
+    "The method still receives eight calls, with a processing commit after each successful call."
+   ],
+   "answer": 1,
+   "explanation": "Acknowledgment mode controls the commit boundary, not the method's delivery shape. A record listener still receives one call per record under batch acknowledgment, but the normal processing commit waits until the poll's records finish."
+  },
+  {
+   "q": "All records from a poll belong to one partition. The batch listener inserts the first two rows and the process exits before the third insert or any offset commit for this poll. What can the replacement observe?",
+   "options": [
+    "Both rows are rolled back because the batch method never returned successfully.",
+    "Both rows are already committed, so Kafka resumes at the record for the third row.",
+    "Both rows are already committed, and both corresponding records can be delivered again.",
+    "Both rows remain pending until the replacement commits the batch's Kafka offsets."
+   ],
+   "answer": 2,
+   "explanation": "Each insert commits independently in PostgreSQL. Because the poll's offsets were not committed, the replacement can receive the first two records again; the primary key makes their repeated inserts no-ops."
+  }
+ ]
+}

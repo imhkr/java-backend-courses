@@ -1,0 +1,115 @@
+{
+ "title": "AWS Lambda with Java and SnapStart Quiz",
+ "questions": [
+  {
+   "q": "The `live` alias targets an active SnapStart version. Every environment for that version is busy, and Lambda adds capacity for the next request. What happens before the handler runs?",
+   "options": [
+    "Lambda runs Init for `$LATEST`, then loads the published version's rate card.",
+    "Lambda reruns the handler constructor, then restores the published rate map.",
+    "Lambda restores the published snapshot, then runs the registered restore callbacks.",
+    "Lambda copies a busy environment, then clears the previous invocation context."
+   ],
+   "answer": 2,
+   "explanation": "The alias selects the published version. When that version needs new capacity, Lambda restores its initialized snapshot and runs `afterRestore` before invoking the handler."
+  },
+  {
+   "q": "A refactor replaces the handler constructor's identity setup with `Core.getGlobalContext().register(new EnvironmentIdentity())` and retains no other reference. Why might the callbacks stop running?",
+   "options": [
+    "The registry holds a weak reference, so the resource can be garbage-collected.",
+    "The registry requires each resource to have a public no-argument constructor.",
+    "The registry keeps resources alive only until the handler constructor has completed.",
+    "The registry discovers resource callbacks only when the handler first reads the identity."
+   ],
+   "answer": 0,
+   "explanation": "CRaC registration does not keep the resource alive on its own. The original handler field provides the strong reference needed to keep the callbacks available."
+  },
+  {
+   "q": "A developer replaces the expiry calculation with a `final` string computed from `clock.instant()` in the handler constructor. What changes?",
+   "options": [
+    "Every environment computes its expiry when it first receives a valid request.",
+    "The expiry is shared across warm invocations but refreshed for each restore.",
+    "The expiry is shared across restored environments but refreshed on warm invocations.",
+    "Every invocation using the same initialized state returns the same expiry."
+   ],
+   "answer": 3,
+   "explanation": "The constructor reads the clock once. Warm invocations reuse the resulting string, and environments restored from the same snapshot inherit it."
+  },
+  {
+   "q": "A quote cache uses a connection manager, and both are CRaC resources. The cache must release its connection before the manager closes, and the manager must reopen before the cache reconnects. What ordering satisfies both requirements?",
+   "options": [
+    "Register cache first; checkpoint cache then manager; restore manager then cache.",
+    "Register manager first; checkpoint cache then manager; restore manager then cache.",
+    "Register cache first; checkpoint manager then cache; restore manager then cache.",
+    "Register manager first; checkpoint manager then cache; restore cache then manager."
+   ],
+   "answer": 1,
+   "explanation": "Checkpoint callbacks run in reverse registration order, while restore callbacks run in registration order. Registering the dependency first gives the required order in both phases."
+  },
+  {
+   "q": "A new `afterRestore` callback takes 11 seconds to complete. The team raises the function timeout from 5 seconds to 30 seconds. What happens on an invocation that needs a restore?",
+   "options": [
+    "The restore times out because runtime loading and callbacks share a 10-second deadline.",
+    "The handler runs because the callback finishes within the new function timeout.",
+    "The handler runs after Lambda skips the unfinished callback at the restore deadline.",
+    "The restore falls back to ordinary Init and runs under the new function timeout."
+   ],
+   "answer": 0,
+   "explanation": "Restore has its own 10-second limit, separate from the invocation timeout. Exceeding it causes a `SnapStartTimeoutException` before the handler runs."
+  },
+  {
+   "q": "Two alias invocations log different request IDs but the same environment ID. What does that tell you about startup work?",
+   "options": [
+    "Both invocations restored independently because their Lambda request IDs differ.",
+    "Both invocations ran without restore because their environment IDs match.",
+    "The later invocation reused the environment; the earlier one may have needed a restore.",
+    "The later invocation restored the environment left by the earlier invocation."
+   ],
+   "answer": 2,
+   "explanation": "The sample keeps one ID per environment and generates a fresh one on restore. Matching IDs indicate warm reuse, but the earlier invocation may have been the one that triggered the restore."
+  },
+  {
+   "q": "Why does `RateCard.load()` reject a rate greater than `Long.MAX_VALUE / 20` even though the rate itself fits in a `long`?",
+   "options": [
+    "It ensures the bundled rate parser accepts every positive package price.",
+    "It keeps multiplication safe for every package count the handler accepts.",
+    "It leaves room for the total if the package limit rises above 20.",
+    "It reserves numeric space for rounding the total to the nearest cent."
+   ],
+   "answer": 1,
+   "explanation": "The handler accepts up to 20 packages and multiplies the count by the rate. The bound ensures that the largest allowed multiplication fits in a `long`."
+  },
+  {
+   "q": "A database client may retain sockets closed by the server while the environment was suspended. Traffic arrives in bursts. Which change addresses both stale connections and database overload?",
+   "options": [
+    "Reopen all connections in `afterRestore` and cap the timeout for each connection attempt.",
+    "Open and validate a dedicated connection per restored environment before accepting any work.",
+    "Keep existing connections until their credentials expire and retry immediately on failed queries.",
+    "Reconnect on demand with time limits and control how many connection attempts reach the database."
+   ],
+   "answer": 3,
+   "explanation": "Reconnecting on demand avoids relying on snapshotted sockets, and time limits bound the work. Admission control is also needed because many environments can try to reconnect at once."
+  },
+  {
+   "q": "The team wants to roll `live` back to a Java SnapStart version that has not been invoked for 15 days and now shows `Inactive`. What is the safest next step?",
+   "options": [
+    "Move `live` first, then use the first customer request to rebuild the snapshot.",
+    "Invoke the old version to trigger regeneration, wait for `Active`, then smoke-test it.",
+    "Invoke `$LATEST` to regenerate the old snapshot, then verify the alias target.",
+    "Wait for `Active` without invoking, then move `live` without testing the version."
+   ],
+   "answer": 1,
+   "explanation": "Invoking the inactive version triggers snapshot regeneration and returns `SnapStartNotReadyException`. Verify that the version is active and handles a harmless request before moving traffic."
+  },
+  {
+   "q": "Version `12` is active with SnapStart optimization `On`, but `live` still points to version `11`. Which smoke test exercises version `12` without changing what callers of `live` receive?",
+   "options": [
+    "Invoke the function unqualified and inspect `ExecutedVersion` in the result.",
+    "Invoke the `live` alias and inspect the optimization status of version `12`.",
+    "Invoke with qualifier `12` and check both the invocation metadata and payload.",
+    "Temporarily move `live` to version `12` and restore its previous target after invoking."
+   ],
+   "answer": 2,
+   "explanation": "A numbered qualifier selects the candidate directly without moving the alias. Checking `FunctionError` as well as the payload distinguishes API success from handler success."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Mocking Pitfalls Quiz",
+ "questions": [
+  {
+   "q": "A customer retries `pay-42` after a timeout, then deliberately starts another payment for the same order and amount. Which keys should checkout send?",
+   "options": [
+    "Use `pay-42` for the retry and the order ID for the new payment.",
+    "Use a fresh key for the retry and reuse it for the new payment.",
+    "Use `pay-42` for the retry and a new payment ID for the new payment.",
+    "Use `pay-42` for the retry and reuse it while the amount is unchanged."
+   ],
+   "answer": 2,
+   "explanation": "The key identifies one intended charge. A timeout does not create a new intent, but a deliberate second payment does, even when the order and amount are unchanged."
+  },
+  {
+   "q": "A mutation makes checkout send `order.id()` as the key while leaving the amount correct. Why does `LooseCheckoutTest` still pass?",
+   "options": [
+    "The broad stub approves the wrong request, and verification checks only for one non-null request.",
+    "The broad stub approves the wrong request, and verification checks only the amount in cents.",
+    "The broad stub approves the wrong request, but strict stubbing defers the mismatch until teardown.",
+    "The record compares only the amount, so Mockito treats the actual and expected requests as equal."
+   ],
+   "answer": 0,
+   "explanation": "Both the stub and the verification use `any(ChargeRequest.class)`. That matcher accepts the non-null request without checking either field, and the stub supplies the approval needed for the paid receipt."
+  },
+  {
+   "q": "A test verifies `verify(gateway).charge(expected)`. The mock's history contains one call with `expected` and one with a different key. Which replacement checks that there was exactly one charge call in total, even if an extra call can pass `null`?",
+   "options": [
+    "`verify(gateway).charge(eq(expected))`",
+    "`verify(gateway, atLeastOnce()).charge(any())`",
+    "`verify(gateway).charge(any(ChargeRequest.class))`",
+    "`verify(gateway).charge(any())`"
+   ],
+   "answer": 3,
+   "explanation": "Plain `verify` expects exactly one matching call. Untyped `any()` matches every argument, including `null`, so a second call cannot escape the count by using another key or a null request."
+  },
+  {
+   "q": "Both production code and its test use `buildChargeRequest(order)` to construct their requests. The helper mistakenly uses `order.id()` as the key. Which test change exposes the bug?",
+   "options": [
+    "Capture the outgoing request and compare it with a fresh result from `buildChargeRequest(order)`.",
+    "Construct the expected request directly as `new ChargeRequest(\"pay-42\", 2_499)` and stub against it.",
+    "Keep the shared helper and verify that the gateway receives exactly one non-null charge request.",
+    "Mock the helper's returned record and stub its accessors to report the payment ID and amount."
+   ],
+   "answer": 1,
+   "explanation": "An independently constructed expectation states the rule the service must satisfy. Calling the same helper on both sides can reproduce the wrong key in both requests and make the test pass."
+  },
+  {
+   "q": "Under `MockitoExtension`'s default strictness, a decline stub in shared setup is unused by tests that exercise other outcomes. What is the best first change?",
+   "options": [
+    "Move the decline stub into the test that actually exercises the decline outcome.",
+    "Mark the decline stub lenient in shared setup and leave the test structure unchanged.",
+    "Mark the entire test class lenient so branch-specific stubs may stay in shared setup.",
+    "Broaden the shared decline stub's matcher while leaving its fixture placement unchanged."
+   ],
+   "answer": 0,
+   "explanation": "Putting the stub in the test that uses it makes the setup explain that test's outcome. Strict stubbing can still flag unused or mismatched rules rather than having its feedback suppressed."
+  },
+  {
+   "q": "A developer evaluates `any()` on one thread, then passes its returned value to a verification expression on another thread. What did the developer misunderstand?",
+   "options": [
+    "`any()` returns a matcher tied to the first mock that consumes it, regardless of thread.",
+    "`any()` stores the matcher in the mock's call history, where verification retrieves it by value.",
+    "`any()` registers a matcher on the current thread and returns only a placeholder value.",
+    "`any()` returns a wildcard request that Mockito can recognize only during stubbing, not verification."
+   ],
+   "answer": 2,
+   "explanation": "The matcher registration belongs to the thread that calls `any()`. Passing the placeholder, `null` here, to another thread does not carry the matcher with it."
+  },
+  {
+   "q": "After one service call, a test runs `verify(gateway).charge(any())`. The raw argument visible in the debugger is `null`. Why does this not create a second charge attempt?",
+   "options": [
+    "The approval stub treats `null` as a no-op and keeps it out of the call history.",
+    "Pending verification makes the handler search recorded calls instead of answering a new charge request.",
+    "The matcher causes Mockito to invoke the gateway only if the earlier charge attempt failed.",
+    "The mock records a second call, but strict verification filters out calls made by the test."
+   ],
+   "answer": 1,
+   "explanation": "`verify(gateway)` leaves a verification instruction pending. The next intercepted call supplies the matching pattern, so the handler checks existing invocations rather than processing a new business call."
+  },
+  {
+   "q": "No stub matches `charge`, and strict stubbing does not report a mismatch before the call returns. The ordinary mock returns its default for `ChargeStatus`. What does the shown service do?",
+   "options": [
+    "It returns `DECLINED` because the missing answer is treated as a negative outcome.",
+    "It returns `PAID` because the mock uses the first enum constant as its default.",
+    "It returns `PENDING` because the service treats every missing result as a timeout.",
+    "It throws `NullPointerException` because the switch gets `null` and has no null case."
+   ],
+   "answer": 3,
+   "explanation": "The default answer for this enum is `null`. The switch does not handle `null`, and the catch block handles only `GatewayTimeout`, so the null selector causes `NullPointerException`."
+  },
+  {
+   "q": "A fresh gateway spy has a real `charge(expected)` method that records a send and then throws `GatewayTimeout`. What happens during `when(gateway.charge(expected)).thenReturn(DECLINED)`?",
+   "options": [
+    "No send is recorded because `when` enters stubbing mode before Java calls `charge`.",
+    "The send is recorded and the exception escapes before the decline stub is installed.",
+    "The send is recorded and the stub installs, but the exception is deferred until exercise.",
+    "No send is recorded because `thenReturn` intercepts the timeout and installs the decline stub."
+   ],
+   "answer": 1,
+   "explanation": "Java must evaluate `gateway.charge(expected)` before invoking `when`. The unstubbed spy calls the real method, so the send happens and the exception stops the expression before `thenReturn` can run."
+  },
+  {
+   "q": "A test writes `doReturn(DECLINED).when(spyGateway).charge(buildRequest())`. Which statement correctly describes the setup?",
+   "options": [
+    "Mockito skips both `buildRequest()` and the real `charge` body when installing the stub.",
+    "Java evaluates `buildRequest()` and the real `charge` body before the stub takes effect.",
+    "Java evaluates `buildRequest()`, but Mockito intercepts `charge` without running its real body.",
+    "Mockito skips `buildRequest()` but invokes the real `charge` body to select the stub."
+   ],
+   "answer": 2,
+   "explanation": "`doReturn` prepares the answer before the selected method is intercepted. It can prevent the real `charge` body from running, but it cannot prevent Java from evaluating that call's arguments."
+  }
+ ]
+}

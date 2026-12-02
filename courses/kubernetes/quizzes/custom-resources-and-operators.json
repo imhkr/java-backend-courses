@@ -1,0 +1,115 @@
+{
+ "title": "Custom Resources and Operators Quiz",
+ "questions": [
+  {
+   "q": "The CRD and namespaced access are installed, but the operator is offline. A valid InvoiceWorker is applied to billing. What does a successful response establish?",
+   "options": [
+    "The request was stored, and the Deployment controller will create its Deployment.",
+    "The request was staged, and the operator must confirm it before it is stored.",
+    "The request was stored, and reconciliation can begin when the operator reads it.",
+    "The request was stored, and admission verified the worker image and queue."
+   ],
+   "answer": 2,
+   "explanation": "The API server validates and stores the custom resource independently of the operator. The operator can discover it in its startup list, but API acceptance says nothing about the image, queue, or Deployment."
+  },
+  {
+   "q": "A parent has generation 8, but its status reports observedGeneration 7 and ready true. Its Deployment has two available replicas. What can you conclude about generation 8?",
+   "options": [
+    "The stored report does not establish readiness for generation 8.",
+    "It has failed because the reported generation is behind.",
+    "It is ready if the Deployment's observed generation is also 8.",
+    "It is ready because the child still has available replicas."
+   ],
+   "answer": 0,
+   "explanation": "The status evaluates generation 7. Parent and Deployment generations belong to different objects, and available replicas alone do not show whether the current parent request is ready."
+  },
+  {
+   "q": "An active parent requests a new image. The expected Deployment exists under the right name but has a different controller UID and an older image. What does InvoiceWorkerDecision return?",
+   "options": [
+    "REPORT with ready false and the reason RolloutPending.",
+    "PATCH with ready false and the reason DeploymentChanged.",
+    "CREATE with ready false and the reason DeploymentMissing.",
+    "REPORT with ready false and the reason NameConflict."
+   ],
+   "answer": 3,
+   "explanation": "The function checks controller ownership before comparing managed fields. A mismatched UID produces a name conflict without touching the Deployment."
+  },
+  {
+   "q": "A matching Deployment has generation 12 and observedGeneration 12. The parent wants three replicas. The child reports four total, three updated, and three available. What does the decision function return?",
+   "options": [
+    "REPORT with DeploymentAvailable because updated and available counts match.",
+    "REPORT with RolloutPending because the total replica count is too high.",
+    "PATCH with DeploymentChanged because the total replica count is too high.",
+    "REPORT with DeploymentAvailable because the child generation is current."
+   ],
+   "answer": 1,
+   "explanation": "Readiness requires the total, updated, and available counts each to equal the desired count. The managed spec already matches, so the extra replica prevents a ready report but does not trigger a patch."
+  },
+  {
+   "q": "The parent is active, and the expected Deployment is missing. The decision function returns CREATE with a pending report, but the API server throttles the create request. What should the adapter do?",
+   "options": [
+    "Back off and retry without publishing the report for a successful create.",
+    "Publish the pending report as if creation succeeded and wait for a child event.",
+    "Report NameConflict and wait for the conflicting Deployment to disappear.",
+    "Treat throttling as confirmation that a previous create request succeeded."
+   ],
+   "answer": 0,
+   "explanation": "The adapter attempts the child write before publishing the corresponding pending report. Throttling is a temporary failure; it does not establish that the API server accepted the create."
+  },
+  {
+   "q": "A worker computes a ready report for parent generation 14. Before writing status, it reads the parent again and finds generation 15. How should it proceed?",
+   "options": [
+    "Write the generation 14 report using the fresh parent's resourceVersion.",
+    "Copy generation 15 into the old report and write it with a precondition.",
+    "Discard the old result and reconcile again against generation 15.",
+    "Use the child's observedGeneration to decide whether to publish the old report."
+   ],
+   "answer": 2,
+   "explanation": "The result describes generation 14, not generation 15. A fresh resourceVersion can protect a write from conflicts, but it cannot make an old observation apply to a new request."
+  },
+  {
+   "q": "At startup, the parent cache is populated, but the Deployment cache is still loading. The controller sees a parent and finds no child in its cache. What change prevents that lookup from prompting a premature create?",
+   "options": [
+    "Start workers after the parent list finishes, but before the child list finishes.",
+    "Start workers after both caches have been populated from their initial lists.",
+    "Start workers once the parent and child caches report the same resourceVersion.",
+    "Start workers when both watches connect, even if their initial lists are unfinished."
+   ],
+   "answer": 1,
+   "explanation": "An empty cache that is still loading is not evidence that a child is absent. Waiting for both initial lists gives reconciliation a populated view without requiring unrelated resource versions to match."
+  },
+  {
+   "q": "A Deployment watch disconnects. On reconnect, the API server says it no longer has history from the last resourceVersion the operator recorded. How should the operator recover?",
+   "options": [
+    "Restart from the last Deployment generation and keep the existing cache.",
+    "Watch only new events and assume cached Deployments are still current.",
+    "Increment the old resourceVersion and retry the watch against the existing cache.",
+    "List Deployments again, rebuild the cache, and watch from the new list's version."
+   ],
+   "answer": 3,
+   "explanation": "A fresh list reestablishes the current view and supplies a resourceVersion for the next watch. Generations do not track watch progress, and resourceVersions are opaque values."
+  },
+  {
+   "q": "A worker is reconciling billing/invoice-eu when several new events arrive for that key. Which queue behavior preserves correctness without replaying each event?",
+   "options": [
+    "Start a second worker for the key and let it handle the newest event immediately.",
+    "Mark the key dirty and schedule one more pass once the current pass finishes.",
+    "Queue each event as a separate command and execute them in their arrival order.",
+    "Drop the notifications because the worker already read the key in its current pass."
+   ],
+   "answer": 1,
+   "explanation": "A dirty key needs another pass because state may have changed after the first read. Serializing work per key avoids overlapping reconciles, and the next pass reads state rather than replaying events."
+  },
+  {
+   "q": "The cache says the child is absent, but creating it returns AlreadyExists. What should the adapter do before deciding whether to patch it?",
+   "options": [
+    "Assume the previous create succeeded and evaluate the existing child's rollout.",
+    "Patch the managed fields using only the expected name and namespace.",
+    "Read the existing Deployment and verify its controller owner against the parent.",
+    "Report a name conflict without checking which controller owns the Deployment."
+   ],
+   "answer": 2,
+   "explanation": "The cache may lag, and AlreadyExists establishes only that the name is occupied. Reading the Deployment and checking its controller owner distinguishes the intended child from a conflicting object."
+  }
+ ]
+}

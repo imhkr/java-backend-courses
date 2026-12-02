@@ -1,115 +1,115 @@
 {
-  "title": "Spring vs Spring Boot Quiz",
-  "questions": [
-    {
-      "q": "What changes in ProductController when the lesson moves the endpoint from plain Spring to Boot?",
-      "options": [
-        "Its mapping annotations are replaced with Boot ones",
-        "Its constructor injection must become field injection",
-        "Nothing; the class is copied over unchanged",
-        "It must extend a Boot base controller class"
-      ],
-      "answer": 2,
-      "explanation": "Both use the same programming model; only the setup around the code differs."
-    },
-    {
-      "q": "In the plain Spring build, the parameters compiler flag is removed. What goes wrong?",
-      "options": [
-        "Spring cannot match the sku argument to {sku} at request time",
-        "Maven can no longer package the project as a WAR file",
-        "Jackson can no longer find the servlet API at compile time",
-        "Component scanning skips every class that has a constructor"
-      ],
-      "answer": 0,
-      "explanation": "Without retained parameter names, an unnamed @PathVariable cannot be resolved."
-    },
-    {
-      "q": "Which two plain Spring classes does the single Boot main class replace?",
-      "options": [
-        "ProductService and ProductController",
-        "Product and ProductService",
-        "WebConfig and ProductController",
-        "WebConfig and InventoryInitializer"
-      ],
-      "answer": 3,
-      "explanation": "Auto-configuration and the embedded server make both setup classes unnecessary."
-    },
-    {
-      "q": "A developer adds @EnableWebMvc to a Boot application just to register one interceptor. What is the problem?",
-      "options": [
-        "The annotation does not compile in an application that uses Boot",
-        "Boot's MVC auto-configuration steps aside, losing its MVC defaults",
-        "Tomcat stops being embedded and a WAR deployment becomes required",
-        "Component scanning is disabled for every controller in the project"
-      ],
-      "answer": 1,
-      "explanation": "Implement WebMvcConfigurer without @EnableWebMvc to customize while keeping Boot's setup."
-    },
-    {
-      "q": "In a plain Spring application you add application.yml with settings. What happens?",
-      "options": [
-        "It is loaded automatically by the DispatcherServlet",
-        "Tomcat loads it and applies the values to Spring",
-        "Nothing reads it until you write code that does",
-        "The WAR plugin converts it into servlet settings"
-      ],
-      "answer": 2,
-      "explanation": "Automatic loading of application.yml is a Boot feature."
-    },
-    {
-      "q": "Your company mandates its own parent POM. How can you still get Boot's managed versions?",
-      "options": [
-        "Import the spring-boot-dependencies BOM",
-        "Declare spring-boot-starter-parent as a dependency",
-        "Copy the Boot jars into the WAR by hand",
-        "Add @SpringBootApplication to the build file"
-      ],
-      "answer": 0,
-      "explanation": "The BOM provides version management; you then handle the plugin settings yourself."
-    },
-    {
-      "q": "Tomcat needs a patch and you run twelve Boot services with executable jars. What follows?",
-      "options": [
-        "One shared Tomcat is patched and all services pick it up",
-        "Each service must be rebuilt and redeployed with the new version",
-        "Boot downloads the patch itself at the next startup",
-        "Only the services that set server.port need changes"
-      ],
-      "answer": 1,
-      "explanation": "Every application carries its own embedded server."
-    },
-    {
-      "q": "Which claim about the two approaches is correct?",
-      "options": [
-        "Boot handles requests faster because it skips the Spring container",
-        "Boot removes the need to understand Spring transactions",
-        "Boot prevents you from declaring your own configuration beans",
-        "Boot mainly saves setup and operations effort, not request time"
-      ],
-      "answer": 3,
-      "explanation": "Both run the same framework code once started."
-    },
-    {
-      "q": "Which reason can justify using plain Spring for a new piece of work?",
-      "options": [
-        "A REST API that needs JSON request and response bodies",
-        "A library that should not impose Boot on its users",
-        "A service that must read settings from application.yml",
-        "A team that wants health checks with little setup"
-      ],
-      "answer": 1,
-      "explanation": "Libraries are one of the narrower cases where plain Spring fits better."
-    },
-    {
-      "q": "You are migrating a Spring service to Boot. What should you have before deleting old configuration?",
-      "options": [
-        "A second Tomcat installation to host the executable jar",
-        "A copy of every auto-configuration class in your source",
-        "Tests around the HTTP responses to detect changed behavior",
-        "An @EnableWebMvc annotation on the new main class"
-      ],
-      "answer": 2,
-      "explanation": "Hand-written configuration may do undocumented things; tests reveal contract changes."
-    }
-  ]
+ "title": "Spring vs Spring Boot Quiz",
+ "questions": [
+  {
+   "q": "Both launchers return the same status and JSON for `/orders/42`. Which division of responsibility explains why the controller can stay unchanged?",
+   "options": [
+    "Boot owns HTTP method dispatch, while the manual launcher provides an equivalent dispatcher.",
+    "Tomcat owns bean wiring and route selection, while each launcher supplies a different JSON converter.",
+    "Spring Framework owns bean wiring and MVC dispatch, while each launcher assembles the runtime differently.",
+    "The MVC starter owns request dispatch in both runs, while Spring Framework only creates the service."
+   ],
+   "answer": 2,
+   "explanation": "Both launchers use Spring Framework to wire the beans and dispatch MVC requests. They differ in how they configure the application context and connect it to Tomcat."
+  },
+  {
+   "q": "You remove `@Service` from `OrderService` without changing anything else. What happens when you run the two original launchers separately?",
+   "options": [
+    "Manual startup still works because `@Import` registers the service; Boot cannot resolve the controller's dependency.",
+    "Boot still works because its scan includes all classes in the application package; manual startup fails.",
+    "Both launchers fail because `@Import` and component scanning both require the service stereotype.",
+    "Both launchers still work because constructor injection registers any missing concrete dependency."
+   ],
+   "answer": 0,
+   "explanation": "The manual configuration explicitly imports `OrderService`, so it does not need the stereotype for registration. In the Boot example, removing `@Service` leaves no registration for the controller's required constructor argument."
+  },
+  {
+   "q": "You run `ManualOrdersApplication.main` from your IDE with the Boot project's Maven classpath and `server.port: 8081` in `application.yml`. What startup behavior should you expect?",
+   "options": [
+    "Tomcat uses port `8080` because the launcher loads Boot configuration but its explicit setting wins.",
+    "Tomcat uses port `8081` because the servlet context loads Boot configuration when it refreshes.",
+    "Tomcat uses port `8081` because the MVC starter binds its properties whenever embedded Tomcat starts.",
+    "Tomcat uses port `8080` because the manual launcher sets it and does not load Boot configuration."
+   ],
+   "answer": 3,
+   "explanation": "The manual entry point calls `tomcat.setPort(8080)` and never runs Boot's configuration loading. Having Boot libraries on the classpath does not activate that launch process."
+  },
+  {
+   "q": "A project contains both launchers, and the Boot Maven plugin's `mainClass` is set to `com.example.orders.OrdersApplication`. How do you compare them without changing the build?",
+   "options": [
+    "Run the JAR for Boot, then pass `ManualOrdersApplication` after the JAR path to select the manual launcher.",
+    "Run the JAR for Boot, stop it, then run `ManualOrdersApplication.main` with the project's Maven classpath.",
+    "Run the JAR for Boot, then override `server.port` to make the JAR select the manual launcher.",
+    "Run the JAR for manual startup, then run `OrdersApplication.main` to activate Boot's auto-configuration."
+   ],
+   "answer": 1,
+   "explanation": "The plugin's `mainClass` selects the Boot entry point for the executable JAR. The manual entry point can run separately with the same dependencies, and the first process must stop before the second binds port `8080`."
+  },
+  {
+   "q": "The Boot launcher moves from `com.example.orders` to `com.example.launcher` without adding scan settings. Tomcat starts, and `/orders/42` returns `404` without entering `OrderController.find`. Which change fixes the cause while keeping the launcher in its new package?",
+   "options": [
+    "Set `scanBasePackageClasses = OrderController.class` on `@SpringBootApplication` to scan the orders package.",
+    "Add `@EnableWebMvc` to the launcher so MVC searches sibling packages for annotated controllers.",
+    "Set the plugin's `mainClass` to the moved launcher so MVC discovers sibling packages during dispatch.",
+    "Add `@Import(OrderService.class)` to the launcher so the service makes the controller route available."
+   ],
+   "answer": 0,
+   "explanation": "The default component scan starts in the launcher's package and misses its sibling, `com.example.orders`. Scanning the package identified by `OrderController.class` registers both the controller and the service."
+  },
+  {
+   "q": "After refresh obtains the bean factory in the Boot servlet context, why can configuration processing see the application source that Boot loaded beforehand?",
+   "options": [
+    "The new factory copies source definitions from a temporary factory before it processes configuration.",
+    "The application source is reloaded from Tomcat's servlet registration after the factory is replaced.",
+    "The context constructed its factory earlier, and refresh obtains that same instance with its existing definitions.",
+    "The component scanner rediscovers the application source after refresh discards the original definitions."
+   ],
+   "answer": 2,
+   "explanation": "`GenericApplicationContext` creates its `DefaultListableBeanFactory` in the constructor. `obtainFreshBeanFactory` returns that existing factory, so the source definition is already present when refresh reaches configuration processing."
+  },
+  {
+   "q": "During configuration processing, Spring finds `OrderController` through component scanning and a separate factory method annotated with `@Bean`. Which classes register those definitions?",
+   "options": [
+    "`ConfigurationClassBeanDefinitionReader` registers the controller; `ClassPathBeanDefinitionScanner` handles the factory method.",
+    "`ClassPathBeanDefinitionScanner` registers the controller; `ConfigurationClassBeanDefinitionReader` handles the factory method.",
+    "`ClassPathBeanDefinitionScanner` registers the controller and handles the factory method during the same package scan.",
+    "`ConfigurationClassBeanDefinitionReader` registers the controller and handles the factory method after the scan finishes."
+   ],
+   "answer": 1,
+   "explanation": "The scanner registers the definitions for components it discovers. The configuration class reader handles configuration classes and their `@Bean` methods."
+  },
+  {
+   "q": "Suppose Spring starts constructing `OrderController` before it has created an `OrderService` instance, but both bean definitions are registered. What happens to the constructor argument?",
+   "options": [
+    "Spring constructs the controller with a placeholder and replaces that argument after singleton creation finishes.",
+    "Spring waits until the first controller call, then resolves the service by name for that request.",
+    "Spring fails startup because constructor injection only considers objects already in the singleton registry.",
+    "Spring resolves the dependency, creates the service if needed, and passes its reference to the constructor."
+   ],
+   "answer": 3,
+   "explanation": "Spring can use the service's bean definition to create the dependency while resolving the constructor argument. The controller receives the service reference at construction, not on its first request."
+  },
+  {
+   "q": "In the Boot example, which sequence correctly places Tomcat creation, creation of the remaining non-lazy singletons, and the opening of the HTTP port?",
+   "options": [
+    "Create Tomcat and open the port in `onRefresh()`, then create the remaining singletons.",
+    "Create Tomcat in `onRefresh()`, then create the remaining singletons, then start the connectors in `finishRefresh()`.",
+    "Create the remaining singletons, then create Tomcat and start its connectors together in `finishRefresh()`.",
+    "Create Tomcat in `onRefresh()`, then start its connectors, then finish creating the remaining singletons."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates Tomcat during `onRefresh()` but removes its service connectors during that phase. After the remaining non-lazy singletons are built, `WebServerStartStopLifecycle` starts the web server during `finishRefresh()`, opening the port."
+  },
+  {
+   "q": "A Boot startup callback is still running, but a localhost probe can already connect to the HTTP port. What can you conclude from the successful connection?",
+   "options": [
+    "All startup callbacks have completed, although the application's route may still be missing.",
+    "Tomcat has been created, but its connector can wait until `SpringApplication.run` returns.",
+    "Tomcat's connector is listening, but callback completion and dependency health are not established.",
+    "MVC has selected the order handler, although the probe has not sent an HTTP request."
+   ],
+   "answer": 2,
+   "explanation": "The web-server lifecycle opens the port before `SpringApplication.run` returns, and remaining startup callbacks can still be in progress. A connection alone does not verify that a route works or a remote dependency is healthy."
+  }
+ ]
 }

@@ -1,0 +1,115 @@
+{
+ "title": "Debugging Memory and CPU in Production Quiz",
+ "questions": [
+  {
+   "q": "A `receipt-api` container reports `OOMKilled`. Just before the restart, used Java heap was well below its maximum. No Java exception was logged. What should you conclude?",
+   "options": [
+    "The unused heap capacity rules out a memory-related termination.",
+    "The termination reason identifies a failed direct-buffer allocation.",
+    "The container can exhaust its memory allowance before the heap fills.",
+    "The missing Java exception shows that the memory counters were stale."
+   ],
+   "answer": 2,
+   "explanation": "The cgroup charges more than used Java heap, including native memory and file cache. A container-level kill can occur while the JVM still has heap capacity and may leave no Java exception."
+  },
+  {
+   "q": "After each traffic burst, the lowest dashboard reading following a young collection is higher than before. What would best test whether receipt arrays are accumulating across bursts?",
+   "options": [
+    "Compare used heap after collections that reclaim the relevant regions under similar traffic.",
+    "Compare peak used heap before closely spaced young collections under similar traffic.",
+    "Compare committed heap after each burst while holding the young collection count steady.",
+    "Compare total allocation across bursts while holding the configured heap maximum steady."
+   ],
+   "answer": 0,
+   "explanation": "A young collection can leave older objects untouched. To interpret a rising heap floor, compare used heap after equivalent collections that reclaim the regions where the suspected objects survive."
+  },
+  {
+   "q": "A pod was replaced, not merely restarted. Its replacement is healthy, and `kubectl logs --previous` on the replacement returns nothing. What is the best way to reconstruct the original incident?",
+   "options": [
+    "Use the replacement's startup logs to reconstruct the old container's last request window.",
+    "Switch to a deployment selector so `--previous` can retrieve the deleted pod's logs.",
+    "Read the replacement's cgroup counters as a continuation of the deleted pod's counters.",
+    "Query preserved logs and telemetry using the original pod identity and incident timestamps."
+   ],
+   "answer": 3,
+   "explanation": "`--previous` reads logs from the preceding instance of a container in the same pod. After pod deletion, reconstruct the old timeline from evidence that was retained separately."
+  },
+  {
+   "q": "A load test repeatedly downloads one receipt and shows no sustained heap growth. Production traffic mostly downloads distinct receipt IDs. Which behavior of `computeIfAbsent` explains the difference?",
+   "options": [
+    "A successful lookup replaces the prior array, while a miss retains only the receipt ID.",
+    "A hit reuses the stored array, while each successful new ID adds another retained value.",
+    "A hit keeps the response array live, while a miss releases its array after the response.",
+    "A successful miss retains its value only until the next storage read completes."
+   ],
+   "answer": 1,
+   "explanation": "The map reuses an existing value for a hit and stores the returned array on a successful miss. Testing one ID exercises reuse without exposing growth with the number of distinct IDs."
+  },
+  {
+   "q": "During a slow request, a stack shows `download`, `computeIfAbsent`, and `ReceiptStore.readPdf` above a blocking storage call. Which interpretation matches the controller code?",
+   "options": [
+    "The servlet thread is doing the storage read inside the map's computation for a miss.",
+    "Spring MVC started writing the response before the map finished loading the receipt.",
+    "The servlet thread is waiting for a background map worker to finish the storage read.",
+    "The map found an existing array and called the store to validate it before returning."
+   ],
+   "answer": 0,
+   "explanation": "`computeIfAbsent` invokes the mapping function on the calling thread when the value is absent. A blocking storage read keeps that request thread and the map computation occupied."
+  },
+  {
+   "q": "JFR allocation samples point to `ReceiptStore.readPdf`. In a later heap dump, large receipt arrays remain reachable through `RetainingReceiptController.receipts`. What does the dump establish that the samples do not?",
+   "options": [
+    "How often the storage method created arrays during the slow request window.",
+    "How much CPU the storage method spent creating arrays before the dump.",
+    "Which reference path still keeps the arrays reachable after requests finish.",
+    "Whether the sampled allocations occurred before or after CPU throttling began."
+   ],
+   "answer": 2,
+   "explanation": "Allocation samples identify candidate creation sites. A heap dump shows references at capture time, including the path through the singleton controller and its map that keeps arrays reachable."
+  },
+  {
+   "q": "After removing the shared map, the heap floor stabilizes, but concurrent downloads of large receipts still cause memory spikes, especially with slow clients. Which design change addresses this remaining problem?",
+   "options": [
+    "Cache complete documents with a short expiration and no limit on active transfers.",
+    "Stream from storage in bounded chunks and limit the number of concurrent transfers.",
+    "Make the controller request-scoped and continue loading complete documents into arrays.",
+    "Move complete-document reads to a worker pool and queue the arrays before writing."
+   ],
+   "answer": 1,
+   "explanation": "Removing the map does not shrink arrays still needed by active responses. Streaming from storage avoids materializing each full document, while limiting transfers bounds concurrent demand on storage and network resources."
+  },
+  {
+   "q": "Repeat downloads are common enough to justify a cache. Receipt sizes vary widely, and a burst of distinct IDs can arrive before any cache entries expire. Which policy best addresses the memory risk?",
+   "options": [
+    "Use a fixed entry limit sized to the median receipt and revisit it after a burst.",
+    "Use a short expiration tied to repeat-download timing and admit all successful loads.",
+    "Use a fixed limit on concurrent loads and retain every value after its load completes.",
+    "Use a total-byte budget and evict or decline entries when a load would exceed it."
+   ],
+   "answer": 3,
+   "explanation": "A byte budget accounts for variable receipt sizes and limits cached payload during a burst. Expiration alone permits many entries to accumulate before the first one expires."
+  },
+  {
+   "q": "A short profile recording covers slow requests, but `jfr summary` lists no `jdk.ObjectAllocationSample` events. The post-collection heap floor still rises. What is the best next step?",
+   "options": [
+    "Treat the missing samples as evidence that the extra memory is outside the heap.",
+    "Check the recording settings and use heap reference evidence if ownership remains unclear.",
+    "Use the hottest execution stack as the allocation site and inspect its request frequency.",
+    "Treat the rising floor as a temporary allocation spike because no allocations were sampled."
+   ],
+   "answer": 1,
+   "explanation": "Check what the recording captured before interpreting missing events. Even when allocation samples are present, a heap dump can answer the separate question of what keeps objects alive."
+  },
+  {
+   "q": "The last replica still serving traffic has a rising heap floor, an almost-full diagnostic volume, and too little spare capacity to be drained. What should you do first?",
+   "options": [
+    "Take a heap dump now so the retaining path is captured before a restart.",
+    "Drain the replica and take a heap dump while it has no active requests.",
+    "Use existing telemetry and reduce load or roll back before requesting a heap dump.",
+    "Run repeated class histograms until a growing class establishes who retains it."
+   ],
+   "answer": 2,
+   "explanation": "A heap dump can pause application work and consume substantial disk space. When the affected replica is the last one serving traffic, restore capacity before attempting a disruptive capture."
+  }
+ ]
+}

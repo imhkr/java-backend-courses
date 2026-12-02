@@ -1,0 +1,115 @@
+{
+ "title": "REST API Design Quiz",
+ "questions": [
+  {
+   "q": "A dashboard edits only the delivery note and has no copy of the order’s other fields. Which request best expresses the change without creating a separate resource or asking to replace the order?",
+   "options": [
+    "Use PUT on the order, sending only the new delivery note.",
+    "Use POST on the order’s note collection, sending the new delivery note.",
+    "Use PATCH on the order, sending the note-patch document and its If-Match condition.",
+    "Use PUT on the order, sending the note-patch document and its If-Match condition."
+   ],
+   "answer": 2,
+   "explanation": "PATCH applies the partial change defined by the note-patch media type. If-Match guards that change but does not turn a PUT into a partial update."
+  },
+  {
+   "q": "An existing order’s current ETag is \"r8\". For an otherwise valid PATCH, which If-Match field passes the lesson’s parser and satisfies the precondition?",
+   "options": [
+    "If-Match: \"part,one\", \"r8\"",
+    "If-Match: \"part,one\", W/\"r8\"",
+    "If-Match: \"part,one\", *",
+    "If-Match: \"part,one\", r8"
+   ],
+   "answer": 0,
+   "explanation": "The comma inside the first quoted tag is part of that tag. The second tag is a strong match. A weak tag cannot satisfy If-Match, a wildcard must stand alone, and a bare tag is invalid."
+  },
+  {
+   "q": "A PATCH uses the supported media type, has a valid note, and sends If-Match: *. The order does not exist. What does the shown implementation return?",
+   "options": [
+    "412 Precondition Failed, because the wildcard finds no current tag.",
+    "428 Precondition Required, because a specific tag was not supplied.",
+    "400 Bad Request, because the wildcard is not a quoted tag.",
+    "404 Not Found, because the service requires the row before matching."
+   ],
+   "answer": 3,
+   "explanation": "A standalone wildcard is valid. The service calls requireOrder on the locked lookup before evaluating the condition, so the missing row produces 404."
+  },
+  {
+   "q": "Alex’s edit changes the note and advances the order to revision 8. Blair submits that exact same note with the revision 7 tag. What happens?",
+   "options": [
+    "The server returns 200 with revision 8 and skips the write.",
+    "The server returns 412 with a stale-order problem and skips the write.",
+    "The server returns 409 with a conflict problem and skips the write.",
+    "The server returns 200 with revision 9 and writes the same note."
+   ],
+   "answer": 1,
+   "explanation": "The service checks If-Match before it compares the notes. An identical proposed note does not make the old tag current or establish that Blair’s edit was applied."
+  },
+  {
+   "q": "A developer adds @Transactional to the unsafe implementation but keeps its plain SELECT and unconditional UPDATE. Under PostgreSQL’s default READ COMMITTED isolation, why can two edits based on revision 7 still both succeed?",
+   "options": [
+    "Both reads can pass the check, and the second UPDATE has no revision predicate to recheck.",
+    "The second UPDATE waits, then PostgreSQL uses the revision from its earlier SELECT as a predicate.",
+    "Each plain SELECT locks the row, but Spring releases that lock before issuing the UPDATE.",
+    "Both writes can proceed because PostgreSQL only takes a row lock when an UPDATE includes RETURNING."
+   ],
+   "answer": 0,
+   "explanation": "A plain SELECT does not lock the row against competing writes. The UPDATEs may serialize at the row, but the later one still matches by ID and does not recheck the revision used by the application."
+  },
+  {
+   "q": "Two clients submit different notes with the same current tag. Alex acquires the row lock first and commits a changed note while Blair’s SELECT FOR UPDATE waits. Assuming both requests finish without timeouts, what happens to Blair?",
+   "options": [
+    "Blair gets the updated row after waiting, and the service accepts the original tag.",
+    "Blair gets the original row after waiting, and the service accepts the old tag.",
+    "Blair gets the updated row after waiting, and the service rejects the old tag.",
+    "Blair gets no row after waiting, and the service returns a missing-order problem."
+   ],
+   "answer": 2,
+   "explanation": "At READ COMMITTED, the waiting locking read returns the updated row after Alex commits. The service compares Blair’s tag with that row’s new tag before allowing any write."
+  },
+  {
+   "q": "A team replaces the locked read with UPDATE ... WHERE id = :id AND revision = :expected. If PostgreSQL reports zero updated rows, what can the team conclude from that result alone?",
+   "options": [
+    "The order is missing because an existing row is always updated by ID.",
+    "No row matched both conditions, so the order may be missing or the revision stale.",
+    "The requested note is unchanged because PostgreSQL skips equal-value assignments.",
+    "The revision is stale because an absent ID produces a database error."
+   ],
+   "answer": 1,
+   "explanation": "The predicate excludes both missing orders and orders whose revisions differ. The row count alone cannot distinguish the two cases."
+  },
+  {
+   "q": "A refactor introduces a nontransactional public entry method on OrderEdits. The controller calls it through the bean, and it invokes this.updateNote(...), where @Transactional remains. What guarantee does the refactor remove?",
+   "options": [
+    "The external call still starts a transaction because the proxy inspects annotations on methods called internally.",
+    "The internal call starts a transaction only for the UPDATE because the earlier query merely reads a row.",
+    "The locking query starts a Spring transaction that remains open until the controller writes the response.",
+    "The internal call bypasses transaction advice, so the service no longer starts the transaction covering both JDBC calls."
+   ],
+   "answer": 3,
+   "explanation": "The external call reaches an unannotated method, and the subsequent self-invocation does not cross the proxy. Without an existing transaction, the locking read and update no longer share the intended transaction."
+  },
+  {
+   "q": "During the normal transactional update, what makes the locking SELECT and the UPDATE use the same JDBC connection?",
+   "options": [
+    "JdbcClient reserves a connection at repository construction and keeps it for all calls from that bean.",
+    "Spring binds a connection for the DataSource to the thread, and its JDBC templates reuse it.",
+    "The pool recognizes statements targeting the same order ID and routes them to one connection.",
+    "Spring MVC binds a connection when it reads the request body, and the transaction manager adopts it."
+   ],
+   "answer": 1,
+   "explanation": "Spring’s JDBC transaction manager binds the connection through TransactionSynchronizationManager. The JDBC templates obtain it through DataSourceUtils, keeping both statements in the same transaction."
+  },
+  {
+   "q": "The UPDATE ... RETURNING statement gives OrderEdits a new snapshot, but committing the transaction throws. What happens to the normal success response?",
+   "options": [
+    "The controller builds it first, but MVC waits for serialization to find out whether the commit succeeded.",
+    "The controller sends it because RETURNING confirms the update independently of the transaction commit.",
+    "The controller does not build it because the transaction interceptor commits before returning the snapshot.",
+    "The controller returns it with the original tag because Spring restores the snapshot on commit failure."
+   ],
+   "answer": 2,
+   "explanation": "RETURNING yields the updated row before commit. The controller receives the normal result only after the transaction interceptor completes the commit successfully."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Stateless APIs with a Resource Server Quiz",
+ "questions": [
+  {
+   "q": "A token has a valid signature from the configured issuer, the subject acct-42, and the invoices.read scope. Its only audience is reporting-api. What does the configured invoices API do?",
+   "options": [
+    "Returns 403 because the reporting audience overrides the invoice scope.",
+    "Returns 404 because reporting subjects cannot own invoices in this API.",
+    "Returns 401 because the token was not issued for the invoices API.",
+    "Returns 200 because the trusted issuer granted the invoice read scope."
+   ],
+   "answer": 2,
+   "explanation": "Audience is part of credential validation. A token intended only for reporting fails authentication before the API checks the scope or looks up an invoice."
+  },
+  {
+   "q": "The sample invoice belongs to acct-42. Two valid invoices tokens request it: the first has subject acct-42 and only invoices.write; the second has subject acct-99 and invoices.read. What are the respective responses?",
+   "options": [
+    "403, then 404: the first fails the scope check, while the second finds no owned invoice.",
+    "401, then 404: the first token fails authentication, while the second finds no invoice.",
+    "403, then 403: both failures are handled by the route's authority check.",
+    "404, then 403: scope conceals the first denial, while ownership forbids the second."
+   ],
+   "answer": 0,
+   "explanation": "The owner without read scope is denied before lookup. The reader passes the route check, but the lookup for that invoice ID and acct-99 returns no match."
+  },
+  {
+   "q": "A team replaces Boot's auto-configured decoder with a JwtDecoder bean built only with NimbusJwtDecoder.withJwkSetUri(...).build(). It leaves issuer-uri and audiences in YAML. What did the change introduce?",
+   "options": [
+    "Boot applies the issuer validator to the bean but delegates audience checks to route authorization.",
+    "Boot keeps its decoder active and consults the custom bean only when key discovery fails.",
+    "Boot wraps the supplied decoder with both validators but leaves key retrieval to the bean.",
+    "Boot backs off, and the replacement does not automatically enforce the configured issuer or audience."
+   ],
+   "answer": 3,
+   "explanation": "A custom decoder replaces Boot's auto-configured decoder. Setting a trusted key endpoint does not by itself install the issuer and audience validators."
+  },
+  {
+   "q": "The team wants to skip issuer metadata discovery without losing issuer or audience validation or taking ownership of a custom decoder. Which change meets those requirements?",
+   "options": [
+    "Keep issuer-uri and audiences, and give the decoder a longer key-cache lifetime.",
+    "Add jwk-set-uri alongside issuer-uri and audiences and keep the auto-configured decoder.",
+    "Replace issuer-uri with jwk-set-uri and keep audiences on the auto-configured decoder.",
+    "Keep issuer-uri and audiences, and supply a decoder bean built from the key endpoint."
+   ],
+   "answer": 1,
+   "explanation": "A configured jwk-set-uri supplies the key endpoint directly, while issuer-uri and audiences retain their validation roles. The decoder can still need to fetch keys from that endpoint."
+  },
+  {
+   "q": "A regression drops audience validation but leaves signature, issuer, and time checks intact. Which test best isolates the regression?",
+   "options": [
+    "Re-sign the known-good token after changing only aud, send it as a bearer token, and expect 401.",
+    "Keep the issuer and audience fixed, remove the read scope, and expect 403 from the real bearer path.",
+    "Inject a JWT principal with the wrong audience through jwt() and expect 401 from the MVC slice.",
+    "Keep the claims fixed, corrupt the signature, and expect 401 from the real bearer path."
+   ],
+   "answer": 0,
+   "explanation": "The modified token must still have a valid signature and otherwise acceptable claims. Sending it through the configured decoder makes the audience rule the reason for rejection."
+  },
+  {
+   "q": "A request arrives at the protected invoice route with no Authorization header. Which path produces the response?",
+   "options": [
+    "The bearer filter continues without invoking the JWT provider; anonymous denial becomes a 403 response.",
+    "The bearer filter submits an empty credential; the JWT provider rejects it and triggers a 401 challenge.",
+    "The bearer filter continues without invoking the JWT provider; anonymous denial leads to a 401 challenge.",
+    "The route authorization filter calls the JWT decoder directly; the missing claims trigger a 401 challenge."
+   ],
+   "answer": 2,
+   "explanation": "There is no bearer credential to send to the authentication manager. When the protected route denies the anonymous request, exception translation invokes the authentication entry point."
+  },
+  {
+   "q": "A valid JWT has scope set to \"invoices.read invoices.write\". With the default converter, what does Spring Security use to authorize the invoice GET?",
+   "options": [
+    "The raw invoices.read authority, because the default converter preserves each scope as written.",
+    "The SCOPE_invoices.read authority, because the default converter prefixes each individual scope.",
+    "The ROLE_invoices.read authority, because the default converter treats each scope as a role.",
+    "The SCOPE_invoices.read invoices.write authority, because the default converter prefixes the whole claim."
+   ],
+   "answer": 1,
+   "explanation": "The default converter splits the space-delimited scope string and adds SCOPE_ to each scope. The resulting read authority matches the route rule."
+  },
+  {
+   "q": "A valid reader requests the sample invoice. Which sequence correctly places principal resolution relative to authentication and route authorization?",
+   "options": [
+    "The bearer filter stores the decoded claims as the principal, the route checks the scope, then MVC verifies the signature.",
+    "The JWT provider validates the token, MVC resolves the principal, then the route filter checks the read authority.",
+    "The route filter checks the token's scope, the JWT provider validates the token, then MVC resolves the principal.",
+    "The JWT provider obtains a validated token, the route filter checks its mapped authority, then MVC resolves the principal."
+   ],
+   "answer": 3,
+   "explanation": "The decoder validates the token before the provider builds authentication and the bearer filter puts it in the security context. Route authorization runs before MVC resolves the principal from that context."
+  },
+  {
+   "q": "After a successful read, the client immediately repeats the request on the same connection without a bearer header. The servlet container happens to reuse the same worker thread. What should happen?",
+   "options": [
+    "The second request returns 200 because the existing connection is already associated with the caller.",
+    "The second request returns 401 because neither the connection nor the worker carries authentication forward.",
+    "The second request returns 403 because the worker retains the caller but not the prior authorities.",
+    "The second request returns 404 because the controller receives an empty subject for the second lookup."
+   ],
+   "answer": 1,
+   "explanation": "Spring Security clears the thread-bound context after processing and does not restore authentication from an HTTP session. A reused connection or worker is not a credential."
+  },
+  {
+   "q": "The API keeps STATELESS session management but adds an authentication cookie that browsers send automatically. Which existing decision needs to be revisited?",
+   "options": [
+    "Restore the request cache because cookie authentication requires denied requests to be saved in a session.",
+    "Remove audience validation because a cookie limits credential delivery to the API's configured domain.",
+    "Reassess CSRF protection because the browser can now send credentials without the caller setting a bearer header.",
+    "Keep CSRF disabled because stateless session management prevents browsers from attaching credentials automatically."
+   ],
+   "answer": 2,
+   "explanation": "CSRF risk depends on how the browser sends credentials, not on whether the API stores authentication in a session. An automatically attached authentication cookie changes that risk."
+  }
+ ]
+}

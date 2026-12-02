@@ -1,0 +1,115 @@
+{
+ "title": "Debugging Failed Workflows Quiz",
+ "questions": [
+  {
+   "q": "The expected verify-java check is absent on a new pull request commit, and there is no workflow run for that event. What should you inspect first?",
+   "options": [
+    "The job's runner labels and the availability of a machine that matches them.",
+    "The verification step's shell setting and the pipeline's final exit status.",
+    "The workflow's trigger event and filters for that pull request.",
+    "The verification job's dependencies and the conclusions they reported."
+   ],
+   "answer": 2,
+   "explanation": "Trigger matching determines whether a run is created at all. Runner selection, job dependencies, and shell behavior can explain what happens inside an existing run, not why no run exists."
+  },
+  {
+   "q": "A pull request run fails, but the contributor cannot reproduce it at the branch tip. Which recorded value identifies the source revision Maven actually built?",
+   "options": [
+    "The value of `git rev-parse HEAD` recorded after the workflow's checkout.",
+    "The contributor's current branch-tip SHA from the pull request page.",
+    "The base branch's tip SHA recorded when the workflow was triggered.",
+    "The run's numeric ID paired with the failed attempt number."
+   ],
+   "answer": 0,
+   "explanation": "The checked-out Git HEAD identifies the revision under test. A pull request checkout can use a GitHub-generated merge commit rather than the contributor's branch tip."
+  },
+  {
+   "q": "A Linux runner uses the default shell with no override. In `mvn -B -ntp verify | tee verify.log`, Maven exits nonzero and `tee` exits zero. Why does Verify pass?",
+   "options": [
+    "Bash treats Maven's nonzero status as handled because Maven produced output.",
+    "`tee` forwards the text but converts Maven's exit status into a warning.",
+    "The runner checks whether the report file was written rather than reading the exit status.",
+    "Without `pipefail`, Bash uses `tee`'s zero exit status as the pipeline status."
+   ],
+   "answer": 3,
+   "explanation": "The implicit Bash invocation on this runner does not enable `pipefail`. The runner receives the shell's zero exit status and does not scan Maven's output for a failed assertion."
+  },
+  {
+   "q": "Maven prints a failed assertion inside a step marked successful. You know the run ID and attempt number. Which command retrieves that attempt's logs without filtering out successful steps?",
+   "options": [
+    "`gh run view \"$RUN_ID\" --attempt \"$ATTEMPT\" --log-failed`",
+    "`gh run view \"$RUN_ID\" --attempt \"$ATTEMPT\" --log`",
+    "`gh run view \"$RUN_ID\" --json event,headSha,status,conclusion,url`",
+    "`gh run list --workflow verify.yml --limit 10`"
+   ],
+   "answer": 1,
+   "explanation": "The full attempt log includes a step even if GitHub recorded it as successful. The failed-step filter follows recorded step results, not error text inside the log."
+  },
+  {
+   "q": "Verify now returns a nonzero status, but the upload step has `if: ${{ steps.verify.outcome == 'failure' }}` and is skipped. What explains the skip?",
+   "options": [
+    "GitHub adds an implicit `success()` because the condition has no status-check function.",
+    "GitHub withholds `outcome` until the job finishes, so the condition cannot read it.",
+    "GitHub replaces a failed step's `outcome` with `skipped` when evaluating later steps.",
+    "GitHub checks the artifact glob before the condition, so missing XML skips the step."
+   ],
+   "answer": 0,
+   "explanation": "An outcome comparison is not a status-check function. The implicit `success()` is false after the required Verify step fails, so the upload does not run."
+  },
+  {
+   "q": "In the corrected workflow, a maintainer adds `continue-on-error: true` to Verify. Maven fails an assertion, but every other executed step succeeds. What happens?",
+   "options": [
+    "Verify's outcome and conclusion are failure; the upload runs and the job fails.",
+    "Verify's outcome and conclusion are success; the upload skips and the job passes.",
+    "Verify's outcome is failure and its conclusion is success; the upload skips and the job passes.",
+    "Verify's outcome is failure and its conclusion is success; the upload runs and the job passes."
+   ],
+   "answer": 2,
+   "explanation": "`continue-on-error` preserves the raw failure as the outcome but changes the conclusion to success. In this top-level job, `failure()` stays false because no step has put the job into a failed state."
+  },
+  {
+   "q": "In a fresh checkout, Maven fails to compile before Surefire runs. With the corrected workflow, what happens to the report upload?",
+   "options": [
+    "The upload skips because the runner evaluates the XML glob before the step condition.",
+    "The upload runs and warns that no files matched; the verification failure remains.",
+    "The upload fails because the path matches nothing, adding a second failed step.",
+    "The upload generates an empty Surefire report and stores it with the tested commit."
+   ],
+   "answer": 1,
+   "explanation": "The upload condition selects a failed Verify step, not just a failed test. Compilation can fail before any reports exist, and `if-no-files-found: warn` handles that without changing the Maven failure."
+  },
+  {
+   "q": "The toolchain step appends `tested_sha` to `$GITHUB_OUTPUT`. How does the upload step later resolve `steps.toolchain.outputs.tested_sha`?",
+   "options": [
+    "The shell exports `tested_sha`, and the runner copies its environment into the steps context.",
+    "The service matches the printed commit in the console log and returns it to the worker.",
+    "The runner processes each file write immediately, updating expressions while Bash is still running.",
+    "The runner reads the output file after the handler finishes and stores its value in the steps context."
+   ],
+   "answer": 3,
+   "explanation": "The runner processes step output files after execution and stores the parsed names and values under the step ID. The console message is useful to a human but does not set the output."
+  },
+  {
+   "q": "A job has been assigned to a runner. Its setup log shows an action download failure, and the first user-defined step never starts. Where is the first failing boundary?",
+   "options": [
+    "Shell execution, where `ScriptHandler` launches Bash with the verification script.",
+    "Runner preparation, where the worker prepares actions before executing the job's steps.",
+    "Trigger matching, where the service decides whether to create a workflow run.",
+    "Step output processing, where the worker imports values for use by later steps."
+   ],
+   "answer": 1,
+   "explanation": "The assignment already happened, but action preparation failed before the worker reached the user-defined steps. A Bash or Maven diagnostic cannot explain a command that was never launched."
+  },
+  {
+   "q": "A maintainer adds Trace verification state in a later commit, then reruns the original failed attempt. What should they expect?",
+   "options": [
+    "The trace is present, but the rerun uses the original revision and triggering actor's privileges.",
+    "The trace is absent, but the rerun uses the privileges of the maintainer who requested it.",
+    "The trace is absent, and the rerun uses the original revision and triggering actor's privileges.",
+    "The trace is present, and the rerun uses the updated revision and the maintainer's privileges."
+   ],
+   "answer": 2,
+   "explanation": "A rerun uses the original `GITHUB_SHA`, `GITHUB_REF`, and triggering actor's privileges. Testing a workflow edit requires a new run that includes the edit."
+  }
+ ]
+}

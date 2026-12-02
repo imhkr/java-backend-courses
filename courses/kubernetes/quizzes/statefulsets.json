@@ -1,0 +1,115 @@
+{
+ "title": "StatefulSets Quiz",
+ "questions": [
+  {
+   "q": "After a normal replacement of checkpoint-1, which observation shows that Kubernetes replaced the Pod object without changing its slot or claim?",
+   "options": [
+    "The Pod keeps its name and UID but references a different PVC.",
+    "The Pod gets a new name and UID but references the same PVC.",
+    "The Pod keeps its name and PVC reference but has a new UID.",
+    "The Pod gets a new name and PVC reference but keeps its UID."
+   ],
+   "answer": 2,
+   "explanation": "The name and claim reference are tied to ordinal one. The UID identifies the individual Pod object, so the replacement gets a different UID."
+  },
+  {
+   "q": "A Spring Boot orders API stores all orders in external PostgreSQL, and any API replica can handle any request. Which workload choice fits that API?",
+   "options": [
+    "Use a Deployment because the database stores the state and API replicas are interchangeable.",
+    "Use a StatefulSet because each API replica needs a persistent connection pool.",
+    "Use a Deployment because it preserves each API replica's local files on replacement.",
+    "Use a StatefulSet because each database client needs a fixed Pod hostname."
+   ],
+   "answer": 0,
+   "explanation": "The application stores data, but no API replica owns a distinct role or local data directory. External persistence does not make stable Pod identity necessary."
+  },
+  {
+   "q": "On a fresh install, the scheduler has assigned checkpoint-0 to a node, but that node's kubelet cannot mount its volume. What happens next under OrderedReady?",
+   "options": [
+    "The controller starts Java once the claim binds, and the kubelet creates checkpoint-1.",
+    "The kubelet starts Java without the mount, and the controller waits for checkpoint-1.",
+    "The scheduler mounts the volume, and the controller creates checkpoint-1 after binding.",
+    "The kubelet waits for the mount, and the controller holds off creating checkpoint-1."
+   ],
+   "answer": 3,
+   "explanation": "Node assignment and claim binding are not mounts. The kubelet needs the mounted volume before starting Java, and the controller needs checkpoint-0 to be running and ready before creating checkpoint-1."
+  },
+  {
+   "q": "A new PVC uses a StorageClass with WaitForFirstConsumer. Why can the claim remain unbound before a Pod needs it?",
+   "options": [
+    "The kubelet must mount the volume before the claim can bind to it.",
+    "Provisioning or binding waits so storage placement can account for the consuming Pod.",
+    "The application must pass its readiness probe before the provisioner creates storage.",
+    "The controller defers binding until the next ordinal is eligible to start."
+   ],
+   "answer": 1,
+   "explanation": "WaitForFirstConsumer lets storage provisioning or binding account for where the consuming Pod can run. The kubelet mounts the resulting volume later."
+  },
+  {
+   "q": "On a fresh install, checkpoint-0's startup read throws IOException because its mounted directory is inaccessible. What happens with the manifest as written?",
+   "options": [
+    "The server never starts, and OrderedReady keeps checkpoint-1 from being created.",
+    "The server starts, returns an error from /ready, and keeps checkpoint-1 absent.",
+    "The server starts, returns 503 from /offset, and allows checkpoint-1 to start.",
+    "The server never starts, but the bound claim allows checkpoint-1 to be created."
+   ],
+   "answer": 0,
+   "explanation": "The startup read happens before the HTTP server is created, and main does not catch the exception. Without a ready checkpoint-0, the controller does not create the next ordinal."
+  },
+  {
+   "q": "checkpoint-1 has stored 42. A client sends PUT /offset?value=17 and then GET /offset. No other requests occur. What values do the PUT and GET responses report, respectively?",
+   "options": [
+    "The PUT reports 42, and the GET then reports 17.",
+    "The PUT reports 17, and the GET still reports 42.",
+    "The PUT reports 42, and the GET also reports 42.",
+    "The PUT reports 17, and the GET also reports 17."
+   ],
+   "answer": 2,
+   "explanation": "The update method reads the current checkpoint and writes only when the requested value is greater. For a lower value, it returns the current value without changing the file."
+  },
+  {
+   "q": "A valid PUT requests a higher offset, but Files.move throws AtomicMoveNotSupportedException. What does the application do?",
+   "options": [
+    "It returns 200 with the requested offset and keeps the temporary file for recovery.",
+    "It attempts to delete the temporary file and returns 503 without retrying the move.",
+    "It returns 400 for the failed update and leaves the temporary file for inspection.",
+    "It retries with a non-atomic move and returns 200 if that replacement succeeds."
+   ],
+   "answer": 1,
+   "explanation": "The finally block attempts to delete the temporary file, and the request handler maps the resulting I/O failure to 503. There is no fallback to a non-atomic move."
+  },
+  {
+   "q": "After successful startup, checkpoint-0's storage starts throwing IOException on reads, but the HTTP server keeps running. Which responses can GET /offset and GET /ready return, respectively?",
+   "options": [
+    "The offset endpoint returns 200; the readiness endpoint returns 503.",
+    "The offset endpoint returns 503; the readiness endpoint returns 503.",
+    "The offset endpoint returns 400; the readiness endpoint returns 200.",
+    "The offset endpoint returns 503; the readiness endpoint returns 200."
+   ],
+   "answer": 3,
+   "explanation": "The offset handler catches storage I/O failures and returns 503. The readiness handler returns 200 without rereading the file, so post-startup storage failure need not make the Pod unready."
+  },
+  {
+   "q": "A client in the lab cluster must read partition one's checkpoint specifically. Assuming checkpoint-1 is ready and DNS has caught up, where should it send GET /offset?",
+   "options": [
+    "To checkpoint-peers on port 8080, letting the request path select the ordinal.",
+    "To checkpoint-1.checkpoint-peers on port 8080 in the workloads namespace's DNS domain.",
+    "To checkpoint-peers on port 8080, treating its first DNS answer as ordinal one.",
+    "To data-checkpoint-1 on port 8080 in the workloads namespace's DNS domain."
+   ],
+   "answer": 1,
+   "explanation": "The Pod-specific name under the governing Service targets slot one. The Service name alone does not select an ordinal, and the PVC name identifies storage rather than an HTTP endpoint."
+  },
+  {
+   "q": "A new cluster cannot serve until its replicas discover one another, including before readiness. It still needs normal highest-to-lowest rolling updates. Which design meets those requirements?",
+   "options": [
+    "Use OrderedReady and RollingUpdate, publishing unready addresses on the governing Service only.",
+    "Use Parallel and RollingUpdate, publishing only ready addresses on both Services.",
+    "Use Parallel and RollingUpdate, publishing unready addresses only on the governing Service.",
+    "Use Parallel and OnDelete, publishing unready addresses on the governing Service only."
+   ],
+   "answer": 2,
+   "explanation": "Parallel lets the peers start without waiting on earlier ordinals. Publishing unready addresses on the governing Service enables early discovery, while a separate client Service keeps unready replicas out of normal traffic. RollingUpdate still governs updates."
+  }
+ ]
+}

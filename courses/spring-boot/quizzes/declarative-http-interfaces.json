@@ -1,0 +1,115 @@
+{
+ "title": "Declarative HTTP Interfaces Quiz",
+ "questions": [
+  {
+   "q": "A developer renames the Java parameter `warehouse` to `region` but leaves `@RequestParam(\"warehouse\")` unchanged. What happens when checkout calls `getStock(\"BK-42\", \"east\")`?",
+   "options": [
+    "Spring sends `region=east` because the Java parameter name takes precedence.",
+    "Spring sends both names because the annotation creates an alias for `region`.",
+    "Spring sends `warehouse=east` because the annotation names the wire parameter.",
+    "Spring omits the query value because the Java and annotation names differ."
+   ],
+   "answer": 2,
+   "explanation": "The explicit name in `@RequestParam` determines the query key. Renaming the Java parameter does not change the URL."
+  },
+  {
+   "q": "Inventory returns `200 OK` with `{\"sku\":\"BK-42\",\"available\":0}`. With the lesson's gateway and a request for three units, what happens?",
+   "options": [
+    "The gateway returns a present record, and `StockCheck` returns `NOT_ENOUGH`.",
+    "The gateway returns an empty result, and `StockCheck` returns `NO_RECORD`.",
+    "The gateway returns a present record, and `StockCheck` returns `ENOUGH`.",
+    "The gateway rejects the zero count, and `StockCheck` propagates the exception."
+   ],
+   "answer": 0,
+   "explanation": "A valid record with zero available units is present. Since zero is less than three, the stock check reports `NOT_ENOUGH`, not `NO_RECORD`."
+  },
+  {
+   "q": "Checkout starts successfully while inventory is unreachable. What did successful creation of the `InventoryHttp` bean establish?",
+   "options": [
+    "Spring resolved the inventory hostname, but did not authenticate with the service.",
+    "Spring opened a connection to inventory, but did not check the stock route.",
+    "Spring validated the stock route, but did not attempt to decode a response.",
+    "Spring prepared the method handlers and proxy, but did not contact inventory."
+   ],
+   "answer": 3,
+   "explanation": "Startup prepares the exchange metadata and proxy. A method invocation, not proxy creation, attempts the network request."
+  },
+  {
+   "q": "Two checkout requests call the same `InventoryHttp` bean with different SKUs and warehouses. Which account of the state matches the implementation?",
+   "options": [
+    "Each call builds a proxy, while both calls share the current URI variables.",
+    "Both calls reuse the method handler, but each call builds its own request values.",
+    "Each call rebuilds the method handler, while both calls share its argument values.",
+    "Both calls reuse the request values and replace their arguments before sending."
+   ],
+   "answer": 1,
+   "explanation": "The method handler is prepared once, but each invocation creates an `HttpRequestValues.Builder` for its own path variables and query parameters."
+  },
+  {
+   "q": "An API gateway now returns `404` for an unknown route, while inventory still returns `404` for an absent stock record. What change preserves checkout's ability to distinguish the two?",
+   "options": [
+    "Agree on a distinct stock-not-found error and check for it before returning empty.",
+    "Retry a `404` once and treat a second `404` as a missing stock record.",
+    "Translate a `404` only when the outgoing URL matches the declared stock route.",
+    "Move the status check into a `RestClient` handler and keep translating every `404`."
+   ],
+   "answer": 0,
+   "explanation": "Once both failures share the same status, neither the status nor the intended request URL identifies the source. A distinct error representation lets the gateway translate only confirmed stock absence."
+  },
+  {
+   "q": "Inventory responds with `200 OK` and no body, so `getStock` returns `null`. A developer proposes replacing the gateway's body check with `Optional.ofNullable(response)`. What behavior would that introduce?",
+   "options": [
+    "A bodyless success would become a present record with zero available units.",
+    "A bodyless success would become an HTTP exception before reaching the gateway.",
+    "A bodyless success would produce the same empty result as a contractual `404`.",
+    "A bodyless success would still fail because an `Optional` cannot contain `null`."
+   ],
+   "answer": 2,
+   "explanation": "`Optional.ofNullable(null)` returns empty. It would hide the missing-body contract violation and make `StockCheck` report `NO_RECORD` without inventory confirming absence."
+  },
+  {
+   "q": "The inventory client overrides the request factory on Boot's injected `RestClient.Builder`. What happens to the builder's existing customizations?",
+   "options": [
+    "Customizations are dropped together because changing the request factory resets the builder.",
+    "Customizations remain unless overridden; the explicit JDK request factory replaces the previous choice.",
+    "Customizations remain, including the original factory, which handles requests before the new one.",
+    "Customizations are reapplied after `build()`, restoring the original factory before the first call."
+   ],
+   "answer": 1,
+   "explanation": "Using Boot's builder retains the settings already applied to it except where the configuration explicitly replaces them. This example replaces the request factory."
+  },
+  {
+   "q": "Checkout reuses an existing inventory connection, but the overall checkout request takes more than 700 milliseconds. Why isn't that enough to conclude that the timeout settings were ignored?",
+   "options": [
+    "The read timeout starts only after checkout finishes decoding the stock response.",
+    "A reused connection disables the configured read timeout as well as the connect timeout.",
+    "The connection timeout and read timeout together define a fixed one-second checkout deadline.",
+    "Connection reuse avoids a new connection setup, and the read timeout does not cover all checkout work."
+   ],
+   "answer": 3,
+   "explanation": "The connect timeout bounds new connection setup. The read timeout applies to the configured transport, not to queueing or other work in the overall checkout request."
+  },
+  {
+   "q": "Each of 100 checkout requests per second makes one inventory call. If the system sustains that rate and each call spends about 700 milliseconds waiting, what does the lesson's estimate describe?",
+   "options": [
+    "The inventory service can sustain about 70 completed lookups per second.",
+    "Roughly 70 inventory calls are waiting at once, excluding other checkout work.",
+    "Checkout can leave roughly 70 requests in its queue before timeouts start.",
+    "Checkout needs exactly 70 transport connections to avoid building a queue."
+   ],
+   "answer": 1,
+   "explanation": "At a steady rate, 100 calls per second times 0.7 seconds of waiting gives roughly 70 calls waiting concurrently. That estimate does not predict throughput, connection count, or queue capacity."
+  },
+  {
+   "q": "Inventory latency rises during an incident. A teammate proposes immediately retrying every timed-out stock GET because it does not change stock. What is the strongest objection?",
+   "options": [
+    "A timed-out GET can be retried only if its query parameter is unchanged.",
+    "A retry would change how the gateway interprets a contractual `404` response.",
+    "A retry adds load during the incident and consumes more of checkout's time budget.",
+    "A retry will reuse the first attempt's response unless checkout rebuilds the proxy."
+   ],
+   "answer": 2,
+   "explanation": "A read can be safe to repeat and still be a poor candidate for an immediate retry. The extra attempt consumes caller time and adds traffic when inventory may already be overloaded."
+  }
+ ]
+}

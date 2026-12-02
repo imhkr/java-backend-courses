@@ -2,114 +2,114 @@
  "title": "Why Service Discovery? Quiz",
  "questions": [
   {
-   "q": "What does service discovery let order-service do?",
+   "q": "Order uses http://localhost:8082 from configuration. Inventory adds a copy at port 8083, and both copies serve the same API. Why does the second copy receive no order traffic?",
    "options": [
-    "Store each instance address in its configuration at deploy time",
-    "Find live instances of a service by its logical name at run time",
-    "Send every request through one shared proxy that stores the data",
-    "Restart failed instances of other services without any operator"
-   ],
-   "answer": 1,
-   "explanation": "Discovery resolves a name to the instances that exist at the moment you ask."
-  },
-  {
-   "q": "order-service has inventory.base-url set to one address. You start a second inventory instance. What happens?",
-   "options": [
-    "order-service detects the new instance and splits the requests",
-    "order-service fails at startup because two instances now exist",
-    "Spring rewrites the property to include both instance addresses",
-    "order-service keeps sending all requests to the configured address"
-   ],
-   "answer": 3,
-   "explanation": "A single property names a single destination. Nothing updates it."
-  },
-  {
-   "q": "Why does a registry use leases instead of permanent registrations?",
-   "options": [
-    "A crashed instance cannot deregister itself, so entries must expire",
-    "Leases encrypt the traffic between an instance and the registry",
-    "Leases guarantee that a caller never receives a stale address",
-    "A lease lets the registry choose which instance gets a request"
-   ],
-   "answer": 0,
-   "explanation": "Expiry unless renewed is how silent failures get cleaned up."
-  },
-  {
-   "q": "What is the cost of making the lease very short?",
-   "options": [
-    "Dead instances stay listed for much longer than they did before",
-    "Callers must restart in order to read any change in the registry",
-    "Healthy instances may be evicted after a brief pause or network hiccup",
-    "Instances can no longer deregister during a clean shutdown"
+    "The fixed URL uses the service name but resolves it to just one port.",
+    "The HTTP client balances only among instances that share a listening port.",
+    "The configured base URL names one endpoint and supplies no other candidates.",
+    "The second copy needs a different API path before order can select it."
    ],
    "answer": 2,
-   "explanation": "Short leases react fast but tolerate less jitter."
+   "explanation": "The host and port in the base URL identify one destination. Starting another copy does not change that URL or give the client a list to choose from."
   },
   {
-   "q": "In LeaseRegistry, what happens to an instance that stops calling heartbeat?",
+   "q": "Order and inventory move into separate containers. Eureka lists both inventory copies, but their records advertise localhost and order cannot connect. What should you change?",
    "options": [
-    "lookup returns it until deregister is called for that instance",
-    "lookup filters it out once its expiry time is in the past",
-    "heartbeat is called for it automatically by the registry class",
-    "lookup throws an exception when it meets the expired instance"
+    "Advertise an inventory host and port that the order container can reach.",
+    "Point order's registry URL at the HTTP port of an inventory container.",
+    "Use the same instance ID for both inventory copies so order sees one route.",
+    "Enable registry fetching on inventory so it can resolve its own name."
+   ],
+   "answer": 0,
+   "explanation": "Inside the order container, localhost refers to order's own network namespace. Registration can succeed even when the address in the record is unusable by callers."
+  },
+  {
+   "q": "Order sets register-with-eureka to false and fetch-registry to true. Once it has fetched both inventory registrations, what does this configuration allow?",
+   "options": [
+    "Order can publish its own endpoint but cannot read inventory records.",
+    "Order can read inventory records only after advertising its own endpoint.",
+    "Order can forward stock calls through Eureka without reading inventory records.",
+    "Order can look up inventory without publishing its own endpoint to Eureka."
+   ],
+   "answer": 3,
+   "explanation": "Fetching gives order a local view of inventory registrations. Advertising order is independent and unnecessary when callers already reach it directly on port 8081."
+  },
+  {
+   "q": "A debugger stops in EurekaDiscoveryClient.getInstances while order handles a stock request. Which operation supplies the candidate list on that request path?",
+   "options": [
+    "The adapter asks the Eureka server for the latest registrations under the name.",
+    "The adapter asks the Netflix client for cached records matching the virtual host name.",
+    "The adapter asks DNS for every host registered under the inventory service name.",
+    "The adapter probes each advertised inventory address and returns the ones that answer."
    ],
    "answer": 1,
-   "explanation": "lookup keeps only entries whose expiry is after the current instant."
+   "explanation": "The Spring Cloud adapter delegates to the Netflix client's local lookup by virtual host name. Registry fetches populate that local state separately from stock requests."
   },
   {
-   "q": "What defines client-side discovery?",
+   "q": "In the lab, the first stock request finds no candidates. A later request selects an inventory instance that returns a successful HTTP response with no body. What does order return?",
    "options": [
-    "The caller gets the instance list and picks an instance itself",
-    "A load balancer receives the request and picks the instance",
-    "The registry forwards each request on to a healthy instance",
-    "The callee asks the caller which of its addresses it should use"
+    "503 for the first request and 502 for the later request.",
+    "502 for the first request and 503 for the later request.",
+    "503 for the first request and 503 for the later request.",
+    "502 for the first request and 502 for the later request."
    ],
    "answer": 0,
-   "explanation": "In client-side discovery the choice is made inside the caller."
+   "explanation": "An empty list means order has no destination to try, so it returns 503. A missing body means order contacted a selected dependency but did not get usable stock data, so it returns 502."
   },
   {
-   "q": "Which is an example of server-side discovery from the lesson?",
+   "q": "A developer replaces the guarded random selection with getInstances(\"inventory-service\").getFirst().getUri(). What does this change introduce?",
    "options": [
-    "A caller reading the instance list from Eureka",
-    "A base-url property listing a single address",
-    "A heartbeat sent from an instance to a registry",
-    "A Kubernetes Service in front of the instances"
-   ],
-   "answer": 3,
-   "explanation": "The caller uses a stable name and the platform picks the instance."
-  },
-  {
-   "q": "In the request flow with a registry, which path does the actual inventory request take?",
-   "options": [
-    "From order-service into the registry and then on to inventory",
-    "From the registry to inventory on behalf of order-service",
-    "Directly from order-service to the chosen inventory instance",
-    "From inventory to the registry, which relays it to the caller"
+    "It keeps the empty-list guard but pins calls to the first returned address.",
+    "It throws on an empty list but alternates addresses when two are present.",
+    "It throws on an empty list and keeps picking the same address while list order stays fixed.",
+    "It returns no address on an empty list and filters out unreachable candidates otherwise."
    ],
    "answer": 2,
-   "explanation": "The registry hands out addresses and is not in the data path."
+   "explanation": "Calling getFirst() on an empty list throws before the HTTP call. With a nonempty list, getFirst() chooses by position without checking reachability or spreading traffic."
   },
   {
-   "q": "A registry is in place. Why does order-service still need timeouts?",
+   "q": "Eureka becomes unreachable, but inventory on port 8083 still serves stock. An existing order process has that address cached; a new order process starts without any records. What can happen before Eureka recovers?",
    "options": [
-    "The list can briefly contain an instance that has already died",
-    "The registry rejects any call that is made without a timeout",
-    "Timeouts are how a caller sends its heartbeat to the registry",
-    "Without timeouts the registry cannot record new registrations"
+    "Both callers can serve stock because inventory can renew its lease directly with order.",
+    "The existing caller can serve stock, while the new caller can return 503.",
+    "The existing caller can return 503, while the new caller can discover inventory from its name alone.",
+    "Both callers must return 502 because a failed registry fetch invalidates cached inventory addresses."
    ],
-   "answer": 0,
-   "explanation": "Leases and caches mean the list is always a little old."
+   "answer": 1,
+   "explanation": "The existing process can use its cached address and call inventory directly. The new process cannot select a destination until it obtains records, so the lab returns 503."
   },
   {
-   "q": "Two services run on two machines that keep their names for years. What is the sensible choice?",
+   "q": "A stock read times out against one inventory copy. The team also wants to retry stock reservations after the same kind of timeout. What distinction matters most?",
    "options": [
-    "Add a registry, since every HTTP call between services needs one",
-    "Hardcode the IP addresses as constants inside the Java classes",
-    "Run one registry per service so that each can find the other",
-    "Use DNS names and a configuration property, without a registry"
+    "Retry either call on another copy; a timeout means the first copy did not process it.",
+    "Retry only the reservation; a missing reservation response establishes that stock was not changed.",
+    "Retry either call on the same copy; keeping the destination prevents duplicate effects.",
+    "Consider retrying the read within the remaining budget; the reservation may already have taken effect."
    ],
    "answer": 3,
-   "explanation": "When addresses are stable, a registry is extra work with little gain."
+   "explanation": "Another attempt at a read can make sense if the caller has time and the added load is acceptable. A timeout does not tell the caller whether a state-changing operation completed."
+  },
+  {
+   "q": "A normal Kubernetes Service already gives order a stable DNS name and routes requests to inventory backends. Order has no need to pick a backend itself. Why might you skip Eureka?",
+   "options": [
+    "The stable virtual address already keeps individual inventory hosts from changing during replacements.",
+    "The platform already routes the stable name to a backend without exposing instance selection to order.",
+    "DNS already gives order the individual backend addresses so its Java client can choose among them.",
+    "Kubernetes already makes every routed request succeed, so dependency failure handling is unnecessary."
+   ],
+   "answer": 1,
+   "explanation": "A normal Kubernetes Service gives the caller a stable virtual destination and leaves backend routing to the platform. It solves the address-change problem without requiring an application-managed registry."
+  },
+  {
+   "q": "Both inventory processes use the same service name and the same hard-coded Eureka instance ID, but they listen on different ports. What is the registration bug?",
+   "options": [
+    "Eureka groups records by port, so the second copy registers under a different service name.",
+    "Eureka groups records by hostname, so separate ports cannot be registered on one machine.",
+    "Eureka keys records by application name and instance ID, so the two registrations collide.",
+    "Eureka groups records by API path, so both copies need different inventory routes."
+   ],
+   "answer": 2,
+   "explanation": "The service name groups copies of the same application. The instance ID distinguishes records within that group; different ports do not prevent a collision when the IDs are identical."
   }
  ]
 }

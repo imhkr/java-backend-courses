@@ -1,0 +1,115 @@
+{
+ "title": "Containerizing with Buildpacks and Docker Quiz",
+ "questions": [
+  {
+   "q": "Six services need the same Java 25 runtime and operating-system files. An approved builder already supplies both. Which approach lets the platform team roll out runtime fixes without editing every service repository?",
+   "options": [
+    "Give each service a layered Dockerfile that pins its own Java runtime base.",
+    "Keep the current images and select a patched Java runtime through launch settings.",
+    "Maintain shared builder and run-image inputs, then rebuild and verify each service.",
+    "Standardize the Maven JDK and let each service select its own runtime base."
+   ],
+   "answer": 2,
+   "explanation": "A shared buildpack setup centralizes runtime choices. Services still need to rebuild and verify their images because updating a build input does not patch images already deployed."
+  },
+  {
+   "q": "Maven runs on Java 25 and produces the executable JAR. The buildpack image build then fails because it cannot supply Java 25 for the target architecture. What addresses the failure without changing the application’s Java version?",
+   "options": [
+    "Select a Paketo builder whose Java buildpack supplies Java 25 for that architecture.",
+    "Run `mvn package` separately before invoking the same builder for that architecture.",
+    "Move `BP_JVM_VERSION=25` from the image build configuration to the container launch environment.",
+    "Select a run image for that architecture while retaining the unsupported Java buildpack."
+   ],
+   "answer": 0,
+   "explanation": "The host JDK compiles the application, but the selected Java buildpack must supply Java for the target architecture. `BP_JVM_VERSION` requests a version at build time; it cannot make an unavailable runtime available."
+  },
+  {
+   "q": "The buildpack container already answers on host port 8080. Which command starts the unchanged Dockerfile image alongside it and makes the second API reachable at `http://127.0.0.1:8081/orders/status`?",
+   "options": [
+    "`docker run --detach --publish 127.0.0.1:8081:8081 orders:dockerfile`",
+    "`docker run --detach --publish 127.0.0.1:8080:8081 orders:dockerfile`",
+    "`docker run --detach --publish 127.0.0.1:8080:8080 orders:dockerfile`",
+    "`docker run --detach --publish 127.0.0.1:8081:8080 orders:dockerfile`"
+   ],
+   "answer": 3,
+   "explanation": "The publish mapping lists the host address, host port, and container port in that order. The application still listens on container port 8080; only the host port changes."
+  },
+  {
+   "q": "A teammate removes the other three runtime-stage `COPY` instructions and keeps only the copy from `extracted/application/`. The image builds and `/app/orders.jar` exists. Why can the application still fail to start?",
+   "options": [
+    "The extracted launch archive needs the JDK from the extraction stage to run.",
+    "The extracted launch archive expects dependency files copied from the other layer groups.",
+    "The numeric runtime user cannot read any files copied from the extraction stage.",
+    "The exec-form entrypoint needs a shell to resolve the archive path under `/app`."
+   ],
+   "answer": 1,
+   "explanation": "The extracted `orders.jar` is a launch archive, not the original self-contained executable JAR. It expects dependency files alongside it, so the existence of the JAR alone does not make the runtime filesystem complete."
+  },
+  {
+   "q": "After a developer changes only the endpoint’s response text, BuildKit reruns the extraction step. The registry nevertheless reports that it already has the dependency layer. How can both observations be true?",
+   "options": [
+    "The changed JAR invalidates extraction, but the dependency layer can retain identical content.",
+    "The registry identifies dependencies by filename, even when their layer contents differ.",
+    "BuildKit keys extraction on the Java base, while the registry compares the extracted JAR.",
+    "Registry reuse requires a cached extraction, so the rerun must belong to another stage."
+   ],
+   "answer": 0,
+   "explanation": "The extraction operation takes the entire JAR as input, so an application-only edit can invalidate that step. The registry can still reuse an exported dependency layer if its content has not changed."
+  },
+  {
+   "q": "A buildpack build has analyzed the prior image, detected a matching group, and restored cached layers. How do the remaining work and a later `docker run` differ?",
+   "options": [
+    "The lifecycle exports every restored layer; the launcher later removes build-only layers from the container filesystem.",
+    "The selected buildpacks contribute layers for export; the launcher later reruns detection to choose the process type.",
+    "The selected buildpacks contribute layers and process types for export; the launcher later starts the configured process.",
+    "The lifecycle exports the builder filesystem; Docker later attaches the run image before invoking the launcher."
+   ],
+   "answer": 2,
+   "explanation": "The selected buildpacks contribute layers and named launch commands at build time. The lifecycle exports the run-image base and launch layers; at runtime, the launcher sets up the launch environment and starts the configured process without rerunning detection."
+  },
+  {
+   "q": "Docker reports the container as running. Boot has already created its embedded Tomcat during `onRefresh()`, but the debugger shows that an eager singleton is still being initialized. What explains a connection refusal at this point?",
+   "options": [
+    "Tomcat’s connectors are listening, but the status mapping is registered only after startup completes.",
+    "Tomcat exists, but `WebServerStartStopLifecycle` has not yet started its connectors during `finishRefresh()`.",
+    "Tomcat’s connectors accept traffic during `onRefresh()`, but their request threads wait for singleton initialization.",
+    "Docker creates the container process first and adds the published port after the first request."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates Tomcat during `onRefresh()` but removes its connectors there. `WebServerStartStopLifecycle` starts the server and its connectors during `finishRefresh()`, after the eager singletons are built."
+  },
+  {
+   "q": "The image passes its endpoint test as user `10001:10001`. A new requirement says it must write reports to a mounted directory. What change preserves the launch-user contract without making the application directory writable?",
+   "options": [
+    "Make `/app` writable by UID 10001 and configure the report location inside it.",
+    "Run as root in production while retaining UID 10001 in the verification environment.",
+    "Keep the mount’s existing permissions and add `COPY --chown=10001:10001` for the launch archive.",
+    "Mount a dedicated report directory and grant UID 10001 write access to that mount."
+   ],
+   "answer": 3,
+   "explanation": "Give the non-root process write access only to the path that needs it. Changing the image’s JAR ownership does not grant write access to a mounted directory."
+  },
+  {
+   "q": "Staging tested the amd64 image selected by an image index. Production will deploy that same index digest to both amd64 and arm64 nodes. What additional evidence is needed before promotion?",
+   "options": [
+    "Compare the two images’ entrypoints and infer equivalent behavior if the launch commands match.",
+    "Verify the arm64 image selected by that index on arm64 under the intended runtime settings.",
+    "Verify that both architectures resolve the same index digest and treat that match as a runtime test.",
+    "Retest the amd64 image after moving the release tag to point at the index digest."
+   ],
+   "answer": 1,
+   "explanation": "An index digest fixes the index, but different architectures can select different image manifests within it. The amd64 run does not verify the arm64 image that part of the fleet will start."
+  },
+  {
+   "q": "A Java runtime security fix appears upstream, but the release build pins its base image by digest. What process adopts the fix while preserving the rule that production gets the exact tested artifact?",
+   "options": [
+    "Keep the base digest, rebuild the application JAR, and promote the resulting application image.",
+    "Track the mutable base tag and rebuild independently in staging and production during rollout.",
+    "Update the pinned base digest, rebuild and verify the image, then promote its published digest.",
+    "Keep the deployed image digest and repoint the release tag after the upstream runtime changes."
+   ],
+   "answer": 2,
+   "explanation": "The pinned base does not change when an upstream tag moves. Update the build input deliberately, then verify and promote the new application image by its own digest."
+  }
+ ]
+}

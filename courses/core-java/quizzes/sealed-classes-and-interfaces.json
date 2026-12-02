@@ -1,0 +1,115 @@
+{
+ "title": "Sealed Classes and Interfaces Quiz",
+ "questions": [
+  {
+   "q": "A provider returns a new fraud code. Its contract guarantees that the attempt was refused, and checkout should ask for another payment method. How should the adapter represent it?",
+   "options": [
+    "Add a final `FraudDeclined` outcome so the new code has its own type.",
+    "Return `Unavailable` with the attempt ID so checkout checks the original charge.",
+    "Return `Declined` with a reason code so checkout applies its existing policy.",
+    "Add a non-sealed `FraudOutcome` branch so each provider can define its own type."
+   ],
+   "answer": 2,
+   "explanation": "The outcome types represent different decisions for checkout, not different provider codes. A definitive refusal fits `Declined`; the reason code can retain the distinction."
+  },
+  {
+   "q": "A charge request times out after the provider receives it. The adapter knows the attempt ID but cannot establish whether the charge was approved. What should checkout do?",
+   "options": [
+    "Return `Unavailable` with the attempt ID and check the original attempt.",
+    "Return `Declined` with a timeout reason and ask for another card.",
+    "Return `Approved` with the attempt ID and confirm the order immediately.",
+    "Return `Unavailable` with a timeout reason and start a fresh charge."
+   ],
+   "answer": 0,
+   "explanation": "A timeout establishes neither approval nor refusal. Keeping the original attempt ID lets checkout investigate without treating uncertainty as permission to start another charge."
+  },
+  {
+   "q": "Another version of checkout uses an enum and one record with nullable `authorizationId`, `reasonCode`, and `attemptId` fields. Why prefer the lesson's sealed records?",
+   "options": [
+    "Each record automatically rejects null components, so an outcome always carries a usable reference.",
+    "Each record can be extended independently, so adapters can add fields without changing the outcome contract.",
+    "Each record defines its external message format, so older readers can safely accept new outcomes.",
+    "Each record exposes only its own payload, so a decline handler cannot read an authorization ID."
+   ],
+   "answer": 3,
+   "explanation": "The enum distinguishes the names, but the shared record still exposes every field for every outcome. Separate records put only the relevant accessors on each type; they do not automatically validate component values."
+  },
+  {
+   "q": "In a classpath build, `PaymentOutcome` and all three direct records are in the same source file. The team removes `permits`, then moves `Declined` to its own file in the same package and updates references. What happens?",
+   "options": [
+    "Both layouts compile because Java infers direct subtypes from all files in the same package.",
+    "The first layout compiles; the second needs an explicit list naming all three direct subtypes.",
+    "The first layout needs an explicit list; the second compiles because `Declined` shares the package.",
+    "Both layouts need an explicit list because direct subtypes that are records cannot be inferred."
+   ],
+   "answer": 1,
+   "explanation": "Java infers the permitted list from direct subtypes declared in the root's source file, not from the whole package. Moving `Declined` to another file makes an explicit list necessary for this hierarchy."
+  },
+  {
+   "q": "A public sealed interface explicitly permits a public record in a different package. Assume all other access and declaration rules are satisfied. When is that placement legal?",
+   "options": [
+    "In one named module if both the interface and the record belong to that module.",
+    "In separate named modules if the record's package is exported to the interface's module.",
+    "In a classpath build if the interface and record are packaged in the same JAR.",
+    "In either build layout if the record is public and named explicitly in `permits`."
+   ],
+   "answer": 0,
+   "explanation": "In a named module, direct permitted subtypes may use different packages but must belong to the same module. In an unnamed module, they must share the root's package; sharing a JAR is not enough."
+  },
+  {
+   "q": "A developer changes `ProviderEvent` from `abstract non-sealed` to `abstract sealed`, adds a `permits` clause listing `PartnerNotice`, and leaves `PartnerNotice` final. What effect does this have?",
+   "options": [
+    "`EventRouting` remains exhaustive, but `PartnerNotice` must also appear in `PaymentEvent`'s permitted list.",
+    "`PartnerNotice` still compiles, but `EventRouting` must replace its branch case with a notice-specific case.",
+    "`PartnerNotice` and `EventRouting` still work, but another direct provider notice now needs permission.",
+    "`PartnerNotice` still works, and other direct provider notices remain allowed because `ProviderEvent` is abstract."
+   ],
+   "answer": 2,
+   "explanation": "The new clause permits `PartnerNotice` directly under `ProviderEvent`. The routing case still covers the entire branch, but the change closes that branch to unlisted direct subclasses."
+  },
+  {
+   "q": "In `CheckoutReply.from`, a developer replaces the `Unavailable` case with a `default` that asks for another payment method. What happens when the method receives `null`?",
+   "options": [
+    "It reaches `default` because `null` matches none of the explicit type patterns.",
+    "It throws `NullPointerException` because the switch still has no `case null`.",
+    "It fails to compile because `default` cannot replace coverage of a permitted subtype.",
+    "It throws `MatchException` because `null` is not a permitted subtype of `PaymentOutcome`."
+   ],
+   "answer": 1,
+   "explanation": "The fallback covers otherwise unmatched non-null values. It does not handle a null selector; the switch still needs a `case null` to do that explicitly."
+  },
+  {
+   "q": "An old `CheckoutReply.class` runs with the updated root and a valid new `ReviewRequired` object. What happens when that object reaches the old switch?",
+   "options": [
+    "The new object fails with `IncompatibleClassChangeError` because the consumer does not name its class.",
+    "The new object reaches the switch, which fails to link because it has no source-level `default`.",
+    "The new object reaches the switch, which treats it as `Unavailable` because approval is uncertain.",
+    "The new object reaches the switch, which throws `MatchException` because no compiled label matches."
+   ],
+   "answer": 3,
+   "explanation": "The updated root permits `ReviewRequired`, so defining the subtype is legal. The old consumer still has only its original labels, and a non-null value matching none of them triggers `MatchException`."
+  },
+  {
+   "q": "A partner compiled a direct implementation of an open interface. The next release seals that interface without permitting the partner's class. What happens when the JVM tries to define that class against the new interface?",
+   "options": [
+    "It defines the class, then throws `MatchException` when the first exhaustive switch sees an instance.",
+    "It rejects the class with `IncompatibleClassChangeError` when checking the current direct relationship.",
+    "It defines the class because the implementation was legal when its own bytecode was compiled.",
+    "It rejects the class only if a caller first tries to invoke an inherited interface method."
+   ],
+   "answer": 1,
+   "explanation": "The JVM checks the direct relationship against the parent definition it actually loads. Compiling successfully against an older open interface does not exempt the class from the new restriction."
+  },
+  {
+   "q": "When you inspect the lesson's class files with `javap`, which artifact contains the information the JVM uses to enforce the root's direct subtype restriction?",
+   "options": [
+    "`PaymentOutcome$Declined.class` contains a `PermittedSubclasses` attribute naming the roots it may implement.",
+    "`PaymentOutcome.class` contains the `ACC_SEALED` flag and uses its nested classes as the allowed list.",
+    "`PaymentOutcome.class` contains the `PermittedSubclasses` attribute naming the allowed direct subtypes.",
+    "`CheckoutReply.class` contains the bootstrap labels that establish which types may implement the root."
+   ],
+   "answer": 2,
+   "explanation": "The root's `PermittedSubclasses` attribute records the restriction. The subtype declares the interface it implements, and the switch's bootstrap labels are separate from the JVM's inheritance check."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Database Migrations with Flyway Quiz",
+ "questions": [
+  {
+   "q": "On an empty database, the artifact contains V2, V10, and a new repeatable view that depends on both. In what order does Flyway apply them?",
+   "options": [
+    "Apply V10, then V2, then create the view.",
+    "Apply V2, then create the view, then apply V10.",
+    "Apply V2, then V10, then create the view.",
+    "Create the view, then apply V2, then apply V10."
+   ],
+   "answer": 2,
+   "explanation": "Flyway compares versions numerically and applies pending versions before new or changed repeatables."
+  },
+  {
+   "q": "V2 created a varchar(64) column in staging. A pull request changes V2 to varchar(128), but staging has not been altered. What should the author do?",
+   "options": [
+    "Restore V2 and put an ALTER COLUMN TYPE statement in the next version.",
+    "Keep the edited V2 and repair the history so it applies the new width.",
+    "Restore V2 and put another ADD COLUMN statement in the next version.",
+    "Keep the edited V2 and restart Flyway so it reapplies the version."
+   ],
+   "answer": 0,
+   "explanation": "An applied version stays unchanged. A new version changes the existing column; repairing history would not execute that SQL."
+  },
+  {
+   "q": "A change to a repeatable view removes an output column that existing callers depend on. How should the team deliver the change?",
+   "options": [
+    "Keep the repeatable unchanged and use validation to replace the view.",
+    "Edit the repeatable and let its changed checksum handle the transition.",
+    "Rename the repeatable and let its new description handle the transition.",
+    "Use a versioned migration and coordinate the transition with callers."
+   ],
+   "answer": 3,
+   "explanation": "A checksum change triggers execution, not an automatic compatibility transition. PostgreSQL does not allow every output change through CREATE OR REPLACE VIEW, so version the incompatible change and coordinate with its callers."
+  },
+  {
+   "q": "Staging and production have already applied different files under the same version, V7. What should the team do before choosing a reconciliation plan?",
+   "options": [
+    "Compare branch commit dates and keep the migration merged first.",
+    "Inspect migration history and actual database objects in both environments.",
+    "Compare installed ranks and keep the migration recorded first.",
+    "Run repair against the merged files and use the resulting checksums."
+   ],
+   "answer": 1,
+   "explanation": "The environments have diverged in more than their filenames. Inspect both history and actual objects to determine which changes each database still needs."
+  },
+  {
+   "q": "The built JAR contains both SQL files and the PostgreSQL JDBC driver, but flyway-database-postgresql was omitted. Which distinction explains why the driver alone is insufficient?",
+   "options": [
+    "The driver supplies the connection; the Flyway module handles database-specific migration behavior.",
+    "The driver resolves migration files; the Flyway module supplies the database connection.",
+    "The driver validates the schema; the Flyway module packages the migration files.",
+    "The driver coordinates migrators; the Flyway module supplies Hibernate's entity mappings."
+   ],
+   "answer": 0,
+   "explanation": "The JDBC driver connects Java to PostgreSQL. The Flyway PostgreSQL module supplies the database-specific behavior Flyway needs to manage migrations."
+  },
+  {
+   "q": "An old writer inserts ORDER-1042 without a display reference. The controller reads the order twice. What does the sample do?",
+   "options": [
+    "It stores ORDER-1042 on the first read and returns that stored value on the second.",
+    "It returns null on the first read and the order number on the second.",
+    "It returns ORDER-1042 on both reads and leaves the stored reference null.",
+    "It returns HTTP 404 on both reads because the reference is missing."
+   ],
+   "answer": 2,
+   "explanation": "The fallback computes a response value without updating the entity or database. HTTP 404 is for a missing order, not a null reference."
+  },
+  {
+   "q": "A debugger stops just after FlywayAutoConfiguration registers its bean definitions. Which later event actually starts migration in the sample?",
+   "options": [
+    "Creating the Flyway object starts it as soon as the locations are configured.",
+    "Initializing FlywayMigrationInitializer calls Flyway.migrate() synchronously.",
+    "Building the JPA factory calls Flyway.migrate() before gathering metadata.",
+    "Starting the embedded HTTP server calls Flyway.migrate() after opening the port."
+   ],
+   "answer": 1,
+   "explanation": "A bean definition is a creation recipe. FlywayMigrationInitializer invokes migrate() from afterPropertiesSet(); the JPA factory waits for that initializer."
+  },
+  {
+   "q": "V1 commits successfully. V2 then fails on its table lock timeout while using the lab's default transactional execution. What should happen after the blocker is gone?",
+   "options": [
+    "V1 and V2 both retry because startup grouped them in one transaction.",
+    "V1 and V2 both stay applied because lock timeouts affect only later queries.",
+    "V1 stays applied, but V2 must be marked successful before a restart.",
+    "V1 stays applied, and V2 can retry because its transaction rolled back."
+   ],
+   "answer": 3,
+   "explanation": "Each ordinary PostgreSQL migration in the lab gets its own transaction. Rolling back V2 does not undo the earlier commit of V1."
+  },
+  {
+   "q": "Two new replicas start while a long-running query on the old replica holds a lock needed by V2. Why can migration coordination not prevent an application delay?",
+   "options": [
+    "Flyway's advisory lock replaces the table lock but only after Hibernate validates.",
+    "Flyway's advisory lock coordinates migrators, but V2 still needs a conflicting table lock.",
+    "Flyway's advisory lock orders queries, but old replicas do not wait for the history table.",
+    "Flyway's advisory lock serializes DDL and therefore bypasses locks held by old queries."
+   ],
+   "answer": 1,
+   "explanation": "Advisory locks coordinate cooperating migration processes. They do not override table locks held by application transactions, and the new replica does not open its port while migration is still pending."
+  },
+  {
+   "q": "During V4, lock_timeout is two seconds. PostgreSQL gets the required lock immediately, then spends 30 seconds validating the check. What should you conclude?",
+   "options": [
+    "The scan can take 30 seconds only if Flyway runs it outside a transaction.",
+    "The scan must stop after two seconds because SET LOCAL sets a transaction deadline.",
+    "The scan can take 30 seconds because lock_timeout limits lock waits, not execution time.",
+    "The scan must stop after two seconds because lock_timeout limits how long a lock is held."
+   ],
+   "answer": 2,
+   "explanation": "The setting bounds each wait to acquire a lock. It does not bound how long the statement runs after it acquires the lock."
+  }
+ ]
+}

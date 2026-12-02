@@ -1,0 +1,222 @@
+{
+ "slug": "spring-ai",
+ "title": "Spring AI",
+ "description": "Build LLM features in Spring: ChatClient, structured output, tool calling, RAG, MCP, agents and running them in production.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "what-spring-ai-is",
+     "title": "What Spring AI Is",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "how-large-language-models-work",
+     "title": "How Large Language Models Work",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "your-first-chatclient-application",
+     "title": "Your First ChatClient Application",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "chat-models-providers-and-portability",
+     "title": "Chat Models, Providers and Portability",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Prompting and Responses",
+   "lessons": [
+    {
+     "slug": "messages-roles-and-prompts",
+     "title": "Messages, Roles and Prompts",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "prompt-templates-and-few-shot-prompting",
+     "title": "Prompt Templates and Few-Shot Prompting",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "structured-output",
+     "title": "Structured Output",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "streaming-responses",
+     "title": "Streaming Responses",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "images-and-audio",
+     "title": "Images and Audio",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Advisors and Memory",
+   "lessons": [
+    {
+     "slug": "the-advisor-chain",
+     "title": "The Advisor Chain",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "chat-memory",
+     "title": "Chat Memory",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "persistent-chat-memory",
+     "title": "Persistent Chat Memory",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Tool Calling",
+   "lessons": [
+    {
+     "slug": "tool-calling-fundamentals",
+     "title": "Tool Calling Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-tool-execution-loop",
+     "title": "The Tool Execution Loop",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "securing-tools-and-human-approval",
+     "title": "Securing Tools and Human Approval",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Retrieval Augmented Generation",
+   "lessons": [
+    {
+     "slug": "embeddings-and-similarity-search",
+     "title": "Embeddings and Similarity Search",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "vector-stores-with-pgvector",
+     "title": "Vector Stores with pgvector",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "document-ingestion-and-chunking",
+     "title": "Document Ingestion and Chunking",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "building-a-rag-pipeline",
+     "title": "Building a RAG Pipeline",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "improving-retrieval-quality",
+     "title": "Improving Retrieval Quality",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Model Context Protocol",
+   "lessons": [
+    {
+     "slug": "mcp-fundamentals",
+     "title": "MCP Fundamentals",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "building-an-mcp-server",
+     "title": "Building an MCP Server",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "building-an-mcp-client",
+     "title": "Building an MCP Client",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "securing-mcp-servers",
+     "title": "Securing MCP Servers",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "title": "Agents",
+   "lessons": [
+    {
+     "slug": "agentic-workflow-patterns",
+     "title": "Agentic Workflow Patterns",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "building-a-tool-using-agent",
+     "title": "Building a Tool-Using Agent",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "title": "Production",
+   "lessons": [
+    {
+     "slug": "testing-and-evaluating-ai-features",
+     "title": "Testing and Evaluating AI Features",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "observability-tokens-and-cost",
+     "title": "Observability, Tokens and Cost",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "timeouts-retries-and-rate-limits",
+     "title": "Timeouts, Retries and Rate Limits",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "prompt-injection-and-guardrails",
+     "title": "Prompt Injection and Guardrails",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "local-and-self-hosted-models",
+     "title": "Local and Self-Hosted Models",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Pointcut Expressions Quiz",
+ "questions": [
+  {
+   "q": "A public, annotated `approve(String)` is moved into a base class outside `com.example.checkout.app`. An in-package subclass inherits it without overriding it. When a caller uses the managed bean, what happens under the original pointcut?",
+   "options": [
+    "It records because `within` checks the package of the generated proxy class.",
+    "It records because `within` checks the package of the concrete target class.",
+    "It skips recording because `within` checks where the inherited method is declared.",
+    "It skips recording because `@annotation` only finds methods declared directly on beans."
+   ],
+   "answer": 2,
+   "explanation": "The inherited method is still declared on the out-of-package base class. Its visibility and marker satisfy two requirements, but `within` excludes it."
+  },
+  {
+   "q": "Which expression preserves the public checkout boundary while temporarily allowing an unmarked `approve(String)`? Assume `publicCheckoutMethod()` includes both the visibility and package checks.",
+   "options": [
+    "publicCheckoutMethod() && (timingMarker() || execution(* approve(java.lang.String)))",
+    "publicCheckoutMethod() || (timingMarker() && execution(* approve(java.lang.String)))",
+    "(publicCheckoutMethod() && timingMarker()) || execution(* approve(java.lang.String))",
+    "publicCheckoutMethod() && (timingMarker() || execution(* approve(..)))"
+   ],
+   "answer": 0,
+   "explanation": "The visibility and package checks must apply to both alternatives. The fallback must also specify exactly one declared `String` parameter; `(..)` would admit other `approve` overloads."
+  },
+  {
+   "q": "Consider `preview(CharSequence)` called once with a `String` and once with a `StringBuilder`. Which calls match `execution(* preview(java.lang.String))` and `execution(* preview(..)) && args(java.lang.String)`, respectively?",
+   "options": [
+    "The signature expression matches the `String` call; the argument expression matches neither call.",
+    "The signature expression matches both calls; the argument expression matches only the `String` call.",
+    "The signature expression matches neither call; the argument expression matches both calls.",
+    "The signature expression matches neither call; the argument expression matches only the `String` call."
+   ],
+   "answer": 3,
+   "explanation": "`execution` checks the declared parameter, which is `CharSequence` for both calls. The second expression accepts that signature and checks the actual argument type on each call."
+  },
+  {
+   "q": "An advisor for `preview` uses `args(java.lang.String)`, and Spring has cached the method's interceptor chain after a call with a `String`. What happens on the next call with a `StringBuilder`?",
+   "options": [
+    "Spring reuses the first match result, so the timing interceptor still runs.",
+    "Spring reuses the chain, checks the current argument, and skips the timing interceptor.",
+    "Spring rebuilds the advisor and pointcut because the argument has a different type.",
+    "Spring stops the invocation because the cached chain requires a `String` argument."
+   ],
+   "answer": 1,
+   "explanation": "A cached chain can include an interceptor paired with a runtime matcher. Spring evaluates that matcher against the current call's arguments. A failed match skips the interceptor, not the target method."
+  },
+  {
+   "q": "Suppose `CheckoutService` implements a checkout interface and Spring switches to a JDK proxy exposing that interface. For a call through the proxy, which type selectors can match?",
+   "options": [
+    "Only `target(CheckoutService)` can match; the real object still has that class.",
+    "Only `this(CheckoutService)` can match; the proxy delegates to that class.",
+    "Both selectors can match; method dispatch still reaches an instance of that class.",
+    "Neither selector can match; the exposed bean reference has an interface-based type."
+   ],
+   "answer": 0,
+   "explanation": "`target` checks the real object, which remains a `CheckoutService`. `this` checks the JDK proxy, which implements the interface but is not a `CheckoutService` instance."
+  },
+  {
+   "q": "An unmarked `submit` method on the managed checkout bean calls `this.approve(orderId)`. The annotated `approve` method is still public and in scope. What happens when a caller invokes `submit` through the proxy?",
+   "options": [
+    "One record is emitted because the nested method has the marker.",
+    "One record is emitted because `submit` inherits the nested method's match.",
+    "No record is emitted because the nested call stays on the target.",
+    "No record is emitted because Spring suspends matching during nested calls."
+   ],
+   "answer": 2,
+   "explanation": "The proxy sees `submit`, which isn't marked. The target's call to `this.approve` doesn't re-enter the proxy, so `approve` runs without timing advice."
+  },
+  {
+   "q": "Consider two separate changes to the subclass-proxy example. In the first, `approve` becomes `final`, but another method still requires a proxy. In the second, `CheckoutService` becomes `final` while the advisor still applies. What happens?",
+   "options": [
+    "Both changes fail at startup because the advisor selects code the proxy cannot override.",
+    "The final method runs without advice; the final class makes proxy creation fail.",
+    "The final method remains advised; the final class makes proxy creation fail.",
+    "Both changes leave the selected code unadvised without causing startup to fail."
+   ],
+   "answer": 1,
+   "explanation": "A subclass proxy can exist without intercepting a final method. It cannot subclass a final class, so startup fails when Spring needs to create that proxy."
+  },
+  {
+   "q": "A teammate removes the `checkoutTimingAspect` `@Bean` method but leaves `@Aspect` and `@EnableAspectJAutoProxy` in place. With no other registration or scanning, why does timing stop?",
+   "options": [
+    "The auto-proxy creator discovers aspects only through component scanning, not factory methods.",
+    "The aspect is discovered, but `proxyBeanMethods = false` prevents its advice from running.",
+    "The aspect is discovered, but a private named pointcut requires explicit bean registration.",
+    "The auto-proxy creator is enabled, but the aspect is no longer a registered bean."
+   ],
+   "answer": 3,
+   "explanation": "`@Aspect` describes an aspect; it doesn't register one. Enabling auto-proxying installs the infrastructure that discovers and applies registered aspects."
+  },
+  {
+   "q": "During context refresh, which sequence explains why a lookup of `CheckoutService` returns a proxy even though the factory method returns a plain instance?",
+   "options": [
+    "The configuration method creates a subclass proxy, which the auto-proxy creator associates with the original instance.",
+    "The auto-proxy creator checks advisor eligibility after initialization and can return a proxy as the exposed reference.",
+    "The advisor factory creates a proxy first, then the method matcher populates its target during initialization.",
+    "The context exposes the target first and creates the proxy only when a caller invokes an eligible method."
+   ],
+   "answer": 1,
+   "explanation": "In the ordinary singleton path, post-processing after initialization calls `wrapIfNecessary`. If an advisor can apply, Spring wraps the initialized target and exposes the proxy as the bean reference."
+  },
+  {
+   "q": "An interceptor earlier in the chain has already run when `CheckoutTimingAspect.time` calls `invocation.proceed()`. What does that call do?",
+   "options": [
+    "It calls the target directly, bypassing every interceptor that follows the timing advice.",
+    "It re-enters the proxy, starting the same chain again with the original method arguments.",
+    "It resumes from the current position in a clone, running the remaining chain before the target.",
+    "It invokes the named pointcut method, then resumes the chain if that method returns normally."
+   ],
+   "answer": 2,
+   "explanation": "`MethodInvocationProceedingJoinPoint.proceed()` uses an invocable clone positioned to continue the chain. It neither re-enters the proxy nor jumps past downstream interceptors."
+  }
+ ]
+}

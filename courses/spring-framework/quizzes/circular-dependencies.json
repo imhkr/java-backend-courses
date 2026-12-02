@@ -1,0 +1,115 @@
+{
+ "title": "Circular Dependencies Quiz",
+ "questions": [
+  {
+   "q": "A startup failure follows the dependency path `checkoutController → brokenCheckout → brokenStock → brokenCheckout`. Which diagnosis identifies the cycle without confusing it with the bean that exposed it?",
+   "options": [
+    "`checkoutController → brokenCheckout → brokenStock` is the cycle because all three lookups are pending.",
+    "`checkoutController → brokenCheckout → checkoutController` is the cycle because the failure unwinds to the controller.",
+    "`brokenCheckout → brokenStock → brokenCheckout` is the cycle because the last lookup returns to checkout.",
+    "`brokenStock → brokenCheckout → checkoutController` is the cycle because dependency errors propagate toward the caller."
+   ],
+   "answer": 2,
+   "explanation": "Follow the arrows from each requesting bean to its required collaborator. `brokenCheckout` is the first repeated name, so the controller is on the path to the cycle but not in the cycle itself."
+  },
+  {
+   "q": "Spring starts creating `brokenCheckout` in the broken configuration. Which operation first requires a bean that is already being created?",
+   "options": [
+    "Resolving the `BrokenCheckout` parameter of the `brokenStock` factory method.",
+    "Resolving the `BrokenStock` parameter of the `brokenCheckout` factory method.",
+    "Invoking the `BrokenStock` constructor from the body of its factory method.",
+    "Invoking the `BrokenCheckout` constructor from the body of its factory method."
+   ],
+   "answer": 0,
+   "explanation": "The lookup for `brokenStock` begins a new creation attempt. While resolving that factory method's arguments, Spring asks for `brokenCheckout` again. Neither factory method body has run."
+  },
+  {
+   "q": "Stock must enforce the open-order rule for checkout, an administrative tool, and a scheduled job. Which refactor removes the cycle without making any caller responsible for enforcing the rule?",
+   "options": [
+    "Give all three callers an order reader and have each validate before calling stock.",
+    "Inject checkout lazily into stock and keep the eligibility check inside `reserve`.",
+    "Expose checkout through an eligibility interface and have stock inject that interface.",
+    "Give stock an independent order reader and have `reserve` check it before writing."
+   ],
+   "answer": 3,
+   "explanation": "An independent reader removes the dependency on checkout while keeping the rule in `reserve`, where it applies to every caller. An interface implemented by checkout would still lead back to the same bean."
+  },
+  {
+   "q": "A developer replaces the in-memory reader with an `@Bean` method that accepts `CheckoutService` and returns a reader that delegates to it. What happens when Spring eagerly creates the repaired configuration's beans?",
+   "options": [
+    "Refresh succeeds because the reader invokes checkout only when stock calls `isOpen`.",
+    "Refresh fails because constructing the reader still requires checkout before stock can finish.",
+    "Refresh succeeds because Spring resolves interfaces independently of their implementations.",
+    "Refresh fails only if a service calls `isOpen` from an initialization method."
+   ],
+   "answer": 1,
+   "explanation": "Although the lambda body runs later, Spring must resolve the reader factory method's `CheckoutService` parameter immediately. The graph is now checkout → stock → reader → checkout."
+  },
+  {
+   "q": "Which account of `AnnotationConfigApplicationContext` correctly explains when Spring detects the broken wiring?",
+   "options": [
+    "The context constructor creates the factory; refresh registers the definitions and later attempts eager singleton creation.",
+    "Refresh replaces the factory; definition registration then attempts to create each singleton before registering the next.",
+    "The context constructor executes the `@Bean` methods; refresh checks the resulting objects for missing collaborators.",
+    "Refresh registers the definitions; an explicit `getBean` call after refresh first attempts to create either service."
+   ],
+   "answer": 0,
+   "explanation": "`GenericApplicationContext` constructs the bean factory with the context. Refresh obtains that existing factory, registers the `@Bean` recipes, and later attempts to instantiate ordinary eager singletons. The failure surfaces during that last step."
+  },
+  {
+   "q": "During the failing test, a breakpoint in `beforeSingletonCreation()` hits for `brokenCheckout` a second time. What distinguishes the second hit from the first?",
+   "options": [
+    "A second thread owns the first creation attempt, so the registry rejects concurrent access.",
+    "Checkout has finished construction, but the registry cannot return it before initialization ends.",
+    "The checkout name is still marked as in creation, and no instance is available to return.",
+    "An early checkout reference exists, but the argument resolver rejects it for factory methods."
+   ],
+   "answer": 2,
+   "explanation": "The nested lookup runs on the same thread while the first factory method is still waiting for its argument. With neither a finished instance nor an early reference available, the registry reaches the creation guard and throws `BeanCurrentlyInCreationException`."
+  },
+  {
+   "q": "A receives B through a setter, B requires A in its constructor, and circular references are allowed. Why can starting creation with A work while starting with B can fail?",
+   "options": [
+    "The registry can expose B before resolving its constructor arguments, but only when A requests B.",
+    "Starting with A lets Spring instantiate A before requesting B; starting with B can revisit B before it exists.",
+    "Spring can postpone A's setter when B starts first, so either starting point exposes the same instance.",
+    "Spring analyzes the definitions before instantiation and always reorders them to start with the setter-injected bean."
+   ],
+   "answer": 1,
+   "explanation": "Starting with A lets Spring instantiate it and register an early-reference callback before resolving B. Starting with B makes Spring request A as a constructor argument; A's setter dependency can then lead back to B before B has been instantiated."
+  },
+  {
+   "q": "B receives an early proxy for A and calls it from B's `@PostConstruct`. A's method needs the field that A receives through its setter for B. What can go wrong?",
+   "options": [
+    "B's callback runs before B's own injection because an early proxy changes initialization order.",
+    "The proxy resolves A's setter dependency on the first call, triggering a second construction of B.",
+    "Spring delays B's callback until A's setter runs, which prevents both beans from completing initialization.",
+    "The proxy can reach A's method before A's setter has received the fully created B."
+   ],
+   "answer": 3,
+   "explanation": "B's `@PostConstruct` runs after B's own injection, not after every object B can reach is initialized. A can still be waiting for B to finish creation before its setter receives B. An early proxy does not make the target ready."
+  },
+  {
+   "q": "A teammate enables `spring.main.allow-circular-references` in Boot and expects the original broken configuration to start. Which assessment is correct?",
+   "options": [
+    "It starts in Boot because factory-method parameters are deferred whenever circular references are allowed.",
+    "It fails because neither factory method can create an instance before its required argument resolves.",
+    "It fails because `proxyBeanMethods = false` prevents the registry from exposing either service early.",
+    "It starts if Spring chooses checkout first, because only the first bean needs early exposure."
+   ],
+   "answer": 1,
+   "explanation": "The flag only permits Spring to try early exposure after an instance exists. In this cycle, both factory methods are waiting for required arguments, so there is no instance to expose. Configuration-class method proxying is not the obstacle."
+  },
+  {
+   "q": "An eager bean directly requires a collaborator whose bean definition is marked `@Lazy`. How does that differ from putting `@Lazy` on the injection point?",
+   "options": [
+    "Both placements defer the direct lookup until the first business call, but only a lazy definition needs proxying.",
+    "A lazy definition supplies a proxy for every consumer; a lazy injection point only changes eager creation order.",
+    "A lazy definition can still be pulled into startup; a lazy injection point supplies a proxy that can defer lookup.",
+    "Both placements resolve the target during injection, but only a lazy injection point delays its initialization callbacks."
+   ],
+   "answer": 2,
+   "explanation": "An eager consumer's direct dependency can trigger creation of a bean with a lazy definition. A lazy injection point instead supplies a proxy, though using that proxy during initialization can still trigger lookup during startup."
+  }
+ ]
+}

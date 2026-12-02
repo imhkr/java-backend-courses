@@ -1,0 +1,115 @@
+{
+ "title": "Pipes, Redirection and Text Processing Quiz",
+ "questions": [
+  {
+   "q": "On the unchanged fixture, what does `awk -F '[|]' '$3 == \"REJECTED\" { print $4 }' orders.log > diverted.txt | wc -l` do?",
+   "options": [
+    "`wc` reports five lines; `diverted.txt` holds a copy of those lines.",
+    "`wc` reports five lines; `diverted.txt` exists but contains no lines.",
+    "`wc` reports zero lines; `diverted.txt` holds the five reason lines.",
+    "`wc` reports zero lines; `diverted.txt` exists but contains no lines."
+   ],
+   "answer": 2,
+   "explanation": "Bash attaches stdout to the pipe first, then `> diverted.txt` replaces that connection. The five rejected records produce five lines in the file and none in the pipe."
+  },
+  {
+   "q": "`orders.log` is readable, but `reasons.txt` cannot be opened for writing. With no existing stderr redirection, what happens when Bash runs `awk '1' < orders.log > reasons.txt 2> read-errors.txt`?",
+   "options": [
+    "Bash reports the failure on the original stderr and does not start `awk`.",
+    "Bash reports the failure in `read-errors.txt` and does not start `awk`.",
+    "Bash keeps the original stdout and starts `awk` with stderr redirected.",
+    "Bash redirects stderr first and starts `awk` with the original stdout."
+   ],
+   "answer": 0,
+   "explanation": "Bash applies redirections from left to right. Opening `reasons.txt` fails before Bash reaches `2> read-errors.txt`, so the diagnostic goes to the original stderr and `awk` never runs."
+  },
+  {
+   "q": "In `{ printf '%s\\n' PAYMENT_DECLINED; printf '%s\\n' warning >&2; } 2>&1 > transcript.txt | LC_ALL=C sort`, where do the two lines go?",
+   "options": [
+    "`transcript.txt` receives `warning`, and `sort` receives `PAYMENT_DECLINED`.",
+    "`transcript.txt` receives both lines, and `sort` receives no input.",
+    "`transcript.txt` receives neither line, and `sort` receives both lines.",
+    "`transcript.txt` receives `PAYMENT_DECLINED`, and `sort` receives `warning`."
+   ],
+   "answer": 3,
+   "explanation": "When `2>&1` runs, the group's stdout still points to the pipe, so stderr takes a copy of that destination. Redirecting stdout to `transcript.txt` afterward leaves stderr connected to the pipe."
+  },
+  {
+   "q": "A pipeline selects the fixture's rejection reasons, runs `uniq -c` immediately, then runs `LC_ALL=C sort -nr`. What does the resulting report contain?",
+   "options": [
+    "Three rows: one payment row with count three and two rows with count one.",
+    "Five rows: three payment rows with count one and two other rows with count one.",
+    "Three rows: one row for each distinct reason, all with count one.",
+    "Five rows: three payment rows with count three and two other rows with count one."
+   ],
+   "answer": 1,
+   "explanation": "Each occurrence of `PAYMENT_DECLINED` belongs to a separate run because other reasons appear between them. `uniq -c` counts those runs separately, and sorting afterward does not merge the rows."
+  },
+  {
+   "q": "The report uses `LC_ALL=C sort | uniq -c | LC_ALL=C sort -nr` after extracting reasons. On the fixture, which reason appears second, and why?",
+   "options": [
+    "`RATE_LIMITED`, because the final sort falls back to descending whole-line order.",
+    "`OUT_OF_STOCK`, because the final sort falls back to ascending whole-line order.",
+    "`OUT_OF_STOCK`, because the final sort preserves the incoming order of tied rows.",
+    "`RATE_LIMITED`, because `uniq -c` emits tied rows in reverse input order."
+   ],
+   "answer": 0,
+   "explanation": "Both `OUT_OF_STOCK` and `RATE_LIMITED` have count one. The final sort breaks the numeric tie by comparing the entire lines in reverse C-locale order, placing `RATE_LIMITED` first among the tied rows."
+  },
+  {
+   "q": "An analyst proposes replacing the `awk` status check with `grep -F -- '|REJECTED|'` before extracting field four. Which additional record would `grep` select even though its status is not `REJECTED`?",
+   "options": [
+    "`2026-12-02T09:00:06Z|o-108|NOT_REJECTED|-`",
+    "`2026-12-02T09:00:06Z|o-107|ACCEPTED|REJECTED`",
+    "`2026-12-02T09:00:06Z|REJECTED|ACCEPTED|-`",
+    "`2026-12-02T09:00:06Z|o-109|REJECTED|RATE_LIMITED`"
+   ],
+   "answer": 2,
+   "explanation": "`grep -F` finds `|REJECTED|` in the order ID position, even though field three is `ACCEPTED`. A field comparison tests only the status."
+  },
+  {
+   "q": "`awk` has exited and `sort` has drained the pipe, but a different process still holds a copy of the pipe's write end. What happens when `sort` makes another blocking read and no more bytes arrive?",
+   "options": [
+    "The read returns EOF because the pipe buffer is now empty.",
+    "The read waits until the remaining write descriptor is closed.",
+    "The read waits until Bash collects the original writer's exit status.",
+    "The read returns EOF because the original writer has already exited."
+   ],
+   "answer": 1,
+   "explanation": "An empty pipe is not at EOF while any write descriptor remains open. The reader cannot tell whether the process holding that descriptor intends to write."
+  },
+  {
+   "q": "The final `sort` has not emitted any lines, but the upstream command is still making progress. Which explanation is consistent with the way a pipeline runs?",
+   "options": [
+    "The sort process cannot start reading until the upstream command has exited.",
+    "The shell collects the upstream output before passing it to the sort process.",
+    "The kernel holds the entire input before letting the sort process read any bytes.",
+    "The sort process can read now even though it needs complete input to finish ordering."
+   ],
+   "answer": 3,
+   "explanation": "Pipeline stages can run concurrently. `sort` can consume input as it arrives, even though a line arriving later could change the order of the final output."
+  },
+  {
+   "q": "You replace `awk '1' orders.log | sort` with `awk '1' < orders.log | sort`. In a Linux system-call trace, what change should you look for?",
+   "options": [
+    "Bash opens `orders.log` for its own stdin before creating the pipeline.",
+    "Bash opens `orders.log` in the left child's setup and connects it to stdin before `execve`.",
+    "`awk` opens `orders.log` after it starts and replaces its stdin with the file.",
+    "Bash opens `orders.log` in the right child's setup and connects it to stdin after `execve`."
+   ],
+   "answer": 1,
+   "explanation": "A filename argument tells `awk` what to open. With `< orders.log`, the shell opens the file and sets up descriptor `0` for the left child before that child starts running `awk`."
+  },
+  {
+   "q": "`awk` fails while opening a missing log file, but the downstream `sort` succeeds on empty input. Which status indicates the result of `awk | sort` with and without `pipefail`?",
+   "options": [
+    "Without `pipefail`, the status comes from `awk`; with it, the status comes from `sort`.",
+    "Without `pipefail`, the status comes from `sort`; with it, the status still comes from `sort`.",
+    "Without `pipefail`, the status comes from `sort`; with it, the status comes from `awk`.",
+    "Without `pipefail`, the status comes from `awk`; with it, the status still comes from `awk`."
+   ],
+   "answer": 2,
+   "explanation": "Bash normally reports the status of the last stage, so `sort` masks the failure. With `pipefail`, Bash reports the status of the rightmost stage that failed, which is `awk` here."
+  }
+ ]
+}

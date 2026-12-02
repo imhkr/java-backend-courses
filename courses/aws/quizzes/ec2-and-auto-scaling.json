@@ -1,0 +1,115 @@
+{
+ "title": "EC2 and Auto Scaling Quiz",
+ "questions": [
+  {
+   "q": "You ran systemctl start quote-api on the builder, verified readiness, and baked the AMI. On a new instance, the unit starts successfully by hand but did not start at boot. Which change fixes future launches?",
+   "options": [
+    "Run systemctl daemon-reload on the builder before baking a new AMI.",
+    "Set Restart=always in the service unit before baking a new AMI.",
+    "Run systemctl enable quote-api on the builder before baking a new AMI.",
+    "Run systemctl restart quote-api on the builder before baking a new AMI."
+   ],
+   "answer": 2,
+   "explanation": "Starting a unit affects the current boot. Enabling it configures systemd to start it on future boots, and that configuration is captured in the new image."
+  },
+  {
+   "q": "Tomcat is already listening on port 8080, but a Spring Boot startup runner is still executing. If an ALB probe reaches Actuator, which result and explanation fit this interval?",
+   "options": [
+    "HTTP 503, because Tomcat is listening but Boot has not marked the application ready.",
+    "HTTP 200, because binding the application port also marks the application ready.",
+    "HTTP 200, because creating the singleton beans completes all startup work that affects readiness.",
+    "A refused connection, because Tomcat cannot serve HTTP until the startup runner completes."
+   ],
+   "answer": 0,
+   "explanation": "The web server can answer requests before startup runners finish. Boot switches readiness to ACCEPTING_TRAFFIC after startup completes, so the readiness endpoint can return 503 even though the port is open."
+  },
+  {
+   "q": "The target group has healthy-threshold-count set to 2. A newly registered target is still initial, and another target is recovering from unhealthy. Each has just passed its first consecutive probe. What happens now?",
+   "options": [
+    "Both targets become healthy; a single success clears either starting state.",
+    "Neither target becomes healthy; both still need a second consecutive success.",
+    "Only the recovering target becomes healthy; the new target needs another success.",
+    "Only the new target becomes healthy; the recovering target needs another success."
+   ],
+   "answer": 3,
+   "explanation": "An initially registered target needs one successful probe to become healthy. A target recovering from unhealthy must meet the configured healthy threshold."
+  },
+  {
+   "q": "You change the ASG health-check type to EC2, then run sudo systemctl stop quote-api on an instance past its grace period. Its EC2 checks keep passing, and a peer remains healthy. What follows once the ALB detects the failure?",
+   "options": [
+    "The ALB stops routing to the target, and the ASG replaces it at the same desired capacity.",
+    "The ALB stops routing to the target, but the ASG does not replace it for this failure.",
+    "The ALB keeps routing to the target because the instance's EC2 health checks still pass.",
+    "The ALB stops routing temporarily, until systemd restarts the explicitly stopped Java process."
+   ],
+   "answer": 1,
+   "explanation": "The ALB still checks readiness and can route to the healthy peer. The ASG no longer uses ALB health for replacement, and an explicit service stop does not trigger Restart=on-failure."
+  },
+  {
+   "q": "A new scale-out instance is still within both its health-check grace period and its instance warmup. The ALB has already marked it unhealthy, and demand has dropped enough to otherwise trigger scale-in. Which settings can defer the two ASG actions?",
+   "options": [
+    "Grace can defer replacement for failed health checks; warmup can defer policy-driven scale-in.",
+    "Grace can defer replacement for failed health checks; deregistration delay can defer policy-driven scale-in.",
+    "The ALB probe threshold can defer replacement after the unhealthy verdict; warmup can defer policy-driven scale-in.",
+    "Warmup can defer replacement for failed health checks; grace can defer policy-driven scale-in."
+   ],
+   "answer": 0,
+   "explanation": "Health-check grace gives a new instance time before the ASG acts on failed application health checks. Instance warmup can hold back policy-driven scale-in during scale-out. Neither timer changes the ALB's health verdict."
+  },
+  {
+   "q": "You move readiness to management port 9090 and update only the target group's health-check port. The probe returns 200, but the application listener on port 8080 stops accepting connections. What flaw did the change introduce?",
+   "options": [
+    "The ALB now forwards quote requests to port 9090 because it uses the probe port for traffic.",
+    "The ASG now replaces the instance as soon as the listener on port 8080 stops responding.",
+    "The ALB can keep the target eligible for traffic on port 8080 based on probes to port 9090.",
+    "The ALB now requires successful connections to both ports before marking the target healthy."
+   ],
+   "answer": 2,
+   "explanation": "Changing the health-check port does not change the backend destination port. A passing probe on the management listener no longer demonstrates that the listener serving quote requests works."
+  },
+  {
+   "q": "The ALB forwards 2,400 requests in each of two one-minute periods. There are two healthy targets throughout the first period and three throughout the second. A fourth instance enters InService during the second period but stays initial. What requests-per-target values should you expect?",
+   "options": [
+    "1,200 in the first minute and 600 in the second.",
+    "1,200 in the first minute and 800 in the second.",
+    "800 in the first minute and 600 in the second.",
+    "800 in the first minute and 800 in the second."
+   ],
+   "answer": 1,
+   "explanation": "With healthy targets available, the metric divides the minute's request count by the number of healthy targets. The divisors are two and three; the instance that remains initial does not count."
+  },
+  {
+   "q": "The database allows 120 connections, of which 30 are reserved for other services. The quote API normally scales to four JVMs, but up to five can overlap during a replacement. What is the largest uniform pool limit that stays within budget even if every pool fills?",
+   "options": [
+    "30 connections per JVM.",
+    "22 connections per JVM.",
+    "24 connections per JVM.",
+    "18 connections per JVM."
+   ],
+   "answer": 3,
+   "explanation": "The API has 90 connections available. Dividing that budget by five overlapping JVMs gives 18 per pool. Sizing for the four-JVM steady state would overcommit the database during replacement."
+  },
+  {
+   "q": "A promotion will need at least three healthy JVMs as soon as it starts at noon. The group normally has two healthy targets and a maximum of four. Previous tests show that the demand spike arrives faster than a new target becomes healthy. Which preparation addresses that timing gap?",
+   "options": [
+    "Raise the maximum before noon and let target tracking request extra instances after demand rises.",
+    "Raise desired capacity ahead of noon and verify that enough targets are healthy before launch.",
+    "Lower the request-count target at noon so the policy calls for additional instances sooner.",
+    "Shorten the health-check grace period before noon so the ALB can route to new instances sooner."
+   ],
+   "answer": 1,
+   "explanation": "Capacity must be launched and healthy before demand arrives. Raising the maximum only permits a later scale-out, while shortening grace does not speed up ALB routing eligibility."
+  },
+  {
+   "q": "A new readiness check marks every registered target unhealthy across both zones during a shared database outage. ELB health checks are enabled for the ASG, and grace periods have expired. Which behavior is possible without a traffic-driven change in desired capacity?",
+   "options": [
+    "The ALB stops all forwarding, and passing EC2 checks prevent the ASG from replacing any targets.",
+    "The ALB forwards to unhealthy targets, and the ASG waits for the database before attempting replacement.",
+    "The ALB forwards to unhealthy targets, and the ASG replaces instances without fixing the database.",
+    "The ALB stops all forwarding, and the ASG adds capacity rather than replacing unhealthy instances."
+   ],
+   "answer": 2,
+   "explanation": "When every registered target is unhealthy, the ALB can fail open. Separately, ELB health can trigger instance replacement at the existing desired capacity, even though a new JVM cannot repair the shared database."
+  }
+ ]
+}

@@ -1,0 +1,97 @@
+{
+ "slug": "web-fundamentals",
+ "title": "Web and Networking Fundamentals",
+ "description": "HTTP, TLS, DNS and the infrastructure every backend request travels through.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "How the Web Works",
+   "lessons": [
+    {
+     "slug": "what-happens-when-you-call-an-api",
+     "title": "What Happens When You Call an API",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "tcp-ip-ports-and-sockets",
+     "title": "TCP/IP, Ports and Sockets",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "dns-resolution",
+     "title": "DNS Resolution",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "http-methods-status-codes-and-headers",
+     "title": "HTTP Methods, Status Codes and Headers",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "HTTP in Depth",
+   "lessons": [
+    {
+     "slug": "https-and-the-tls-handshake",
+     "title": "HTTPS and the TLS Handshake",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "cookies-sessions-and-tokens",
+     "title": "Cookies, Sessions and Tokens",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "http-caching",
+     "title": "HTTP Caching",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "http-1-1-http-2-and-http-3",
+     "title": "HTTP/1.1, HTTP/2 and HTTP/3",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Infrastructure",
+   "lessons": [
+    {
+     "slug": "reverse-proxies-with-nginx",
+     "title": "Reverse Proxies with Nginx",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "load-balancers",
+     "title": "Load Balancers",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "cdns",
+     "title": "CDNs",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "rest-vs-graphql-vs-grpc-vs-websockets",
+     "title": "REST vs GraphQL vs gRPC vs WebSockets",
+     "difficulty": "Intermediate"
+    }
+   ]
+  }
+ ]
+}

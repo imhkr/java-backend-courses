@@ -1,0 +1,115 @@
+{
+ "title": "Flaky Tests Quiz",
+ "questions": [
+  {
+   "q": "A dispatch test sees an empty receiver, then passes on the same commit. The contract says successful dispatch means the receiver has accepted the receipt. What missing evidence would best distinguish an early assertion from a contract violation?",
+   "options": [
+    "Whether the failing run spent more time in setup than the passing run.",
+    "Whether the matching dispatch was submitted before the assertion read the receiver.",
+    "Whether the matching dispatch reported success before the assertion read the receiver.",
+    "Whether the failing run used the same executor implementation as the passing run."
+   ],
+   "answer": 2,
+   "explanation": "Submission does not establish that the receipt should be present. If the matching dispatch reported success before the read, and nothing else could remove the receipt, its absence points to a broken application guarantee rather than an early assertion."
+  },
+  {
+   "q": "A refactor makes the original dispatch task submit a second task to the same single-thread executor. The second task adds the receipt; the original task returns the order ID immediately after submitting it. What does a successful get on the original Future establish?",
+   "options": [
+    "The second task was submitted before get returned, but its insertion could still be pending.",
+    "The receipt was added before get returned, because the receiver is thread-safe.",
+    "The second task began before get returned, but its insertion could still be pending.",
+    "The receipt was added before get returned, because both tasks use one worker."
+   ],
+   "answer": 0,
+   "explanation": "The original Future covers the callable that submits the second task, not the second task itself. Even on one worker, the test thread can resume from get before the worker starts the queued task."
+  },
+  {
+   "q": "In the original DispatchServiceTest, the worker finishes before the test thread reaches timed get. What still makes the assertions valid?",
+   "options": [
+    "The single-thread executor makes the receipt valid to inspect as soon as submit returns.",
+    "Successful get provides visibility only after the test thread parks at least once.",
+    "The concurrent queue makes the receipt valid to inspect as soon as submit returns.",
+    "Successful get retains its visibility guarantee even when the result is already ready."
+   ],
+   "answer": 3,
+   "explanation": "The happens-before guarantee does not depend on whether get actually waits. The insertion occurs in the callable before completion, and the test checks the receiver after retrieving that completed result."
+  },
+  {
+   "q": "A test submits dispatch work, discards the returned Future, and exits its try-with-resources block without inspecting the receiver. The callable throws before adding the receipt. What can Jupiter report?",
+   "options": [
+    "A failure, because closing the executor rethrows the exception from the submitted task.",
+    "A pass, because task completion can fail without an exception reaching the test method.",
+    "A failure, because submit delivers the worker exception to the test thread on exit.",
+    "A pass only if the worker throws after the executor has finished closing."
+   ],
+   "answer": 1,
+   "explanation": "FutureTask records the callable's exception as a failed result. Closing the executor waits for termination but does not retrieve that result, so the test can return normally without observing the failure."
+  },
+  {
+   "q": "A network-backed dispatch test calls get with a two-second limit inside try-with-resources. The call throws TimeoutException, but the CI job stays stuck in that test. Which explanation fits both observations?",
+   "options": [
+    "The timeout ended the wait, but close is still waiting for the blocked worker to terminate.",
+    "The timeout canceled the task, but close is waiting for the test to retrieve its exception.",
+    "The timeout interrupted the worker, but close is waiting until the Future is read again.",
+    "The timeout shut down the executor, but close started a second wait on the same Future."
+   ],
+   "answer": 0,
+   "explanation": "A timed get limits that call, not the lifetime of the task. ExecutorService.close waits for termination, so a worker blocked in a network operation can hold up teardown after get has already timed out."
+  },
+  {
+   "q": "Two tests insert orders into a shared database using distinct identifiers and delete only their own rows. Each test asserts that the orders table contains exactly one row. Which change preserves parallel execution and aligns the assertion with the test's ownership?",
+   "options": [
+    "Serialize the inserts while leaving each assertion scoped to the whole table.",
+    "Run each assertion in a fresh transaction while keeping the table-wide count.",
+    "Filter each assertion to the rows owned by that test, as cleanup already does.",
+    "Delete each test's rows sooner while keeping the assertion before its cleanup."
+   ],
+   "answer": 2,
+   "explanation": "Unique identifiers isolate the writes and cleanup, but a table-wide count still observes other tests' data. The assertion must use the same ownership boundary as setup and cleanup."
+  },
+  {
+   "q": "A transactional Spring integration test sends an HTTP request to a running server. The server commits an order before responding. The next test finds that order despite rollback of the first test. What repair addresses the leak without changing the server's transaction behavior?",
+   "options": [
+    "Use a test-owned order identifier and rely on the test thread's rollback after the response.",
+    "Use a test-owned order identifier and explicitly delete its committed row after the server finishes.",
+    "Start the test transaction before sending the request and roll it back after the response.",
+    "Close the HTTP client after receiving the response and then roll back the test transaction."
+   ],
+   "answer": 1,
+   "explanation": "The server's commit belongs to a separate transaction from the one on the test thread. Receiving the response does not join those transactions; explicit cleanup must target the data the server committed."
+  },
+  {
+   "q": "One Jupiter test temporarily changes a JVM system property and restores it in finally. Another test only reads the property. Parallel execution must remain enabled, and neither test can stop using the property. How should they coordinate?",
+   "options": [
+    "Give the writer a write lock and leave the reader unlocked because it never changes the property.",
+    "Give both tests read locks on the same key and keep the writer's restoration in finally.",
+    "Give each test a write lock on a different key and keep the writer's restoration in finally.",
+    "Give the writer a write lock and the reader a read lock on the same key; keep the restoration."
+   ],
+   "answer": 3,
+   "explanation": "Restoration handles what later tests see but does not prevent concurrent reads of the temporary value. A shared resource key and the appropriate lock modes prevent cooperating readers and writers from overlapping."
+  },
+  {
+   "q": "A receipt expires at noon. The test injects a fixed Java Clock set exactly to noon, but production SQL compares the expiry with the database's current time. What change lets this test verify the SQL rule at the exact boundary?",
+   "options": [
+    "Use a UTC fixed clock and leave the SQL comparison against database time unchanged.",
+    "Pass the fixed instant into the query as the reference time used by the SQL comparison.",
+    "Move the SQL into a new transaction and keep Java's fixed clock at the expiry instant.",
+    "Construct the expiry from Java's fixed clock and leave the database clock independent."
+   ],
+   "answer": 1,
+   "explanation": "Fixing Java time does not control database time. Passing the reference instant into SQL makes the database compare two controlled values while still exercising the SQL rule."
+  },
+  {
+   "q": "An order may produce only one receipt even when dispatch is called concurrently. You suspect both calls can read that no receipt exists before either writes. Which test setup most directly exercises that interleaving?",
+   "options": [
+    "Release both calls from a shared starting gate, then inspect the receipts after both finish.",
+    "Wait for the first call to complete, then release the second and inspect the final receipt count.",
+    "Pause both calls after their reads, then release them after both reach the gate, with bounded waits.",
+    "Pause both calls after their writes, then release them together and inspect the final receipt count."
+   ],
+   "answer": 2,
+   "explanation": "A gate between the read and write ensures that both calls have read the old state before either writes. A common starting gate does not force that ordering. Bounded waits and cleanup that releases the gate keep failures from stranding the workers."
+  }
+ ]
+}

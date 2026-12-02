@@ -1,0 +1,115 @@
+{
+ "title": "Writing Aspects with @Aspect Quiz",
+ "questions": [
+  {
+   "q": "A bean has one method marked with @MeasuredOperation and one unmarked method. Why can Spring expose a proxy for the whole bean without timing both methods?",
+   "options": [
+    "The annotation marks the entire target class, but the sink drops samples whose method names are unknown.",
+    "The proxy times every public method, but annotation binding suppresses records for methods that return normally.",
+    "One matching method makes the bean eligible for a proxy, but advisor matching still governs each method.",
+    "Spring proxies the marked method separately and routes only references to that method through the proxy."
+   ],
+   "answer": 2,
+   "explanation": "Spring exposes one proxy for the eligible bean. The marked quote method matches the timing advisor; the unmarked currency method does not."
+  },
+  {
+   "q": "During startup, which component makes the decision to expose a proxy in place of the initialized ParcelQuotes target?",
+   "options": [
+    "AnnotationAwareAspectJAutoProxyCreator, while checking applicable advisors in its after-initialization callback.",
+    "ReflectiveAspectJAdvisorFactory, while translating the timing advice method into a Spring advisor.",
+    "ProxyFactory, while choosing the proxy implementation for the target class and its configured advisors.",
+    "AspectJAutoProxyRegistrar, while processing the configuration class and importing the AOP infrastructure."
+   ],
+   "answer": 0,
+   "explanation": "The auto-proxy creator checks whether the initialized bean has applicable advisors and returns a proxy when it does. The registrar configures the infrastructure, and ProxyFactory builds the proxy once the creator requests one."
+  },
+  {
+   "q": "What happens when the timing advice calls proceed() on its MethodInvocationProceedingJoinPoint?",
+   "options": [
+    "It reenters the proxy with the current arguments, and the proxy skips the advisor that called proceed().",
+    "It starts at the first interceptor using an invocation clone, with the timing advisor already removed.",
+    "It invokes the target directly using the current arguments, skipping any interceptors ordered after timing.",
+    "It continues from the current chain position using an invocation clone, without reentering the proxy."
+   ],
+   "answer": 3,
+   "explanation": "The join point clones the current invocation and resumes it from its current position. Advice farther down the chain can still run before the target."
+  },
+  {
+   "q": "A managed call to quoteInCents(0) throws IllegalArgumentException, and the sink then throws IllegalStateException. What does the correct timing aspect do?",
+   "options": [
+    "It propagates IllegalStateException and attaches the original rejection as a suppressed exception.",
+    "It propagates IllegalArgumentException after discarding the sink failure from the recording attempt.",
+    "It propagates IllegalArgumentException and attaches the sink failure as a suppressed exception.",
+    "It propagates IllegalStateException and sets the original rejection as the exception's cause."
+   ],
+   "answer": 1,
+   "explanation": "The target exception remains in flight while finally runs. The narrow catch handles the sink's RuntimeException without attaching it to or replacing the original exception."
+  },
+  {
+   "q": "In BrokenQuoteTimingAspect, the first proceed() throws when the target rejects a weight. What happens if the sink returns normally?",
+   "options": [
+    "The second proceed() is skipped, and one failed sample is attempted before the original rejection escapes.",
+    "The second proceed() runs during unwinding, and one failed sample is attempted before the first rejection escapes.",
+    "The second proceed() is skipped, and no sample is attempted because neither call produced a return value.",
+    "The second proceed() runs as a retry, and one sample reports whichever outcome the retry produces."
+   ],
+   "answer": 0,
+   "explanation": "The exception skips the rest of the try block, so the second proceed() never runs. The finally block still attempts one sample, with succeeded still false."
+  },
+  {
+   "q": "An inner retry aspect at order 20 retries a failure once, waits between attempts, and then returns a quote. What does the timing aspect at order 10 attempt to record?",
+   "options": [
+    "Two samples, one failure and one success, each covering its own target attempt.",
+    "One failure sample covering the first attempt and the delay before the successful retry.",
+    "One success sample covering both attempts and the delay between them.",
+    "One success sample covering only the final attempt because that attempt supplies the return value."
+   ],
+   "answer": 2,
+   "explanation": "The lower order value puts timing outside the retry layer. Its single proceed() returns only after the retry layer finishes, so the sample covers the full retry sequence and reports its final outcome."
+  },
+  {
+   "q": "An inner policy throws before the target runs and lets the exception escape. What does the outer timing aspect report?",
+   "options": [
+    "No sample for the marked operation, because its target method was never entered.",
+    "A failed sample for the marked operation, even though the target body never ran.",
+    "A successful sample for the marked operation, because the target itself threw nothing.",
+    "A failed sample only if the policy throws the service's input-validation exception type."
+   ],
+   "answer": 1,
+   "explanation": "The aspect observes whether the remaining chain returns or throws. It does not require the exception to originate in the target or have a particular type."
+  },
+  {
+   "q": "The target takes about 2 ms, but the synchronous sink takes another 80 ms. With no other significant work, what should the team expect?",
+   "options": [
+    "The sample is about 82 ms, and the caller waits about 82 ms.",
+    "The sample is about 2 ms, and the caller waits about 2 ms.",
+    "The sample is about 82 ms, and the caller waits about 2 ms.",
+    "The sample is about 2 ms, and the caller waits about 82 ms."
+   ],
+   "answer": 3,
+   "explanation": "The aspect reads the clock before recording, so the sample excludes the sink. The caller still waits for the synchronous finally block to finish."
+  },
+  {
+   "q": "An unmarked public method on ParcelQuotes calls this.quoteInCents(750). A caller invokes that unmarked method through the Spring proxy. What happens?",
+   "options": [
+    "It returns 725 and records one sample because the outer call entered through the proxy.",
+    "It returns 725 without recording a sample because the internal call does not reenter the proxy.",
+    "It returns 725 and records two samples because both executions belong to the same proxied bean.",
+    "It returns 725 and records one sample because the subclass intercepts calls on the target's this reference."
+   ],
+   "answer": 1,
+   "explanation": "The unmarked entry method does not match the pointcut. Once execution reaches the target, the call through this goes straight to the marked method without crossing the proxy."
+  },
+  {
+   "q": "With class-based proxying still enabled, what is the difference between making only quoteInCents final and making the entire eligible ParcelQuotes class final?",
+   "options": [
+    "A final method is still advised; a final class causes Spring to switch to an interface proxy.",
+    "A final method causes startup to fail; a final class is exposed without the timing advice.",
+    "A final method is not advised; a final class that must be proxied causes startup to fail.",
+    "A final method and a final class both cause Spring to expose the target without advice."
+   ],
+   "answer": 2,
+   "explanation": "A subclass proxy cannot override a final method, so the method is not advised. If Spring needs to subclass a final class to proxy it, proxy creation fails."
+  }
+ ]
+}

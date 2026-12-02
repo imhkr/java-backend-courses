@@ -1,0 +1,115 @@
+{
+ "title": "Why and What to Test Quiz",
+ "questions": [
+  {
+   "q": "Consider three faulty replacements for `subtotalInCents >= 5_000`: `>= 4_999`, `> 5_000`, and `== 5_000`. Which inputs expose those faults, respectively, by producing a fee that disagrees with the rule?",
+   "options": [
+    "`5_000`, `4_999`, and `5_001`",
+    "`4_999`, `5_001`, and `5_000`",
+    "`4_999`, `5_000`, and `5_001`",
+    "`5_001`, `5_000`, and `4_999`"
+   ],
+   "answer": 2,
+   "explanation": "Starting one cent early wrongly waives the fee at `4_999`. Using `>` wrongly charges at `5_000`. Using `==` wrongly charges at `5_001`."
+  },
+  {
+   "q": "The policy uses `>` instead of `>=`. Which threshold check detects the bug using an expectation independent of the implementation?",
+   "options": [
+    "Compare the fee for `5_000` with the literal `0`.",
+    "Compare the fee for `5_000` with a fee computed using `>`.",
+    "Compare the fee for `5_000` with the fee for `4_999`.",
+    "Compare the fee for `6_000` with the literal `0`."
+   ],
+   "answer": 0,
+   "explanation": "The published rule supplies the expected zero at exactly `5_000`. The faulty policy returns `599` there but still returns zero at `6_000`."
+  },
+  {
+   "q": "A refactor moves the negative-subtotal guard below an early return that charges `599` for any subtotal under `5_000`. Which check in `ShippingPolicyTest` detects this change?",
+   "options": [
+    "The check that one cent below the threshold costs `599`.",
+    "The check that the exact threshold qualifies for free shipping.",
+    "The check that one cent above the threshold costs zero.",
+    "The check that a subtotal of `-1` throws `IllegalArgumentException`."
+   ],
+   "answer": 3,
+   "explanation": "The early return now catches negative values before validation can reject them. The three positive examples still return their expected fees."
+  },
+  {
+   "q": "The policy returns zero at `5_000`, but the HTTP response is `{}`. Which check exercises the failing boundary and verifies the full response promise?",
+   "options": [
+    "Make a web-layer request and assert a successful HTTP status.",
+    "Make a web-layer request and assert that `shippingFeeInCents` is present as numeric zero.",
+    "Call the controller directly and assert that its Java result contains zero.",
+    "Make a web-layer request and assert a decoded fee that defaults to zero when absent."
+   ],
+   "answer": 1,
+   "explanation": "The contract distinguishes a missing field from a field containing the JSON number zero. A direct Java call skips serialization, while a defaulting decoder can hide the omission."
+  },
+  {
+   "q": "A $50.00 basket reaches `feeInCents` as `4_999`, and the policy returns `599`. All policy tests pass. Where should a regression check look to catch this particular defect?",
+   "options": [
+    "At the subtotal handoff, by checking what cents value checkout sends.",
+    "At the HTTP boundary, by checking whether the response field is present.",
+    "At the policy boundary, by asserting a zero fee for `4_999`.",
+    "At the storage boundary, by checking whether a fee survives a database round trip."
+   ],
+   "answer": 0,
+   "explanation": "The policy returned the correct fee for the input it received. A check across the handoff can reveal that checkout supplied the wrong subtotal in the first place."
+  },
+  {
+   "q": "The negative-subtotal diagnostic changes from `Subtotal must not be negative` to `Subtotal must be zero or greater`. If the contract still promises `IllegalArgumentException` but not its wording, what should the unit test assert?",
+   "options": [
+    "Assert the exception type and require the original message.",
+    "Assert the exception type and require the new message.",
+    "Assert the exception type without inspecting its message.",
+    "Assert that any exception contains the word `Subtotal`."
+   ],
+   "answer": 2,
+   "explanation": "The exception type is part of the contract, but the message is not. Checking the wording would make a harmless diagnostic edit break the test."
+  },
+  {
+   "q": "The JUnit Platform includes `grantsFreeShippingAtThreshold` in a discovered `TestPlan`, but the runner stops before execution. What does the plan establish?",
+   "options": [
+    "Jupiter invoked the test method but skipped its assertion.",
+    "Jupiter identified the test method without running its body.",
+    "Jupiter evaluated the assertion but did not report its result.",
+    "Jupiter created the test instance but skipped the policy call."
+   ],
+   "answer": 1,
+   "explanation": "Discovery identifies tests and exposes their structure. Creating the test instance, invoking the method, and evaluating assertions belong to execution."
+  },
+  {
+   "q": "The threshold test compiles, and the Maven build is green, but a breakpoint in the method never fires. What evidence most directly confirms whether the intended test ran?",
+   "options": [
+    "The compiled test class exists and the `@Test` import resolves.",
+    "The build exits successfully and reports no failed tests.",
+    "The discovered test plan lists the method under the Jupiter engine.",
+    "A targeted run's report names the method and records one executed test."
+   ],
+   "answer": 3,
+   "explanation": "Compilation and discovery can succeed without execution, and a run with no failures may have run no tests. The execution report for the selected method answers whether it ran."
+  },
+  {
+   "q": "With the faulty `>` implementation, `grantsFreeShippingAtThreshold` calls the policy at `5_000`. Which sequence explains how that run becomes a reported failure?",
+   "options": [
+    "The policy returns `599`; the launcher compares it with `0`; Jupiter records the mismatch.",
+    "The policy returns `599`; the assertion throws `AssertionFailedError`; Jupiter reports the failed execution.",
+    "The policy returns `599`; Jupiter chooses `0` as the expectation; the assertion reports the mismatch.",
+    "The policy returns `599`; the assertion returns normally; Maven compares the fee with `0`."
+   ],
+   "answer": 1,
+   "explanation": "The test supplies the expected `0` to `assertEquals`, which throws on the mismatch. Jupiter reports that failure; neither the runner nor the engine derives the business expectation."
+  },
+  {
+   "q": "A test calls `feeInCents(5_000)` and discards the result. Changing `>=` to `>` leaves the test green and the comparison line covered. What explains both observations?",
+   "options": [
+    "The mutant skips the comparison, but coverage counts the enclosing method.",
+    "The mutant throws during comparison, but an unasserted call hides the exception.",
+    "The mutant reaches the same line and returns a different fee the test never checks.",
+    "The mutant changes the branch taken, but a normal return confirms the original fee."
+   ],
+   "answer": 2,
+   "explanation": "Both versions execute the comparison line and return normally. Coverage records that the line ran, but the test has no assertion to distinguish `0` from `599`."
+  }
+ ]
+}

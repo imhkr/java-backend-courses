@@ -1,0 +1,115 @@
+{
+ "title": "Maven vs Gradle Quiz",
+ "questions": [
+  {
+   "q": "The team binds a policy goal to Maven's `verify` phase. `./mvnw clean package` succeeds and produces an executable JAR. What does that result establish?",
+   "options": [
+    "Packaging succeeded, and Maven deferred the policy goal until the executable JAR is launched.",
+    "Packaging succeeded, and the Boot plugin ran the policy goal during repackaging.",
+    "Packaging succeeded, but the command stopped before the phase that runs the policy goal.",
+    "Packaging succeeded, but the policy goal was skipped because `clean` removed its previous outputs."
+   ],
+   "answer": 2,
+   "explanation": "Maven executes the default lifecycle through the requested phase. `package` comes before `verify`, so the executable can be produced without running the policy goal."
+  },
+  {
+   "q": "A Gradle build registers an `integrationTest` task. It runs when requested directly but does not appear in `./gradlew build --dry-run`. Which change makes it part of the standard verification gate?",
+   "options": [
+    "Make `check` depend on `integrationTest` so `build` selects it through `check`.",
+    "Make `integrationTest` depend on `check` so `build` selects it after `check`.",
+    "Make `integrationTest` run after `test` so `build` selects it alongside `test`.",
+    "Make `integrationTest` depend on `bootJar` so `build` selects it after packaging."
+   ],
+   "answer": 0,
+   "explanation": "`build` already selects `check`. Making `check` depend on `integrationTest` creates a path from the requested task to the new check. Reversing the dependency or adding only an ordering rule does not select it."
+  },
+  {
+   "q": "A clean Gradle release build leaves `build/libs/orders-0.1.0.jar` on disk but exits unsuccessfully because a unit test failed. Which CI behavior preserves the release contract?",
+   "options": [
+    "Upload the exact JAR because the clean build proves it came from the current revision.",
+    "Run `bootJar` again and upload the exact JAR if packaging succeeds on its own.",
+    "Upload the exact JAR if the service starts and the status endpoint returns the expected body.",
+    "Skip the upload because the failed build did not satisfy the required verification gate."
+   ],
+   "answer": 3,
+   "explanation": "`bootJar` does not depend on `test`, so the archive can exist even though verification failed. Neither a fresh archive nor a passing HTTP smoke check replaces the required test gate."
+  },
+  {
+   "q": "In the lesson's Maven build, a developer removes the `spring-boot-maven-plugin` declaration but keeps the Boot starter parent and both dependencies. What should they expect from `./mvnw clean verify` if the tests pass?",
+   "options": [
+    "Maven creates an executable Boot JAR because the web starter activates repackaging.",
+    "Maven creates a plain JAR because the managed repackage execution is no longer activated.",
+    "Maven fails during packaging because the starter parent requires an explicit Boot plugin declaration.",
+    "Maven creates an executable Boot JAR because `verify` activates every managed plugin execution."
+   ],
+   "answer": 1,
+   "explanation": "The default JAR lifecycle still creates an archive. In this setup, declaring the Boot plugin activates the repackage execution managed by the parent; declaring the web starter does not."
+  },
+  {
+   "q": "During migration, a developer imports `spring-boot-dependencies` with Gradle's `platform(...)` and applies only the Java plugin. Dependency versions resolve, but `bootJar` is missing. Which fix addresses the cause?",
+   "options": [
+    "Apply the Spring Boot Gradle plugin; keep the platform import for dependency version constraints.",
+    "Set `rootProject.name` to `orders`; keep the platform import so the archive task is registered.",
+    "Configure `test` with `useJUnitPlatform()`; keep the platform import so verification registers `bootJar`.",
+    "Add the web MVC starter to `implementation`; keep the platform import so the starter registers `bootJar`."
+   ],
+   "answer": 0,
+   "explanation": "The BOM contributes version constraints, not build tasks. With the Java plugin applied, the Spring Boot Gradle plugin supplies `bootJar`."
+  },
+  {
+   "q": "A team needs evidence that Maven planned and ran the Boot `repackage` goal, not merely that the execution appears in the inherited build model. Which check supplies that evidence?",
+   "options": [
+    "Run `help:effective-pom` and find the Boot plugin's managed version in the output.",
+    "Run `help:effective-pom` and find `repackage` in the resolved execution configuration.",
+    "Run `verify` and find `spring-boot:repackage` after `jar:jar` in the build log.",
+    "Run `verify` and find `surefire:test` after test compilation in the build log."
+   ],
+   "answer": 2,
+   "explanation": "The effective POM shows the resolved build model, not which goals ran. The execution log shows Maven invoking `repackage` after the ordinary archive has been created."
+  },
+  {
+   "q": "On the same checkout, a second `./gradlew build --info` reports `test UP-TO-DATE` after no inputs or outputs changed. What does that result mean?",
+   "options": [
+    "Gradle reused the task graph, which made `test` unnecessary to select again.",
+    "Gradle selected `test` but reused its existing local outputs without rerunning its actions.",
+    "Gradle selected `test` and restored its outputs from a matching build cache entry.",
+    "Gradle reran `test` in a persistent worker and found that the new results matched."
+   ],
+   "answer": 1,
+   "explanation": "`UP-TO-DATE` indicates that the selected task can reuse outputs already present in the workspace. Restoring outputs from a build cache and reusing build configuration are separate mechanisms."
+  },
+  {
+   "q": "Two Gradle CI jobs start in fresh checkouts. The second has build caching enabled and skips an eligible compile task even though no compiled classes were present locally. What can explain this?",
+   "options": [
+    "The reused daemon kept the compiled classes in memory and supplied them to downstream tasks.",
+    "The up-to-date check matched the sources and accepted the missing classes as unchanged outputs.",
+    "The configuration cache replayed the task graph and recreated the compiled classes from it.",
+    "The build cache found a matching entry and restored the compile task's output files."
+   ],
+   "answer": 3,
+   "explanation": "A build cache can restore task outputs when the cache key matches. An up-to-date check instead relies on outputs already in the workspace; daemon reuse and configuration reuse do not restore compiled files."
+  },
+  {
+   "q": "An unmanaged library version is requested through two paths. Version `1.8` is two dependency edges from the project; version `2.1` is three edges away. With no other resolution rules in play, what normally happens?",
+   "options": [
+    "Maven selects `2.1` through version comparison; Gradle selects `1.8` through the shorter path.",
+    "Maven selects `1.8` through the shorter path; Gradle selects `2.1` through version comparison.",
+    "Maven selects `2.1` through version comparison; Gradle selects `2.1` through version comparison.",
+    "Maven selects `1.8` through the shorter path; Gradle selects `1.8` through the shorter path."
+   ],
+   "answer": 1,
+   "explanation": "Maven normally mediates unmanaged conflicts using the nearest dependency path. Gradle normally chooses the highest requested version in a conflict, subject to constraints and other resolution rules."
+  },
+  {
+   "q": "After migration, the resolved `slf4j-api` version differs even though the service's direct dependency declarations have not changed. What is the best first diagnostic step?",
+   "options": [
+    "Compare Maven's test dependency tree with Gradle's `dependencyInsight` for `testRuntimeClasspath`.",
+    "Compare Maven's effective POM with Gradle's task plan before inspecting either runtime graph.",
+    "Compare Maven's runtime dependency tree with Gradle's `dependencyInsight` for `runtimeClasspath`.",
+    "Compare Maven's runtime tree with Gradle's compile-time classpath, then pin the Maven version."
+   ],
+   "answer": 2,
+   "explanation": "The discrepancy concerns what the application runs with. Maven's runtime tree shows which path brings in the library, while Gradle's `dependencyInsight` shows the selected runtime version and why it won."
+  }
+ ]
+}

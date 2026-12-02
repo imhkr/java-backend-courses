@@ -1,0 +1,115 @@
+{
+ "title": "Designing Fallbacks Quiz",
+ "questions": [
+  {
+   "q": "A live lookup returns zero. A lookup 20 seconds later gets a 503, and the page still has the earlier observation. What should the page communicate on the second request?",
+   "options": [
+    "Inventory confirmed zero for this request, so the item is sold out.",
+    "Availability is unknown because a zero count cannot serve as a snapshot.",
+    "The last observation was zero at the stated time; current stock is unconfirmed.",
+    "The last observation was zero at the time the failed request completed."
+   ],
+   "answer": 2,
+   "explanation": "Zero is a valid observation. After an eligible failure, a fresh cached zero is LAST_KNOWN with its original timestamp, not confirmation of current stock."
+  },
+  {
+   "q": "A cached sample was observed 59 seconds ago. Every subsequent Inventory call returns 503, and the cache does not evict the entry. What happens as the sample reaches exactly 60 seconds old?",
+   "options": [
+    "The reader returns LAST_KNOWN at 59 seconds and UNKNOWN at 60 seconds.",
+    "The reader returns UNKNOWN at both ages because the current calls failed.",
+    "The reader returns LAST_KNOWN at both ages because the first fallback renews freshness.",
+    "The reader returns LAST_KNOWN at both ages because 60 seconds is inclusive."
+   ],
+   "answer": 0,
+   "explanation": "The rule requires an observation age strictly less than 60 seconds. Serving a snapshot does not change its timestamp or extend its useful life."
+  },
+  {
+   "q": "Inventory responds with 404 for a SKU that has a fresh snapshot. No other requests run concurrently. The next lookup for that SKU gets a 503. What does the storefront return, in order?",
+   "options": [
+    "HTTP 404, then HTTP 503 because the second call cannot recover the snapshot.",
+    "HTTP 404, then HTTP 200 with LAST_KNOWN because only expiry removes snapshots.",
+    "HTTP 200 with LAST_KNOWN, then HTTP 404 because the missing status was cached.",
+    "HTTP 404, then HTTP 200 with UNKNOWN because the snapshot was invalidated."
+   ],
+   "answer": 3,
+   "explanation": "The reader invalidates the snapshot and propagates NOT_FOUND on the first request. The second failure qualifies for fallback, but a cache miss produces UNKNOWN with HTTP 200."
+  },
+  {
+   "q": "A SKU has a fresh snapshot. Inventory returns HTTP 200 with a valid observation timestamp but omits the available field. What should this implementation return?",
+   "options": [
+    "HTTP 200 with LIVE and zero because JSON decoding supplies the missing quantity.",
+    "HTTP 502 because the missing quantity makes the upstream response unusable.",
+    "HTTP 200 with LAST_KNOWN because the invalid sample leaves the prior count usable.",
+    "HTTP 200 with UNKNOWN because the response arrived without a usable quantity."
+   ],
+   "answer": 1,
+   "explanation": "The boxed Integer allows the constructor to detect the missing quantity and reject the sample. An invalid response is BAD_UPSTREAM, not an eligible failure, so the reader does not consult the snapshot."
+  },
+  {
+   "q": "A maintainer accidentally adds 403 to the adapter's TEMPORARY status cases. A SKU has a fresh snapshot when Inventory rejects the storefront's credentials. What behavior does the bug introduce?",
+   "options": [
+    "The storefront returns HTTP 200 with LAST_KNOWN, making the credential fault less visible.",
+    "The storefront returns HTTP 403 and clears the snapshot for the rejected SKU.",
+    "The storefront returns HTTP 502 and keeps the snapshot until its normal expiration.",
+    "The storefront returns HTTP 200 with UNKNOWN because authorization bypasses the cache."
+   ],
+   "answer": 0,
+   "explanation": "The reader trusts the adapter's classification. Misclassifying 403 as TEMPORARY sends the request through the fallback branch and lets a fresh snapshot mask the upstream rejection."
+  },
+  {
+   "q": "Two requests fetch the same SKU. The sample observed at 10:00:12 is merged first. The sample observed at 10:00:10 is merged second. Both are fresh, and the cache entry stays mapped. What happens on the second completion?",
+   "options": [
+    "It returns LIVE with 10:00:12 and keeps 10:00:12 in the snapshot.",
+    "It returns LAST_KNOWN with 10:00:12 and keeps 10:00:12 in the snapshot.",
+    "It returns LIVE with 10:00:10 and keeps 10:00:12 in the snapshot.",
+    "It returns LIVE with 10:00:10 and replaces the snapshot with 10:00:10."
+   ],
+   "answer": 2,
+   "explanation": "The merge compares observation times and preserves the newer cached sample. The return statement uses the valid sample fetched for this request, not the result of the merge."
+  },
+  {
+   "q": "Inventory's clock is ahead of the storefront's. It returns a well-formed sample observed one second in the storefront's future. A fresh snapshot already exists. What does the reader do?",
+   "options": [
+    "It returns LAST_KNOWN because the existing snapshot avoids the clock mismatch.",
+    "It reports BAD_UPSTREAM without using or updating the existing snapshot.",
+    "It returns LIVE but skips the cache update until the clocks agree.",
+    "It returns LIVE and caches the sample because its timestamp is newer."
+   ],
+   "answer": 1,
+   "explanation": "A future observation has a negative age under the storefront's clock. The reader rejects it after the fetch and before the cache merge; that rejection does not enter the fallback branch."
+  },
+  {
+   "q": "A teammate replaces the explicit observedAt check with a 60-second expire-after-write policy. A sample is already 45 seconds old when cached. Inventory times out 20 seconds later, and the entry is still present. What bug does this change permit?",
+   "options": [
+    "It can return UNKNOWN because the timeout consumes the remaining cache lifetime.",
+    "It can return LIVE because the stored sample originally came from HTTP 200.",
+    "It can return an upstream error because an aged snapshot cannot be decoded.",
+    "It can return LAST_KNOWN even though the observation is already 65 seconds old."
+   ],
+   "answer": 3,
+   "explanation": "The entry has spent only 20 seconds in the cache, but the observation is 65 seconds old. Expiring entries by write time cannot enforce a promise based on observation time."
+  },
+  {
+   "q": "A developer steps through the controller, the outbound exchange, and the fallback after a 503. Which trace matches the lesson's implementation?",
+   "options": [
+    "Calling retrieve sends the request, and body later invokes the status handler on the request thread.",
+    "Calling body sends the request, and the status handler rejects the response before conversion on the request thread.",
+    "Calling body sends the request, and the converter decodes the 503 before invoking the status handler.",
+    "Calling body sends the request, and the gateway hands the status handler and fallback to a worker."
+   ],
+   "answer": 1,
+   "explanation": "The terminal body call performs the exchange. Status handling rejects a 503 before conversion, and the synchronous controller, gateway, and fallback run on the same request thread."
+  },
+  {
+   "q": "A team sets a 150 ms connect timeout and a 250 ms read timeout. Its reviewer claims every degraded storefront response must finish within 400 ms. Which assessment is correct?",
+   "options": [
+    "The bound holds on a warm cache because local fallback adds negligible network time.",
+    "The bound holds after a successful connection because the read timeout covers the full response.",
+    "The bound is not guaranteed because one response can require several reads and other work also takes time.",
+    "The bound fails only during retries because a single exchange fits within the sum."
+   ],
+   "answer": 2,
+   "explanation": "The settings bound a connection attempt and a blocking read, not the entire request. An end-to-end deadline must account for queueing, multiple reads, fallback, and sending the response."
+  }
+ ]
+}

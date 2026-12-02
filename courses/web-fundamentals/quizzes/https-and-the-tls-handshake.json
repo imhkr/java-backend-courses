@@ -1,0 +1,115 @@
+{
+ "title": "HTTPS and the TLS Handshake Quiz",
+ "questions": [
+  {
+   "q": "After rotation, the quote listener sends only its new leaf. Checkout trusts the intended root but has no copy of the intermediate that signed the leaf. What is the appropriate fix?",
+   "options": [
+    "Have the listener send the leaf and the trusted root, leaving out the intermediate.",
+    "Import the new leaf into checkout and repeat the import whenever the leaf rotates.",
+    "Have the listener send the leaf and the missing intermediate, keeping checkout's existing root.",
+    "Have checkout connect by IP so the validator can build a shorter certificate path."
+   ],
+   "answer": 2,
+   "explanation": "Checkout already trusts the intended root, but it needs the intermediate to build a path from the leaf to that root. The listener should supply the intermediate; it normally does not need to send the root."
+  },
+  {
+   "q": "The lab listener is reachable at 127.0.0.1, and curl trusts quotes-local.pem. Why does changing the URL from https://localhost:8443 to https://127.0.0.1:8443 still cause verification to fail?",
+   "options": [
+    "The client verifies the URL's IP address, which requires a matching IP SAN.",
+    "The client verifies reverse DNS for the address, which the keystore does not contain.",
+    "The client accepts a directly trusted leaf only when TCP resolves a DNS name.",
+    "The client needs an issuing intermediate whenever the URL contains a numeric address."
+   ],
+   "answer": 0,
+   "explanation": "The URL supplies the reference identity. The certificate's DNS SAN for localhost does not cover an IP literal, even if both URLs reach the same listener."
+  },
+  {
+   "q": "A server sends a copy of a currently valid certificate for quotes.example.com, with a trusted chain, but does not have the matching private key. Which message in a full TLS 1.3 handshake requires a proof it cannot produce?",
+   "options": [
+    "ServerHello, because the temporary server key share is signed by the issuing CA.",
+    "EncryptedExtensions, because its contents are encrypted with the certificate's public key.",
+    "Finished, because its confirmation value is signed with the leaf's private key.",
+    "CertificateVerify, because it signs transcript-derived data with the leaf's private key."
+   ],
+   "answer": 3,
+   "explanation": "CertificateVerify binds the server's proof of key possession to this handshake. Finished is a keyed check of the transcript using handshake secrets, not a signature made with the certificate key."
+  },
+  {
+   "q": "One checkout process continues getting quotes after a certificate rollout, but a restarted process with the same trust configuration immediately fails path validation. Which explanation fits both observations?",
+   "options": [
+    "The older process validates each response against the chain returned with its first HTTP body.",
+    "The older process can reuse an established connection; the restarted process validates the newly served chain.",
+    "The older process retains a successful DNS lookup, which also preserves trust in the new chain.",
+    "The older process uses established HTTP credentials, which can substitute for certificate validation."
+   ],
+   "answer": 1,
+   "explanation": "Certificate validation occurs during the handshake, not for each HTTP request. An open connection can carry more requests without validating the chain currently served to new connections."
+  },
+  {
+   "q": "An independent check must reproduce checkout's connection to quotes.example.com on a listener that hosts several DNS names. In the OpenSSL command, which settings both request the intended virtual host and verify its identity?",
+   "options": [
+    "Set both -servername and -verify_hostname to quotes.example.com, while keeping chain validation enabled.",
+    "Set the CA file to the intended anchor and rely on chain validation to select the virtual host.",
+    "Set the connection address to the listener's IP and verify that IP as the requested DNS name.",
+    "Set -servername to quotes.example.com and rely on SNI to perform hostname verification."
+   ],
+   "answer": 0,
+   "explanation": "SNI helps the listener choose a certificate. Hostname verification separately checks whether the certificate it presents covers the requested name, and chain validation establishes trust."
+  },
+  {
+   "q": "During a cold-start investigation, a debugger shows that Boot has created the embedded Tomcat instance in onRefresh(), but a connection attempt to port 8443 fails. When should the listener become available?",
+   "options": [
+    "When the quote controller is instantiated and its request mapping is registered.",
+    "When onRefresh() returns, before the remaining application singletons are built.",
+    "When WebServerStartStopLifecycle starts during finishRefresh(), after singleton creation.",
+    "When the first TLS handshake begins and Tomcat attaches the connector to the port."
+   ],
+   "answer": 2,
+   "explanation": "Boot removes Tomcat's connectors during early initialization. The server object exists before the lifecycle component starts the listener during finishRefresh()."
+  },
+  {
+   "q": "A developer adds SSLEngine.unwrap(...) to the quote controller because a network trace shows encrypted request bytes. Where does unwrapping belong in the lesson's server setup?",
+   "options": [
+    "In DispatcherServlet, which unwraps each record before selecting a controller method.",
+    "In Tomcat's TLS transport, which unwraps network data before Tomcat parses HTTP.",
+    "In the JSON converter, which unwraps the request and wraps the serialized response.",
+    "In the controller, which unwraps the query string after Spring resolves the route."
+   ],
+   "answer": 1,
+   "explanation": "Tomcat supplies network buffers to the TLS engine. It then parses the recovered HTTP bytes and dispatches the decoded request, so the controller receives a normal request parameter."
+  },
+  {
+   "q": "A capture of the lesson's full TLS 1.3 handshake shows ClientHello and ServerHello in cleartext but not the server's Certificate message. What explains the change in visibility?",
+   "options": [
+    "The server protects the Certificate message with application traffic keys established by the first HTTP request.",
+    "The peers complete both Finished messages before switching on encryption for the Certificate message.",
+    "The server encrypts the Certificate message with the long-term private key stored in its keystore.",
+    "The peers use the exchanged key shares to derive handshake keys that protect the Certificate message."
+   ],
+   "answer": 3,
+   "explanation": "After the hello messages establish the inputs for key agreement, the peers derive handshake traffic keys. Those keys protect subsequent handshake messages, including Certificate, before any HTTP request is sent."
+  },
+  {
+   "q": "An attacker records a full TLS 1.3 connection from the exercise and later obtains only the server's long-term certificate private key. Why is that key alone insufficient to decrypt the recorded quote response?",
+   "options": [
+    "The recorded response is encrypted with the root CA's key rather than the server's certificate key.",
+    "The application keys depend on temporary key agreement, not just on the long-term signing key.",
+    "The client's Finished depends on a private key stored in the client's certificate trust store.",
+    "The server's signing key is usable only while its certificate is trusted by the original client."
+   ],
+   "answer": 1,
+   "explanation": "The long-term key authenticates the handshake by signing transcript-derived data. The temporary key agreement supplies the shared secret used to derive traffic keys, so later theft of the signing key alone does not expose recorded HTTP data."
+  },
+  {
+   "q": "Checkout uses localRestClient(...) for the lab. A teammate builds a second RestClient for a public API but reuses the lab's JDK HttpClient. What is the design problem?",
+   "options": [
+    "The lab transport shares trust across the JVM; the public client must start in a separate process.",
+    "The lab transport checks localhost as the hostname; the public client must set a different certificate alias.",
+    "The lab transport trusts only the imported lab certificate; the public client should use a transport with default trust.",
+    "The lab transport loads a server private key; the public client must strip that key before reuse."
+   ],
+   "answer": 2,
+   "explanation": "The custom SSLContext uses trust managers initialized from a store containing only the lab certificate. Changing the RestClient base URL does not restore default trust anchors; the public API should use a separate transport with the appropriate trust policy."
+  }
+ ]
+}

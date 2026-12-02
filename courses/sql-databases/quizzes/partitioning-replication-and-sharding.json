@@ -1,0 +1,115 @@
+{
+ "title": "Partitioning, Replication and Sharding Quiz",
+ "questions": [
+  {
+   "q": "Reports already run on a standby, but checkout writes exceed one primary's capacity. The team must also keep expiring old months without deleting rows individually. Which design meets both requirements?",
+   "options": [
+    "Keep one primary, retain monthly partitions, and add another standby for reporting.",
+    "Partition the primary by account and index each child's timestamp for retention.",
+    "Split accounts across writable shards and keep monthly partitions on each shard.",
+    "Put each month in its own database and send current checkouts to that month's writer."
+   ],
+   "answer": 2,
+   "explanation": "Account sharding spreads current checkout writes across independent primaries. Monthly partitions on each shard still let maintenance remove a whole month at a time."
+  },
+  {
+   "q": "The only partitions are April and May as defined in the lesson. What happens to inserts timestamped `2027-04-30 20:00:00-04` and `2027-05-31 20:00:00-04`, respectively?",
+   "options": [
+    "The first goes to May; the second fails for lack of a matching partition.",
+    "The first goes to April; the second goes to May because both local dates match.",
+    "The first goes to May; the second also goes to May at its upper bound.",
+    "The first goes to April; the second fails for lack of a matching partition."
+   ],
+   "answer": 0,
+   "explanation": "The timestamps are midnight UTC on May 1 and June 1. A partition includes its lower bound but excludes its upper bound, so the second insert needs a June partition."
+  },
+  {
+   "q": "A developer proposes replacing the parent primary key with `(account_id, order_id)` to prevent an account from reusing an order ID across months. What happens?",
+   "options": [
+    "PostgreSQL accepts the key and builds an index that enforces it across children.",
+    "PostgreSQL accepts the key but enforces it separately within each monthly child.",
+    "PostgreSQL accepts the key if the application routes each account to one shard.",
+    "PostgreSQL rejects the key because it omits the column that determines the child."
+   ],
+   "answer": 3,
+   "explanation": "The parent primary key must include `created_at`. With that column in the key, identical full keys must land in the same child, where a child index can enforce uniqueness."
+  },
+  {
+   "q": "Both queries in the lesson's `EXPLAIN` example ask for April in UTC. What can PostgreSQL do with the direct timestamp range that the `date_trunc` predicate does not provide?",
+   "options": [
+    "Skip May by using April's index entries to establish which rows May could hold.",
+    "Exclude May from its partition bounds and still choose how to search April.",
+    "Drop the account filter after identifying April as the only eligible monthly child.",
+    "Require an index scan in April because only one monthly child remains eligible."
+   ],
+   "answer": 1,
+   "explanation": "Direct bounds on `created_at` let PostgreSQL prune May without reading either child. Pruning does not decide whether a sequential scan or an index scan is cheaper in April."
+  },
+  {
+   "q": "The facade and transaction method are moved into the same Spring bean. The unannotated facade sets the route and calls `this.query(...)`, where `query` is annotated with `@Transactional`. What changes?",
+   "options": [
+    "The route is set, but the self-call bypasses the transaction advice.",
+    "The route is set, and the self-call starts the annotated transaction normally.",
+    "The transaction starts before the facade sets the route, so connection acquisition fails.",
+    "The transaction starts after routing, but the self-call clears the route before SQL."
+   ],
+   "answer": 0,
+   "explanation": "The call on `this` never crosses the Spring proxy. The route can still select a pool when JDBC asks for a connection, but the annotation does not start a transaction for that call."
+  },
+  {
+   "q": "An unrouted caller invokes `recentWrong` through the Spring proxy, using the direct router-to-pool configuration shown. Where does the call first fail?",
+   "options": [
+    "The facade's route guard rejects the call after the transaction becomes active.",
+    "The SQL client requests a connection after the method constructs its query.",
+    "The router finds no route when transaction startup requests a JDBC connection.",
+    "The proxy starts on the default pool, which cannot find the requested account."
+   ],
+   "answer": 2,
+   "explanation": "The proxy asks the transaction manager to begin before entering the method body. The manager requests a connection immediately, and the router rejects the missing route before the facade can set one."
+  },
+  {
+   "q": "The transaction manager and `JdbcTemplate` receive distinct routing data source instances with identical target pools. Both instances resolve the current route to shard zero. Why is this not equivalent to sharing the router?",
+   "options": [
+    "Spring binds by target pool, so the template must explicitly name that pool to reuse the connection.",
+    "Spring binds by data-source key, so the template does not find the manager's connection holder.",
+    "Spring binds by thread alone, so the template can inherit a connection to a different account.",
+    "Spring binds by route key, so the template loses the connection only when that key changes."
+   ],
+   "answer": 1,
+   "explanation": "`DataSourceUtils` looks up the holder using the template's data source as the resource key. Pointing distinct routers at the same pool does not make them share the connection bound for the transaction."
+  },
+  {
+   "q": "A transaction begins on shard zero and runs its first query. Code bypasses the guard and changes the thread-local route to one. On the same thread, what does the second query through the same `JdbcTemplate` use?",
+   "options": [
+    "A new shard-one connection that automatically joins the already active transaction.",
+    "A new shard-zero connection because the old route is cached by the router.",
+    "No connection because Spring compares the new route with the bound shard.",
+    "The existing shard-zero connection that Spring bound when the transaction began."
+   ],
+   "answer": 3,
+   "explanation": "The template finds the bound connection under the shared data-source key. It does not ask the router to select a pool again, so editing the route cannot move the transaction."
+  },
+  {
+   "q": "A routed method submits a query to another thread and waits for its result. The worker calls the same `JdbcTemplate` directly and never sets a route. What happens on the worker?",
+   "options": [
+    "It inherits both the account route and the transaction connection from the submitting thread.",
+    "It has neither the account route nor the bound connection, so connection acquisition fails.",
+    "It lacks the account route but finds the submitting thread's connection under the shared router.",
+    "It inherits the account route but borrows a new connection outside the original transaction."
+   ],
+   "answer": 1,
+   "explanation": "The worker gets neither the caller's `ThreadLocal` value nor its transaction resource binding. The template needs a connection, but the router has no route for that thread."
+  },
+  {
+   "q": "A checkout confirmation already reads from the account owner's primary, but its snapshot was taken before the order committed. What change addresses the freshness problem?",
+   "options": [
+    "Wait for a standby to replay the commit, then keep using the existing snapshot.",
+    "Rerun the query on the same primary using the snapshot it already holds.",
+    "Take a fresh snapshot on the account owner's primary after the write commits.",
+    "Mark the read transaction read-only so it refreshes the snapshot it already holds."
+   ],
+   "answer": 2,
+   "explanation": "Reading from the primary removes replica lag, not snapshot staleness. The confirmation needs a view taken after the checkout transaction committed."
+  }
+ ]
+}

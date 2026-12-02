@@ -1,0 +1,144 @@
+{
+ "slug": "docker",
+ "title": "Docker",
+ "description": "Containers for Java applications: images, Dockerfiles, networking, Compose and security.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "containers-vs-virtual-machines",
+     "title": "Containers vs Virtual Machines",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "images-containers-and-registries",
+     "title": "Images, Containers and Registries",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "essential-docker-commands",
+     "title": "Essential Docker Commands",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Building Images",
+   "lessons": [
+    {
+     "slug": "writing-a-dockerfile",
+     "title": "Writing a Dockerfile",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "layers-and-the-build-cache",
+     "title": "Layers and the Build Cache",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "multi-stage-builds",
+     "title": "Multi-Stage Builds",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "containerising-a-spring-boot-application",
+     "title": "Containerising a Spring Boot Application",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "jib-and-cloud-native-buildpacks",
+     "title": "Jib and Cloud Native Buildpacks",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Running Containers",
+   "lessons": [
+    {
+     "slug": "environment-variables-and-configuration",
+     "title": "Environment Variables and Configuration",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "volumes-and-persistence",
+     "title": "Volumes and Persistence",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "container-networking",
+     "title": "Container Networking",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "health-checks-restarts-and-signals",
+     "title": "Health Checks, Restarts and Signals",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Compose",
+   "lessons": [
+    {
+     "slug": "docker-compose-fundamentals",
+     "title": "Docker Compose Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "a-local-stack-app-database-cache-and-broker",
+     "title": "A Local Stack: App, Database, Cache and Broker",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "spring-boot-docker-compose-support",
+     "title": "Spring Boot Docker Compose Support",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Production",
+   "lessons": [
+    {
+     "slug": "jvm-memory-and-cpu-in-containers",
+     "title": "JVM Memory and CPU in Containers",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "image-security-and-scanning",
+     "title": "Image Security and Scanning",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "debugging-a-failing-container",
+     "title": "Debugging a Failing Container",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "namespaces-and-cgroups-underneath",
+     "title": "Namespaces and cgroups Underneath",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

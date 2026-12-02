@@ -1,0 +1,115 @@
+{
+ "title": "SQL vs NoSQL and MongoDB Basics Quiz",
+ "questions": [
+  {
+   "q": "Support must reproduce the original receipt after a catalog edit, while checkout must still use the latest stock count. Which write model preserves both rules?",
+   "options": [
+    "Store SKU references in the receipt and keep only the current name, price, and quantity available in the catalog.",
+    "Copy the purchased name, unit price, and stock count into the receipt, and use that count for future checkouts.",
+    "Copy the purchased name, unit price, and quantity into the receipt, and keep available stock in the inventory record.",
+    "Store the purchased quantity in the receipt and propagate catalog name and price changes to existing receipt lines."
+   ],
+   "answer": 2,
+   "explanation": "The receipt owns the name, unit price, and quantity agreed at checkout. Inventory owns the available stock that later checkouts must consult."
+  },
+  {
+   "q": "A maintenance script inserts an order with a valid ID, customer ID, timestamp, and status, then commits without inserting any lines. What do the shown PostgreSQL schema and receipt query do?",
+   "options": [
+    "The insert succeeds because the foreign key checks line-to-order references; the inner join returns no rows for that order.",
+    "The insert fails at commit because the foreign key requires every order to have at least one child row.",
+    "The insert commits only if the transaction also reads the new order; the receipt query then returns one row.",
+    "The insert succeeds because line numbers are checked separately; the inner join returns one row with null line fields."
+   ],
+   "answer": 0,
+   "explanation": "The foreign key prevents a line from referencing a missing order, but it does not require an order to have lines. The inner join returns only rows with a matching line."
+  },
+  {
+   "q": "The demo completes successfully on a fresh database. What happens if you immediately rerun it against that same database without changing the input?",
+   "options": [
+    "The insert creates a new receipt because the old one is shipped, and the lookup returns the newly placed receipt.",
+    "The insert replaces the shipped receipt with a placed receipt, and the two state transitions repeat the original results.",
+    "The insert returns the existing shipped receipt, and the two state transitions both report that no document matched.",
+    "The insert fails because the ID already exists, leaving the stored receipt shipped and skipping the remaining demo calls."
+   ],
+   "answer": 3,
+   "explanation": "The first run stores the receipt and marks it shipped. On the second run, `insert` rejects the duplicate ID rather than replacing the receipt or returning the existing one."
+  },
+  {
+   "q": "A developer copies the Java history sort into `mongosh` as `{ createdAt: -1, id: -1 }`. What change makes the shell query equivalent to the mapped Java query?",
+   "options": [
+    "Use `id` in the shell sort and change its direction to ascending so equal timestamps sort by the identifier.",
+    "Use `_id` in the shell sort and keep both fields descending so equal timestamps sort by the stored identifier.",
+    "Use `id` in the shell sort and rename `createdAt` to `created_at` to match the stored timestamp field.",
+    "Use `_id` in the shell sort and change its direction to ascending while keeping `createdAt` descending."
+   ],
+   "answer": 1,
+   "explanation": "Spring Data maps the Java property `id` to the stored field `_id`. The shell uses stored names directly, and the Java sort specifies descending order for both fields."
+  },
+  {
+   "q": "Two callers run `markShipped` concurrently for the same `PLACED` receipt. Both operations complete without errors, and no other writer changes the receipt. Which result should a test assert?",
+   "options": [
+    "One caller returns `true`, the other returns `false`, and the receipt ends in `SHIPPED` regardless of which caller started first.",
+    "The caller that starts first returns `true`, the other returns `false`, and the receipt ends in `SHIPPED`.",
+    "Both callers return `true`, because both filters can match before either caller receives its response from the server.",
+    "One caller returns `true`, the other returns `false`, and the receipt might remain `PLACED` because matching does not imply an update."
+   ],
+   "answer": 0,
+   "explanation": "The server checks the expected state as part of the atomic update. Once one operation changes the status to `SHIPPED`, the other no longer matches. Caller start order does not determine which operation wins."
+  },
+  {
+   "q": "A caller times out while invoking `markShipped`, then retries and receives `false`. Why is it unsafe to treat that result as proof that the first write never took effect?",
+   "options": [
+    "The retry returns `false` when its connection differs from the first call's connection, regardless of the receipt's stored state.",
+    "The retry returns `false` only when the ID is absent, so the timeout may have caused the server to remove the receipt.",
+    "The original update may have succeeded before the timeout, and the retry reports only that no document matched the ID and `PLACED` state.",
+    "The original update is rolled back on timeout, so `false` shows that the retry matched the ID but could not change the status."
+   ],
+   "answer": 2,
+   "explanation": "A timeout can leave the outcome unknown. A retry that matches nothing cannot distinguish an already-shipped receipt from a missing receipt, nor can it identify who performed an earlier transition."
+  },
+  {
+   "q": "A Spring Boot application creates its `MongoClient` and `MongoTemplate` beans successfully. What can you infer about the next synchronous receipt lookup?",
+   "options": [
+    "The driver has already borrowed a connection for the lookup, but the application must still wait for the server's reply.",
+    "The client infrastructure exists, but the lookup still has to select an eligible server, check out a connection, and wait for the reply.",
+    "The client has already verified that an eligible server is reachable, but the query may still wait for a pooled connection.",
+    "The driver's background monitor performs the lookup, leaving the calling thread to wait only for Java record conversion."
+   ],
+   "answer": 1,
+   "explanation": "Creating the beans is not a readiness check. The synchronous call can wait for server selection, connection checkout, and the round trip even though monitoring runs in the background."
+  },
+  {
+   "q": "A developer investigating `findById` wants to distinguish a wrong field name in the outgoing filter from a failed conversion of the returned record. Which pair of inspections best isolates those steps?",
+   "options": [
+    "Inspect the Java ID before the store call, then inspect the `Optional` after the store wraps the result.",
+    "Inspect the raw BSON reply during decoding, then inspect the connection when it returns to the driver's pool.",
+    "Inspect the collection's index statistics, then inspect the mapping metadata initialized when the application starts.",
+    "Inspect the mapped filter at the driver boundary, then inspect the decoded document at `MappingMongoConverter.read`."
+   ],
+   "answer": 3,
+   "explanation": "The filter at the driver boundary shows what Spring Data sends, including the mapping to `_id`. The document at `MappingMongoConverter.read` shows what Spring Data receives before constructing the Java record."
+  },
+  {
+   "q": "Before adding the history index, an execution plan reports `nReturned: 20` and `totalDocsExamined: 48000`. Which interpretation is supported by those numbers?",
+   "options": [
+    "MongoDB examined 48,000 index keys in total, but it fetched exactly 20 documents because the result limit applied before document reads.",
+    "MongoDB examined 48,000 documents in total, and the result limit returned 20 without capping how many documents the plan examined.",
+    "MongoDB examined 48,000 documents for this customer alone, because documents that fail the filter do not count toward the statistic.",
+    "MongoDB sent 48,000 documents to Java, where `MongoTemplate` sorted the candidates and returned only the newest 20."
+   ],
+   "answer": 1,
+   "explanation": "`totalDocsExamined` measures documents the server examined, including candidates that did not match. `nReturned` measures results, so the limit is not a bound on the server's work."
+  },
+  {
+   "q": "The history query uses the shown compound index and projects `_id`, `createdAt`, and `status`. Why can it still need to fetch documents?",
+   "options": [
+    "The projection implicitly includes `lines`, so MongoDB must fetch the array even though the query does not name it.",
+    "The sort uses descending `_id`, so MongoDB must fetch documents to reorder equal timestamps after reading the index.",
+    "The projection includes `status`, which is absent from the index, so the index alone cannot supply the result.",
+    "The filter uses equality on `customerId`, so MongoDB must fetch documents to verify the index's leading field."
+   ],
+   "answer": 2,
+   "explanation": "The index contains `customerId`, `createdAt`, and `_id`, but not `status`. Projecting fewer fields can reduce network and mapping work without making the query covered."
+  }
+ ]
+}

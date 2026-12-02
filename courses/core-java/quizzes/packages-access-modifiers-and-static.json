@@ -1,0 +1,115 @@
+{
+ "title": "Packages, Access Modifiers and static Quiz",
+ "questions": [
+  {
+   "q": "QuoteDemo uses checkout Rate in most declarations and carrier Rate at one input boundary. How can one source file refer to both types?",
+   "options": [
+    "Import both Rate types and let Java choose from the constructor arguments.",
+    "Import both packages with wildcards and let Java choose from the assignment target.",
+    "Import checkout Rate and write com.example.carrier.Rate for the carrier type.",
+    "Import checkout Rate and write carrier.Rate using the final package component."
+   ],
+   "answer": 2,
+   "explanation": "A single-type import lets QuoteDemo write the checkout type as Rate. Spelling out the carrier type's fully qualified name avoids the collision between their simple names."
+  },
+  {
+   "q": "A developer moves ShippingRules to com.example.shipping.internal, updates its package declaration, and makes the class public. Its rounding method stays package-private. QuoteService stays in com.example.shipping and imports the helper. What happens?",
+   "options": [
+    "The import succeeds, but the call fails to compile because the method is in a different package.",
+    "The import fails to compile because the helper's private constructor makes its class inaccessible.",
+    "The import and call compile because a subpackage is within its parent package's access boundary.",
+    "The import and call compile because making the helper public also exposes its static methods."
+   ],
+   "answer": 0,
+   "explanation": "The public class can be imported, but the rounding method still has package-private access. A shared prefix does not make com.example.shipping and com.example.shipping.internal the same package."
+  },
+  {
+   "q": "ShippingRules stays package-private, but roundUpToNickel becomes public. QuoteDemo imports ShippingRules from another package and calls the method through the class name. Where does the access check fail?",
+   "options": [
+    "At runtime, because the JVM needs an instance of ShippingRules to invoke the method.",
+    "At the method call, because a private constructor prevents callers from invoking static methods.",
+    "Nowhere, because the public method gives the caller access to its declaring class.",
+    "At the import, because the public method does not make its declaring class accessible."
+   ],
+   "answer": 3,
+   "explanation": "QuoteDemo cannot import the package-private top-level class from another package. Widening the method's access does not widen access to the class that declares it."
+  },
+  {
+   "q": "Inside RegionalPolicy, which extends CarrierPolicy from another package, peer has the declared type RegionalPolicy and base has the declared type CarrierPolicy. Both refer to the same RegionalPolicy object. Which expression fails to compile?",
+   "options": [
+    "minimumCents()",
+    "base.minimumCents()",
+    "peer.minimumCents()",
+    "this.minimumCents()"
+   ],
+   "answer": 1,
+   "explanation": "Outside the declaring package, a subclass's qualifying reference for a protected instance member must have the subclass's type or a subtype. The reference named base is declared as CarrierPolicy, even though it points to a RegionalPolicy object."
+  },
+  {
+   "q": "An engineer marks QuoteService.quote static without changing its body or the private final instance field surchargeCents. Which diagnosis identifies the compile error?",
+   "options": [
+    "The read of surchargeCents has no receiver; the method needs an object to identify that field.",
+    "The import of Rate is no longer usable because a static method resolves types differently.",
+    "The call to Math.addExact requires an instance receiver when invoked from a static method.",
+    "The construction of Rate requires an enclosing QuoteService object to supply its state."
+   ],
+   "answer": 0,
+   "explanation": "A static method has no implicit this. Each QuoteService object has its own surchargeCents field, so a static method would need an explicit QuoteService reference to read one."
+  },
+  {
+   "q": "For a base of 1,022 cents and a surcharge of 127 cents, a refactor moves rounding from after the addition to before it. How does the returned quote change?",
+   "options": [
+    "It rises from 1,149 to 1,150 cents because only the refactor rounds the total.",
+    "It stays at 1,150 cents because rounding either input gives the same result.",
+    "It rises from 1,150 to 1,152 cents because the refactor adds 127 to the rounded base.",
+    "It falls from 1,152 to 1,150 cents because rounding the base removes the extra cents."
+   ],
+   "answer": 2,
+   "explanation": "Adding first gives 1,149 cents, which rounds up to 1,150. Rounding first turns 1,022 into 1,025; adding 127 afterward yields 1,152."
+  },
+  {
+   "q": "What happens when a caller evaluates new QuoteService(0L).quote(Long.MAX_VALUE) using the lesson code?",
+   "options": [
+    "The initial addition throws ArithmeticException before the rounding helper is called.",
+    "The initial addition succeeds, but the rounding addition throws ArithmeticException.",
+    "The rounding helper returns Long.MAX_VALUE unchanged because it is already a multiple of five.",
+    "The rounding helper returns a negative amount because its final addition silently wraps."
+   ],
+   "answer": 1,
+   "explanation": "Adding zero fits in a long. Long.MAX_VALUE ends in 7, so rounding to the next multiple of five requires adding three. The helper uses Math.addExact, which throws rather than wrapping."
+  },
+  {
+   "q": "City and rural quote requests must run independently with different surcharges. Which design preserves the rounding boundary without making one request wait for the other?",
+   "options": [
+    "Keep a volatile static surcharge, set it before each quote, and keep the rounding helper package-private.",
+    "Synchronize the setter and quote method separately, and keep the rounding helper package-private.",
+    "Lock the shared setter and quote call as one sequence, and keep the rounding helper package-private.",
+    "Construct a service for each surcharge, and let both services call the same package-private static helper."
+   ],
+   "answer": 3,
+   "explanation": "Each service reads its own surcharge, so there is no shared setting to overwrite or lock. The helper can remain shared because it uses only the amount passed to it."
+  },
+  {
+   "q": "One test sets SharedSurchargeQuotes to zero and leaves it there. A second test expects 125 cents and fails only when it follows the first, even with parallel execution disabled. What removes the order dependency at its source?",
+   "options": [
+    "Make the static surcharge volatile so each test reads the most recent written value.",
+    "Create a fresh QuoteService in each test with the surcharge that the test expects.",
+    "Make the static setter synchronized so each test finishes writing before another starts.",
+    "Keep the setter public but keep the static surcharge field inaccessible to test code."
+   ],
+   "answer": 1,
+   "explanation": "The first test leaves behind a value that the second test reads. Separate service objects give each test its own configuration; visibility and locking changes do not undo a previous assignment."
+  },
+  {
+   "q": "Which method descriptor identifies QuoteService.quote(long) in the class file?",
+   "options": [
+    "(Lcom/example/checkout/Rate;)J",
+    "(J)Lcom/example/carrier/Rate;",
+    "(J)Lcom/example/checkout/Rate;",
+    "(JLcom/example/shipping/QuoteService;)Lcom/example/checkout/Rate;"
+   ],
+   "answer": 2,
+   "explanation": "The descriptor lists the explicit parameters in parentheses and then the return type. J represents the long parameter, and Lcom/example/checkout/Rate; identifies the checkout result. The instance receiver is not listed as a parameter."
+  }
+ ]
+}

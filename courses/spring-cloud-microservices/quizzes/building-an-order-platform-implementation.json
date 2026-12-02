@@ -1,0 +1,115 @@
+{
+ "title": "Building an Order Platform: Implementation Quiz",
+ "questions": [
+  {
+   "q": "Two concurrent requests use the same customer and checkout key but different quantities. The first insert commits while the second is waiting. What does the second request do under PostgreSQL's default isolation?",
+   "options": [
+    "It updates the winning order's quantity and returns its location without adding an outbox row.",
+    "It fails with a unique-constraint exception before it can compare the winning order's input.",
+    "It reads the winning order in a fresh statement, detects the mismatch, and returns 409.",
+    "It reads from the insert's original snapshot and returns 404 because the winner is not visible."
+   ],
+   "answer": 2,
+   "explanation": "ON CONFLICT DO NOTHING lets the losing insert finish without a constraint exception. At READ COMMITTED, the following SELECT takes a fresh snapshot, sees the committed winner, and detects the changed quantity."
+  },
+  {
+   "q": "Kafka is offline when a valid checkout with a new key returns 202. The Order process then dies before any relay send. What can a replacement Order process rely on?",
+   "options": [
+    "Both rows survived, so the relay can publish the stored request when Kafka returns.",
+    "The request row survived, but it must recreate the order when Inventory reports an outcome.",
+    "Neither row survived because the relay had not obtained an acknowledgment from Kafka.",
+    "The pending order survived, but it must rebuild the outgoing request from the checkout input."
+   ],
+   "answer": 0,
+   "explanation": "The controller returns 202 only after the local transaction commits both the pending order and its outbox row. That commit does not depend on Kafka."
+  },
+  {
+   "q": "The order insert succeeds, but serializing the reservation request throws an unchecked exception inside OrderService.place. Which database state remains after the call fails?",
+   "options": [
+    "The order remains as rejected without an outbox row, because the proxy records the failure.",
+    "The pending order remains without an outbox row, because its insert already succeeded.",
+    "The outbox row remains without the order, because enqueue uses a separate connection.",
+    "Neither the order nor its outbox row remains, because the transaction rolls back."
+   ],
+   "answer": 3,
+   "explanation": "A successful insert is not a commit. The unchecked exception escapes the transactional method, so the proxy rolls back the order insert rather than leaving an order with no durable reservation request."
+  },
+  {
+   "q": "Two distinct orders each request four units of the same SKU when five are available. Their Inventory transactions overlap and both complete normally. What is the result?",
+   "options": [
+    "Both orders reserve four units, and the second update overwrites the first decrement.",
+    "One order reserves four units, and the other is rejected with one unit left.",
+    "Neither order reserves units, and both transactions report the concurrent write as a rejection.",
+    "One order reserves four units, and the other reserves the one unit still available."
+   ],
+   "answer": 1,
+   "explanation": "PostgreSQL serializes updates to the stock row and rechecks the availability predicate for the waiting update. After the first transaction subtracts four, the other update matches no rows; the code does not make partial reservations."
+  },
+  {
+   "q": "Inventory inserts a processed-message marker and decrements stock, then its reservation insert fails with an unchecked exception. The container later invokes the listener with the same message. How does the retry proceed?",
+   "options": [
+    "It can insert the marker again and reevaluate stock because the first transaction rolled back.",
+    "It returns immediately because the marker survives even though the stock decrement rolls back.",
+    "It skips the decrement because stock survived, then retries only the failed reservation insert.",
+    "It reuses a saved rejection because the transaction proxy wrote an outcome during rollback."
+   ],
+   "answer": 0,
+   "explanation": "The marker, stock update, reservation, and outcome are part of one local transaction. The failure rolls back all writes from the attempt, so a later invocation can treat the message as unprocessed."
+  },
+  {
+   "q": "Order has already confirmed an order. It now receives an otherwise valid outcome for that order with a new message ID. What does the listener do before the container's error policy takes over?",
+   "options": [
+    "It commits the new marker and replaces the status with the status carried by the outcome.",
+    "It skips inserting the marker because the order ID already serves as the deduplication key.",
+    "It throws after the status update matches no rows, rolling back the newly inserted marker.",
+    "It commits the new marker and returns normally because the status update matched no rows."
+   ],
+   "answer": 2,
+   "explanation": "Deduplication uses the message ID, so the new outcome passes that check. The status update only matches a pending order. A zero-row update triggers an exception that rolls back the new marker."
+  },
+  {
+   "q": "The relay receives Kafka's acknowledgment and crashes before updating published_at. After the relay restarts, what happens if Inventory has already committed the first delivery?",
+   "options": [
+    "The relay can resend the stored payload, but Inventory deducts stock again before checking its marker.",
+    "The relay can resend the stored payload, and Inventory skips the repeated business change.",
+    "The relay skips the row because Kafka's acknowledgment also persists its publication timestamp.",
+    "The relay creates a new message ID, and Inventory deduplicates the request by checkout key."
+   ],
+   "answer": 1,
+   "explanation": "The row still has a null publication timestamp, so the relay can publish the same payload and message ID again. Inventory checks its committed processed-message marker before touching stock."
+  },
+  {
+   "q": "KafkaTemplate.send returns a future, but the relay's five-second get call times out. What can the relay conclude at that point?",
+   "options": [
+    "Kafka accepted the record, but Inventory did not acknowledge processing it before the deadline.",
+    "Kafka rejected the record, so retrying with a fresh message ID cannot duplicate its effect.",
+    "The send was canceled at the broker, so the relay can safely discard the pending row.",
+    "The wait ended without confirmation; the send may still succeed, so the row remains unpublished."
+   ],
+   "answer": 3,
+   "explanation": "The timeout bounds the wait on the returned future, not broker delivery or the time spent inside send before it returned. Without confirmation, the relay leaves the row eligible for retry with the same message ID."
+  },
+  {
+   "q": "Inventory commits a reservation and its outcome, then dies before the listener container commits the request offset. Why can the request be delivered again without creating a second reservation?",
+   "options": [
+    "The reservation row lets the Kafka consumer recover the committed offset from PostgreSQL.",
+    "The offset can lag the database commit, but the committed marker makes the listener return early.",
+    "The producer acknowledgment prevents a committed request from appearing twice in the same group.",
+    "The partition key lets Kafka infer that the request's database transaction already completed."
+   ],
+   "answer": 1,
+   "explanation": "The database commit and Kafka offset commit are separate. If the offset still points to work already committed in PostgreSQL, redelivery reaches the listener, which sees the message marker and returns before changing stock."
+  },
+  {
+   "q": "A refactor adds an unannotated OrderService method that calls this.place(...). The controller now calls that wrapper instead of calling place directly. With no existing transaction, what guarantee has the refactor removed?",
+   "options": [
+    "The guarantee that the relay reads only rows visible to a separate database connection.",
+    "The guarantee that the database checks uniqueness across customer ID and checkout key.",
+    "The guarantee that the order insert and outbox insert run in one local transaction.",
+    "The guarantee that the Kafka producer sends the order ID as the record key."
+   ],
+   "answer": 2,
+   "explanation": "The controller crosses the proxy for the unannotated wrapper, but the internal call to place stays on the target object. That call does not trigger transaction advice, so the two inserts are no longer guaranteed to commit or roll back together."
+  }
+ ]
+}

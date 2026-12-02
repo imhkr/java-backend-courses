@@ -1,0 +1,115 @@
+{
+ "title": "VPC Networking Quiz",
+ "questions": [
+  {
+   "q": "Orders expands into a second Availability Zone in the same Region. Which design preserves the existing VPC and gives Orders a subnet in the new Zone?",
+   "options": [
+    "Extend the existing app subnet into the second Zone without changing its CIDR.",
+    "Create a second VPC because the existing VPC belongs to the database's Zone.",
+    "Create a new app subnet in the second Zone using unused address space in the VPC.",
+    "Associate a second route table with the app subnet to give it a presence in both Zones."
+   ],
+   "answer": 2,
+   "explanation": "A VPC spans the Availability Zones in its Region, but each subnet belongs to one Zone. The new Zone therefore needs its own subnet within the VPC's address space."
+  },
+  {
+   "q": "The app subnet explicitly uses a table containing only the VPC's local route. An engineer associates that subnet's main VPC route table with an S3 gateway endpoint instead. What happens when Orders next tries to reach S3?",
+   "options": [
+    "Orders still has no route to S3 because its explicitly associated table has not changed.",
+    "Orders uses the endpoint route because gateway endpoint associations apply to the whole VPC.",
+    "Orders temporarily uses the main table for S3 while retaining its explicit table for PostgreSQL.",
+    "Orders uses the endpoint route because every subnet inherits new routes from the main table."
+   ],
+   "answer": 0,
+   "explanation": "A subnet uses one route table at a time. The main table is the fallback for subnets without an explicit association, not a source of additional routes for explicitly associated subnets."
+  },
+  {
+   "q": "The app route table contains the VPC local route, the regional S3 gateway endpoint route, and a default route to a public NAT gateway. Which targets handle PostgreSQL, a matching regional S3 address, and an unrelated public payment API, respectively?",
+   "options": [
+    "The local route, the public NAT gateway, and the S3 gateway endpoint.",
+    "The local route, the public NAT gateway, and the public NAT gateway.",
+    "The public NAT gateway, the S3 gateway endpoint, and the local route.",
+    "The local route, the S3 gateway endpoint, and the public NAT gateway."
+   ],
+   "answer": 3,
+   "explanation": "The local CIDR matches PostgreSQL, and the regional S3 prefix list matches the S3 destination. Both are more specific than the default route, which handles the unrelated public address."
+  },
+  {
+   "q": "Orders has only a private IPv4 address. An engineer attaches an internet gateway, points the app subnet's IPv4 default route directly at it, and permits outbound HTTPS. Why can a request to a public API still fail?",
+   "options": [
+    "The internet gateway requires an inbound HTTPS rule on Orders for each reply.",
+    "A direct internet gateway route does not give Orders a public IPv4 mapping.",
+    "The internet gateway requires the API address to appear in an S3 prefix list.",
+    "A direct internet gateway route applies only to traffic initiated outside the VPC."
+   ],
+   "answer": 1,
+   "explanation": "The route makes the subnet public in this design, but it does not assign or map a public IPv4 address to Orders. Permitting HTTPS does not supply the missing mapping."
+  },
+  {
+   "q": "The app group's outbound rules allow TCP 5432 to the database group, and the database group allows inbound TCP 5432 from the app group. Both groups otherwise deny that connection's reverse traffic, but the subnet ACLs permit it. What happens to the PostgreSQL reply?",
+   "options": [
+    "It is permitted as response traffic for a connection allowed by the security groups.",
+    "It is blocked unless the app group allows inbound traffic to the client's ephemeral port.",
+    "It is blocked unless the database group allows outbound traffic to the client's ephemeral port.",
+    "It is permitted only if the app group's outbound rule also lists the client's ephemeral port."
+   ],
+   "answer": 0,
+   "explanation": "Security groups are stateful. Once the connection is allowed, its reply traffic does not need separate reverse-direction security-group rules."
+  },
+  {
+   "q": "Orders sends a SYN from port 49160 to PostgreSQL on port 5432. With restrictive custom network ACLs, which permissions are needed for the SYN ACK to return?",
+   "options": [
+    "Database-subnet inbound and app-subnet outbound, both for destination port 49160.",
+    "Database-subnet outbound and app-subnet inbound, both for destination port 5432.",
+    "Database-subnet outbound and app-subnet inbound, both for destination port 49160.",
+    "Database-subnet inbound and app-subnet outbound, both for destination port 5432."
+   ],
+   "answer": 2,
+   "explanation": "The reply leaves the database subnet and enters the app subnet. Its destination is the client's ephemeral port, and stateless ACLs must permit it in both directions of that return path."
+  },
+  {
+   "q": "A run spends more than three seconds resolving the database hostname, then connects almost immediately and reports success. Which reading of the Java code explains the result?",
+   "options": [
+    "The three-second socket timeout covers hostname lookup only when no address is cached.",
+    "The three-second socket timeout starts after the separate hostname lookup returns.",
+    "The five-second HTTP request timeout also governs the preceding database hostname lookup.",
+    "The five-second HTTP request timeout replaces the socket timeout during application startup."
+   ],
+   "answer": 1,
+   "explanation": "The runner calls `InetAddress.getByName` before invoking `Socket.connect`. The three-second timeout is passed only to the connection attempt, not to DNS."
+  },
+  {
+   "q": "The runner fails with a database connection exception and prints no S3 status. What can you conclude about S3 from that run?",
+   "options": [
+    "The S3 hostname resolved, but the HTTPS request did not finish.",
+    "The S3 client connected, but TLS verification did not finish.",
+    "The S3 request ran, but the runner suppressed its status after the database failure.",
+    "The S3 check did not run, so the result says nothing about reachability."
+   ],
+   "answer": 3,
+   "explanation": "The runner calls `checkDatabase()` before `checkS3()` and does not catch the database exception. Execution stops before the S3 request is made."
+  },
+  {
+   "q": "After the endpoint is added, the unsigned HTTPS `HEAD` probe receives an S3 `403` response. What has this run demonstrated?",
+   "options": [
+    "The instance can reach S3 and its application role lacks permission to read objects.",
+    "The instance can reach S3 over HTTPS, but signed object-read permissions remain untested.",
+    "The instance can resolve the S3 name, but it has not established an HTTPS connection.",
+    "The instance can reach S3 and read objects, but anonymous bucket listing is denied."
+   ],
+   "answer": 1,
+   "explanation": "An S3 response shows that the probe reached the service over HTTPS. An unsigned bucket-level request does not test whether the application's identity can perform a signed read of a particular object."
+  },
+  {
+   "q": "A packet capture on Orders shows repeated outgoing SYNs to the correct private PostgreSQL address but no replies. What can you infer from that capture alone?",
+   "options": [
+    "The SYN reached PostgreSQL, but the database host had no process listening on port 5432.",
+    "The database security group accepted the SYN, but its outbound rules blocked the reply.",
+    "Orders sent connection attempts, but a forward-path drop and a return-path drop remain possible.",
+    "The database host sent a SYN ACK, but the app-subnet inbound ACL blocked it."
+   ],
+   "answer": 2,
+   "explanation": "An outgoing SYN seen on Orders does not show whether the database received it or sent a reply. Drops on either leg can leave the same trace at the client."
+  }
+ ]
+}

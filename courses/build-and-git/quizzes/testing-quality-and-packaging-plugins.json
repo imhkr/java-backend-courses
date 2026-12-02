@@ -1,0 +1,115 @@
+{
+ "title": "Testing, Quality and Packaging Plugins Quiz",
+ "questions": [
+  {
+   "q": "After changing only the controller's route, a developer runs `mvn clean package`. Both weight-policy tests pass, but the old URL is no longer mapped. What should the developer expect?",
+   "options": [
+    "The build fails at `test` because Surefire checks the controller mapping.",
+    "The build fails at `package` because Boot checks the original HTTP route.",
+    "The build succeeds because it creates the JAR without running the HTTP test.",
+    "The build succeeds because Failsafe records the HTTP failure for `verify`."
+   ],
+   "answer": 2,
+   "explanation": "`package` runs the unit tests and creates the executable JAR, but it stops before `integration-test`. The test that sends HTTP requests to the JAR has not run."
+  },
+  {
+   "q": "Suppose `ParcelJarIT` fails an ordinary status-code assertion during `mvn clean verify`. Which sequence matches the lesson's POM?",
+   "options": [
+    "Failsafe records the failure, Maven reaches any bound cleanup, and Failsafe then fails verification before JaCoCo runs its report and check.",
+    "Failsafe records the failure, JaCoCo runs its report and check, and Maven reaches cleanup before Failsafe then fails verification.",
+    "Failsafe fails the build immediately, Maven runs any bound cleanup, and JaCoCo reports coverage without checking its threshold.",
+    "Failsafe records the failure, Maven reaches any bound cleanup, and JaCoCo checks coverage before Failsafe fails verification."
+   ],
+   "answer": 0,
+   "explanation": "Failsafe defers enforcement of ordinary test failures until its `verify` goal, allowing the intervening cleanup phase to run. Its verification goal runs before JaCoCo's report and check in this POM."
+  },
+  {
+   "q": "A developer introduces a Java syntax error in `ParcelJarIT` and then runs `mvn test`. When does the error surface?",
+   "options": [
+    "At `integration-test`, when Failsafe first asks Maven to compile that test.",
+    "At `test`, when Surefire loads the integration test but skips its methods.",
+    "At `package`, when the JAR plugin inspects all compiled test classes.",
+    "At `test-compile`, when Maven compiles both unit and integration test sources."
+   ],
+   "answer": 3,
+   "explanation": "Both files live in the same test source tree and are compiled before `test`. The runners' naming conventions decide which compiled tests to execute, not which source files Maven compiles."
+  },
+  {
+   "q": "A teammate renames the class and file `ParcelJarIT` to `ParcelJarTest` and runs `mvn clean verify` without passing any extra properties. What is the first problem in the lesson's example?",
+   "options": [
+    "Failsafe selects the renamed test but cannot launch the JAR before `package`.",
+    "Surefire selects the renamed test, but the test cannot read `parcel.jar`.",
+    "Surefire selects the renamed test, but the supplied path points to a stale JAR.",
+    "Neither runner selects the renamed test, so Failsafe reports an empty suite."
+   ],
+   "answer": 1,
+   "explanation": "The `*Test` suffix makes Surefire select the class. Only Failsafe sets `parcel.jar` in this POM, so the test fails while constructing the path, before trying to launch a process."
+  },
+  {
+   "q": "The team adds `ShippingQuoteIT`, then renames the original packaged test's class and file to `ParcelJarSmoke`. Verification stays green. Which check directly detects the omission?",
+   "options": [
+    "Confirm Failsafe's reports list the original smoke-test method as executed.",
+    "Confirm Failsafe's summary reports at least one completed integration test.",
+    "Confirm the effective POM sets `failIfNoTests` on both test plugins.",
+    "Confirm the original test's class file exists in `target/test-classes`."
+   ],
+   "answer": 0,
+   "explanation": "`ParcelJarSmoke` does not match either runner's default naming patterns. Another matching integration test can keep Failsafe green, so look for the specific test's execution in its reports."
+  },
+  {
+   "q": "A developer expects `prepare-agent` to instrument Maven itself because the goal runs during `initialize`. What actually happens in this POM?",
+   "options": [
+    "JaCoCo attaches to Maven at `initialize`, and both test forks inherit that instrumentation.",
+    "JaCoCo starts a separate agent at `initialize`, and that process monitors each test fork.",
+    "JaCoCo sets a JVM argument property at `initialize`, and Surefire reads it when launching its fork.",
+    "JaCoCo adds probes to compiled project classes at `initialize`, and both runners load them."
+   ],
+   "answer": 2,
+   "explanation": "`prepare-agent` sets `coverageArgLine`; it does not attach to a running JVM. Surefire resolves the late placeholder and passes `-javaagent` to the unit-test JVM at startup."
+  },
+  {
+   "q": "The team adds `<argLine>@{coverageArgLine}</argLine>` to Failsafe as well as Surefire, but leaves `ProcessBuilder` unchanged. What does that change instrument?",
+   "options": [
+    "It adds instrumentation to the service JVM, but not to Failsafe's own test JVM.",
+    "It adds instrumentation to Failsafe's test JVM, but not to the service JVM it launches.",
+    "It adds instrumentation to both JVMs because the service is a child of the test JVM.",
+    "It adds instrumentation to neither JVM because JaCoCo prepared the property for Surefire."
+   ],
+   "answer": 1,
+   "explanation": "The Failsafe `argLine` applies to the JVM running the integration test. The separate `java -jar` command does not receive that argument, so execution inside the service is not measured."
+  },
+  {
+   "q": "A coverage run still passes after someone removes the unit test for `99` grams. They argue that the line-coverage result proves the unit tests still checked rejection. What is the flaw?",
+   "options": [
+    "The metric counts both outcomes only when tests use separate `@Test` methods.",
+    "The metric counts a comparison line only when its return value is asserted.",
+    "The metric combines acceptance in the unit fork with rejection in the service JVM.",
+    "The metric can count the comparison line after just the accepted outcome executes."
+   ],
+   "answer": 3,
+   "explanation": "The entire comparison sits on one source line. Executing it with `100` can cover that line without exercising the rejected outcome in the unit-test JVM."
+  },
+  {
+   "q": "A team wants the existing gate to enforce a minimum for the controller as well as for the weight policy. What must the team account for before relying on that gate?",
+   "options": [
+    "The controller is already measured by the HTTP calls but needs its own source-line debug information.",
+    "The controller executes in an uninstrumented service JVM and is outside the current analysis filter.",
+    "The controller is already included at bundle scope but needs a separate Failsafe summary file.",
+    "The controller is measured in the Failsafe JVM but is excluded by Surefire's naming patterns."
+   ],
+   "answer": 1,
+   "explanation": "The current gate measures only `WeightPolicy`, and the HTTP test's controller executes in a different JVM without an agent. The team needs both controller execution data and a coverage rule that actually evaluates the controller."
+  },
+  {
+   "q": "`mvn clean verify` exits successfully and both test reports show passing tests, but `target/jacoco.exec` is absent. Which CI change addresses the missing guarantee?",
+   "options": [
+    "Raise the line threshold to `1.00` and require both test runners to find tests.",
+    "Run `mvn clean package` first and require a nonempty executable JAR before verification.",
+    "Require nonempty JaCoCo execution data and a nonempty XML report after verification.",
+    "Require a nonempty Failsafe summary and inspect its recorded integration-test result."
+   ],
+   "answer": 2,
+   "explanation": "JaCoCo can skip work when execution data is missing. Requiring its nonempty data and report files after a clean build catches that case even when Maven exits successfully."
+  }
+ ]
+}

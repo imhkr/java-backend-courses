@@ -1,0 +1,115 @@
+{
+ "title": "Nested, Inner and Anonymous Classes Quiz",
+ "questions": [
+  {
+   "q": "A validation rule belongs only to InvoiceExport. Each rule object stores its own suffix and validates names without reading an exporter. Which declaration best expresses those constraints?",
+   "options": [
+    "An inner member class with an instance field for the suffix.",
+    "A static member class with a static field for the suffix.",
+    "A static member class with an instance field for the suffix.",
+    "A top-level class with an instance field for the suffix."
+   ],
+   "answer": 2,
+   "explanation": "A static member class keeps the rule near its only consumer without requiring an enclosing exporter. An instance field lets each rule object store a different suffix."
+  },
+  {
+   "q": "A variable named exporter points to the January exporter. You open a session through it, reassign exporter to the February exporter, and open a second session with the same reporter. You call recordRow() on the first session twice, then on the second once. What does the reporter receive?",
+   "options": [
+    "January row 1, January row 2, February row 1.",
+    "February row 1, February row 2, February row 1.",
+    "January row 1, February row 2, February row 1.",
+    "January row 1, January row 2, February row 3."
+   ],
+   "answer": 0,
+   "explanation": "Each session keeps the enclosing exporter supplied at construction and maintains its own count. Reassigning the caller's variable does not change an existing session's enclosing instance."
+  },
+  {
+   "q": "Code outside InvoiceExport tries to replace exporter.openSession(reporter) with exporter.new Session(reporter), leaving the lesson's declarations unchanged. Why does the replacement fail to compile?",
+   "options": [
+    "The qualifier selects the class, but the exporter argument is missing.",
+    "The qualifier supplies the exporter, but the Session class is private.",
+    "The qualifier is valid only for constructing static member classes.",
+    "The qualifier supplies the exporter, but the Session constructor is private."
+   ],
+   "answer": 3,
+   "explanation": "The expression before .new supplies the enclosing instance. Session is public, but its constructor is private, so this caller must use the public factory."
+  },
+  {
+   "q": "In the lesson's original ExportDemo.main(), which statement correctly classifies the anonymous reporter and explains its access to jobLabel?",
+   "options": [
+    "It is an inner class and reads jobLabel through an enclosing ExportDemo object.",
+    "It is an inner class with no enclosing ExportDemo object and captures jobLabel.",
+    "It is a static nested class and receives jobLabel through local capture.",
+    "It is an inner class with no enclosing ExportDemo object and reads main's live local slot."
+   ],
+   "answer": 1,
+   "explanation": "The reporter is an anonymous inner class declared in a static context, so there is no enclosing ExportDemo instance. It carries the captured String reference rather than looking up main's local variable."
+  },
+  {
+   "q": "In ExportDemo.main(), jobLabel is initialized to \"nightly\", then reassigned to \"manual\" immediately before the anonymous reporter is constructed. The reporter body is unchanged. What happens?",
+   "options": [
+    "The code does not compile because the reassigned local is not effectively final.",
+    "The code compiles and reports \"nightly\" because capture uses the initializer.",
+    "The code compiles and reports \"manual\" because reassignment precedes construction.",
+    "The code does not compile because anonymous classes require an explicit final modifier."
+   ],
+   "answer": 0,
+   "explanation": "Reassigning an initialized local prevents it from being effectively final, even if the reassignment happens before the creation expression. An explicit final modifier is unnecessary when a local is already effectively final."
+  },
+  {
+   "q": "In a static factory method, a local named label holds a StringBuilder. An anonymous reporter reads label.toString() on every call. The factory appends text to the builder after creating the reporter, never reassigns label, and returns the reporter. What happens on the first call?",
+   "options": [
+    "It fails to compile because appending makes the captured local no longer effectively final.",
+    "It prints the original text because capture takes a snapshot of the builder's contents.",
+    "It prints the updated text because the reporter holds a reference to the same builder.",
+    "It fails at run time because returning from the factory invalidates the captured reference."
+   ],
+   "answer": 2,
+   "explanation": "Capture copies the reference, not the builder's contents. Appending mutates the object without reassigning the local, and the reporter can still read that object after the factory returns."
+  },
+  {
+   "q": "In an instance method of a job class, an anonymous Progress implementation passes this to an identity logger. You replace it with a lambda whose body passes this to the same logger. What changes?",
+   "options": [
+    "Both versions pass the callback, but the lambda passes a different callback type.",
+    "The anonymous class passes its callback object; the lambda passes the job.",
+    "The anonymous class passes the job; the lambda passes its callback object.",
+    "Both versions pass the job, but the anonymous class does so through capture."
+   ],
+   "answer": 1,
+   "explanation": "An anonymous class introduces its own this. A lambda does not, so this in the lambda still means the receiver of the job's instance method."
+  },
+  {
+   "q": "A method needs two reporters with different labels. You want to declare the implementation once, invoke its constructor twice by name, and keep that name out of the surrounding class's other methods. Which design fits?",
+   "options": [
+    "Use one anonymous reporter and store its reference twice in the returned list.",
+    "Use a private static member class and expose it only through Progress references.",
+    "Use two lambda expressions and return their results as Progress references.",
+    "Use a named local class and return its two instances as Progress references."
+   ],
+   "answer": 3,
+   "explanation": "A named local class gives the method a constructor it can use twice without exposing the class name to other methods. Its instances can still leave the block through the Progress interface."
+  },
+  {
+   "q": "You add a static method to InvoiceExport.FileName that accepts an InvoiceExport argument and reads the argument's private fileName field. Which statement explains why this can work?",
+   "options": [
+    "Passing the exporter grants private access, and nest metadata identifies the exporter.",
+    "Nest membership permits private access, and the argument identifies the exporter.",
+    "Declaring the method static grants private access when an exporter is passed in.",
+    "The argument becomes FileName's enclosing instance and permits the private read."
+   ],
+   "answer": 1,
+   "explanation": "Private access and object selection are separate. The classes are nestmates, which permits the access, and the explicit parameter supplies the object whose field is read."
+  },
+  {
+   "q": "You disassemble the lesson's compiled InvoiceExport.Session. Which pair of observations should you expect from its constructor and recordRow()?",
+   "options": [
+    "The constructor takes only Progress, and recordRow() calls the reporter through invokeinterface.",
+    "The constructor takes InvoiceExport and Progress, and recordRow() invokes an exporter getter.",
+    "The constructor takes InvoiceExport and Progress, and recordRow() calls the reporter through invokeinterface.",
+    "The constructor takes a filename String and Progress, and recordRow() invokes an exporter getter."
+   ],
+   "answer": 2,
+   "explanation": "The compiler supplies an enclosing InvoiceExport parameter alongside the declared Progress parameter. recordRow() reads the outer field through that reference and dispatches rowWritten() with invokeinterface."
+  }
+ ]
+}

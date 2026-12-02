@@ -1,0 +1,115 @@
+{
+ "title": "Cookies, Sessions and Tokens Quiz",
+ "questions": [
+  {
+   "q": "Mira signs in on instance A. Instance B receives the same session cookie over HTTPS but redirects her to sign-in. Both instances use default local Tomcat sessions. Why?",
+   "options": [
+    "The browser sends the cookie, but Tomcat only accepts it on the connection used for sign-in.",
+    "The browser sends a host-scoped cookie, but Tomcat checks its scope against the instance name.",
+    "The browser sends a valid session identifier, but instance B has no matching session record.",
+    "The browser sends a pre-login identifier because session rotation takes effect only on instance A."
+   ],
+   "answer": 2,
+   "explanation": "The cookie carries an opaque identifier, not the authentication record. With process-local sessions, only the instance that holds the record can recover the stored security context."
+  },
+  {
+   "q": "A diagnostics filter inspects the Cookie header on a later orders request for the Secure and HttpOnly flags. What is wrong with this check?",
+   "options": [
+    "Those attributes direct browser behavior; the request header carries the cookie name and value, not those attributes.",
+    "Those attributes are sent only on the first request after sign-in; later requests carry just the cookie name and value.",
+    "Those attributes appear only when the request triggers session rotation; ordinary lookups omit them from the header.",
+    "Those attributes are encoded inside the session identifier; the filter must decode it before checking them."
+   ],
+   "answer": 0,
+   "explanation": "Secure and HttpOnly are Set-Cookie attributes enforced by the browser. Inspect the response that sets the cookie to check the attributes, not the later Cookie header."
+  },
+  {
+   "q": "Against the original configuration, a worker first calls /api/shipments with only Mira's live portal cookie. It then retries with only a valid JWT for shipping-api that lacks shipments.read. What statuses should it receive, in order?",
+   "options": [
+    "403 Forbidden, then 401 Unauthorized.",
+    "403 Forbidden, then 403 Forbidden.",
+    "401 Unauthorized, then 401 Unauthorized.",
+    "401 Unauthorized, then 403 Forbidden."
+   ],
+   "answer": 3,
+   "explanation": "The shipping chain does not use the portal session to authenticate, so the first request has no accepted credential. The JWT authenticates the second request, but the missing authority makes authorization fail."
+  },
+  {
+   "q": "An engineer says SessionCreationPolicy.STATELESS guarantees that a shipping controller's call to request.getSession() cannot create a session. Which correction is accurate?",
+   "options": [
+    "The policy turns getSession() into an existing-session lookup, but Tomcat can still reuse a portal session.",
+    "The policy governs Spring Security's use of sessions for the security context, not the controller's ability to create one.",
+    "The policy allows the controller to create sessions only when bearer authentication succeeds and supplies a principal.",
+    "The policy disables session creation for the controller but permits Spring Security to read an existing portal context."
+   ],
+   "answer": 1,
+   "explanation": "STATELESS keeps Spring Security from creating an HTTP session or using one to obtain the shipping security context. It does not change the servlet API's behavior when application code calls getSession()."
+  },
+  {
+   "q": "Loading the sign-in form creates a session for CSRF. A successful login changes the session ID before redirecting to /api/orders. What is the main reason for that change?",
+   "options": [
+    "It prevents someone who already knows the pre-login ID from using that ID to access the authenticated session.",
+    "It moves the session to whichever instance receives the orders request after the browser follows the redirect.",
+    "It separates the login request from the orders request so that each has a distinct thread-local security context.",
+    "It begins a fixed-duration sign-in period that cannot be extended by later requests from the browser."
+   ],
+   "answer": 0,
+   "explanation": "Changing the ID on successful login protects against session fixation. Knowing the identifier from before login should not give someone access to the session after it becomes authenticated."
+  },
+  {
+   "q": "Two successive orders requests from Mira run on different Tomcat threads. The second still resolves the same Principal. Which mechanism accounts for that?",
+   "options": [
+    "The context holder transfers the first thread's authentication to the second when MVC resolves the Principal argument.",
+    "The session cookie encodes enough authentication data for the second thread to reconstruct the principal without a lookup.",
+    "The repository reads the security context from the session when needed and makes it available to the second request.",
+    "Tomcat binds the security context to the browser connection so that each request thread can recover it from the connection."
+   ],
+   "answer": 2,
+   "explanation": "The session persists the security context between requests. The thread-local holder makes it available during a request and is cleared afterward; the next request can run on any thread."
+  },
+  {
+   "q": "The JWT decoder has cached the issuer's current public key. The issuer starts signing with a new key and its key endpoint becomes unavailable. What can happen to otherwise valid requests?",
+   "options": [
+    "Both groups can succeed because the issuer URI lets the decoder trust a new signing key without fetching it.",
+    "Old-key tokens can still pass using the cached key, while new-key tokens can fail if the decoder cannot fetch that key.",
+    "Previously seen tokens can pass from a token cache, but unseen tokens need a live key fetch regardless of signing key.",
+    "Both groups must fail because the decoder contacts the issuer for every request even when it has the matching key."
+   ],
+   "answer": 1,
+   "explanation": "The decoder can verify a signature locally when it has the matching public key. Rotation can expose an issuer dependency if the needed key is not cached. Caching a key does not cache a token's authentication result."
+  },
+  {
+   "q": "A signed JWT has the expected issuer, valid timestamps, and shipments.read, but its only audience is billing-api. Why does /api/shipments reject it?",
+   "options": [
+    "The scope converter rejects the token because the scope name must exactly match the audience value.",
+    "The bearer filter rejects the token because the request host must match the configured issuer URL.",
+    "The authorization filter rejects the token because the subject must match the configured audience.",
+    "The decoder rejects the token because its audience does not identify the configured shipping API."
+   ],
+   "answer": 3,
+   "explanation": "The decoder validates the audience during authentication. A valid signature and appropriate scope do not turn a token issued for another API into a credential for shipping-api."
+  },
+  {
+   "q": "Mira uses the portal every five minutes for an hour. A worker uses the same JWT every five minutes until after its exp has passed, including any allowed clock skew. Which result matches the lesson?",
+   "options": [
+    "Both credentials can remain usable because each successful request refreshes the credential's expiry timer.",
+    "The portal session may stay live through activity, but repeated use cannot extend the JWT beyond its expiry.",
+    "The portal session must end after twenty minutes, but continued activity can keep the worker's JWT usable.",
+    "Both credentials must expire twenty minutes after first use because both paths share the servlet timeout."
+   ],
+   "answer": 1,
+   "explanation": "The configured session timeout measures inactivity, not time since sign-in. The JWT's exp sets a deadline independent of how often the worker calls the API."
+  },
+  {
+   "q": "A proposed GET /api/sign-out handler invalidates the session. Its author argues that SameSite=Lax makes links from other sites harmless. What is the best review response?",
+   "options": [
+    "Keep GET but add HttpOnly, which stops a page on another site from causing the browser to send the cookie.",
+    "Keep GET but require Secure, which stops the browser from sending the cookie when navigation starts on another site.",
+    "Use the built-in POST logout with a CSRF token; a cross-site top-level GET can still carry a Lax cookie.",
+    "Keep GET but clear only the cookie, which stops the browser from changing authentication state unintentionally."
+   ],
+   "answer": 2,
+   "explanation": "SameSite=Lax can permit cookies on top-level cross-site navigations that use a safe method such as GET. Logout changes authentication state, so use the CSRF-protected POST rather than a link that performs the action."
+  }
+ ]
+}

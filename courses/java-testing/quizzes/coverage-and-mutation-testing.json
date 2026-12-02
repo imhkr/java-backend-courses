@@ -1,0 +1,115 @@
+{
+ "title": "Coverage and Mutation Testing Quiz",
+ "questions": [
+  {
+   "q": "The smoke test covers both branches of ShippingFee. Which single additional assertion distinguishes the correct rule from the change from >= to >?",
+   "options": [
+    "Expect a 700-cent fee on a subtotal of 4,999 cents.",
+    "Expect a zero-cent fee on a subtotal of 5,001 cents.",
+    "Expect a zero-cent fee on a subtotal of 5,000 cents.",
+    "Expect a 700-cent fee on a subtotal of 4,998 cents."
+   ],
+   "answer": 2,
+   "explanation": "The two comparisons differ only at equality. At 5,000 cents, the original returns zero and the mutant returns 700."
+  },
+  {
+   "q": "After adding the boundary test, JaCoCo still reports both branches covered, but PIT changes the boundary mutant from SURVIVED to KILLED. What accounts for both results?",
+   "options": [
+    "The equality case uses an already-covered branch and exposes a fee mismatch under mutation.",
+    "The equality case covers a new branch that JaCoCo merges with the original free branch.",
+    "The equality case reaches the comparison for the first time, although both returns were covered.",
+    "The equality case repeats an existing probe until PIT treats the comparison as covered."
+   ],
+   "answer": 0,
+   "explanation": "Coverage already recorded both outcomes on the original program. The new input makes the mutant return a different fee, which the assertion catches."
+  },
+  {
+   "q": "A test includes 5,000 cents but computes its expected fee with `subtotalCents > 5_000 ? 0 : 700`. Production code uses the same comparison and the test passes. What is the defect in the test?",
+   "options": [
+    "It uses neighboring subtotals rather than isolating the threshold in a separate test.",
+    "It checks returned fees rather than verifying which branch the comparison selected.",
+    "It represents the amount in cents rather than checking the fee in dollars.",
+    "It repeats the production mistake rather than deriving the expected fee from the policy."
+   ],
+   "answer": 3,
+   "explanation": "The test and implementation can agree on the wrong fee. The policy independently specifies an expected fee of zero at exactly 5,000 cents."
+  },
+  {
+   "q": "Suppose the shipping decision is written as a one-line conditional expression. The smoke test runs only the 4,000-cent case. What can JaCoCo report for that expression?",
+   "options": [
+    "The line is unexecuted because full branch coverage is required for line execution.",
+    "The line is executed, but only one outcome of the conditional is covered.",
+    "The line is executed, so both outcomes of the conditional are also covered.",
+    "The line is unexecuted, although one outcome of the conditional is covered."
+   ],
+   "answer": 1,
+   "explanation": "Executing at least one instruction assigned to a line is enough for the line to count as executed. It does not mean that every branch on that line ran."
+  },
+  {
+   "q": "`javap` shows that the original comparison jumps to the paid path with `if_icmplt`. A mutant replaces it with `if_icmple`. What happens at a subtotal of 5,000 cents?",
+   "options": [
+    "The original falls through and the mutant jumps, so the fee changes from zero to 700.",
+    "Both instructions jump to the paid path, so the fee stays at 700 cents.",
+    "Both instructions fall through to the free path, so the fee stays at zero.",
+    "The original jumps and the mutant falls through, so the fee changes from 700 to zero."
+   ],
+   "answer": 0,
+   "explanation": "A less-than jump excludes equality; a less-than-or-equal jump includes it. Since the jump leads to the paid path, only the mutant charges the fee at equality."
+  },
+  {
+   "q": "A maintainer expects `javap` on `target/classes` to show JaCoCo probes after `mvn -B clean verify`. Why does the compiled class on disk not contain them in this build?",
+   "options": [
+    "The report goal removes the probes from compiled classes after reading the execution data.",
+    "The compiler stores the inserted probes only in the line-number metadata used by the report.",
+    "The agent transforms class bytes during loading in the test JVM without rewriting the compiled file.",
+    "Surefire adds probes to the test classes rather than to the production classes they call."
+   ],
+   "answer": 2,
+   "explanation": "The JaCoCo agent returns transformed bytes to the test JVM as it loads the class. The compiled file that `javap` reads remains unchanged."
+  },
+  {
+   "q": "A CI job collects `jacoco.exec`. A separate job recompiles the same sources, and JaCoCo reports that some class execution data does not match. What should the pipeline preserve?",
+   "options": [
+    "The original test names and execution data, with fresh classes at the same package paths.",
+    "The original compiled classes and execution data, with the corresponding sources for display.",
+    "The original source files and execution data, with freshly compiled classes of the same names.",
+    "The original test timings and execution data, with newly generated line-number mappings."
+   ],
+   "answer": 1,
+   "explanation": "JaCoCo associates probe data with identifiers derived from class bytes. Recompiling can produce different bytes, so matching names and sources do not guarantee a match."
+  },
+  {
+   "q": "A team proposes using `jacoco.exec` as the sole input for choosing which tests PIT should rerun for each mutant. What information is missing?",
+   "options": [
+    "The number of times each probe was hit by test threads in the original JVM.",
+    "The order in which probe flags were set while the original suite was running.",
+    "The distinction between branches taken and instructions executed in the original class.",
+    "The mapping from a mutation site's execution to the individual tests that reached it."
+   ],
+   "answer": 3,
+   "explanation": "JaCoCo's aggregate probe flags show that code ran, not which test ran it. PIT uses its own baseline to associate tests with the locations they reach."
+  },
+  {
+   "q": "The focused mutation script runs `clean test-compile` before invoking PIT and skips JaCoCo. The log shows no Surefire test run. Why can PIT still produce meaningful results?",
+   "options": [
+    "The compiler implicitly runs the selected tests before PIT starts its mutation workers.",
+    "PIT runs its own baseline against the compiled tests before evaluating any mutant.",
+    "PIT reads the previous JaCoCo session to establish that the compiled tests still pass.",
+    "The first mutant serves as the baseline as long as its selected tests complete."
+   ],
+   "answer": 1,
+   "explanation": "`test-compile` compiles production and test code without running Surefire. PIT separately discovers and runs the tests on the original code to establish a passing baseline and collect coverage."
+  },
+  {
+   "q": "PIT reports NO_COVERAGE for the shipping comparison, although a boundary test exists in the source tree. Which first step best distinguishes a configuration problem from a test that never reaches the rule?",
+   "options": [
+    "Add another subtotal to the parameterized cases and compare the aggregate mutation score.",
+    "Increase worker concurrency and check whether the comparison is reached on a faster run.",
+    "Check whether PIT discovers and selects the test before tracing its call to the rule.",
+    "Narrow the target-class filter and see whether removing other classes changes the percentage."
+   ],
+   "answer": 2,
+   "explanation": "The presence of a test file does not prove the mutation run selected or executed it. Check discovery and filters before concluding that the test itself fails to reach the comparison."
+  }
+ ]
+}

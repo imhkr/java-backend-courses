@@ -1,0 +1,115 @@
+{
+ "title": "Views, Stored Procedures and Triggers Quiz",
+ "questions": [
+  {
+   "q": "The storefront and support console both need a shared list of sellable items. Support also needs to distinguish an unknown SKU from a known SKU with zero stock. Which design preserves the storefront contract?",
+   "options": [
+    "Broaden the shared view to include zero stock and let each reader filter the results.",
+    "Copy the shared view for support and use a missing row to identify an unknown SKU.",
+    "Keep the shared view unchanged and give support a separate query for SKU existence.",
+    "Extend the shared view with bin details and use a missing bin to identify zero stock."
+   ],
+   "answer": 2,
+   "explanation": "The view excludes both unknown SKUs and known SKUs with zero stock. A separate support query can distinguish those cases without changing what the storefront reads."
+  },
+  {
+   "q": "Starting with the lesson's fixture, an authorized import sets `available` to 4 for `USB-C-2M` and to 0 for `HDMI-2M` in one UPDATE. Both rows match, and the transaction commits. What does the trigger record?",
+   "options": [
+    "One entry for the USB-C cable, showing the count changed from five to four.",
+    "No entries: the import did not call the procedure that creates a reservation.",
+    "One entry for the HDMI cable, because its zero count keeps it out of the view.",
+    "Two entries: one for the USB-C cable and one for the unchanged HDMI cable."
+   ],
+   "answer": 0,
+   "explanation": "The statement names `available`, but the row-level `WHEN` condition queues an event only where the count actually changes. The import does not need to call the reservation procedure to fire the trigger."
+  },
+  {
+   "q": "An order has a committed one-unit reservation for `USB-C-2M`, leaving four units available. It calls `reserve_stock` again for one unit using the same order ID and SKU. After the failed transaction is rolled back, what remains?",
+   "options": [
+    "Three units available, the original reservation, and both attempts' audit entries.",
+    "Four units available, the original reservation, and both attempts' audit entries.",
+    "Three units available, the original reservation, and only the original audit entry.",
+    "Four units available, the original reservation, and only the original audit entry."
+   ],
+   "answer": 3,
+   "explanation": "The second attempt passes the stock guard and reaches the audit insert, but its reservation insert violates the primary key. The decrement and audit insert from that attempt roll back together."
+  },
+  {
+   "q": "One READ COMMITTED transaction reserves three of five units without committing. A second transaction tries to reserve three units of the same SKU and waits. The first transaction then rolls back. Assuming no other writers, what happens next?",
+   "options": [
+    "The second call fails the guard because the first call already reduced stock to two.",
+    "The second call can reserve three units because the first decrement did not persist.",
+    "The second call fails with a lock error because the first transaction rolled back.",
+    "The second call returns normally without creating a hold because its wait was interrupted."
+   ],
+   "answer": 1,
+   "explanation": "The rollback discards the first decrement and releases the row lock. The waiting update can proceed against the original count of five, so three units still qualify."
+  },
+  {
+   "q": "A developer retains `AND available >= p_quantity` but changes the assignment to `SET available = p_remaining`, where `p_remaining` comes from an earlier read. Two callers read five units; each wants two and passes three as `p_remaining`. If both calls commit under READ COMMITTED, what happens?",
+   "options": [
+    "Both calls report success, three units remain, and only the first write produces an audit entry.",
+    "Both calls report success, one unit remains, and two audit entries record the decrements.",
+    "Only the first call reports success, three units remain, and the second call fails the guard.",
+    "Only the first call reports success, one unit remains, and the second call fails the check constraint."
+   ],
+   "answer": 0,
+   "explanation": "After the first write, three units still satisfy the second caller's guard. But the second assignment writes the stale value of three again rather than subtracting two from the current row. That unchanged count produces no second audit entry."
+  },
+  {
+   "q": "A teammate says a query for one SKU must first build the full set of rows in `sellable_stock` because the availability filter belongs to the view. Which explanation corrects that claim?",
+   "options": [
+    "The executor builds the full view result and applies the SKU filter after scanning it.",
+    "The JDBC client reads the full view result and applies the SKU filter during row mapping.",
+    "The rule rewriter expands the view, letting the planner consider both predicates against `inventory`.",
+    "The rule rewriter caches the full view result and applies the SKU filter on later calls."
+   ],
+   "answer": 2,
+   "explanation": "PostgreSQL rewrites the view reference before planning. For this simple view, it can plan the SKU lookup and availability filter together without materializing every sellable row."
+  },
+  {
+   "q": "A Spring service starts a transaction, inserts an order, and calls `WarehouseStock.reserve` through its proxy. The method returns normally, but the outer service then throws an unchecked exception that escapes its transaction boundary. What commits?",
+   "options": [
+    "The stock, reservation, and audit changes commit, but the order insert rolls back.",
+    "Neither the order nor any of the stock, reservation, and audit changes commits.",
+    "The stock and reservation changes commit, but the order and audit inserts roll back.",
+    "The audit change commits, but the order, stock, and reservation changes roll back."
+   ],
+   "answer": 1,
+   "explanation": "The reservation method joins the existing transaction. Its normal return does not commit anything, so the outer rollback discards the order insert and all three reservation-related writes."
+  },
+  {
+   "q": "During a successful reservation, a trace shows the audit insert before the reservation insert. Which part of the implementation explains that order?",
+   "options": [
+    "The audit runs before the inventory UPDATE, then the procedure inserts the reservation.",
+    "The audit runs after the entire CALL, once Spring receives the JDBC update result.",
+    "The audit runs at transaction commit, before PostgreSQL makes the reservation visible.",
+    "The audit runs at the end of the inventory UPDATE, before the procedure continues."
+   ],
+   "answer": 3,
+   "explanation": "The qualifying row event is queued during the inventory update and fired at the end of that statement. Only then does the procedure continue to its reservation insert."
+  },
+  {
+   "q": "An authorized writer updates several inventory rows in one statement. One qualifying row's audit insert fails. There is no exception handler or savepoint recovery. What happens to the inventory changes from that statement?",
+   "options": [
+    "All inventory changes commit because the audit ran after the rows were updated.",
+    "None of the inventory changes can commit because the trigger error fails the statement.",
+    "Only inventory changes with successful audit inserts can commit after the error.",
+    "Only inventory changes that skipped the audit trigger can commit after the error."
+   ],
+   "answer": 1,
+   "explanation": "The trigger runs as part of the update statement, not as an independent job. An unhandled audit error fails the whole statement, including changes to rows whose own audit work succeeded or was skipped."
+  },
+  {
+   "q": "Checkout proposes reading a frequently refreshed `sellable_stock_snapshot` and treating a positive count as permission to reserve. What is the sound design?",
+   "options": [
+    "Use the snapshot for checkout decisions as long as each refresh finishes before the read.",
+    "Use the ordinary view for checkout decisions because it reflects each committed stock change.",
+    "Use the snapshot for stale-tolerant reporting and let the guarded update decide reservations.",
+    "Use the audit history for checkout decisions because it records old and new counts."
+   ],
+   "answer": 2,
+   "explanation": "A refresh only updates a stored copy. Even a fresh read of the ordinary view does not claim inventory. The guarded update checks and subtracts stock in the same write."
+  }
+ ]
+}

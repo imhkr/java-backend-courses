@@ -1,0 +1,115 @@
+{
+ "title": "Expiry and Eviction Quiz",
+ "questions": [
+  {
+   "q": "Product 42 is cached at 12:00 with a 300-second TTL. A shopper reads it at 12:03, and another reads it at 12:06. If no command changed the key after the initial write, what does the second GET on the primary return?",
+   "options": [
+    "The card, because the first read restarted the five-minute TTL.",
+    "The card, if periodic cleanup has not removed the key yet.",
+    "No value, because the initial deadline passed and GET did not extend it.",
+    "No value only if an eviction policy removed the key after the first read."
+   ],
+   "answer": 2,
+   "explanation": "The original deadline is 12:05. A plain GET does not move it, and the primary will not serve the expired value even if periodic cleanup has not removed it."
+  },
+  {
+   "q": "PTTL for a product card returns -2. What can the Java service conclude from that reply alone?",
+   "options": [
+    "The key is absent, but the reply does not identify the reason.",
+    "The key expired, but the reply does not identify how Redis cleaned it up.",
+    "The key exists without a deadline, but it may still be evicted later.",
+    "The key was evicted, but the reply does not identify the policy used."
+   ],
+   "answer": 0,
+   "explanation": "PTTL returns -2 for an absent key and -1 for a key that exists without a deadline. An absent key might have expired, been evicted, been deleted, or never been written."
+  },
+  {
+   "q": "Java reads the old title from PostgreSQL at 12:00:00. A merchant commits a new title at 12:00:01. Redis applies Java's SET with EX 300 at 12:00:02. If nothing changes the cache key afterward, what can a GET at 12:04:59 return?",
+   "options": [
+    "The new title, because the database commit came before the cache write.",
+    "No value, because the database commit invalidated the earlier read.",
+    "No value, because Redis rejected a write based on an outdated source read.",
+    "The old title, because the cache deadline runs from the Redis write."
+   ],
+   "answer": 3,
+   "explanation": "Redis accepted the title Java sent and set its deadline for 12:05:02. The TTL governs reuse of that cached copy; it does not establish whether PostgreSQL has a newer title."
+  },
+  {
+   "q": "A card was stored with a TTL. An admin then runs a plain SET to replace it, followed by another SET with KEEPTTL. If all three commands succeed and the key still exists, what does TTL now return?",
+   "options": [
+    "A positive value measured from the original write of the card.",
+    "-1, because the plain replacement cleared the original deadline.",
+    "A positive value measured from the final write of the card.",
+    "-2, because KEEPTTL discards a card with no deadline to preserve."
+   ],
+   "answer": 1,
+   "explanation": "Plain SET clears the previous TTL. KEEPTTL preserves a deadline only if one exists when the command runs; it cannot recover the cleared deadline."
+  },
+  {
+   "q": "Writer A sends a plain SET and plans to follow it with EXPIRE for 300 seconds. Before EXPIRE arrives, writer B replaces the same key using SET with EX 600. What happens when A's EXPIRE succeeds?",
+   "options": [
+    "B's value remains and receives a new 300-second deadline.",
+    "B's value remains and keeps the 600-second deadline B set.",
+    "A's value returns and receives a new 300-second deadline.",
+    "B's value remains and loses the deadline that B set."
+   ],
+   "answer": 0,
+   "explanation": "EXPIRE acts on the key as it exists when Redis applies the command. It updates the deadline on B's value, not on the value A originally wrote."
+  },
+  {
+   "q": "ProductCardCache.put uses the Duration overload of set. Java loses its connection while waiting for the write reply. What does using this overload guarantee about that particular command?",
+   "options": [
+    "If the reply was lost, Redis can roll back the write before serving reads.",
+    "If Redis applied it, the title will remain readable for the entire TTL.",
+    "If Redis applied it, the command installed the title and its deadline together.",
+    "If the reply was lost, Redis can keep the title but omit the deadline."
+   ],
+   "answer": 2,
+   "explanation": "The Duration overload sends one SET with expiry. Losing the reply leaves Java unsure whether Redis applied the command, but the command cannot install the title without its deadline."
+  },
+  {
+   "q": "A product request can continue without Redis. How should the service distinguish a successful Redis GET that returns no value from a connection failure during GET?",
+   "options": [
+    "Query PostgreSQL for an absent value, but return product not found on connection failure.",
+    "Query PostgreSQL in both cases, but record the connection failure separately.",
+    "Query PostgreSQL only for connection failures; treat absence as a missing product.",
+    "Query PostgreSQL in both cases and record both as successful Redis misses."
+   ],
+   "answer": 1,
+   "explanation": "An absent key is an ordinary cache miss. A connection failure means there was no Redis answer. Both can lead to a PostgreSQL read when caching is optional, but they reveal different operational problems."
+  },
+  {
+   "q": "A card's deadline has passed. The first subsequent GET returns no value, and during the same interval expired_keys increases by one. What can you infer from these observations alone?",
+   "options": [
+    "GET performed passive cleanup, and the counter identifies the card it removed.",
+    "The card was evicted before expiry, because GET cannot detect an expired deadline.",
+    "Periodic work removed the card, because passive cleanup does not affect the counter.",
+    "The card was unavailable, but the counter does not identify the key or cleanup path."
+   ],
+   "answer": 3,
+   "explanation": "The primary does not return an expired card. The server-wide expired_keys counter does not identify individual keys or distinguish passive cleanup from periodic cleanup."
+  },
+  {
+   "q": "Redis stores a card with five minutes to live. One real minute later, the Redis host's wall clock jumps forward by ten minutes. With no other changes, what can happen on the next GET on the primary?",
+   "options": [
+    "The card stays readable for four more minutes because Redis tracks elapsed time only.",
+    "The card can already be unavailable because the clock passed its stored deadline.",
+    "The card stays readable until periodic cleanup because GET ignores clock changes.",
+    "The card can lose its deadline because Redis clears TTLs after a clock jump."
+   ],
+   "answer": 1,
+   "explanation": "Redis stores an absolute expiry timestamp and compares it with wall-clock time. A forward jump can make the key expire sooner in real elapsed time."
+  },
+  {
+   "q": "A dedicated cache is over maxmemory under volatile-lru, and every stored card lacks a TTL. Why can a new SET with EX 300 still be rejected?",
+   "options": [
+    "Volatile-lru only considers cards whose deadlines have already passed.",
+    "Volatile-lru refuses to add a TTL after the memory threshold has been reached.",
+    "Volatile-lru has no eligible stored keys from which to reclaim memory.",
+    "Volatile-lru can remove only the key that the incoming write would replace."
+   ],
+   "answer": 2,
+   "explanation": "A volatile policy can evict only keys that already have expiry deadlines. Giving the incoming card a TTL does not make any of the existing persistent cards eligible."
+  }
+ ]
+}

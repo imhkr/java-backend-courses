@@ -1,0 +1,115 @@
+{
+ "title": "Architecture and the Control Plane Quiz",
+ "questions": [
+  {
+   "q": "On the first apply, the Deployment is accepted. A ReplicaSet appears, but there are no Pods. What is the most useful next step?",
+   "options": [
+    "Inspect Node events for failed attempts to start containers.",
+    "Inspect scheduler events for Pods that could not fit on a Node.",
+    "Inspect ReplicaSet events for rejected attempts to create Pods.",
+    "Inspect application logs for failures while opening port 8080."
+   ],
+   "answer": 2,
+   "explanation": "The ReplicaSet controller requests Pod creation through the API server. Admission can reject those requests even when the Deployment was accepted. Scheduling and container startup cannot begin until a Pod exists."
+  },
+  {
+   "q": "An engineer replaces an image tag in the manifest and runs kubectl apply on the existing Deployment with default flags. What does the client use to compute the patch?",
+   "options": [
+    "The new manifest, the live Deployment, and the recorded last-applied configuration.",
+    "The new manifest, the Deployment's current status, and the active Pod specifications.",
+    "The new manifest, the live Deployment, and the latest observed Pod status.",
+    "The new manifest, the live Deployment, and the owning ReplicaSet's Pod template."
+   ],
+   "answer": 0,
+   "explanation": "By default, kubectl uses client-side apply. For an existing object, it computes a patch from the new manifest, the live object, and the last-applied configuration recorded on that object."
+  },
+  {
+   "q": "Someone claims that the Deployment controller cannot start work until kubectl prints the successful apply result. Which statement correctly describes the ordering?",
+   "options": [
+    "The API server publishes the watch event only after kubectl acknowledges the response.",
+    "The controller must create a ReplicaSet before the API server can return the Deployment.",
+    "The API server waits for the controller to read the Deployment before returning success.",
+    "The controller can observe the persisted Deployment before kubectl receives the response."
+   ],
+   "answer": 3,
+   "explanation": "The response to the client and the watch notification are separate paths after persistence. Neither kubectl's receipt of the response nor the controller's reconciliation must finish before the other can proceed."
+  },
+  {
+   "q": "After an image update, what does the Deployment controller manage directly to roll out the changed Pod template?",
+   "options": [
+    "The existing Pods, by replacing the image in each running container.",
+    "The ReplicaSets, by managing desired Pod counts for template versions.",
+    "The selected Nodes, by assigning each a share of the replica count.",
+    "The container runtimes, by issuing start requests for the new image."
+   ],
+   "answer": 1,
+   "explanation": "The Deployment controller creates or adjusts ReplicaSets. The ReplicaSet controller manages the Pods for its template, and the kubelet works with the runtime to start containers only after a Pod is assigned."
+  },
+  {
+   "q": "Two Deployment updates arrive before a controller worker processes the queued key. What should guide the worker's reconciliation?",
+   "options": [
+    "The current cached objects, which the worker compares to decide what still needs changing.",
+    "The first queued update, which must be fully applied before inspecting later state.",
+    "The number of update events, which determines how many Pods the worker creates.",
+    "The last-applied annotation alone, which replaces the need to inspect related objects."
+   ],
+   "answer": 0,
+   "explanation": "A queued key identifies an object to reconcile. The worker reads current objects from its cache and acts on the remaining difference between desired and observed state rather than translating each event into a fixed operation."
+  },
+  {
+   "q": "Two unassigned invoice Pods are considered close together. The first fits a Node, but its binding has not yet been recorded by the API server. What prevents the second placement from treating the same capacity as free?",
+   "options": [
+    "The kubelet reserves the first Pod's requested capacity as soon as that Pod is created.",
+    "The ReplicaSet controller reserves capacity for both Pods before asking the API to create them.",
+    "The scheduler accounts for capacity promised to Pods whose bindings are still being recorded.",
+    "The API server subtracts every unassigned Pod's requests from each eligible Node's capacity."
+   ],
+   "answer": 2,
+   "explanation": "The scheduler can account for placements it has already decided on while their bindings are in flight. Otherwise, closely spaced decisions could count the same capacity as available twice."
+  },
+  {
+   "q": "The image was built on a laptop but never pushed. A Pod has a Node assigned, its events report an image pull failure, and the image is not cached there. What best addresses the failure?",
+   "options": [
+    "Reapply the manifest after verifying that kubectl can read the local Docker image.",
+    "Push the image to the referenced registry and verify that the Node can pull it.",
+    "Increase the replica count so the controller can retry the failed image download.",
+    "Restart the Deployment after keeping the built image in the laptop's Docker cache."
+   ],
+   "answer": 1,
+   "explanation": "The API server stores the image reference, not the image bytes. The assigned Node's runtime needs to retrieve the image from the registry when it is absent locally."
+  },
+  {
+   "q": "A developer changes only the manifest's containerPort from 8080 to 9090 and applies it. After the new Pod starts, which command forwards to the socket opened by the unchanged Java code?",
+   "options": [
+    "`kubectl port-forward pod/<new-pod-name> 18080:9090`",
+    "`kubectl port-forward pod/<new-pod-name> 9090:18080`",
+    "`kubectl port-forward pod/<new-pod-name> 8080:18080`",
+    "`kubectl port-forward pod/<new-pod-name> 18080:8080`"
+   ],
+   "answer": 3,
+   "explanation": "The port-forward syntax is local port followed by Pod port. Java still binds to 8080 because changing containerPort documents a different expected port but does not change the application's socket."
+  },
+  {
+   "q": "A release script must verify that the rollout completes within two minutes and that one updated copy serves /invoices. Which sequence checks both conditions?",
+   "options": [
+    "Apply the manifest, wait for rollout status with a 120-second timeout, then confirm that two Pod names exist.",
+    "Apply the manifest, wait for rollout status with a 120-second timeout, then curl /invoices through a forwarded port on an updated Pod.",
+    "Apply the manifest, verify the Deployment still requests two replicas, then curl a forwarded port on an updated Pod.",
+    "Apply the manifest, wait for rollout status with a 120-second timeout, then check that the template declares port 8080."
+   ],
+   "answer": 1,
+   "explanation": "Rollout status checks Deployment progress against a deadline. The HTTP request separately checks the endpoint on one updated copy; the example has no readiness probe checking that endpoint."
+  },
+  {
+   "q": "An invoice Pod has a memory request of 384Mi and no assigned Node. Scheduling events report insufficient memory, but a dashboard shows low current memory use. How can both reports be accurate?",
+   "options": [
+    "The kubelet treats the request as a JVM memory cap and rejects the Pod before Node assignment.",
+    "The scheduler measures instantaneous memory use, but it does not retry a Pod after an initial refusal.",
+    "Existing Pods can have requested most of the schedulable memory while using much less at that moment.",
+    "The ReplicaSet reserves memory for the new Pod on every eligible Node before scheduling it."
+   ],
+   "answer": 2,
+   "explanation": "The scheduler fits resource requests against available capacity after accounting for existing requests, not against a snapshot of actual usage. A memory request also does not cap JVM memory."
+  }
+ ]
+}

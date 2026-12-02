@@ -1,0 +1,115 @@
+{
+ "title": "Validation with Jakarta Bean Validation Quiz",
+ "questions": [
+  {
+   "q": "Two clients submit valid reservations for four units each when five remain. Under PostgreSQL's default Read Committed isolation, both execute the lesson's conditional update against the same row, and the first updater commits. What happens to the waiting updater?",
+   "options": [
+    "It uses the original row version, so the table's CHECK constraint rejects its decrement.",
+    "It applies its decrement to the updated row because the original condition already passed.",
+    "It rechecks the condition against the updated row and finds no row to update.",
+    "It receives a serialization failure and must retry before it can learn the new quantity."
+   ],
+   "answer": 2,
+   "explanation": "The waiting updater rechecks the WHERE predicate after the first transaction commits. With only one unit left, available >= 4 is false and the second statement updates no row."
+  },
+  {
+   "q": "Compare two otherwise valid HTTP bodies, one omitting a line's quantity and the other supplying quantity: 0. What does the sample handler report?",
+   "options": [
+    "The omission gets required on lines[0].quantity; zero gets out_of_range on the same path.",
+    "The omission gets an unreadable-body response; zero gets out_of_range on lines[0].quantity.",
+    "The omission gets required on lines[0]; zero gets out_of_range on lines[0].quantity.",
+    "Both requests get out_of_range on lines[0].quantity because Jackson defaults an omitted Integer to zero."
+   ],
+   "answer": 0,
+   "explanation": "An omitted Integer becomes null in the sample. @NotNull rejects it, while @Min ignores null but rejects a supplied zero. Both constraints are on the nested quantity property."
+  },
+  {
+   "q": "A refactor keeps @NotNull and @Size(min = 1, max = 20) on lines but changes its type to List<@Valid ReservationLine>. Which result exposes the regression?",
+   "options": [
+    "A null list passes, but a list with one null element fails when the provider follows the cascade.",
+    "A request with one null element fails, but a non-null line with quantity zero now passes.",
+    "An empty list passes, but a list with one null element still fails the container check.",
+    "A request with one null element passes, but a non-null line with quantity zero still fails."
+   ],
+   "answer": 3,
+   "explanation": "The list itself is non-null and has one element. Cascading skips that null element, so only an element-level @NotNull could reject it. A non-null line is still validated."
+  },
+  {
+   "q": "A teammate removes parameter-level @Valid from @RequestBody in ReservationController but makes no other changes. What happens when readable JSON contains a line with quantity zero?",
+   "options": [
+    "MVC still raises MethodArgumentNotValidException because the nested record declares @Min.",
+    "The controller calls the service proxy, which throws ConstraintViolationException before the target runs.",
+    "The controller returns 200 because removing MVC validation also disables the service cascade.",
+    "The service target runs first, and the proxy reports the bad quantity during return-value validation."
+   ],
+   "answer": 1,
+   "explanation": "Removing @Valid from the controller argument removes this MVC validation trigger. The service still has its own @Validated boundary and @Valid parameter, so its proxy rejects the call before invoking the target. The sample advice does not map that exception."
+  },
+  {
+   "q": "In the original controller, where does a provider violation on a decoded body's quantity become a Spring FieldError, and what stops the controller call?",
+   "options": [
+    "SpringValidatorAdapter records the FieldError; the body resolver throws MethodArgumentNotValidException.",
+    "The message converter creates the FieldError; the argument resolver throws HttpMessageNotReadableException.",
+    "Hibernate Validator creates the FieldError; the controller throws MethodArgumentNotValidException after entry.",
+    "The service interceptor records the FieldError; the body resolver throws ConstraintViolationException."
+   ],
+   "answer": 0,
+   "explanation": "The adapter translates Jakarta ConstraintViolation objects into Spring binding errors. With errors and no adjacent BindingResult parameter, RequestResponseBodyMethodProcessor throws before the controller runs."
+  },
+  {
+   "q": "A new Spring-managed service method declares a constrained return value. Its input passes validation, the target sends a notification, and it then returns a value that violates the constraint. What does method validation do by default?",
+   "options": [
+    "It rejects the call before the target runs because a return constraint is part of the method contract.",
+    "It returns the invalid value to the caller and logs the violation because the input already passed.",
+    "It throws after the target returns; validation itself does not undo the notification.",
+    "It throws after the target returns and reverses the notification as part of method validation."
+   ],
+   "answer": 2,
+   "explanation": "The proxy can check the return value only after calling the target. By default it throws ConstraintViolationException for a failed return contract, but validation does not reverse side effects."
+  },
+  {
+   "q": "BrokenImportService is registered as a Spring bean. A scheduler calls its injected importOne method with an invalid request. Which change makes reserve's existing parameter constraints intercept this import call?",
+   "options": [
+    "Add @Valid to importOne's return declaration and keep the existing inner call to reserve.",
+    "Have importOne call reserve on a separate, injected @Validated ReservationService bean.",
+    "Change this.reserve(request) to reserve(request) and keep both methods on the same bean.",
+    "Make reserve final so the generated subclass inherits its annotations without overriding it."
+   ],
+   "answer": 1,
+   "explanation": "The inner call is self-invocation whether or not it spells out this. Calling a separate injected service crosses that service's proxy, where the existing argument constraints can run."
+  },
+  {
+   "q": "The controller adds @Min(1) to a numeric @RequestParam, keeps @Valid on the body, and has no class-level @Validated. If the request parameter decodes successfully to zero, which failure path should the handler account for?",
+   "options": [
+    "HttpMessageNotReadableException, because the request parameter is rejected while converting text to a number.",
+    "ConstraintViolationException, because MVC implements every direct parameter constraint through the service proxy.",
+    "MethodArgumentNotValidException, because @Valid on the body routes all controller violations through its binder.",
+    "HandlerMethodValidationException, because MVC can validate direct constraints on controller parameters itself."
+   ],
+   "answer": 3,
+   "explanation": "Zero is a readable number. The direct @Min constraint activates MVC's built-in method validation, and the handler shown for ordinary request-body validation does not handle that exception."
+  },
+  {
+   "q": "Every constraint on ReservationRequest and ReservationLine remains in the Default group. An importer switches from validator.validate(request) to validator.validate(request, ImportChecks.class), where ImportChecks is an unrelated marker interface. What happens to the existing rules?",
+   "options": [
+    "Root constraints still run, but @Valid cascades only ImportChecks into each nested line.",
+    "Default constraints are skipped at both levels because selecting ImportChecks does not include Default.",
+    "Default constraints still run because named groups add checks without replacing the default selection.",
+    "Root constraints are skipped, but @Valid resets the group to Default for each nested line."
+   ],
+   "answer": 1,
+   "explanation": "An explicit named group does not automatically include Default. A cascade does not reset the group to Default merely because it reaches a nested object."
+  },
+  {
+   "q": "The endpoint receives a readable body with 50,000 line objects. Which change addresses the allocation risk while preserving the business rule that reservations can have at most 20 lines?",
+   "options": [
+    "Cap the number of published errors at 20 and retain @Size to reject the oversized list.",
+    "Move @Size to the service boundary and rely on cascading to stop once the count fails.",
+    "Enforce a request-byte limit before decoding and retain @Size to enforce the line count.",
+    "Run validation on a worker thread and retain @Size to keep parsing off the request thread."
+   ],
+   "answer": 2,
+   "explanation": "The converter constructs the list before @Size runs, and a size violation need not prevent cascading. A byte limit protects the decoding boundary; @Size still expresses the reservation's line-count contract."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Decorator Quiz",
+ "questions": [
+  {
+   "q": "A wrapper catches QuoteUnavailableException and returns BigDecimal.ZERO. Why is this not a valid timing-and-logging decorator for the contract in the lesson?",
+   "options": [
+    "It leaves the zero-dollar quote out of the timer's count.",
+    "It prevents the caller from putting another decorator around it.",
+    "It reports a provider failure as a successful zero-dollar quote.",
+    "It makes checkout responsible for translating the provider response."
+   ],
+   "answer": 2,
+   "explanation": "The contract distinguishes a valid price from a provider failure. Returning zero changes that outcome and could cause checkout to offer free shipping during an outage."
+  },
+  {
+   "q": "Checkout calls timing → failure logging → provider. The provider throws QuoteUnavailableException, and both instrumentation calls complete normally. What happens next?",
+   "options": [
+    "The logger warns, the timer records, and checkout receives the original exception.",
+    "The logger warns, checkout receives the original exception, and the timer records afterward.",
+    "The logger warns, the timer records, and checkout receives a newly constructed exception.",
+    "The timer records, the logger warns, and checkout receives the original exception."
+   ],
+   "answer": 0,
+   "explanation": "The inner wrapper logs and rethrows the same exception. The outer wrapper then records in finally before the exception reaches checkout."
+  },
+  {
+   "q": "A dashboard should measure the local provider client call, including response handling but excluding the warning on failure. Which call order fits that metric?",
+   "options": [
+    "Checkout → provider client → timing → failure logging",
+    "Checkout → timing → failure logging → provider client",
+    "Checkout → timing → provider client → failure logging",
+    "Checkout → failure logging → timing → provider client"
+   ],
+   "answer": 3,
+   "explanation": "The inner timer records as the provider client returns or throws. The outer logging wrapper handles the failure only after that measurement has been recorded."
+  },
+  {
+   "q": "A real provider client now needs container-applied advice. The @Bean method currently creates it with new and returns only the outer timing wrapper. How should the assembly change?",
+   "options": [
+    "Keep constructing the client locally and inject the outer wrapper through ShippingQuotes.",
+    "Register the client separately and inject that bean as the qualified delegate during assembly.",
+    "Register the client separately but keep wrapping a locally constructed client of the same type.",
+    "Register the logging wrapper separately but keep constructing its provider client directly."
+   ],
+   "answer": 1,
+   "explanation": "Spring can apply advice to the separately managed provider bean. The decorators must wrap the injected bean rather than a second instance constructed outside the container."
+  },
+  {
+   "q": "At the call site delegate.quoteFor(postalCode) inside TimedShippingQuotes, delegate is declared as ShippingQuotes and refers to a FailureLoggingShippingQuotes instance. What selects the method body?",
+   "options": [
+    "The JVM dispatches the interface call to the implementation on the actual receiver.",
+    "The compiler binds the call to the concrete type passed during bean assembly.",
+    "The bean factory resolves the delegate again against the bean definitions on each call.",
+    "The caller's qualifier selects which implementation the interface call should execute."
+   ],
+   "answer": 0,
+   "explanation": "The interface type determines how the call is made, while the runtime receiver determines which implementation runs. Spring does not resolve the delegate again on each call."
+  },
+  {
+   "q": "A singleton timing wrapper stores started in an instance field. Request A begins, request B overwrites the field, and A records before B finishes. What does A's recorded duration represent?",
+   "options": [
+    "Elapsed time from A's start to B's start.",
+    "Elapsed time from A's start to A's finish.",
+    "Elapsed time from B's start to A's finish.",
+    "Elapsed time from B's start to B's finish."
+   ],
+   "answer": 2,
+   "explanation": "A reads the shared field after B overwrites it, so A subtracts B's start time from its own finish time. Each invocation needs its own local start value."
+  },
+  {
+   "q": "A team proposes making the shared started field volatile to fix overlapping measurements without serializing calls. What is the flaw in that proposal?",
+   "options": [
+    "Visibility depends on the timer reading the field from a different thread.",
+    "Visibility does not keep another call from replacing the stored start time.",
+    "Visibility prevents overlap only when the delegate is itself a singleton.",
+    "Visibility does not extend the measurement to cover the provider response."
+   ],
+   "answer": 1,
+   "explanation": "A volatile field makes updates visible but still holds only one shared value. It does not give concurrent invocations separate start times."
+  },
+  {
+   "q": "The provider throws QuoteUnavailableException, the warning succeeds, and timer.record then throws IllegalStateException from finally. What does checkout observe with the lesson's code?",
+   "options": [
+    "The provider exception escapes with the timer exception automatically suppressed.",
+    "The timer exception escapes with the provider exception automatically set as its cause.",
+    "The provider exception escapes because the logger rethrew it before timing resumed.",
+    "The timer exception escapes instead of the provider exception already in flight."
+   ],
+   "answer": 3,
+   "explanation": "An exception thrown from finally replaces the pending exception. An ordinary finally block does not automatically attach the pending exception as a cause or suppressed exception."
+  },
+  {
+   "q": "The provider throws IllegalArgumentException because of an internal bug. In the checkout stack shown, what happens if the timer records normally?",
+   "options": [
+    "The logging wrapper warns, the timer records, and the original exception escapes.",
+    "The logging wrapper skips the warning, the timer records, and the original exception escapes.",
+    "The logging wrapper skips the warning, the timer skips recording, and the original exception escapes.",
+    "The logging wrapper skips the warning, the timer records, and a QuoteUnavailableException escapes."
+   ],
+   "answer": 1,
+   "explanation": "The logging wrapper catches only QuoteUnavailableException. The timing wrapper's finally still runs, and neither wrapper translates the programming error."
+  },
+  {
+   "q": "The quote contract changes to return a CompletionStage<BigDecimal>. The provider returns an unfinished stage immediately. What does a timer around the method call measure?",
+   "options": [
+    "Time until the caller first waits for the quote.",
+    "Time until the stage completes with a quote.",
+    "Time until the delegate returns the unfinished stage.",
+    "Time until the caller's completion handler finishes."
+   ],
+   "answer": 2,
+   "explanation": "The method returns before the quote is ready, so its finally runs before the stage completes. To measure quote completion, the decorator must observe the stage's completion."
+  }
+ ]
+}

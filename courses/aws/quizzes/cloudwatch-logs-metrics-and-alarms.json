@@ -1,0 +1,115 @@
+{
+ "title": "CloudWatch Logs, Metrics and Alarms Quiz",
+ "questions": [
+  {
+   "q": "A customer retries after a gateway timeout. The original request and the retry both enter the checkout wrapper and return normally after the same order is committed only once. What does the wrapper report?",
+   "options": [
+    "One success and no failures, because there was one committed order.",
+    "One success and one failure, because the original request timed out.",
+    "Two successes and no failures, because both wrapped calls returned normally.",
+    "No successes and two failures, because neither call completed the customer flow."
+   ],
+   "answer": 2,
+   "explanation": "The wrapper counts observed completions, not unique orders or responses received by the client. Both calls returned normally, so both contribute to the success sum."
+  },
+  {
+   "q": "One container records one failure and no successes in a minute. Another records 99 successes and no failures in that same minute. What value does the alarm expression produce?",
+   "options": [
+    "1%, because the service totals one failure across 100 attempts.",
+    "0%, because the failing container does not meet the traffic floor.",
+    "50%, because the service averages the two container failure rates.",
+    "100%, because the expression uses the highest container failure rate."
+   ],
+   "answer": 0,
+   "explanation": "The containers publish to the same two series. CloudWatch sums their counts before applying the traffic floor and computing the percentage."
+  },
+  {
+   "q": "Three evaluated periods contain, in order, 19 successes and one failure; 18 successes and one failure; and 38 successes and two failures. What does the configured alarm do?",
+   "options": [
+    "Stays OK because the two periods at the threshold are not adjacent.",
+    "Stays OK because periods at exactly 5% do not breach.",
+    "Stays OK because a below-floor period invalidates the evaluation window.",
+    "Enters ALARM because the first and third periods both qualify."
+   ],
+   "answer": 3,
+   "explanation": "The first and third periods meet the traffic floor and have a failure rate of exactly 5%, which breaches the inclusive threshold. The middle period yields zero, and the two breaching points need not be adjacent."
+  },
+  {
+   "q": "The newest minute has no expression point, but CloudWatch retrieves enough older real points within its evaluation range. How does `TreatMissingData=notBreaching` affect this evaluation?",
+   "options": [
+    "It inserts a non-breaching point before considering any older real points.",
+    "It does not fill the gap because enough real points are available.",
+    "It discards older points and evaluates only the newest minute.",
+    "It resets the alarm to OK before evaluating the older points."
+   ],
+   "answer": 1,
+   "explanation": "CloudWatch uses real points from the retrieved range when it has enough for the evaluation. The missing-data policy is used to fill gaps only when there are too few real points."
+  },
+  {
+   "q": "During a healthy minute, 25 attempts complete and all 25 EMF events are extracted. What failure statistic should a direct query for the exact `CheckoutFailed` series return for that minute?",
+   "options": [
+    "A sum of zero, because each event publishes a zero failure sample.",
+    "A sum of 25, because each event declares the failure metric.",
+    "No point, because CloudWatch stores only nonzero counter samples.",
+    "No point, because the alarm expression supplies the zero instead."
+   ],
+   "answer": 0,
+   "explanation": "Every completion event publishes both counters. In a successful event, `CheckoutFailed` is explicitly zero, so the failure series has a real point with a sum of zero."
+  },
+  {
+   "q": "An engineer replaces the raw stdout write with a JSON logger. Logs Insights shows each original event embedded as an escaped string under `message`, but no new metric points appear. What change addresses the likely cause?",
+   "options": [
+    "Move the event metadata into an `emf` object beside `message`.",
+    "Extract the fields in Logs Insights before querying the metric series.",
+    "Emit the event as the whole JSON line with `_aws` at its root.",
+    "Add the logger name to the event's declared metric dimension set."
+   ],
+   "answer": 2,
+   "explanation": "CloudWatch needs `_aws` at the root of the log event's JSON object. An escaped JSON string can be searchable without being parsed as an EMF directive."
+  },
+  {
+   "q": "The checkout supplier throws a runtime exception, then `writeValueAsString` throws a different runtime exception while the wrapper is reporting the outcome. What does the caller observe?",
+   "options": [
+    "The reporting exception; an exception in `finally` replaces the original.",
+    "The original checkout exception; the reporting exception is caught.",
+    "The original checkout exception with the reporting exception automatically suppressed.",
+    "A normal return; catching the reporting exception clears both exceptions."
+   ],
+   "answer": 1,
+   "explanation": "The wrapper rethrows the checkout exception and catches the reporting exception inside `finally`. The catch prints a diagnostic without replacing the original failure."
+  },
+  {
+   "q": "A checkout service starts returning a `Declined` value normally for an outcome the team wants counted as a failure. Without changing the telemetry wrapper, what happens?",
+   "options": [
+    "It records a failure because the supplier returned a terminal decline.",
+    "It records both counters as one because the call returned a failure value.",
+    "It records neither counter because the domain result is not exceptional.",
+    "It records a success because the supplier returned without throwing."
+   ],
+   "answer": 3,
+   "explanation": "The wrapper classifies outcomes by control flow, not by the meaning of the return value. Counting declines as failures requires explicit classification at the chosen boundary."
+  },
+  {
+   "q": "To make a checkout request easier to investigate, a team adds `requestId` to the only EMF dimension set. What changes for the existing alarm inputs?",
+   "options": [
+    "The inputs still match because CloudWatch ignores dimensions the query omits.",
+    "The inputs stop receiving new points because the published dimension set changed.",
+    "The inputs stop receiving new points only when request IDs repeat.",
+    "The inputs still match because CloudWatch rolls request series into service totals."
+   ],
+   "answer": 1,
+   "explanation": "CloudWatch matches custom metrics by their exact dimension set. Adding `requestId` creates separate request-level series and does not produce a rollup for the alarm's original inputs."
+  },
+  {
+   "q": "CloudWatch Logs delivery falls behind until the non-blocking `awslogs` buffer fills. A checkout has already succeeded. What can happen when its EMF line reaches the driver?",
+   "options": [
+    "The driver can drop the log while retaining both metric samples separately.",
+    "The driver must delay checkout until CloudWatch acknowledges the event.",
+    "The driver can drop the line, losing both the log and its metric samples.",
+    "The driver can drop the line, causing CloudWatch to count it as a failure."
+   ],
+   "answer": 2,
+   "explanation": "The non-blocking buffer can discard new lines when full. CloudWatch extracts both samples from the delivered line, so losing the line also loses those measurements."
+  }
+ ]
+}

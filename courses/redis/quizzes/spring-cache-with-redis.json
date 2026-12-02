@@ -1,0 +1,115 @@
+{
+ "title": "Spring Cache with Redis Quiz",
+ "questions": [
+  {
+   "q": "A new findPrice(sku, market, currency) method returns a public price that can differ for any of its three arguments. Which key can safely identify the final returned price?",
+   "options": [
+    "The SKU and market, with the currency stored inside the cached value.",
+    "The SKU and currency, with the market stored inside the cached value.",
+    "An unambiguous combination of the SKU, market, and currency.",
+    "An unambiguous combination of the market and currency, without the SKU."
+   ],
+   "answer": 2,
+   "explanation": "The lookup key must distinguish every input that can change the result. Storing an input in the value does not prevent different calls from selecting the same entry."
+  },
+  {
+   "q": "The first proxied find(\"A-42\") stores a product. A second call completes two minutes later, with no other activity on the key. Which trace matches the second call?",
+   "options": [
+    "Redis returns JSON, Spring reconstructs the product, and the original expiry stays in place.",
+    "Redis returns JSON, Spring reconstructs the product, and the five-minute expiry starts over.",
+    "Redis returns JSON, Spring queries PostgreSQL to validate the product, and the original expiry stays in place.",
+    "Redis confirms the key exists, Spring reuses an in-memory product, and the five-minute expiry starts over."
+   ],
+   "answer": 0,
+   "explanation": "An ordinary hit decodes the Redis value and skips the service body. This configuration sets a TTL on writes and does not renew it on reads."
+  },
+  {
+   "q": "Two proxied calls to find(\"B-99\") finish before that SKU is inserted. A third call starts just after the insert commits. Redis is healthy and the key starts absent. What happens?",
+   "options": [
+    "The first call queries and caches absence; the next two return null without querying.",
+    "The first two calls query and return null; the third returns the row without querying.",
+    "The first call queries and caches absence; the insert clears it, so the third call queries.",
+    "The first two calls query and return null; the third queries and caches the new row."
+   ],
+   "answer": 3,
+   "explanation": "The unless expression prevents the null results from being cached, so both early calls reach PostgreSQL. The third call can load and cache the newly committed row."
+  },
+  {
+   "q": "A developer compiles the service without Java parameter-name metadata. Why do find(\"A-42\") and changePrice(\"A-42\", 2799) still target the same Redis entry?",
+   "options": [
+    "The cache manager names the key after the parameter bound to the SQL placeholder :sku.",
+    "The key expression selects argument zero, and both operations use the same named cache.",
+    "The cache interceptor derives the key from the ProductView SKU after each method returns.",
+    "The Redis serializer takes the first declared String parameter and discards the other arguments."
+   ],
+   "answer": 1,
+   "explanation": "The expression #p0 selects the first argument by position. Both methods pass the SKU in that position and use products, so the same prefix and logical key apply."
+  },
+  {
+   "q": "A team moves displayName into ProductService, where it directly calls find(sku). Calls to displayName keep querying PostgreSQL even with a warm cache. Which refactor restores caching?",
+   "options": [
+    "Move displayName to a separate Spring bean and call find on the injected ProductService.",
+    "Keep displayName in ProductService and require a class-based proxy for that bean.",
+    "Keep displayName in ProductService and change the call to this.find(sku).",
+    "Move the SQL into a helper and let displayName call find on the same target."
+   ],
+   "answer": 0,
+   "explanation": "A direct call within the target bypasses cache interception, even with a class-based proxy. The separate bean calls the Spring-managed service through its proxy."
+  },
+  {
+   "q": "A warm key exists when an outer Spring-managed transaction calls the proxied changePrice method. The update returns normally, but the outer transaction later rolls back. What happens to the key, assuming no expiry or concurrent access?",
+   "options": [
+    "The old entry is removed on rollback so that the next read can verify the price.",
+    "The old entry is removed when changePrice returns, before the outer transaction rolls back.",
+    "The old entry remains because the scheduled eviction does not run on rollback.",
+    "The old entry is replaced by a copy of the uncommitted price when changePrice returns."
+   ],
+   "answer": 2,
+   "explanation": "With an active transaction, the transaction-aware cache defers ordinary eviction until after a successful commit. Returning from changePrice does not commit its enclosing transaction."
+  },
+  {
+   "q": "The transaction-aware cache registers an eviction during changePrice. PostgreSQL commits, but the Redis delete fails in the after-commit callback. Which diagnosis is correct?",
+   "options": [
+    "PostgreSQL can still roll back the update, and the callback uses the interceptor's cache error handler.",
+    "PostgreSQL keeps the update, and the deferred delete failure bypasses the interceptor's ordinary cache error handler.",
+    "PostgreSQL keeps the update, and the failed delete makes Redis treat the old key as absent.",
+    "PostgreSQL keeps the update, but transaction synchronization retries the delete through the cache error handler."
+   ],
+   "answer": 1,
+   "explanation": "The Redis delete runs after PostgreSQL has committed and cannot undo that commit. A deferred Redis operation runs in a later callback, outside the interceptor's original cache operation, and the old entry can remain."
+  },
+  {
+   "q": "A read misses the cache and loads price 2499. Before it can store the result, changePrice commits 2799 and successfully evicts the key. The reader then completes its cache put. What can the next reader see?",
+   "options": [
+    "It sees 2799 because the eviction rejects puts from reads that started before the commit.",
+    "It sees 2499 only until the original key's expiry because the delayed put inherits that expiry.",
+    "It sees 2799 because the serializer reloads the current price before storing the delayed result.",
+    "It sees 2499 because the delayed reader can store the old result with a fresh TTL."
+   ],
+   "answer": 3,
+   "explanation": "The eviction removes the key but does not invalidate a value already loaded by another reader. A later ordinary put can store that stale value with its own five-minute TTL."
+  },
+  {
+   "q": "With the default cache error handler, what is the difference between a Redis GET timeout and a Redis put failure after find has obtained a non-null row?",
+   "options": [
+    "A GET timeout triggers SQL, while a put failure returns the row without caching it.",
+    "A GET timeout fails before SQL, while a put failure can fail the call after SQL.",
+    "A GET timeout fails before SQL, while a put failure returns the row without caching it.",
+    "A GET timeout triggers SQL, while a put failure can fail the call after SQL."
+   ],
+   "answer": 1,
+   "explanation": "The default handler propagates cache-operation exceptions. A failed lookup is not a miss, and a failed put can prevent the caller from receiving a row that PostgreSQL already returned."
+  },
+  {
+   "q": "A public catalog must serve some reads during a Redis outage without overwhelming PostgreSQL or hiding stale-price incidents. Which policy best fits those goals?",
+   "options": [
+    "Allow every failed lookup to fall back, and rely on short Redis timeouts to limit database load.",
+    "Allow database fallback only within a capacity limit, and suppress put and eviction failures together.",
+    "Allow database fallback only within a capacity limit, and handle failed puts and evictions explicitly.",
+    "Limit database fallback for failed lookups, but exempt ordinary misses so the cache warms faster."
+   ],
+   "answer": 2,
+   "explanation": "Bounding database work protects it during outages and cold-cache periods. A fallback read can still lead to a failed put, while a failed eviction can leave stale prices and needs its own policy."
+  }
+ ]
+}

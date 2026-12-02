@@ -1,0 +1,115 @@
+{
+ "title": "Centralized Logging Quiz",
+ "questions": [
+  {
+   "q": "Two attempts for the same order overlap. Support gives you the order ID and the incident window, but no trace ID. How do you isolate the attempt that returned 503?",
+   "options": [
+    "Filter by order and time, then group by span ID to isolate each attempt.",
+    "Filter by order and time, then group by service name to isolate each attempt.",
+    "Filter by order and time, then use the failed request's trace ID to isolate its records.",
+    "Filter by order and time, then use the nearest timestamps to pair operations across services."
+   ],
+   "answer": 2,
+   "explanation": "The order ID finds the business work, and the trace ID separates traced executions. Span IDs identify individual operations, while nearby timestamps can belong to different attempts."
+  },
+  {
+   "q": "Two teams are defining a query for reservation failures. Operators need the query to survive message rewrites and match the order ID exactly. Which field contract meets those requirements?",
+   "options": [
+    "Use a stable `event.action`, define `checkout.order_id` as a keyword, and keep the message editable.",
+    "Use a stable `event.action`, define `checkout.order_id` as analyzed text, and keep the message editable.",
+    "Use the message as `event.action`, define `checkout.order_id` as a keyword, and standardize its type.",
+    "Use a stable `event.action`, put the order ID in the message, and standardize the message template."
+   ],
+   "answer": 0,
+   "explanation": "A stable action identifies the event independently of its prose. A dedicated keyword field supports exact order-ID queries without parsing the message."
+  },
+  {
+   "q": "An `inventory` warning says its stock database timed out. An `orders` warning for the same order appears one millisecond later under a different trace ID. What can you conclude from these records?",
+   "options": [
+    "The database timeout caused the orders failure because the order IDs and timing line up.",
+    "The database timeout caused the orders failure if the orders warning also names inventory.",
+    "The warnings describe one execution because downstream operations receive different trace IDs.",
+    "The warnings show two observations, but they do not establish a causal link between them."
+   ],
+   "answer": 3,
+   "explanation": "The order ID ties the records to the same business work, not necessarily the same attempt. Close timestamps and a matching dependency name do not establish the call path."
+  },
+  {
+   "q": "The first search after your lab POST is empty. Repeating the search a few seconds later returns the orders warning, but no inventory warning. What best explains the result?",
+   "options": [
+    "The store buffered the warning until the HTTP response completed, and inventory logging is disabled.",
+    "The collector flush and store refresh delayed visibility, and the endpoint never called inventory.",
+    "The parser needed a retry to decode the warning, and inventory used a different index.",
+    "The trace took time to reach the exporter, and inventory's trace was not sampled."
+   ],
+   "answer": 1,
+   "explanation": "Collector flushing and index refreshing can delay search visibility. The simulated endpoint emits an orders warning and returns 503 without contacting an inventory service."
+  },
+  {
+   "q": "An unfiltered search shows a newly indexed document with a `log` field containing a JSON-looking string, but no searchable `checkout.order_id`. What should you check first?",
+   "options": [
+    "Whether Fluent Bit's parser matched the record and decoded the `log` field.",
+    "Whether the order ID must be queried through the original JSON source shape.",
+    "Whether the index refresh interval delays field searches after document searches succeed.",
+    "Whether OpenSearch's document ID generation replaced the business identifier."
+   ],
+   "answer": 0,
+   "explanation": "Docker puts the application line inside the `log` field. In this lab, successful parsing replaces the wrapper with decoded fields, so a surviving wrapper points to a parser mismatch or failure."
+  },
+  {
+   "q": "The built JAR starts on your machine, but Compose cannot start the `orders` container after you switch to a remote Docker context. What assumption in the logging setup should you revisit?",
+   "options": [
+    "The Fluent Bit `Host` setting resolves on the CLI machine, not inside the Compose network.",
+    "`fluentd-address` points to loopback inside the orders container, not loopback on the daemon host.",
+    "`fluentd-address` points to loopback on the Docker daemon host, not loopback on the CLI machine.",
+    "The Fluent Bit `Listen` setting binds inside the orders container, not inside the collector container."
+   ],
+   "answer": 2,
+   "explanation": "The Docker daemon connects to the configured Fluent Bit address. A remote context changes which machine owns that loopback address."
+  },
+  {
+   "q": "At the debugger breakpoint before `log.atWarn()`, the request's MDC is empty. The YAML correctly renames `traceId` to `trace.id`. Where should you look next?",
+   "options": [
+    "In the ECS encoder, to check whether the rename rule can populate the request's MDC.",
+    "In request observation and tracing, to check whether a span scope is active at the log call.",
+    "In OpenSearch, to check whether unmapped trace fields are removed before console output.",
+    "In the SLF4J event builder, to check whether the action field can start a request span."
+   ],
+   "answer": 1,
+   "explanation": "The request's tracing scope supplies the IDs to MDC. The formatter only renames values it receives; it cannot create a span or populate an empty context."
+  },
+  {
+   "q": "After an orders request completes, a startup-style task runs on the same worker. Why should the task's log not contain the completed request's trace and span IDs?",
+   "options": [
+    "The encoder consumes request IDs from MDC as it writes the warning to stdout.",
+    "The structured formatter omits trace fields from log events that have no action field.",
+    "Returning a 503 response instructs Logback to remove IDs before the next log call.",
+    "Closing the tracing scope restores the thread's context from before the request."
+   ],
+   "answer": 3,
+   "explanation": "Trace correlation is scoped to the current operation. Closing the scope restores the prior context so a reused worker does not leak identifiers into unrelated work."
+  },
+  {
+   "q": "With `WARN` disabled, a profiler still shows time spent in `serialize(order)` from `log.atWarn().addKeyValue(\"checkout.snapshot\", serialize(order)).log(\"Failed\")`. Why?",
+   "options": [
+    "Logback evaluates the value while constructing the event, then discards the event by level.",
+    "Java evaluates the value argument before the disabled event builder can ignore it.",
+    "The JSON encoder evaluates structured values before checking the effective log level.",
+    "The console appender evaluates structured values before deciding whether to write the event."
+   ],
+   "answer": 1,
+   "explanation": "A disabled SLF4J event builder can be a no-op, but ordinary Java method arguments are still evaluated before the method receives them."
+  },
+  {
+   "q": "A wrapped task captures no request ID and runs on a worker whose outer scope contains `requestId=outer`. The task throws. What should the corrected wrapper make visible?",
+   "options": [
+    "The task sees `outer`, and the worker still sees `outer` after the exception.",
+    "The task sees `outer`, and the worker has no request ID after the exception.",
+    "The task sees no request ID, and the worker sees `outer` after the exception.",
+    "The task sees no request ID, and the worker has no request ID after the exception."
+   ],
+   "answer": 2,
+   "explanation": "When the submitting context has no request ID, the wrapper removes the worker's ID for the task. Its `finally` block restores the prior context even when the task throws."
+  }
+ ]
+}

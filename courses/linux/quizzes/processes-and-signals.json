@@ -1,0 +1,115 @@
+{
+ "title": "Processes and Signals Quiz",
+ "questions": [
+  {
+   "q": "An interactive Bash shell runs `java -cp out com.example.signals.OrderWorker | tee test.log` as its foreground job. A release worker with the same Java command line runs in another session. When the terminal recognizes Ctrl+C, where does it send SIGINT?",
+   "options": [
+    "To the release worker, because its Java command line matches.",
+    "To the foreground Java process alone, because it starts the pipeline.",
+    "To the foreground pipeline's process group, which includes Java and tee.",
+    "To the shell's entire session, which includes every job it owns."
+   ],
+   "answer": 2,
+   "explanation": "With terminal job control, Ctrl+C sends SIGINT to the foreground process group. Both pipeline stages belong to that group; the release worker in the other session does not."
+  },
+  {
+   "q": "Bash starts the release worker with `java ... &`, then starts `tail -f worker.log &`, then runs `worker_pid=$!`. Both background commands are still running. What is wrong with using `worker_pid` to stop Java?",
+   "options": [
+    "`$!` holds the tail PID because tail was started most recently.",
+    "`$!` holds the Java PID until Bash waits for Java.",
+    "`$!` holds the foreground group's ID because both commands are backgrounded.",
+    "`$!` holds the shell's PID because Bash launched both commands."
+   ],
+   "answer": 0,
+   "explanation": "Each new background launch replaces `$!`. Capture it immediately after starting Java, before starting the log follower."
+  },
+  {
+   "q": "In the worker demo, the log shows `DRAIN start`, then `START order=105`, then `DONE order=105`, then `DRAIN complete`. Which ordering explains this without an admission bug?",
+   "options": [
+    "The hook counted down the latch before order 105 started, then waited for its DONE line.",
+    "The hook closed admission before the worker reserved order 105, but the worker used a stale read.",
+    "The worker reserved order 105 during the latch wait because awaiting reopened admission.",
+    "The worker reserved order 105 before the hook closed admission, but logged START afterward."
+   ],
+   "answer": 3,
+   "explanation": "`claimNextOrder()` checks admission and reserves the order under the same lock that the hook uses to close admission. The `START` log happens outside that lock, so it can appear after `DRAIN start` even for an order reserved earlier."
+  },
+  {
+   "q": "A developer makes `shutdown()` synchronized while leaving both `closeAdmission()` and `claimNextOrder()` synchronized. The hook gets the monitor while an order is already processing. If the worker finishes that order during the four-second wait, what happens next?",
+   "options": [
+    "The hook blocks forever trying to enter `closeAdmission()` while already holding the monitor.",
+    "The worker can log DONE but cannot recheck admission before the hook's wait times out.",
+    "The worker is interrupted immediately when it next tries to acquire the monitor.",
+    "The worker rechecks admission because `stopped.await()` releases the worker object's monitor."
+   ],
+   "answer": 1,
+   "explanation": "Java monitors are reentrant, so the hook can call `closeAdmission()`. But `CountDownLatch.await()` does not release the worker object's monitor. The worker must reenter `claimNextOrder()` before it can observe the closed gate and reach the `finally` block."
+  },
+  {
+   "q": "A modified worker throws an exception while processing order 101, before logging `DONE`. Its `finally` block still counts down `stopped`, and the hook logs `DRAIN complete`. What does that line establish?",
+   "options": [
+    "The work loop ended, but the latch does not establish whether order 101 succeeded.",
+    "Order 101 finished successfully even though the success line never appeared.",
+    "Order 101 was rolled back, so attempting it again cannot duplicate a change.",
+    "The process had already exited, so the launching shell had collected its status."
+   ],
+   "answer": 0,
+   "explanation": "The `finally` block opens the latch on both normal and exceptional exits from the loop. To establish success in a real worker, check durable evidence such as a committed transaction."
+  },
+  {
+   "q": "Bash's `kill -TERM \"$worker_pid\"` returns success. Order 101 is still showing as started, with no `DONE` line yet. What can you conclude from the successful command alone?",
+   "options": [
+    "HotSpot has entered shutdown, but the hook may not have started.",
+    "The hook has closed admission, but an admitted order may still be running.",
+    "Linux accepted the signal request; delivery and shutdown progress are not confirmed.",
+    "The worker has exited, but Bash may not have collected its status."
+   ],
+   "answer": 2,
+   "explanation": "A successful send does not wait for signal delivery, a Java handler, or process exit. Check the worker's logs for drain progress and collect the child's exit status separately."
+  },
+  {
+   "q": "Suppose every native thread in the JVM currently blocks SIGTERM. A process-directed SIGTERM is sent successfully. Which observation best fits that condition?",
+   "options": [
+    "SIGTERM must appear in the leader's `SigPnd` before the kernel shares it.",
+    "SIGTERM can appear in `ShdPnd` without appearing in the leader's `SigPnd`.",
+    "SIGTERM appears in `SigIgn` because blocking a signal changes its disposition.",
+    "SIGTERM sets the Java main thread's interrupt flag while native delivery waits."
+   ],
+   "answer": 1,
+   "explanation": "A blocked process-directed signal can remain shared-pending. `ShdPnd` reports shared pending signals, while `SigPnd` reports signals pending specifically for the thread whose status was read."
+  },
+  {
+   "q": "During a standard HotSpot shutdown, the order hook logs `DRAIN complete` and returns. An independent telemetry hook is still blocked. Why can Bash still be waiting for the child to terminate?",
+   "options": [
+    "Bash has to acknowledge the order hook before HotSpot can finish shutdown.",
+    "HotSpot runs hooks in registration order and waits for telemetry before starting the order hook.",
+    "Linux keeps the process alive until the order hook's four-second wait fully elapses.",
+    "HotSpot waits for all started shutdown hooks, not just the hook that drains orders."
+   ],
+   "answer": 3,
+   "explanation": "Application shutdown hooks can run concurrently, and the JVM waits for all of them to finish. The order hook's bounded wait does not impose a deadline on the telemetry hook or on the JVM as a whole."
+  },
+  {
+   "q": "The launching shell reports exit status 143 after a SIGTERM run, but the worker log contains no drain lines. What is the strongest conclusion supported by the status alone?",
+   "options": [
+    "The hook returned normally after closing admission and finishing the current order.",
+    "The status fits both HotSpot's SIGTERM shutdown path and direct signal termination.",
+    "The kernel terminated the worker directly, so no Java shutdown code could have run.",
+    "The hook entered shutdown but exhausted its four-second wait before logging completion."
+   ],
+   "answer": 1,
+   "explanation": "On Linux, HotSpot can exit with 128 plus the signal number, and Bash uses that same calculation when a signal directly kills the child. Status 143 does not establish that a hook ran or that work drained."
+  },
+  {
+   "q": "A launcher is started in the background. It runs `java ... &` and then `wait \"$child_pid\"`. After Java prints READY, sending SIGTERM to the captured launcher PID makes the launcher exit but leaves Java running. Which change fixes the problem when the launcher has no other duties?",
+   "options": [
+    "Keep the background Java launch and replace `wait` with `wait -f`.",
+    "Remove the wait but keep Java as the launcher's background child.",
+    "Replace the background launch and wait with `exec java ...`.",
+    "Add a PID check for Java before the launcher begins to wait."
+   ],
+   "answer": 2,
+   "explanation": "`exec` replaces the launcher with Java without changing its PID. Waiting for a child, even with `wait -f`, does not forward a signal addressed to the launcher."
+  }
+ ]
+}

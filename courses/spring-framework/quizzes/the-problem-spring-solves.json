@@ -2,114 +2,114 @@
  "title": "The Problem Spring Solves Quiz",
  "questions": [
   {
-   "q": "In the lesson's model, what is the central job of the Spring application context?",
+   "q": "You extract common code from two plain JDBC servlets. Which pair of tasks can the helper take over without deciding what either endpoint means?",
    "options": [
-    "To replace the JDK so that application classes compile without external libraries",
-    "To write the SQL statements that implement each service class's business rules",
-    "To create and connect managed objects, called beans, and supply their dependencies",
-    "To run every method of the application on a separate thread to improve speed"
+    "Normalize product codes and decide what a missing stock row means.",
+    "Choose HTTP error statuses and decide which table answers a lookup.",
+    "Release JDBC resources and apply a caller-supplied response content type.",
+    "Choose which stock column to read and decide whether zero is valid."
    ],
    "answer": 2,
-   "explanation": "The lesson describes the application context as the place that manages beans and supplies their dependencies, so classes can declare needs rather than create them."
+   "explanation": "Releasing JDBC resources and applying a supplied header are protocol mechanics. The caller still decides what the query means and what response to send."
   },
   {
-   "q": "In the plain Java OrderService, the order row is inserted, then the payment charge throws before commit. What happens?",
+   "q": "A team proposes putting stock access in a base class so both a plain servlet and a scheduled job can reuse it. Why is a stock lookup held by each caller a better fit?",
    "options": [
-    "The connection is rolled back so the order row is not kept, and an IllegalStateException is thrown to the caller",
-    "The order row is committed because the insert already ran, and the confirmation email is still sent",
-    "The exception is swallowed, the email is sent, and the database connection is left open for reuse",
-    "DriverManager retries the payment automatically before the commit is attempted, so the order succeeds"
+    "The servlet remains an HttpServlet, and neither caller has to inherit database behavior.",
+    "The job can inherit the servlet base without taking on servlet lifecycle behavior.",
+    "The servlet can extend both base classes if the database base class is abstract.",
+    "Both callers can inherit the database base without becoming coupled to its implementation."
    ],
    "answer": 0,
-   "explanation": "The catch block rolls back the connection on failure and wraps the exception in an IllegalStateException, and the email call is never reached because it sits after the commit."
+   "explanation": "Being an HttpServlet is a genuine is-a relationship. Using a stock lookup is a has-a relationship, and composition shares that capability without forcing either caller into a database-specific class hierarchy."
   },
   {
-   "q": "Which change most directly removes the hard-wiring of the payment client in the plain Java OrderService?",
+   "q": "FixedJdbcStockService accepts JdbcClient in its constructor and stores a StockLookup field. What change lets a unit test substitute a fixed-count lookup without using Spring or JDBC?",
    "options": [
-    "Move the payment API key into a static final field so it is shared across instances",
-    "Wrap the charge call in a try block that catches and logs any exception it throws",
-    "Add a public getter that returns the PaymentClient so callers can inspect it",
-    "Declare the PaymentClient as a constructor parameter instead of creating it with new"
+    "Keep the constructor and change the field's declared type to JdbcStockLookup.",
+    "Keep the constructor and move lookup creation into a private factory method.",
+    "Keep the constructor and register an additional StockLookup bean for tests.",
+    "Accept StockLookup in the constructor and retain the instance passed in."
    ],
    "answer": 3,
-   "explanation": "Constructor injection lets the caller supply the collaborator, so the class no longer chooses a concrete PaymentClient itself and a substitute can be provided."
+   "explanation": "The service still chooses JDBC when it calls new JdbcStockLookup inside its constructor. Accepting StockLookup moves that choice to the caller, which can pass a lambda directly."
   },
   {
-   "q": "Under the usual Spring transaction defaults, which exception thrown from a @Transactional method triggers a rollback?",
+   "q": "Which unit-test assertion verifies that StockService both strips surrounding whitespace and forwards the lookup result, without involving MVC or a database?",
    "options": [
-    "A checked IOException that is declared in the method's throws clause",
-    "An unchecked IllegalStateException propagating out of the method",
-    "A normal return value accompanied by a warning written to the log",
-    "A checked exception that is caught inside the method before it leaves"
+    "Use a lookup returning 7 for any code and expect 7 for a padded code.",
+    "Use a lookup returning 7 only for BOOK-42 and expect 7 for a padded BOOK-42.",
+    "Use a lookup returning 7 only for padded BOOK-42 and expect 7 for plain BOOK-42.",
+    "Use a lookup returning 7 only for BOOK-42 and expect 7 for plain BOOK-42."
    ],
    "answer": 1,
-   "explanation": "The lesson notes that under usual defaults an unchecked exception or Error causes rollback, while the other cases do not propagate an unchecked failure out of the managed call."
+   "explanation": "A lookup that returns 7 for the exact code and 0 otherwise makes the result depend on what the service passes. A padded input produces 7 only if the service supplies the normalized code and returns the lookup's answer."
   },
   {
-   "q": "The database transaction rolls back after the payment provider has already accepted a charge. Why is the payment not undone?",
+   "q": "Boot starts the application, and its servlet context reaches obtainFreshBeanFactory(). What happens to the DefaultListableBeanFactory at that point?",
    "options": [
-    "The payment provider is a remote system, and the database transaction does not include its work",
-    "The payment provider logs the charge and automatically refunds it whenever a rollback occurs",
-    "Spring deliberately commits remote calls before the database transaction begins each time",
-    "Payment calls run on a separate thread, so the database transaction cannot observe their result"
+    "The context returns the factory that GenericApplicationContext created in its constructor.",
+    "Boot supplies a replacement factory after it detects the servlet and JDBC starters.",
+    "The context allocates a factory and copies definitions out of its constructor-time factory.",
+    "The configuration post-processor creates the factory when it encounters the first @Bean method."
    ],
    "answer": 0,
-   "explanation": "The lesson explains that a remote payment cannot be rolled back merely because the database transaction fails, so a remote call is not part of that transaction."
+   "explanation": "Boot's servlet context inherits from GenericApplicationContext, which creates the factory in its constructor. Despite its name, obtainFreshBeanFactory() does not allocate a new factory for this context."
   },
   {
-   "q": "A team needs email sent only after the order is stored and charged, without assuming email delivery is part of the database transaction. Which approach does the lesson point toward?",
+   "q": "A startup trace shows a scanned controller and the stockService @Bean method becoming bean definitions. Which components register those two definitions?",
    "options": [
-    "Send the email inside the @Transactional method so that a rollback also cancels the email",
-    "Disable transactions entirely so that each step commits as soon as it finishes running",
-    "Record an event in the database and process it separately, rather than assuming cross-system atomicity",
-    "Call the email sender from the payment client so both calls share one connection"
+    "The configuration reader registers the controller; the classpath scanner registers the factory method.",
+    "The classpath scanner registers both; the configuration reader only resolves their dependencies.",
+    "The classpath scanner registers the controller; the configuration reader registers the factory method.",
+    "The configuration reader registers both; the classpath scanner only returns candidate classes."
    ],
    "answer": 2,
-   "explanation": "The lesson suggests choosing boundaries that account for cross-system failures, such as recording an event in the database and processing it separately, rather than assuming remote work is transactional."
+   "explanation": "ClassPathBeanDefinitionScanner registers the components it discovers. ConfigurationClassBeanDefinitionReader handles definitions derived from configuration classes, including their @Bean methods."
   },
   {
-   "q": "In the lesson's use of inversion of control, what changes for OrderService?",
+   "q": "InventoryConfiguration declares stockService(StockLookup lookup) and returns new StockService(lookup). What does Spring resolve and invoke to create that bean?",
    "options": [
-    "It creates its collaborators with new and manages connections itself, but in a separate helper class",
-    "It declares the collaborators it needs, and the container creates and provides them rather than the class itself",
-    "It loads its own configuration from YAML at runtime and chooses which implementations to instantiate",
-    "It registers itself as a bean so that it can create the payment client and email sender on demand"
+    "Spring resolves JdbcClient and invokes the StockService constructor with that client.",
+    "Spring resolves StockLookup and invokes the factory method, which calls the StockService constructor.",
+    "Spring invokes the factory method with null and injects StockLookup into the returned object.",
+    "Spring resolves StockLookup and invokes the StockService constructor instead of the factory method."
    ],
    "answer": 1,
-   "explanation": "Inversion of control means application code no longer decides every detail of object creation; the class declares needs and the container supplies them."
+   "explanation": "The bean definition points to the @Bean factory method. Spring resolves that method's StockLookup argument; the Java code inside the method calls the constructor."
   },
   {
-   "q": "A class has grown to twelve constructor parameters after Spring wiring was added. What does the lesson suggest?",
+   "q": "A debugger stops at return new StockService(lookup) during startup. With the lesson's default embedded Tomcat, which state should you expect?",
    "options": [
-    "Remove the constructor and use field injection so that the parameter count no longer matters",
-    "Ignore the count, because Spring wires any number of dependencies without changing the design",
-    "Move all dependencies into a single static registry that the class looks up at each method call",
-    "Reconsider what the class owns, because many dependencies can signal too many responsibilities"
+    "Tomcat is listening and can trigger stockService creation through an incoming request.",
+    "Tomcat is listening, but DispatcherServlet holds requests until singleton creation finishes.",
+    "Tomcat has not been created because eager singleton creation must finish first.",
+    "Tomcat has been created, but its listening port has not opened yet."
    ],
    "answer": 3,
-   "explanation": "The lesson warns that Spring will wire a class with too many responsibilities just as readily, and a large number of constructor parameters can prompt a design review."
+   "explanation": "Boot creates Tomcat during onRefresh() without leaving its connectors active. The server lifecycle starts during finishRefresh(), after eager singleton creation."
   },
   {
-   "q": "Why does the Spring version of JdbcOrderStore avoid opening and closing connections in each repository method?",
+   "q": "Startup has completed. Two valid availability requests arrive one after the other, with a breakpoint in the stockService factory method and another on .optional(). What happens?",
    "options": [
-    "Because Spring forbids any direct JDBC access, so every statement must go through the container",
-    "Because JdbcClient handles the database access plumbing, so the repository can focus on its SQL and parameters",
-    "Because the insert method is marked @Transactional, which removes the need to use any database API at all",
-    "Because the database driver is loaded once per JVM, so each method reuses a single shared connection object"
+    "The factory breakpoint fires twice and the query breakpoint fires once.",
+    "The factory breakpoint does not fire and the query breakpoint fires twice.",
+    "The factory breakpoint does not fire and the query breakpoint fires once.",
+    "The factory breakpoint fires once and the query breakpoint fires twice."
    ],
    "answer": 1,
-   "explanation": "The lesson shows JdbcClient being used to run the SQL and bind parameters instead of managing connections manually in each method."
+   "explanation": "Both requests reuse the singleton created at startup. Each request executes its own lookup, even if the product code matches the preceding request."
   },
   {
-   "q": "Which situation is a good reason to avoid using Spring for a particular class?",
+   "q": "Assume the database is healthy. How do GET /availability with no query parameter and GET /availability?productCode=%20 reach their respective outcomes?",
    "options": [
-    "The class needs a transactional boundary around calls to several managed collaborators",
-    "The class must receive a payment client that can be replaced by a test substitute",
-    "The class is a small standalone utility whose logic is clearer as plain Java",
-    "The class is part of an application whose configuration varies between environments"
+    "MVC rejects both requests before invoking the controller because the parameter is required.",
+    "The controller rejects the missing value, while MVC rejects the space during argument resolution.",
+    "MVC rejects the missing value before invocation, and the controller rejects the space as blank.",
+    "MVC rejects the missing value, and the service rejects the space after the controller forwards it."
    ],
    "answer": 2,
-   "explanation": "The lesson notes that a small utility, library, or standalone program may be clearer as plain Java, and Spring is not required for every class."
+   "explanation": "A required @RequestParam must be present, so a missing parameter fails during argument resolution. An encoded space is a supplied string, so the controller runs and rejects it with isBlank(). Both produce a 400 without querying the database."
   }
  ]
 }

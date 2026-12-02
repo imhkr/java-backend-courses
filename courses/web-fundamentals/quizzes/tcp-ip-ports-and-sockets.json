@@ -1,0 +1,115 @@
+{
+ "title": "TCP/IP, Ports and Sockets Quiz",
+ "questions": [
+  {
+   "q": "A service listens on 127.0.0.1:9090 and responds when tested on the server. Remote access is intended, and the network path to the server's LAN address allows TCP traffic on 9090. Which change makes the listener reachable from the laptop?",
+   "options": [
+    "Keep the loopback bind and have the laptop connect to the server's LAN address.",
+    "Bind on all local IPv4 addresses and have the laptop connect to 0.0.0.0.",
+    "Bind to the server's LAN address and have the laptop connect to that address.",
+    "Keep the loopback bind and have the laptop bind its client socket to port 9090."
+   ],
+   "answer": 2,
+   "explanation": "A listener bound only to loopback does not match connections addressed to the server's LAN interface. Binding to the LAN address makes it eligible for that traffic, and the laptop targets that specific address."
+  },
+  {
+   "q": "Two clients on the same machine connect from 127.0.0.1 to 127.0.0.1:9090 using source ports 51840 and 51841. Which value lets the server's TCP stack distinguish these two established connections?",
+   "options": [
+    "The remote port associated with each accepted connection.",
+    "The local port associated with each accepted connection.",
+    "The remote address associated with each accepted connection.",
+    "The local address associated with each accepted connection."
+   ],
+   "answer": 0,
+   "explanation": "An established TCP connection is identified by both endpoint addresses and both endpoint ports. In this scenario, only the remote port differs from the server's perspective."
+  },
+  {
+   "q": "A debugger pauses PingServer after bind() succeeds but before its first call to accept(). With room in the kernel's queues, the client calls connect(), sends PING and a newline, and waits for a reply. The server stays paused past the client's read timeout. What can happen?",
+   "options": [
+    "The client's connect times out because accept() must start before the kernel can finish the handshake.",
+    "The client connects and gets an immediate end-of-stream because no accepted Java socket exists yet.",
+    "The client connects and receives PONG because the listening socket handles complete frames while Java is paused.",
+    "The client connects and its read times out because the kernel can establish TCP without Java processing the request."
+   ],
+   "answer": 3,
+   "explanation": "The kernel can complete the handshake and queue the connection before Java calls accept(). The client can send bytes, but the paused server code cannot parse them or produce a reply."
+  },
+  {
+   "q": "LineFrames.read() has consumed exactly 64 printable ASCII payload bytes and has not seen a newline. Three separate runs then encounter a newline, another printable byte, or end-of-stream. What happens in those three runs, respectively?",
+   "options": [
+    "Reject the frame as oversized, reject the frame as oversized, then report an incomplete frame.",
+    "Return the 64-byte payload, reject the frame as oversized, then report an incomplete frame.",
+    "Return the 64-byte payload, return the payload and leave the extra byte, then report an incomplete frame.",
+    "Return the 64-byte payload, reject the frame as oversized, then return the payload at end-of-stream."
+   ],
+   "answer": 1,
+   "explanation": "The reader checks for a newline before applying the size check, so a payload of exactly 64 bytes is legal. An additional payload byte makes the frame oversized, and end-of-stream does not substitute for the delimiter."
+  },
+  {
+   "q": "A version of PingServer handles multiple requests on one connection by calling LineFrames.read() repeatedly. When it creates a fresh BufferedInputStream for each call, the second frame sometimes disappears even though the client sent both frames. Which change addresses the bug?",
+   "options": [
+    "Reuse one BufferedInputStream for all frame reads on that connection.",
+    "Create a smaller BufferedInputStream for each frame to match the payload limit.",
+    "Read the first frame through the buffer and the next frame from the raw socket stream.",
+    "Increase the socket read timeout before creating the next BufferedInputStream."
+   ],
+   "answer": 0,
+   "explanation": "A buffered stream can read ahead past the first newline and hold bytes belonging to the next frame. Reusing the same wrapper preserves those bytes for the next call."
+  },
+  {
+   "q": "A worker sets a two-second read timeout and calls LineFrames.read(). A client sends one printable payload byte per second and eventually sends a newline, staying within the frame size limit. Why can this frame take more than two seconds to read?",
+   "options": [
+    "The timeout applies to accept() until the first payload byte arrives, then stops tracking this connection.",
+    "The timeout applies only to bytes skipped by BufferedInputStream while it searches for the newline.",
+    "Each blocking socket read can receive data before timing out, even though the complete frame takes longer.",
+    "The timeout starts only when the frame reaches its size limit and the reader expects a newline."
+   ],
+   "answer": 2,
+   "explanation": "The socket read timeout bounds an individual blocking read, not the entire frame operation. Successive reads can each finish within the timeout while their combined duration exceeds it."
+  },
+  {
+   "q": "BoundedPingServer has four busy workers and eight queued tasks when another client connects. The pool remains full when the accept loop submits the new task. Which outcome is consistent with the code?",
+   "options": [
+    "The client's handshake fails because the worker queue also controls the kernel's listen backlog.",
+    "The client connects, and the accept loop closes the new socket after the task submission is rejected.",
+    "The client connects and receives ERROR because the rejection handler writes a protocol reply.",
+    "The client connects, and the accept loop waits in execute() until a worker frees a queue slot."
+   ],
+   "answer": 1,
+   "explanation": "TCP connection establishment and worker admission are separate. The executor rejects the task when its workers and queue are full, and the accept loop closes the socket without sending a protocol reply."
+  },
+  {
+   "q": "A queued connection in BoundedPingServer waits three seconds before a worker starts. No request bytes have arrived. What does the server's setSoTimeout(2_000) imply for that connection?",
+   "options": [
+    "The socket times out in the queue because accept() starts the read timer when it returns.",
+    "The worker's first write times out before reading because the connection has already exceeded its budget.",
+    "The worker's first read fails immediately because three seconds have elapsed since the client connected.",
+    "The first blocking read can still wait up to two seconds because queue time does not count toward it."
+   ],
+   "answer": 3,
+   "explanation": "The worker sets the timeout after taking the queued task, and the timeout applies to blocking reads. It neither counts time spent in the executor queue nor limits writes."
+  },
+  {
+   "q": "A client changes its request to send PING without a newline, then flushes and waits for a reply. It leaves its socket open, and no further bytes are sent. Why does the server not send PONG?",
+   "options": [
+    "Flushing without a newline leaves the payload in the client's TCP send buffer until the socket closes.",
+    "The server needs a newline to complete the request, so it waits for more bytes until its read times out.",
+    "The server needs a second client connection before accept() can hand back the first connected socket.",
+    "The server interprets the read timeout as the frame delimiter and rejects the resulting empty request."
+   ],
+   "answer": 1,
+   "explanation": "Flushing does not add an application delimiter. The frame reader can receive all four characters and still wait for the newline; when the read times out, the server logs the failure and closes the connection."
+  },
+  {
+   "q": "The server writes a complete PONG frame, but the client substitutes ReplyReaders.readWrong() for the frame reader. What flaw lets the client receive only PO even though the server used one write?",
+   "options": [
+    "ASCII decoding stops at the first repeated character, and the method does not restart the decoder.",
+    "TCP exposes segment boundaries to Java, and the method stops at the end of the first TCP segment.",
+    "A socket read can return available bytes before the rest arrive, and the method never checks for the delimiter.",
+    "A socket read waits for the peer to close, and the method then discards the bytes in the final segment."
+   ],
+   "answer": 2,
+   "explanation": "TCP exposes an ordered byte stream, not the sender's write boundaries. A single read need not fill the buffer or contain the newline, so the client must keep reading until it has a complete frame."
+  }
+ ]
+}

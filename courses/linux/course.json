@@ -1,0 +1,87 @@
+{
+ "slug": "linux",
+ "title": "Linux for Backend Developers",
+ "description": "The command line skills needed to run and debug Java services on servers and in containers.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Shell Basics",
+   "lessons": [
+    {
+     "slug": "the-filesystem-and-navigation",
+     "title": "The Filesystem and Navigation",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "users-and-permissions",
+     "title": "Users and Permissions",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "pipes-redirection-and-text-processing",
+     "title": "Pipes, Redirection and Text Processing",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Running Services",
+   "lessons": [
+    {
+     "slug": "processes-and-signals",
+     "title": "Processes and Signals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "systemd-services",
+     "title": "systemd Services",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "logs-and-journalctl",
+     "title": "Logs and journalctl",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "ssh-and-remote-work",
+     "title": "SSH and Remote Work",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Debugging",
+   "lessons": [
+    {
+     "slug": "cpu-memory-and-disk-troubleshooting",
+     "title": "CPU, Memory and Disk Troubleshooting",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "network-troubleshooting",
+     "title": "Network Troubleshooting",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "shell-scripting-for-automation",
+     "title": "Shell Scripting for Automation",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

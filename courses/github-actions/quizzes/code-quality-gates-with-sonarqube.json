@@ -1,0 +1,115 @@
+{
+ "title": "Code Quality Gates with SonarQube Quiz",
+ "questions": [
+  {
+   "q": "The team wants SonarQube to detect a Java rule that is currently inactive, without changing the conditions for passing analysis. What should it change?",
+   "options": [
+    "Add the rule to the project gate and leave the Java profile unchanged.",
+    "Change the new-code baseline and leave the Java profile unchanged.",
+    "Activate the rule in the Java profile and leave the project gate unchanged.",
+    "Adjust the coverage threshold and leave the Java profile unchanged."
+   ],
+   "answer": 2,
+   "explanation": "The Java quality profile determines which rules run. The quality gate evaluates the resulting measures. Activating a rule changes what the analyzer can find without changing the gate's conditions."
+  },
+  {
+   "q": "Three tests use subtotals of 4,999, 5,000, and -1 cents. If the comparison changes from `>= 5_000` to `> 5_000`, which result should you expect?",
+   "options": [
+    "The test at 5,000 fails because the subtotal now incurs a 499-cent fee.",
+    "The test at -1 fails because the subtotal now reaches the fee calculation.",
+    "All three tests pass because the same inputs still exercise both fee outcomes.",
+    "The test at 4,999 fails because the subtotal now qualifies for free delivery."
+   ],
+   "answer": 0,
+   "explanation": "At exactly 5,000 cents, the stricter comparison evaluates to false, so the method returns 499 instead of zero. The just-below-threshold and negative-input behaviors do not change."
+  },
+  {
+   "q": "On a clean checkout, a developer runs `mvn test` and all tests pass. The JaCoCo agent is configured to attach before the tests, but the XML report is missing. What best explains this?",
+   "options": [
+    "The tests can run in `test`, but SonarQube must generate the XML after upload.",
+    "The agent can record execution data, but the scanner must convert it to XML.",
+    "The tests can run in `test`, but the agent first attaches during `verify`.",
+    "The agent can record execution data, but the XML report goal is bound to `verify`."
+   ],
+   "answer": 3,
+   "explanation": "The agent records binary execution data during the tests. In the lesson's configuration, Maven generates the XML report in `verify`, a phase that `mvn test` does not reach."
+  },
+  {
+   "q": "After the team adds `-Xmx1g` to Surefire's `argLine`, tests still pass on a clean build, but JaCoCo no longer records execution data. What fix keeps the memory setting?",
+   "options": [
+    "Keep Surefire's `argLine` at `-Xmx1g` and set the XML import path explicitly.",
+    "Set Surefire's `argLine` to `@{argLine} -Xmx1g` to retain the prepared agent argument.",
+    "Keep Surefire's `argLine` at `-Xmx1g` and generate the report in `test`.",
+    "Set Maven's `MAVEN_OPTS` to `-Xmx1g` and leave Surefire's replacement `argLine` unchanged."
+   ],
+   "answer": 1,
+   "explanation": "Replacing Surefire's `argLine` can discard the Java-agent argument JaCoCo prepared. Using `@{argLine}` preserves that argument when Surefire starts the test JVM."
+  },
+  {
+   "q": "A tiny pull request adds an uncovered branch. The scanner confirms it imported coverage, yet the gate passes without applying the new-code coverage condition. What should the team check first?",
+   "options": [
+    "Whether the small-change behavior exempts this pull request from the condition.",
+    "Whether the default-branch baseline remains set to the previous release.",
+    "Whether the Java quality profile includes a rule for the new branch.",
+    "Whether the GitHub ruleset requires the check on the target branch."
+   ],
+   "answer": 0,
+   "explanation": "SonarQube can skip new-code coverage and duplication conditions for small changes. A successful import therefore does not guarantee that the coverage condition was evaluated."
+  },
+  {
+   "q": "Coverage imports successfully in both runs. A pull request passes its new-code gate, but the analysis on `main` fails the same condition after merge. Which difference can account for both results?",
+   "options": [
+    "The pull request uses the project's release baseline, while `main` uses the latest pull request's target.",
+    "The pull request uses its latest commit's parent, while `main` uses the most recent merge commit.",
+    "The pull request uses its target branch for comparison, while `main` uses its configured new-code baseline.",
+    "The pull request uses the project's configured baseline, while `main` uses only the latest push's changes."
+   ],
+   "answer": 2,
+   "explanation": "Pull request analysis evaluates changes relative to the target branch. Default-branch analysis uses the configured new-code definition, so it can evaluate a different set of changes under the same gate."
+  },
+  {
+   "q": "On a busy project, the task for your scan reaches `SUCCESS` and returns an analysis ID. How should you retrieve the policy verdict for that exact run?",
+   "options": [
+    "Read the project's latest gate result after the task has succeeded.",
+    "Request the gate result using the analysis ID returned for that task.",
+    "Read the task's `SUCCESS` status as the gate's passing result.",
+    "Request the gate result using the Compute Engine task ID as the analysis ID."
+   ],
+   "answer": 1,
+   "explanation": "The task status describes processing, not policy compliance. Querying by the returned analysis ID binds the verdict to the submitted run even if another analysis has since completed."
+  },
+  {
+   "q": "A required Actions job turns green as soon as the scanner uploads its report. Which change makes the check depend on a passing verdict rather than successful submission?",
+   "options": [
+    "Run Maven `verify` after upload and use the test result as the job conclusion.",
+    "Increase the job timeout and let a successful upload determine the job result.",
+    "Require the same job on `main` and keep the scanner's upload-only behavior.",
+    "Enable `sonar.qualitygate.wait=true` and let a nonzero scanner exit fail the job."
+   ],
+   "answer": 3,
+   "explanation": "The wait flag makes the scanner wait for the server's verdict. Preserving a nonzero exit prevents a rejection, timeout, or scanner error from satisfying the required check."
+  },
+  {
+   "q": "Tests pass, the scan times out, and the Compute Engine task is still pending. Similar failures recur during busy periods. What should the team measure before deciding how to respond?",
+   "options": [
+    "Measure checkout time separately from compilation time to see whether Git history delays the verdict.",
+    "Measure submission-to-task-start time separately from processing time to see whether queueing delays the verdict.",
+    "Measure runner allocation time separately from setup time to see whether runner capacity delays the verdict.",
+    "Measure test time separately from report generation time to see whether coverage delays the verdict."
+   ],
+   "answer": 1,
+   "explanation": "A pending task has not started processing. Separating queue time from execution time reveals whether the server is slow to start work or slow to finish it. A timeout without a verdict is not a policy rejection."
+  },
+  {
+   "q": "The team wants SonarQube to analyze the pull request head and a separate check to test GitHub's synthetic merge commit. How should it produce coverage for SonarQube?",
+   "options": [
+    "Scan the head with coverage from the synthetic merge commit, because both runs belong to the same pull request.",
+    "Scan the synthetic merge commit with coverage from the head, because both runs use the same project key.",
+    "Build, test, and scan the head for SonarQube, then test the synthetic merge commit in a separate check.",
+    "Build the head, test the synthetic merge commit, then scan the head with artifacts from both revisions."
+   ],
+   "answer": 2,
+   "explanation": "The scanned source, compiled classes, and coverage report need to describe the same checkout. Testing a synthetic merge commit answers a separate question and should not supply coverage for a head-commit analysis."
+  }
+ ]
+}

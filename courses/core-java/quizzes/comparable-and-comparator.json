@@ -1,0 +1,115 @@
+{
+ "title": "Comparable and Comparator Quiz",
+ "questions": [
+  {
+   "q": "Two `Ticket` snapshots have the same number and opening time. The first has urgency 3 and the second has urgency 9. What are the results of `first.equals(second)`, `first.compareTo(second)`, and `TicketOrders.QUEUE.compare(first, second)`, respectively?",
+   "options": [
+    "True, zero, negative.",
+    "False, zero, positive.",
+    "True, zero, positive.",
+    "True, negative, zero."
+   ],
+   "answer": 2,
+   "explanation": "Equality and natural order use only the ticket number. The queue compares urgency first and puts higher urgency earlier, so comparing the less urgent snapshot to the more urgent one gives a positive result."
+  },
+  {
+   "q": "After both sorts in `TicketViews`, you append ticket 1001 to `numberView`. What does `numberView.get(1) == queueView.getFirst()` evaluate to, and which ticket is now last in `numberView`?",
+   "options": [
+    "True; ticket 1001 is last.",
+    "False; ticket 1001 is last.",
+    "True; ticket 1042 is last.",
+    "False; ticket 1042 is last."
+   ],
+   "answer": 0,
+   "explanation": "Both positions hold the same reference to ticket 1031 because the list copies share the original ticket objects. Appending puts 1001 at the end; a previous sort does not keep the list sorted."
+  },
+  {
+   "q": "A developer writes `Comparator.comparingInt(Ticket::urgency).thenComparing(Ticket::openedAt).reversed().thenComparingLong(Ticket::number)`. What order does this comparator produce?",
+   "options": [
+    "Urgency descending, opening time ascending, number ascending.",
+    "Urgency descending, opening time descending, number descending.",
+    "Urgency ascending, opening time descending, number ascending.",
+    "Urgency descending, opening time descending, number ascending."
+   ],
+   "answer": 3,
+   "explanation": "At the point where `reversed()` runs, the rule already includes urgency and opening time, so both directions flip. The number rule is added afterward and stays ascending."
+  },
+  {
+   "q": "An ascending urgency comparator returns `first.urgency() - second.urgency()`. If the urgencies are `Integer.MAX_VALUE` and `-1`, what signs does it return with the larger urgency first and then with the smaller urgency first?",
+   "options": [
+    "Positive with the larger first; negative with the smaller first.",
+    "Negative with the larger first; negative with the smaller first.",
+    "Negative with the larger first; positive with the smaller first.",
+    "Positive with the larger first; positive with the smaller first."
+   ],
+   "answer": 1,
+   "explanation": "With the larger urgency first, the difference overflows and wraps to `Integer.MIN_VALUE`. With the smaller urgency first, the exact difference is already `Integer.MIN_VALUE`. Both results are negative, even though swapping the arguments must reverse the sign."
+  },
+  {
+   "q": "A comparator returns zero for `(first, second)` and `-42` for `(first, third)`. Which statement about the result for `(second, third)` is consistent with the comparison contract?",
+   "options": [
+    "It may return `-7` because tied values require matching signs.",
+    "It must return `-42` because tied values require identical results.",
+    "It must return zero because the first two values tie.",
+    "It may return `7` because the compared pair is now different."
+   ],
+   "answer": 0,
+   "explanation": "Values that tie must compare with the same sign against any third value. The result must be negative here, but its magnitude does not have to match."
+  },
+  {
+   "q": "Insert these snapshots, in order, into three empty `TreeSet` instances: ticket 1031 at urgency 9, ticket 1042 at urgency 9, and ticket 1031 at urgency 3. All have the same opening time. What are the final sizes for urgency-only, queue, and natural order, respectively?",
+   "options": [
+    "Urgency-only: 2; queue: 2; natural: 2.",
+    "Urgency-only: 3; queue: 3; natural: 2.",
+    "Urgency-only: 2; queue: 3; natural: 2.",
+    "Urgency-only: 2; queue: 2; natural: 3."
+   ],
+   "answer": 2,
+   "explanation": "The urgency-only set rejects 1042 because it ties with the first snapshot. The natural-order set rejects the later insertion of 1031 because its number ties. The queue rule distinguishes all three snapshots, so its set accepts all three."
+  },
+  {
+   "q": "A report uses a row type that can have a missing opening time, and the report list can also contain null rows. Null rows must go last overall; among non-null rows of equal urgency, missing opening times must go last. Where should the comparator define null placement?",
+   "options": [
+    "At the row level only, before extracting any sort keys.",
+    "At the row level and at the opening-time key level.",
+    "At the opening-time key level only, after comparing urgency.",
+    "At the urgency and opening-time key levels, but not the row level."
+   ],
+   "answer": 1,
+   "explanation": "The outer null policy handles missing rows before any key is read. For non-null rows, a separate null policy handles missing opening times when the urgency comparison ties."
+  },
+  {
+   "q": "For the two `ArrayList` sorts in `TicketViews`, which sorter and comparison method does OpenJDK 25 use for natural order and queue order, respectively?",
+   "options": [
+    "Natural: `TimSort` with `compareTo`; queue: `ComparableTimSort` with `compare`.",
+    "Natural: `TimSort` with `compare`; queue: `ComparableTimSort` with `compareTo`.",
+    "Natural: `ComparableTimSort` with `compare`; queue: `TimSort` with `compareTo`.",
+    "Natural: `ComparableTimSort` with `compareTo`; queue: `TimSort` with `compare`."
+   ],
+   "answer": 3,
+   "explanation": "A null comparator selects the natural-order path, where `ComparableTimSort` calls the elements' `compareTo` methods. An explicit queue comparator selects `TimSort`, which calls the supplied rule's `compare` method."
+  },
+  {
+   "q": "An `ArrayList` starts with ticket 1042 at urgency 9, then 1031 at urgency 9, then 1007 at urgency 3. You sort using ascending urgency only. Why can't `TimSort` reverse the entire stretch as one descending run?",
+   "options": [
+    "The routine ticket would still come after the two critical tickets.",
+    "The critical tickets would swap positions even though their urgencies tie.",
+    "The routine ticket must tie with a neighbor before reversal is safe.",
+    "The larger ticket number must come first for a run to qualify."
+   ],
+   "answer": 1,
+   "explanation": "The sort is stable, so 1042 must stay ahead of 1031 when urgency is the only key. Reversing the whole stretch would flip those tied tickets, which is why a descending run must be strictly descending before it can be reversed."
+  },
+  {
+   "q": "After `TicketOrders.QUEUE` has been initialized, it compares two tickets with the same urgency but different opening times. What happens during that comparison?",
+   "options": [
+    "It rebuilds the chain and reads urgency and opening time only.",
+    "It reuses the chain and reads opening time and number only.",
+    "It reuses the chain and reads urgency and opening time only.",
+    "It reuses the chain and reads urgency, opening time, and number."
+   ],
+   "answer": 2,
+   "explanation": "The static field already holds the composed rule. An urgency tie reaches the opening-time comparison, whose nonzero result ends the comparison before either ticket number is read."
+  }
+ ]
+}

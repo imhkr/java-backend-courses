@@ -2,114 +2,114 @@
  "title": "The ApplicationContext Quiz",
  "questions": [
   {
-   "q": "A standard ApplicationContext is configured with a non-lazy singleton whose constructor dependency is missing. What is the most likely outcome?",
+   "q": "A command uses the no-argument AnnotationConfigApplicationContext constructor and calls register(ShippingConfiguration.class). What is true immediately after register(...) returns, before refresh()?",
    "options": [
-    "The missing dependency is silently replaced with null until the first request uses the bean.",
-    "The bean is created on the first checkout request, and only then is the error reported.",
-    "The context normally fails during refresh, so the wiring error surfaces at startup.",
-    "The context starts successfully and logs a warning, leaving the bean permanently unusable."
+    "The configuration object exists, but its factory methods have not been inspected.",
+    "The shipping bean definitions exist, but their dependencies have not been resolved.",
+    "The configuration definition exists, but the shipping factory methods have not run.",
+    "The configuration class is queued, but no definition has reached the factory."
    ],
    "answer": 2,
-   "explanation": "Standard ApplicationContext implementations create non-lazy singletons during refresh. A required dependency that cannot be resolved therefore causes failure at startup rather than during the first request."
+   "explanation": "The factory already exists, and register(...) records a definition for the configuration class. Refresh processes that class, registers definitions for its @Bean methods, and initializes the eager beans."
   },
   {
-   "q": "During refresh, which step occurs before the context creates non-lazy singleton beans?",
+   "q": "A teammate reads obtainFreshBeanFactory() in the refresh sequence and assumes that it creates a factory. What happens for AnnotationConfigApplicationContext?",
    "options": [
-    "Invoking BeanFactoryPostProcessors and registering BeanPostProcessors.",
-    "Calling destroy() on previously closed beans from an earlier context.",
-    "Closing the Environment and releasing message bundles.",
-    "Publishing a ContextClosedEvent to all listeners."
+    "It returns the factory created by the GenericApplicationContext constructor.",
+    "It creates a replacement factory and copies the registered definitions into it.",
+    "It creates a child factory and leaves the registered definitions in the parent.",
+    "It returns the factory first created when the configuration class was registered."
    ],
    "answer": 0,
-   "explanation": "The refresh sequence loads bean definitions, invokes factory post-processors, registers bean post-processors, prepares services, and only then creates non-lazy singletons. Shutdown events and destruction callbacks belong to closing, not refresh."
+   "explanation": "GenericApplicationContext constructs its DefaultListableBeanFactory before configuration registration. During refresh, obtainFreshBeanFactory() returns that same factory."
   },
   {
-   "q": "Consider this code: try (var context = new AnnotationConfigApplicationContext(AppConfig.class)) { OrderService a = context.getBean(OrderService.class); OrderService b = context.getBean(OrderService.class); } Given AppConfig declares OrderService as a @Bean method, how many OrderService instances does the context create?",
+   "q": "A configuration class declares a @Bean method and requests a component scan. Which parts of Spring register the two kinds of definitions?",
    "options": [
-    "Two, because each getBean call creates a new instance.",
-    "Zero, because lookups do not create beans and only the configuration class is instantiated.",
-    "One per getBean call, but only the last instance is registered with the context.",
-    "One, because the singleton is created during refresh and both lookups return that managed instance."
+    "The scanner registers the factory method; the configuration reader registers the scanned component.",
+    "The configuration reader registers both definitions; the scanner only lists the candidate classes.",
+    "The scanner registers both definitions; the configuration reader only resolves factory method arguments.",
+    "The configuration reader registers the factory method; the scanner registers the scanned component."
    ],
    "answer": 3,
-   "explanation": "The default singleton scope gives one managed instance per bean definition in the container. The bean is created during refresh, and each lookup returns that same instance rather than creating a new one."
+   "explanation": "ConfigurationClassBeanDefinitionReader registers definitions for @Bean methods. ClassPathBeanDefinitionScanner registers the components it discovers."
   },
   {
-   "q": "Using the classes from the lesson, what does MainApplication print in order when it runs to completion?",
+   "q": "The first factory method listed in ShippingConfiguration is now shippingReport(CutoffPolicy cutoffPolicy). Its signature and body are unchanged. What happens when Spring creates the report?",
    "options": [
-    "Processed order A-100, OrderService created, Processed order A-101, OrderService destroyed",
-    "OrderService created, Processed order A-100, Processed order A-101, OrderService destroyed",
-    "OrderService created, OrderService destroyed, Processed order A-100, Processed order A-101",
-    "OrderService created, Processed order A-100, OrderService destroyed, Processed order A-101"
+    "Spring rejects the definition because the policy method appears later in the class.",
+    "Spring resolves the policy argument before invoking the report factory method.",
+    "Spring invokes the report factory method before resolving the policy argument.",
+    "Spring defers report creation until the command explicitly looks up the policy."
    ],
    "answer": 1,
-   "explanation": "The OrderService constructor runs during refresh, the two checkout calls print their results while the context is open, and closing the try-with-resources block triggers destroy() afterward."
+   "explanation": "Spring resolves factory method arguments before calling the method. If the policy does not exist yet, Spring creates it first; the methods' source order does not establish the dependency order."
   },
   {
-   "q": "Given the lesson's advice on singletons and constructors, which constructor design is most appropriate for a service bean?",
+   "q": "After refresh, a command calls getBean(ShippingReport.class) twice. ShippingReport has a single default-scope definition and no proxy. What work does the second lookup perform?",
    "options": [
-    "Establish the object's required collaborators and state, leaving long-running work out of the constructor.",
-    "Open a database connection, load all orders, and start a background thread inside the constructor.",
-    "Call ApplicationContext.getBean for each dependency so the constructor can be written without parameters.",
-    "Create a new ApplicationContext inside the constructor to isolate the bean from other beans."
+    "It resolves the report type and returns the instance retained by the bean factory.",
+    "It resolves the report type and creates a new report from the retained definition.",
+    "It resolves the report type and invokes the report factory with the retained policy.",
+    "It resolves the report type and reruns initialization on the previously created instance."
    ],
    "answer": 0,
-   "explanation": "Constructors should generally establish the object. Long-running work at construction time can make startup slow or fragile, and creating another context or hiding dependencies conflicts with the lesson's guidance."
+   "explanation": "The first and second lookups return the same retained singleton. Looking up that bean again does not rerun its factory method or its initialization callbacks."
   },
   {
-   "q": "What does a bean definition represent in the container?",
+   "q": "A test opens two independent AnnotationConfigApplicationContext instances with ShippingConfiguration. It looks up ShippingReport once in each. What should an identity comparison show?",
    "options": [
-    "The singleton instance that the container has already created and is holding",
-    "A per-request copy of a bean that is discarded after the request completes",
-    "A record of which beans can be created and what they depend on",
-    "A proxy wrapping a bean to add logging and transaction handling"
+    "The references match because both bean definitions have the same name.",
+    "The references match because both contexts use the same configuration class.",
+    "The references differ because each context owns its own report singleton.",
+    "The references differ because a type-based lookup creates a fresh report."
    ],
    "answer": 2,
-   "explanation": "Bean definitions describe which beans can be created and what they need. Instances are created later, during creation and refresh, using those definitions."
+   "explanation": "A default singleton is shared per bean definition in its owning container. Two independent contexts each invoke the report factory method and retain their own instance."
   },
   {
-   "q": "Which statement correctly distinguishes BeanFactoryPostProcessor from BeanPostProcessor?",
+   "q": "A clock is fixed at the instant 2026-12-01T16:00:00Z but has a zone of UTC−05:00. What does the lesson's unchanged CutoffPolicy return for a 16:00 UTC cutoff?",
    "options": [
-    "A BeanPostProcessor runs before any bean definitions are loaded, while a BeanFactoryPostProcessor runs after singletons exist",
-    "A BeanFactoryPostProcessor can alter bean definitions, while a BeanPostProcessor can alter bean instances",
-    "Both can only read bean instances and cannot modify them in any way",
-    "A BeanFactoryPostProcessor creates singletons, while a BeanPostProcessor destroys them when the context closes"
+    "It returns true because the clock's configured zone gives a local time of 11:00.",
+    "It returns false because the UTC time equals the cutoff rather than preceding it.",
+    "It throws because the clock's configured zone differs from the cutoff's zone.",
+    "It returns true because the exact UTC cutoff still falls inside the window."
    ],
    "answer": 1,
-   "explanation": "Factory post-processors work on bean definitions, and bean post-processors work on bean instances. The two are applied at different points in the container's lifecycle."
+   "explanation": "The policy takes the clock's instant and converts it to UTC, so the clock's configured zone does not affect the comparison. Since isBefore(...) is strict, exactly 16:00 UTC is outside the window."
   },
   {
-   "q": "A test needs to check CheckoutService without the real payment flow. CheckoutService receives an OrderService through its constructor. What is the simplest approach?",
+   "q": "A developer deletes the only Clock bean from ShippingConfiguration. The remaining shipping beans are unchanged and eager. Where does the failure first surface in the original ShippingApplication?",
    "options": [
-    "Start a full ApplicationContext in each test and override the singleton by name",
-    "Use reflection to set the orderService field after the object is constructed",
-    "Modify AppConfig at runtime so that checkoutService returns a null dependency",
-    "Pass a test OrderService instance directly to the CheckoutService constructor"
+    "During registration, when Spring first records the supplied configuration class.",
+    "During message(), when the report first asks the policy for the current time.",
+    "During the explicit report lookup, when Spring first checks the dependency chain.",
+    "During constructor-driven refresh, when Spring tries to resolve the policy's clock."
    ],
    "answer": 3,
-   "explanation": "Constructor injection lets a test supply its own collaborator directly, with no container needed. This is one of the main benefits of declaring dependencies explicitly."
+   "explanation": "The constructor refreshes the context before returning. Eager singleton creation requires resolving the Clock argument to cutoffPolicy(...), so execution never reaches the explicit report lookup."
   },
   {
-   "q": "A plugin system reads a handler name from a configuration file at runtime and must find the matching bean. Which approach fits the lesson's guidance?",
+   "q": "A bean receives injected dependencies and defines both a @PostConstruct method and an InitializingBean.afterPropertiesSet() method. With the usual annotation processor registered, what order should you expect?",
    "options": [
-    "Inject the context into every handler and call getBean inside each business method",
-    "Call getBean(name) at the application boundary and pass the result into a fixed dispatcher",
-    "Replace the names with static fields so that no lookup is needed at all",
-    "Create a new AnnotationConfigApplicationContext for each request and look the handler up there"
+    "@PostConstruct, then dependency injection, then afterPropertiesSet().",
+    "Dependency injection, then @PostConstruct, then afterPropertiesSet().",
+    "Dependency injection, then afterPropertiesSet(), then @PostConstruct.",
+    "afterPropertiesSet(), then dependency injection, then @PostConstruct."
    ],
    "answer": 1,
-   "explanation": "The lesson accepts context lookups at application boundaries or in infrastructure that genuinely needs dynamic access. Keeping the lookup in one place stops it from spreading into business code."
+   "explanation": "CommonAnnotationBeanPostProcessor invokes @PostConstruct after dependency injection. Spring then invokes InitializingBean.afterPropertiesSet()."
   },
   {
-   "q": "A developer expects an OrderService's destroy() method to run when the object becomes unreachable and is garbage-collected. What is the correct understanding?",
+   "q": "In a Boot servlet application using embedded Tomcat, a debugger stops after onRefresh() has created Tomcat but before eager singleton initialization finishes. What should you expect?",
    "options": [
-    "destroy() runs after every getBean call returns the bean to the caller",
-    "destroy() runs as soon as the processOrder method finishes its work",
-    "destroy() runs when the managing context is closed, not when the object becomes unreachable",
-    "destroy() is called by the garbage collector just before the object is reclaimed"
+    "The port accepts connections, but Spring delays routing until eager initialization ends.",
+    "The port accepts connections because Tomcat starts accepting them as soon as it exists.",
+    "The port is not accepting connections yet; a lifecycle component starts the web server later.",
+    "The port is not accepting connections yet; the first request starts the web server lazily."
    ],
    "answer": 2,
-   "explanation": "DisposableBean.destroy() is invoked by the container when the context is closed. Garbage collection does not trigger it, which is why contexts must be closed."
+   "explanation": "Boot creates Tomcat during onRefresh() but removes its connectors there. WebServerStartStopLifecycle starts the web server during finishRefresh(), after ordinary eager singleton initialization."
   }
  ]
 }

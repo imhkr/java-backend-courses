@@ -1,0 +1,115 @@
+{
+ "title": "Layers and the Build Cache Quiz",
+ "questions": [
+  {
+   "q": "In the split Dockerfile, you change only the string printed by OrdersMain. The same builder still holds the previous results, and the base references resolve to the same images. What should the build show?",
+   "options": [
+    "The descriptor copy hits, but both Maven commands rerun because they belong to the same stage.",
+    "The descriptor copy and prefetch rerun, but verification hits because the JAR path is unchanged.",
+    "The descriptor copy and prefetch hit, but the source copy and verification account for the edit.",
+    "The descriptor and source copies hit, but both Maven commands rerun to check the repository."
+   ],
+   "answer": 2,
+   "explanation": "The prefetch depends on the copied POM, not on Java source. Verification consumes the result of the source copy, so it must account for the changed source bytes."
+  },
+  {
+   "q": "You run two separate experiments against the same cached build. One changes only pom.xml's modification time; the other adds an XML comment to its contents. Which result should you expect for the descriptor copy?",
+   "options": [
+    "Only the comment edit invalidates the copy because the bytes change and modification time is ignored.",
+    "Neither edit invalidates the copy because the Maven dependency declarations stay the same.",
+    "Only the timestamp edit invalidates the copy because the XML comment leaves the project model unchanged.",
+    "Both edits invalidate the copy because BuildKit checks a file's bytes and modification time."
+   ],
+   "answer": 0,
+   "explanation": "BuildKit checks the selected file's contents and relevant metadata, but ignores modification time for this lookup. It does not parse the POM to decide whether an XML comment matters to Maven."
+  },
+  {
+   "q": "The runtime stage copies only orders.jar from the Maven stage and then sets ENTRYPOINT. Which conclusion can you draw from docker image history on the resulting image?",
+   "options": [
+    "The history records the Maven commands only when intermediate results are exported with mode=max.",
+    "The history records the Maven commands because copying their output also copies the producing stage's history.",
+    "The history omits the Maven commands only when both commands were reused from the builder's cache.",
+    "The history describes the exported image; it cannot tell you whether the Maven commands ran or hit the cache."
+   ],
+   "answer": 3,
+   "explanation": "Copying the JAR transfers that file, not the producing stage's history. Build progress is the place to check whether a Maven operation ran or was reused."
+  },
+  {
+   "q": "A successful dependency:go-offline step is followed by a successful online mvn -B verify. You want to know whether the prefetched repository alone is enough to verify the project. Which experiment answers that question?",
+   "options": [
+    "Run online verify again from the same prefetch result and check that the build succeeds.",
+    "Run mvn -B -o verify from the prefetched state before any online verify can add artifacts.",
+    "Run dependency:go-offline with -o and treat its success as evidence that verify works offline.",
+    "Run mvn -B -o verify after the successful online verify has finished populating the repository."
+   ],
+   "answer": 1,
+   "explanation": "An offline run of the actual lifecycle tests whether the prefetch supplied everything verification needs. An intervening online run can conceal gaps by downloading missing artifacts."
+  },
+  {
+   "q": "Your multi-module project resolves dependencies using child POMs and settings under .mvn. The prefetch step currently sees only the root POM. How should you fix it without making Java edits invalidate prefetch?",
+   "options": [
+    "Copy the required descriptors and .mvn files before prefetch, then copy Java source before verification.",
+    "Copy the whole project before prefetch, then copy each module's source again before verification.",
+    "Keep only the root POM before prefetch, then copy the remaining Maven inputs before verification.",
+    "Copy each module's Java source before prefetch, then copy its descriptor immediately before verification."
+   ],
+   "answer": 0,
+   "explanation": "The early step must see every Maven input it actually needs. Moving those inputs earlier fixes dependency resolution without making Java source part of the prefetch cache key."
+  },
+  {
+   "q": "The final JAR copy needs both the runtime base and the JAR from the build stage. What ordering does BuildKit's operation graph require?",
+   "options": [
+    "The build stage must finish before BuildKit can begin resolving the runtime base.",
+    "The runtime base must resolve before BuildKit can begin the Maven verification step.",
+    "The runtime base and JAR can be prepared independently, but the final copy needs both.",
+    "The final copy can begin after the JAR is ready, even if the runtime base is not ready."
+   ],
+   "answer": 2,
+   "explanation": "Graph dependencies, rather than the textual order of unrelated instructions, determine what can proceed independently. The final copy needs both the source artifact and its destination filesystem."
+  },
+  {
+   "q": "A Maven repository changes the bytes served for an artifact coordinate without changing pom.xml. Why might an unchanged warm build use the old bytes while a fresh builder gets the new ones?",
+   "options": [
+    "BuildKit compares repository contents only for instructions that copy artifacts into the runtime stage.",
+    "BuildKit can reuse the earlier result without starting Maven or checking what the repository now serves.",
+    "BuildKit asks Maven to validate its artifacts, then skips execution if the output JAR path still matches.",
+    "BuildKit reruns Maven on a hit but discards new downloads when the POM contents are unchanged."
+   ],
+   "answer": 1,
+   "explanation": "The remote repository's current contents are not checked as part of this operation's cache lookup. On a hit, Maven does not start, so there is no opportunity to observe the upstream change."
+  },
+  {
+   "q": "Two builds on one persistent builder both miss the verify result and request the same Maven cache mount with sharing=locked. What does that setting change?",
+   "options": [
+    "Both operations share the mount concurrently, but Maven can write only artifacts it has not seen before.",
+    "The first operation's verification result is automatically reused by the other after it acquires the mount.",
+    "Both operations run simultaneously against separate repositories that BuildKit merges after verification.",
+    "One operation can wait for the other to release the mount; both still run verification."
+   ],
+   "answer": 3,
+   "explanation": "The lock serializes use of the shared mount. It can avoid concurrent writes and expose previously downloaded files to the next operation, but it does not supply a missing verification result."
+  },
+  {
+   "q": "Fresh CI runners use the split Dockerfile without a cache mount. They pull the previous runnable image, but source-only edits still trigger dependency downloads. What change lets them reuse the POM-only prefetch result?",
+   "options": [
+    "Tag the runnable image by POM version, then pull that tag before each source-only rebuild.",
+    "Export and import a registry cache with mode=max, using a reference separate from the runnable image.",
+    "Add a Maven cache mount with a stable ID, then pull the runnable image on each fresh runner.",
+    "Load the runnable image into the local image store, then keep its runtime base unchanged across builds."
+   ],
+   "answer": 1,
+   "explanation": "The runnable image contains the JAR, not the intermediate snapshot with Maven's repository. A registry cache exported with mode=max can carry that intermediate result to a fresh builder."
+  },
+  {
+   "q": "CI uses the mount-based Dockerfile and imports a registry build cache on a fresh builder. An unchanged build hits verify. A source edit then forces verify to run. Why can the second build still download Maven artifacts?",
+   "options": [
+    "A source edit clears the Maven repository each time BuildKit computes a new verification key.",
+    "A registry cache can record the mount's path, but Maven cannot use that path after a source copy.",
+    "The usual registry export transfers operation results, not the mutable repository inside the cache mount.",
+    "The registry stores the Maven repository with the runtime image, so the builder must pull that image first."
+   ],
+   "answer": 2,
+   "explanation": "An imported result can skip the entire Maven operation. When a miss forces Maven to execute, it sees the fresh builder's mount, which the registry result did not populate."
+  }
+ ]
+}

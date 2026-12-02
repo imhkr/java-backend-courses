@@ -1,0 +1,115 @@
+{
+ "title": "Spring Data JPA Repositories Quiz",
+ "questions": [
+  {
+   "q": "A team changes its repository superinterface from CrudRepository to ListCrudRepository so callers can use findAll() without converting an Iterable. What does that change guarantee?",
+   "options": [
+    "It returns a List directly and guarantees primary-key order for an unsorted call.",
+    "It returns a List directly and gives callers a pageable overload of findAll.",
+    "It returns a List directly but places no new limit or ordering on the query.",
+    "It returns a List directly but removes inherited operations that modify entities."
+   ],
+   "answer": 2,
+   "explanation": "ListCrudRepository retains the CRUD operations and narrows applicable return types to List. The collection type does not impose a row limit or a database ordering."
+  },
+  {
+   "q": "A maintenance component needs list-based CRUD, findAll(Pageable), and an explicit flush(). Which choice supplies all three without adding custom method declarations?",
+   "options": [
+    "Extend JpaRepository to inherit list-based CRUD, pageable reads, and the JPA flush operation.",
+    "Extend ListCrudRepository to inherit list-based CRUD, pageable reads, and the JPA flush operation.",
+    "Extend ListPagingAndSortingRepository to inherit list-based CRUD, pageable reads, and the JPA flush operation.",
+    "Extend both list-based repositories to inherit list-based CRUD, pageable reads, and the JPA flush operation."
+   ],
+   "answer": 0,
+   "explanation": "JpaRepository combines the list-based CRUD and paging contracts with JPA-specific operations. Combining just ListCrudRepository and ListPagingAndSortingRepository still does not provide flush()."
+  },
+  {
+   "q": "A fresh PurchaseOrder has a null version. A detached PurchaseOrder with a non-null version has a changed status and a matching row in the database. How does save handle the two objects?",
+   "options": [
+    "It persists the fresh order and merges the detached order, then returns the detached argument for the second call.",
+    "It merges the fresh order and persists the detached order, then returns a managed instance from each call.",
+    "It checks whether each row exists, then persists the fresh order and merges the detached order.",
+    "It persists the fresh order and merges the detached order, returning the managed merge result for the second call."
+   ],
+   "answer": 3,
+   "explanation": "For this entity, Spring Data uses the nullable version to determine newness without querying for row existence. Persist makes the fresh instance managed for insertion. Merge copies the detached state into a managed instance, whose changed state can produce an update at flush."
+  },
+  {
+   "q": "Inside one write transaction, a method calls orders.save(detachedOrder), ignores the result, and then calls detachedOrder.cancel(). The merge succeeds, and the detached order was originally PLACED. What happens to the cancellation?",
+   "options": [
+    "It is tracked because the merge reattaches the argument to the persistence context.",
+    "It is not tracked because the mutation affects the original rather than the managed merge result.",
+    "It is tracked because matching IDs cause Hibernate to synchronize the two instances at flush.",
+    "It is not tracked because changes made after save require a second save even on the managed result."
+   ],
+   "answer": 1,
+   "explanation": "Merge copies state at the time of the call and returns the managed instance. A later mutation of the detached original is invisible to dirty checking. For a cancellation command, loading the current order by ID is preferable to merging a snapshot."
+  },
+  {
+   "q": "The placement service gets a non-null ID from save and returns it from the method body. The pending INSERT then violates a database constraint while the service transaction is completing. What does the caller outside the transaction observe?",
+   "options": [
+    "The caller receives a failure because the transaction must complete before the service result is delivered.",
+    "The caller receives the ID because sequence allocation and order insertion commit separately.",
+    "The caller receives an empty result because save converts an insert failure into a missing ID.",
+    "The caller receives the ID because returning from the method body ends the transaction advice."
+   ],
+   "answer": 0,
+   "explanation": "A sequence value can be allocated before the row is inserted. The service transaction advice completes the transaction before returning the ID to the outside caller, so a failed insert prevents a successful return."
+  },
+  {
+   "q": "Two calls to findById for the same existing order run in one service transaction. The entity remains managed between calls. What can happen on the second lookup?",
+   "options": [
+    "It can return the same managed instance only after issuing a second SELECT.",
+    "It can return a separate managed instance while reusing the original row data.",
+    "It can return the same managed instance without issuing a second SELECT.",
+    "It can return a detached copy to keep the first caller's instance unchanged."
+   ],
+   "answer": 2,
+   "explanation": "findById delegates to EntityManager.find. The persistence context tracks entities by identity, so it can satisfy the second lookup with the instance it already manages."
+  },
+  {
+   "q": "A service needs an order's status and returns an empty result if the order is missing. It currently calls existsById and then findById. Which revision removes redundant work without promising that the row stays present?",
+   "options": [
+    "Keep both calls in one read-only transaction so a true existence result remains valid for the lookup.",
+    "Call findById once and map the Optional result to the status inside the read transaction.",
+    "Call existsById once and infer the current status from whether the matching row exists.",
+    "Call findById first, then use existsById to confirm that the returned entity is still present."
+   ],
+   "answer": 1,
+   "explanation": "findById already distinguishes a found entity from an absent one. For this simple ID, existsById runs a separate restricted count query and does not reserve or lock the row for a later lookup."
+  },
+  {
+   "q": "A dashboard displays the first 50 orders matching a customer filter and needs the exact total for that customer, independently of page size. Which operation answers the total requirement?",
+   "options": [
+    "Use the inherited count() after fetching the page so the earlier filter also applies to the count.",
+    "Use the page size and whether another page exists so the result reflects the full filtered set.",
+    "Use the number of elements on the current page so the result reflects the original customer filter.",
+    "Use a count query with the same customer filter, without applying the page's limit or offset."
+   ],
+   "answer": 3,
+   "explanation": "The inherited count() counts orders without carrying over a filter from an earlier query. An exact filtered total needs the same filter but must not be restricted to the current page."
+  },
+  {
+   "q": "A hard-delete endpoint must report whether an order was absent or was successfully removed, and removal must invoke ordinary entity lifecycle behavior. Which implementation fits?",
+   "options": [
+    "Call deleteById in the service transaction and treat a normal return as proof of removal.",
+    "Load by ID in the service transaction, handle absence explicitly, and delete the entity if found.",
+    "Call deleteById and then check existsById, treating a false result as proof of removal.",
+    "Load by ID in the service transaction and use batch deletion with the found ID."
+   ],
+   "answer": 1,
+   "explanation": "Loading first lets the service distinguish absence from a requested removal while retaining the ordinary entity deletion path. The standard deleteById is a no-op for an absent row, and checking after deletion cannot distinguish the two outcomes."
+  },
+  {
+   "q": "An authorized maintenance transaction already has managed orders and pending changes that must be sent to the database before a full bulk deletion. The transaction must not keep those deleted orders managed afterward. What should it do?",
+   "options": [
+    "Clear the context, call deleteAllInBatch(), and then flush the pending changes.",
+    "Call deleteAllInBatch(), flush the pending changes, and then clear the context.",
+    "Flush the pending changes, call deleteAllInBatch(), and then clear the context.",
+    "Flush the pending changes, clear the context, and then call ordinary deleteAll()."
+   ],
+   "answer": 2,
+   "explanation": "Flushing first synchronizes pending changes before the bulk delete. Clearing afterward detaches entities whose rows are gone. The bulk operation itself does not reconcile managed instances or invoke ordinary per-entity removal callbacks."
+  }
+ ]
+}

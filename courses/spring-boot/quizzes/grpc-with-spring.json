@@ -1,0 +1,115 @@
+{
+ "title": "gRPC with Spring Quiz",
+ "questions": [
+  {
+   "q": "Inventory renames `available_units` to `units_in_stock` without changing tag `1` or type `int32`. What can happen when Checkout regenerates its Java bindings but leaves its source unchanged?",
+   "options": [
+    "Old binary replies stop decoding, but Checkout still compiles against the regenerated getter.",
+    "Old binary replies still decode, and Checkout compiles because Java getter names follow field tags.",
+    "Old binary replies still decode, but Checkout's call to `getAvailableUnits()` no longer compiles.",
+    "Old binary replies stop decoding, and Checkout's call to `getAvailableUnits()` no longer compiles."
+   ],
+   "answer": 2,
+   "explanation": "The binary decoder identifies the field by its tag and wire encoding. The generated Java getter follows the schema field name, so regenerating the bindings removes the getter Checkout still calls."
+  },
+  {
+   "q": "Inventory changes only `option java_package` from `com.example.inventory.proto` to `com.example.stock.proto` and regenerates both sets of bindings. What must change in handwritten Java, and what path does `grpcurl` still use?",
+   "options": [
+    "Update generated-type imports; keep `/inventory.v1.Inventory/GetAvailability`.",
+    "Keep generated-type imports; use `/com.example.stock.proto.Inventory/GetAvailability`.",
+    "Update generated-type imports; use `/com.example.stock.proto.Inventory/GetAvailability`.",
+    "Keep generated-type imports; keep `/inventory.v1.Inventory/GetAvailability`."
+   ],
+   "answer": 0,
+   "explanation": "`java_package` controls where generated Java types live. The RPC path comes from the Protobuf package, service name, and operation name, none of which changed."
+  },
+  {
+   "q": "Inventory removes `available_units`. Which edit prevents a later schema change from reusing either its old field number or its old name without first removing a reservation?",
+   "options": [
+    "Delete the field and reserve tag `1` only in `GetAvailabilityResponse`.",
+    "Delete the field and reserve the name `available_units` only in `GetAvailabilityResponse`.",
+    "Delete the field and reserve both identifiers in `GetAvailabilityRequest`.",
+    "Delete the field and reserve both identifiers in `GetAvailabilityResponse`."
+   ],
+   "answer": 3,
+   "explanation": "Reservations apply within the message that declares them. Reserve both tag `1` and the name `available_units` in `GetAvailabilityResponse`, where the deleted field was defined."
+  },
+  {
+   "q": "A teammate removes the `return` after `response.onError(NOT_FOUND...)` but leaves the rest of the handler unchanged. For `MUG-GREEN`, what happens next inside the handler?",
+   "options": [
+    "The handler sends a zero-count reply before attempting to complete the failed call.",
+    "The handler evaluates `units.getAsInt()` on an empty `OptionalInt` and throws.",
+    "The handler invokes `onNext` with a default response, which the observer rejects.",
+    "The handler calls `onCompleted()`, which replaces the previously reported failure status."
+   ],
+   "answer": 1,
+   "explanation": "`onError` ends the RPC, but it does not return from the Java method. The handler falls through and throws while evaluating `units.getAsInt()`, before it can invoke `onNext`."
+  },
+  {
+   "q": "Another process already owns `127.0.0.1:9090` when Spring starts Inventory. Where does the sample surface the conflict?",
+   "options": [
+    "During lifecycle startup, when `candidate.start()` tries to bind the Netty listener.",
+    "During service registration, when `bindService()` adds the generated handler to the registry.",
+    "During singleton construction, when Spring injects `inventory.grpc.port` into the lifecycle bean.",
+    "During request dispatch, when the generated unary handler receives its first stock lookup."
+   ],
+   "answer": 0,
+   "explanation": "Spring creates the beans first. The lifecycle bean then registers the services and builds the server before `candidate.start()` attempts the bind. A bind failure becomes an application startup failure."
+  },
+  {
+   "q": "Inventory shuts down while a handler is blocked in an operation that ignores cancellation. The handler is still blocked when the five-second wait expires. What does the sample do?",
+   "options": [
+    "Keeps waiting inside `stop()` until the handler returns, without requesting cancellation.",
+    "Requests cancellation with `shutdownNow()`, then waits another five seconds for termination.",
+    "Requests cancellation with `shutdownNow()`, then exits `stop()` without waiting again.",
+    "Clears the server reference and exits `stop()` without requesting cancellation."
+   ],
+   "answer": 2,
+   "explanation": "If the graceful wait times out, the code calls `shutdownNow()` and clears the server reference in `finally`. There is no second wait, and cancellation does not guarantee that blocked application code stops immediately."
+  },
+  {
+   "q": "A trace shows the method path in the HTTP/2 headers, one gRPC request split across two DATA frames, and the RPC status in the final trailers. Which parser matches that trace?",
+   "options": [
+    "Read the method from headers, decode each DATA frame as one message, and read the RPC status from trailers.",
+    "Read the method from headers, use the gRPC prefix to assemble the message, and read the RPC status from trailers.",
+    "Read the method from the first DATA frame, use the gRPC prefix to assemble the message, and read the RPC status from trailers.",
+    "Read the method from headers, use the gRPC prefix to assemble the message, and use the HTTP status as the RPC outcome."
+   ],
+   "answer": 1,
+   "explanation": "The HTTP/2 request headers identify the method. The gRPC compression flag and length prefix frame the message independently of DATA frame boundaries. The final gRPC status determines the RPC outcome."
+  },
+  {
+   "q": "Inventory replaces the map lookup with a synchronous database query. While that query is running, which threads does this call keep occupied in the sample?",
+   "options": [
+    "Checkout's calling thread and a Netty event-loop thread, with no server application thread involved.",
+    "A Netty event-loop thread only, because HTTP/2 multiplexing moves the database work off both application threads.",
+    "A server application-executor thread only, because the blocking stub releases Checkout's calling thread after sending.",
+    "Checkout's calling thread and a server application-executor thread, while Netty continues handling sockets."
+   ],
+   "answer": 3,
+   "explanation": "The blocking stub holds Checkout's calling thread until the RPC finishes. The synchronous query occupies the application-executor thread running the handler. Netty's event loops handle network I/O, not the query."
+  },
+  {
+   "q": "A singleton client stores the result of `withDeadlineAfter(250, TimeUnit.MILLISECONDS)` in its constructor. Its first lookup starts one second later over a healthy channel. What should Checkout expect?",
+   "options": [
+    "The lookup gets a fresh 250 milliseconds because `getAvailability()` resets the stored deadline.",
+    "The lookup can fail immediately because the stored stub's deadline has already expired.",
+    "The lookup gets a fresh 250 milliseconds because acquiring a usable connection resets the stored deadline.",
+    "The lookup has no deadline because `withDeadlineAfter()` applies only after the first RPC."
+   ],
+   "answer": 1,
+   "explanation": "`withDeadlineAfter()` creates a stub with a deadline measured from that invocation, not from a later call to `getAvailability()`. Store the base stub and derive the deadline-bearing stub immediately before each RPC."
+  },
+  {
+   "q": "Checkout has 180 ms left when it starts a lookup and must reserve 30 ms for its own work. The first attempt fails with `UNAVAILABLE` after 90 ms, with no other elapsed time. If Checkout decides to retry, what is the largest deadline it can give the retry?",
+   "options": [
+    "90 ms, using all the time remaining in the enclosing Checkout request.",
+    "150 ms, reusing the original Inventory budget for the second attempt.",
+    "60 ms, subtracting the elapsed attempt and preserving the local reserve.",
+    "250 ms, using the sample client's per-call deadline for the second attempt."
+   ],
+   "answer": 2,
+   "explanation": "The total Inventory budget is 150 ms after reserving 30 ms for Checkout. The first attempt consumed 90 ms, so the retry has at most 60 ms. A retry does not restart the enclosing budget."
+  }
+ ]
+}

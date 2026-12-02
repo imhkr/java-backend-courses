@@ -1,0 +1,115 @@
+{
+ "title": "Spring Boot Docker Compose Support Quiz",
+ "questions": [
+  {
+   "q": "Docker reports `127.0.0.1:49172` for `docker compose port postgres 5432`. Which endpoints should the IDE-launched API and a container on the project network use, respectively?",
+   "options": [
+    "`postgres:5432` from the IDE; `127.0.0.1:49172` from the container.",
+    "`127.0.0.1:5432` from the IDE; `postgres:49172` from the container.",
+    "`127.0.0.1:49172` from the IDE; `postgres:5432` from the container.",
+    "`127.0.0.1:49172` from both the IDE and the project container."
+   ],
+   "answer": 2,
+   "explanation": "The host JVM uses the published host endpoint. A container on the project network can resolve the service name and use the fixed container port directly."
+  },
+  {
+   "q": "Two developers run separate Compose projects on the same machine. Both use `127.0.0.1::5432`. Which outcome does this mapping allow?",
+   "options": [
+    "Both containers listen on `5432` while Docker assigns distinct loopback ports on the host.",
+    "Both containers listen on distinct internal ports while Docker shares host port `5432`.",
+    "Both containers listen on `5432` while Docker exposes that same port on all host interfaces.",
+    "Both containers listen on `5432` while Boot chooses and reserves distinct loopback ports."
+   ],
+   "answer": 0,
+   "explanation": "The empty host-port field lets Docker allocate a free port. The loopback address limits the binding, and the container port stays `5432`."
+  },
+  {
+   "q": "The exercise project has no running services, and the app has Compose support on its development classpath. When does Boot discover the address it uses to build the datasource?",
+   "options": [
+    "It creates the pool during refresh, then discovers the address and updates the existing pool.",
+    "It starts Compose before creating the environment, then discovers the address during the first request.",
+    "It discovers the address after the web server starts, then creates the pool on first use.",
+    "It starts and inspects Compose at the prepared event, then builds the pool during refresh."
+   ],
+   "answer": 3,
+   "explanation": "The Compose listener responds to `ApplicationPreparedEvent`, before context refresh. It discovers the running service and registers connection details in time for datasource auto-configuration."
+  },
+  {
+   "q": "The application has both a discovered `JdbcConnectionDetails` bean and a `spring.datasource.url` pointing to yesterday's port. With no custom datasource, what happens?",
+   "options": [
+    "Boot uses the configured URL and takes only the credentials from the discovered bean.",
+    "Boot configures the datasource from the discovered details and leaves the URL property unchanged.",
+    "Boot replaces the URL property with the discovered address before it configures the datasource.",
+    "Boot tries the configured URL first and switches to the discovered details on connection failure."
+   ],
+   "answer": 1,
+   "explanation": "Auto-configuration gives connection details precedence over equivalent datasource properties. That precedence does not rewrite the environment or configure a failover URL."
+  },
+  {
+   "q": "Redis is already running in the same Compose project, but PostgreSQL is stopped. Boot uses `start-and-stop`, and Redis is not ignored. Which response addresses the missing database?",
+   "options": [
+    "Start the project with `docker compose up -d`, then relaunch the app to discover PostgreSQL.",
+    "Raise Boot's readiness timeout so discovery can wait for the stopped PostgreSQL service to start.",
+    "Switch to `start-only` so Boot reconciles the project without taking ownership of shutdown.",
+    "Append `--wait` to the Boot start arguments so discovery starts the missing service."
+   ],
+   "answer": 0,
+   "explanation": "Boot skips its start command when it finds running services. A manual `up` brings the missing service up; a readiness timeout or start argument does not change Boot's decision to skip startup."
+  },
+  {
+   "q": "One IDE app should start a stopped stack, but the stack must remain available to a second app after the first exits. The second app must discover ports without managing Compose. Which pair fits?",
+   "options": [
+    "`start-and-stop` for the first app; `none` for the second app.",
+    "`none` for the first app; `start-only` for the second app.",
+    "`start-only` for the first app; `none` for the second app.",
+    "`start-only` for the first app; disabled Compose for the second app."
+   ],
+   "answer": 2,
+   "explanation": "`start-only` allows the first app to start services without stopping them on exit. `none` lets the second app discover running services without starting or stopping them."
+  },
+  {
+   "q": "A developer starts PostgreSQL with `docker compose up -d --wait`, then launches the API with `start-and-stop`. What should happen on orderly API shutdown?",
+   "options": [
+    "Boot stops the discovered PostgreSQL container but leaves any unrelated services running.",
+    "Boot leaves the running project alone because it did not start the services.",
+    "Boot stops the project because the lifecycle setting transfers ownership upon discovery.",
+    "Boot removes the container but preserves the named volume for the next run."
+   ],
+   "answer": 1,
+   "explanation": "`start-and-stop` ties shutdown to startup ownership. Discovering a project that was already running does not make Boot responsible for stopping it."
+  },
+  {
+   "q": "A PostgreSQL service has a Docker health check. A discovery-only launch finds the container running while Docker still reports `starting`. Which readiness assumption is justified?",
+   "options": [
+    "Boot runs its configured start arguments as a health-only command before registering JDBC details.",
+    "Boot uses its fallback TCP probe until Docker reports that the health check is passing.",
+    "Boot treats `starting` as a stopped service and runs `docker compose up --wait`.",
+    "Boot can skip the TCP probe, and discovery does not perform the `up --wait` health wait."
+   ],
+   "answer": 3,
+   "explanation": "A Docker health check can suppress Boot's fallback TCP probe. Compose's `--wait` behavior belongs to an actual `up` invocation, which discovery-only mode does not run."
+  },
+  {
+   "q": "Boot starts the project with `--wait --wait-timeout 120`. PostgreSQL has a Docker health check, and the Compose CLI exhausts its wait budget. Which change targets that budget?",
+   "options": [
+    "Raise `spring.docker.compose.readiness.timeout` while leaving the Compose start arguments unchanged.",
+    "Raise the `--wait-timeout` value in `spring.docker.compose.start.arguments` and inspect the health-check schedule.",
+    "Raise the health check's command `timeout` while leaving the Compose wait budget unchanged.",
+    "Raise the datasource's connection acquisition timeout so the CLI can finish its health wait."
+   ],
+   "answer": 1,
+   "explanation": "The time limit in this failure belongs to the Compose CLI and is set by `--wait-timeout`. Boot's fallback readiness budget and the pool's request-time timeout govern different operations."
+  },
+  {
+   "q": "A service has no Docker health check, publishes a port, and declares `org.springframework.boot.readiness-check.tcp.disable: \"true\"`. What does the label change?",
+   "options": [
+    "It replaces the TCP probe with a protocol-specific check before registering connection details.",
+    "It moves the TCP probe into the Compose CLI without changing service discovery.",
+    "It suppresses Boot's fallback TCP probe without providing a replacement readiness check.",
+    "It suppresses connection discovery while leaving Boot's fallback TCP probe in place."
+   ],
+   "answer": 2,
+   "explanation": "The label opts the service out of the fallback socket test. It neither supplies a replacement check nor excludes the service from connection discovery."
+  }
+ ]
+}

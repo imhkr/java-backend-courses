@@ -1,0 +1,115 @@
+{
+ "title": "Testing Asynchronous Code Quiz",
+ "questions": [
+  {
+   "q": "A service returns a future completed when the executor accepts a task. The provider call and database update happen later. What does a successful timed get on that future prove?",
+   "options": [
+    "The provider returned a receipt, even if it has not been saved.",
+    "The task started, even if the provider call has not returned.",
+    "The task was accepted, even if the provider call has not started.",
+    "The worker saved a receipt, even if the transaction has not committed."
+   ],
+   "answer": 2,
+   "explanation": "A future proves only what its completion represents. A future completed at executor acceptance cannot establish that the worker started, called the provider, or saved anything."
+  },
+  {
+   "q": "A test sleeps for 200 milliseconds and then calls join on the refund future. The provider never returns. Why can this test still hang?",
+   "options": [
+    "The sleep postpones the wait, but join has no deadline for completion.",
+    "The sleep bounds submission time, but join starts a separate provider attempt.",
+    "The sleep expires before join can register, so join misses the completion signal.",
+    "The sleep consumes the executor's wait budget, so join cannot observe a timeout."
+   ],
+   "answer": 0,
+   "explanation": "The fixed delay adds time before the assertion but does not limit how long join waits. A timed get bounds the caller's wait without implying that the worker stops."
+  },
+  {
+   "q": "RefundSubmission uses a shut-down executor with a rejection policy that throws. What does the caller observe when it submits a refund?",
+   "options": [
+    "The call returns a cancelled future because the provider was never invoked.",
+    "The call returns a future whose timed get reports rejection as its cause.",
+    "The call returns a future whose timed get times out without a cause.",
+    "The call throws RejectedExecutionException before returning a future."
+   ],
+   "answer": 3,
+   "explanation": "The executor rejects the task during the call to supplyAsync. Because submission throws synchronously, there is no returned future through which to observe that rejection."
+  },
+  {
+   "q": "The executor accepts a refund task, and the provider throws a specific IllegalStateException instance before the caller's timed get expires. Which outcome should the test assert?",
+   "options": [
+    "Timed get throws the original IllegalStateException directly to the caller.",
+    "Timed get throws ExecutionException with the original instance as its cause.",
+    "Timed get throws TimeoutException with the provider exception as its cause.",
+    "Timed get throws CancellationException and the future reports cancellation."
+   ],
+   "answer": 1,
+   "explanation": "The task publishes the provider failure as an exceptional completion. Timed get reports that completion through ExecutionException, whose cause is the original failure."
+  },
+  {
+   "q": "A test uses Runnable::run as RefundSubmission's executor and passes. Which production defect could that choice specifically hide?",
+   "options": [
+    "The worker assumes it can use a JDBC transaction bound to the submitting thread.",
+    "The provider adapter translates a successful response into the wrong receipt.",
+    "The provider receives a refund ID different from the one passed to submit.",
+    "The mapper drops the provider reference when constructing the receipt."
+   ],
+   "answer": 0,
+   "explanation": "Runnable::run executes the supplier on the calling thread, where its JDBC transaction is still bound. A real worker on another thread does not inherit that transaction."
+  },
+  {
+   "q": "A bean calls its own @Async method through this, and an integration test finds that the provider runs on the caller thread. Which change lets the test exercise Spring's asynchronous interception?",
+   "options": [
+    "Inject a larger executor into the same bean and leave the internal call unchanged.",
+    "Keep the internal call and submit it from the controller's executor instead.",
+    "Invoke the @Async method through its Spring-managed proxy with async support enabled.",
+    "Construct the target with new and make the annotated method return a future."
+   ],
+   "answer": 2,
+   "explanation": "Spring's proxy intercepts an eligible call that crosses the proxy boundary. A direct self-invocation bypasses that interception, even if an executor is configured."
+  },
+  {
+   "q": "A transactional service inserts PENDING, then starts a worker before committing. The worker's ordinary PostgreSQL query sometimes finds no row. Which change fixes that visibility race without claiming delivery after a crash?",
+   "options": [
+    "Start the worker in a new transaction before committing the original insert.",
+    "Submit the worker only after the transaction inserting PENDING commits successfully.",
+    "Begin the worker at REPEATABLE READ before committing the original insert.",
+    "Flush the insert before submission but leave the original transaction open."
+   ],
+   "answer": 1,
+   "explanation": "A separate worker cannot see the uncommitted insert through an ordinary query. Starting it after commit fixes the ordering, but a process can still stop between commit and submission."
+  },
+  {
+   "q": "A poller uses JDBC inside one REPEATABLE READ transaction. Its first read sees PENDING, and the worker later commits CONFIRMED for the same ID. What explains why the poller still sees PENDING?",
+   "options": [
+    "The worker's commit becomes visible only after the poller reads a different ID.",
+    "JDBC retains a managed entity; clearing the persistence context exposes the commit.",
+    "Repeating the SQL text reuses cached rows; changing the text exposes the commit.",
+    "The poller keeps an earlier snapshot; independent reads can observe the later commit."
+   ],
+   "answer": 3,
+   "explanation": "The transaction continues to read from its earlier snapshot. Moving the JDBC lookups outside that enclosing transaction lets later reads observe the worker's commit."
+  },
+  {
+   "q": "The probe starts a query before its deadline. The query returns CONFIRMED with the correct reference just after the deadline. What does the provided probe do?",
+   "options": [
+    "It returns CONFIRMED because it checks the budget only before issuing a query.",
+    "It throws TimeoutException and includes CONFIRMED as the last observation.",
+    "It returns CONFIRMED because a terminal success takes precedence over the budget.",
+    "It throws TimeoutException and keeps the earlier observation in the message."
+   ],
+   "answer": 1,
+   "explanation": "The probe records the query result, then checks the remaining budget before returning success. A late confirmation is rejected but remains available in the timeout diagnostic."
+  },
+  {
+   "q": "A poller checks its deadline between reads, but CI occasionally hangs while the JDBC lookup is still in progress. Which change addresses the gap?",
+   "options": [
+    "Move the deadline check immediately before each JDBC lookup and remove the pause.",
+    "Shorten the polling interval so the loop checks its deadline more frequently.",
+    "Bound connection acquisition and query execution separately from the polling budget.",
+    "Use System.nanoTime for the polling deadline and keep the JDBC settings unchanged."
+   ],
+   "answer": 2,
+   "explanation": "The loop cannot check its deadline while JDBC is waiting for a connection or executing a query. Those waits need their own limits."
+  }
+ ]
+}

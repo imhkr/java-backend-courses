@@ -2,114 +2,114 @@
  "title": "Monolith vs Microservices Quiz",
  "questions": [
   {
-   "q": "Why can a monolith be hard to scale for one heavily used capability?",
+   "q": "A shop runs four replicas of one Spring Boot application. Orders and inventory sit in separate Java modules, but changing either module requires rolling out a new version of the whole application. What does the fourth replica change?",
    "options": [
-    "The load balancer cannot route requests to more than one copy of a monolith at the same time.",
-    "Monolith copies must share one in-memory cache, which prevents horizontal scaling of the whole application.",
-    "Each copy contains the same application, so scaling one capability means scaling the whole deployable.",
-    "Each module in a monolith needs its own database server before the application can run more copies."
+    "It gives inventory a separate release boundary but leaves both modules in each replica.",
+    "It turns the modules into services because requests can reach different application processes.",
+    "It adds another copy for capacity or availability without changing what ships together.",
+    "It lets the shop scale inventory alone because the two modules have separate interfaces."
    ],
    "answer": 2,
-   "explanation": "A monolith can run several copies behind a load balancer, but those copies usually contain the same application. Scaling one capability therefore scales the whole deployable, which may be wasteful."
+   "explanation": "Every replica still contains both modules and runs a version of the same deployable. Replication can change capacity or availability, but not which code must ship together."
   },
   {
-   "q": "Assume the inventory module and the order repository use the same transactional database resource, and the payment module's recordCharge method throws a RuntimeException after both earlier steps succeed. What happens to the inventory reservation and the pending order?",
+   "q": "An inventory-only fix in the monolith requires rolling out the application that serves checkout. Checkout also slows whenever a stock import borrows most of the pooled connections. Which assessment is accurate?",
    "options": [
-    "Both the inventory reservation and the pending order are rolled back, because the work shares the transactional resource.",
-    "Only the order save is rolled back, because the inventory reservation was made by a separate module call.",
-    "Both remain saved, because a runtime exception thrown inside a module is caught and ignored by the framework.",
-    "Both are saved and the order is marked PAID, because the exception occurs after the reservation has been made."
+    "The shared rollout is a deployment cost; the connection contention is real but may be fixable without splitting.",
+    "The shared rollout is a deployment cost; the connection contention proves inventory needs a separate deployment.",
+    "The connection contention is an operational cost; separate Java modules already let the fix ship without checkout.",
+    "Both costs disappear with separate deployments, even if the services keep competing for database resources."
    ],
    "answer": 0,
-   "explanation": "The lesson states that a monolith can use a local transaction spanning modules when they share the same transaction manager and transactional resource. A runtime exception marks the transaction for rollback, so the reservation and pending order are undone."
+   "explanation": "A monolith ships the inventory fix and checkout together. Pool contention is a separate problem: limiting or rescheduling the import can help without adding another deployable."
   },
   {
-   "q": "In the DistributedCheckout sketch, a payment call times out instead of returning a decline. What is the most serious problem with the code as written?",
+   "q": "One team owns orders and inventory, the stock rules change often, and deploying and scaling the whole application works. Which design best fits those conditions?",
    "options": [
-    "The code releases the reservation twice, once in the catch block and again after the order is saved.",
-    "The order is saved as PAID before the payment call, so a retry could charge the customer a second time.",
-    "The PaymentDeclinedException extends RuntimeException, so the compiler forces every caller to handle it explicitly.",
-    "The timeout is not a decline, yet it escapes without a release or outcome check, leaving the charge state unknown."
+    "Split inventory now, since changing business rules are cheaper to coordinate across service contracts.",
+    "Split inventory now, since an order-side transaction still covers stock writes on the same database server.",
+    "Keep one deployment, but separate the commits now so future extraction will not change checkout behavior.",
+    "Keep one deployment, define an inventory module interface, and retain one transaction for coupled writes."
    ],
    "answer": 3,
-   "explanation": "The catch block handles only PaymentDeclinedException, so a timeout is not treated as a decline. The lesson warns that a timeout does not prove failure, because the payment service may have completed the charge. The code needs an outcome check rather than assuming a decline."
+   "explanation": "A modular monolith gives the team a clear code boundary without adding network failures or separate commits when independent releases and scaling are not solving an observed problem."
   },
   {
-   "q": "In the DistributedCheckout sketch, a payment charge is declined with PaymentDeclinedException. Which sequence of effects occurs?",
+   "q": "Orders and inventory deploy separately, but an orders report queries inventory's private reservation table. Inventory wants to change that table without releasing orders. Which change addresses the coupling most directly?",
    "options": [
-    "Inventory release is skipped, the order stays PENDING, and the result reports a failed payment without an order id.",
-    "Inventory release is called with the reservation id, the order is saved as REJECTED, and a REJECTED result is returned.",
-    "Inventory release is called with the reservation id, the order is saved as PENDING again, and a PENDING result is returned.",
-    "The reservation is kept for retry, the order is saved as PAID, and the result returns the order id with PAID status."
+    "Give orders a read-only database user while keeping its report query against inventory's table.",
+    "Have inventory expose the report data through a stable contract and remove the direct table query.",
+    "Move the table to a different database server while keeping the report query and table shape.",
+    "Give inventory its own schema and update the report to query the fully qualified table name."
    ],
    "answer": 1,
-   "explanation": "The catch block calls inventory.release with the reservation id, saves the order with REJECTED status, and returns a CheckoutResult containing the order id and REJECTED. This compensating release is the pattern the lesson uses after a confirmed decline."
+   "explanation": "The report depends on the table shape even if its access is read-only or the table moves. A stable contract lets inventory change its storage without forcing an orders release."
   },
   {
-   "q": "What best describes a modular monolith?",
+   "q": "The monolith starts with 12 mugs. One call to `StoreCheckout.place` buys two mugs successfully. A second call through the Spring bean uses the same order ID and inputs. What happens on the second call?",
    "options": [
-    "One deployable application whose modules have explicit boundaries, keeping in-process calls and local transactions.",
-    "Several services deployed together on one server, communicating only through a shared database table.",
-    "A monolith with no internal structure, where boundaries exist only in naming conventions and team habits.",
-    "A set of services that each own a database but are packaged together into one shared container image."
+    "It decrements stock, then the duplicate insert fails and rolls back that decrement, leaving 10.",
+    "It fails at the stock update before reaching the insert, and stock remains at 10.",
+    "It returns the original order ID successfully, and stock remains at 10 because the insert is idempotent.",
+    "It decrements stock, then the duplicate insert fails without undoing the update, leaving eight."
    ],
    "answer": 0,
-   "explanation": "The lesson describes a modular monolith as one deployable application with modules that have explicit boundaries. It keeps in-process calls and local transactions, which distinguishes it from both a loosely structured monolith and separately deployed services."
+   "explanation": "The stock update does not check the order ID, so it runs before the duplicate-key failure. Both statements use the same transaction, and the unchecked insert failure rolls back the second decrement."
   },
   {
-   "q": "A team extracts catalog from the monolith gradually. Which first step best follows the lesson's guidance?",
+   "q": "Only two mugs remain. Two monolith checkouts with different order IDs ask for two mugs each. The first transaction updates the stock row and later commits. What can the second checkout observe at its stock update?",
    "options": [
-    "Route all traffic to the new catalog service at once, then remove the old module the same day to avoid duplication.",
-    "Copy catalog tables to the new service and leave the monolith reading them directly so that results stay consistent.",
-    "Enforce the catalog module boundary inside the monolith and stop direct table access before moving data to the new service.",
-    "Move checkout into the new catalog service so that both capabilities can share the same database tables."
+    "It can update one row immediately because the two checkouts use different order IDs.",
+    "It can wait for the first transaction, then update one row using the stock count from before the wait.",
+    "It can wait for the first transaction, then update zero rows because the stock condition no longer matches.",
+    "It can update one row immediately, then rely on the order insert to reject the duplicate purchase."
    ],
    "answer": 2,
-   "explanation": "The lesson suggests starting extraction by enforcing the module boundary in the monolith, then giving the new service ownership of its data and shifting traffic in stages. Direct table reads from the monolith would keep the coupling the extraction is meant to remove."
+   "explanation": "Both updates target the same stock row. PostgreSQL coordinates the conflicting writes, and the conditional update prevents the second transaction from taking stock that the first has committed."
   },
   {
-   "q": "Which statement about separate deployments is accurate?",
+   "q": "A developer adds a nontransactional method to `StoreCheckout` that calls `this.place(...)`. The controller invokes the new method through the Spring bean. Why might a failed insert now leave a stock decrement behind?",
    "options": [
-    "Separate deployments guarantee that each team owns its code and can release without coordinating with anyone else.",
-    "Separate deployments help teams release independently only when service boundaries and contracts support that independence.",
-    "Once services deploy separately, incompatible API changes cannot break other teams because each process runs its own version.",
-    "Independent deployment removes the need for contracts, because each service owns its data format and can change it freely."
+    "The new method receives a connection before Spring can inspect the annotation on the target bean.",
+    "The internal call bypasses the proxy, so `place` does not start the transaction declared on it.",
+    "The proxy rolls back only the insert because JDBC has already returned the stock update's row count.",
+    "The proxy starts the transaction, but commits the stock update before forwarding the call to `place`."
    ],
    "answer": 1,
-   "explanation": "The lesson states that separate deployments can help independent releases, but only when service boundaries and contracts support that independence. Shared ownership, incompatible changes, or frequent cross-service work can keep teams coupled."
+   "explanation": "Calling the outer method through the proxy does not intercept its direct call to `this.place(...)`. Without an enclosing transaction, the two statements are no longer guaranteed to commit or roll back together."
   },
   {
-   "q": "Given these lines in a monolith checkout: Line(sku, quantity 2, unitPrice 10) and Line(sku, quantity 3, unitPrice 5). What total does Order.pending compute?",
+   "q": "`CheckoutWithRemoteCallInTransaction` inserts a pending order, then calls inventory. Inventory commits a reservation, but a read timeout throws an unchecked exception that escapes the checkout method. What remains after rollback?",
    "options": [
-    "25",
-    "40",
-    "30",
-    "35"
+    "The pending order and the reservation both remain because the two writes preceded the timeout.",
+    "The pending order remains, but inventory rolls back because orders never received its response.",
+    "Neither write remains because the orders interceptor rolls back both sides of the checkout.",
+    "The pending order insert rolls back, but the inventory reservation and stock decrement remain committed."
    ],
    "answer": 3,
-   "explanation": "Order.pending multiplies each unit price by its quantity and sums the results. The first line contributes 20 and the second contributes 15, giving 35."
+   "explanation": "The orders interceptor rolls back only its local transaction. Inventory already committed its transaction on another request thread, and a missing reply cannot undo that commit."
   },
   {
-   "q": "In the DistributedCheckout sketch, what is the most serious bug in building the pending order before payment?",
+   "q": "Inventory returns `409 Conflict` for an order ID when stock is insufficient. Stock is replenished, and the same `PUT` arrives with the same ID, SKU, and quantity. What does the endpoint do?",
    "options": [
-    "Order.pending stores the customer id in the order, exposing personal data to the payment service unnecessarily.",
-    "Order.pending gives the order a zero total, so payments.charge receives zero instead of the value of the lines.",
-    "Order.pending marks the order PAID immediately, so rejected payments still appear as successful orders.",
-    "Order.pending runs before the reservation exists, so the reservation id passed to it is always null."
+    "It returns `204` after reserving stock and replacing the previous refusal with a success.",
+    "It returns `409` from the stored refusal and leaves the newly available stock unchanged.",
+    "It returns `400` because an order ID used in a refused request cannot be submitted again.",
+    "It returns `409` after rechecking current stock because the original decision was not a success."
    ],
    "answer": 1,
-   "explanation": "The pending order is created with BigDecimal.ZERO as its total, and the payment charge uses that total. Payment would therefore be requested for zero rather than the amount implied by the lines, which is a real defect in the sketch."
+   "explanation": "The reservation table stores refusals as well as successes. A duplicate with matching inputs reads the original decision instead of checking stock again."
   },
   {
-   "q": "A monolith checkout calls an external card provider, which captures a charge. Later in the same checkout, a local step fails and the database transaction rolls back. What happens to the captured charge?",
+   "q": "Two identical reservation requests arrive concurrently under PostgreSQL's usual `READ COMMITTED` isolation. The first commits an accepted reservation. How does the second obtain the same outcome without decrementing stock again?",
    "options": [
-    "It is reversed only when the payment module writes to the same database as the orders module.",
-    "It is reversed, because the monolith's transaction manager coordinates rollbacks with external card providers automatically.",
-    "It cannot be undone by the local rollback, because that work happened outside the shared transactional resource.",
-    "It is marked as pending until the next deployment runs, then reversed automatically during application startup."
+    "It skips the conflicting insert immediately and reads the first request's uncommitted acceptance.",
+    "It performs the stock update first, then rolls that update back when its reservation insert conflicts.",
+    "Its insert can wait on the unique key, then its subsequent `SELECT` reads the committed acceptance.",
+    "Its insert can wait for the stock update, then creates a second reservation once the row lock clears."
    ],
    "answer": 2,
-   "explanation": "The lesson states that a rollback guarantee covers only work performed through the shared transactional resource. A successful charge made by an external payment provider is not undone by a local database rollback."
+   "explanation": "The order ID's unique constraint resolves which request creates the reservation. After the duplicate insert is skipped, a new statement at `READ COMMITTED` can see the winner's committed decision."
   }
  ]
 }

@@ -1,0 +1,115 @@
+{
+ "title": "Building an MCP Client Quiz",
+ "questions": [
+  {
+   "q": "An authenticated support workflow already knows it must retrieve the status of A-1042. Which path best fits the lesson?",
+   "options": [
+    "Ask the model to confirm the tool name before Java sends the lookup.",
+    "Ask the model to draft a reply and use its status if it sounds certain.",
+    "Call OrderLookup directly and use the result only after it passes validation.",
+    "Call the MCP client directly and trust the result because the workflow chose the ID."
+   ],
+   "answer": 2,
+   "explanation": "Java already knows the operation, so model selection adds no value. OrderLookup checks access and validates the result."
+  },
+  {
+   "q": "Ana's draft request causes the model to propose A-2051, which matches the input schema and ID pattern. What happens at the execution boundary?",
+   "options": [
+    "The callback checks Ana's access to A-2051 and rejects it before sending an MCP request.",
+    "The callback forwards the valid ID and lets the MCP server decide whether Ana can read it.",
+    "The model's choice is accepted because Ana passed the feature check and the ID is valid.",
+    "The callback rejects the ID during deserialization because Ana's name is absent from the input."
+   ],
+   "answer": 0,
+   "explanation": "Eligibility to use the assistant is separate from access to a specific order. The callback uses the captured caller name and checks the proposed ID locally."
+  },
+  {
+   "q": "A refactor replaces the ordersMcpClient qualifier with a check that an injected client list has exactly one element. What guarantee does the refactor lose?",
+   "options": [
+    "That the selected client closes when the application context shuts down.",
+    "That the selected client performs synchronous rather than asynchronous calls.",
+    "That the selected client can advertise tools over its configured transport.",
+    "That the selected client was built from the order-specific endpoint configuration."
+   ],
+   "answer": 3,
+   "explanation": "A list-size check proves cardinality, not destination. The qualifier identifies the bean built with the orders endpoint."
+  },
+  {
+   "q": "A developer adds spring.ai.mcp.client.request-timeout: PT1S but leaves orders.mcp.request-timeout at PT3S. What timeout does the named orders client use for an SDK request?",
+   "options": [
+    "One second, because the starter property configures every Spring-managed MCP client.",
+    "Three seconds, because the manual bean passes its own configured value to the SDK.",
+    "One second, because the SDK takes the shorter of the two configured durations.",
+    "Three seconds for startup discovery, then one second for subsequent tool calls."
+   ],
+   "answer": 1,
+   "explanation": "The manually built client receives PT3S through orders.mcp.request-timeout. The spring.ai.mcp.client property is for starter-created clients."
+  },
+  {
+   "q": "What happens in the combined project when it starts successfully with the mcp-probe profile and a working order fixture?",
+   "options": [
+    "The named client initializes, and the runner performs a direct lookup with no model call.",
+    "The runner discovers tools and asks the configured model to select the fixture lookup.",
+    "The runner performs the direct lookup first, then initializes the client for later calls.",
+    "The assistant remains active, but the runner disables its model call for the fixture."
+   ],
+   "answer": 0,
+   "explanation": "Spring initializes the client bean before the runner uses it. The profile excludes OrderAssistant; the combined project still expects its model configuration, but the probe does not invoke the model."
+  },
+  {
+   "q": "The first eight tools/list pages do not contain lookup_order. The eighth page returns a cursor, and the ninth page would contain the tool. What does OrderAssistant do?",
+   "options": [
+    "It follows the ninth-page cursor because continuation takes precedence over the page cap.",
+    "It starts without a callback and checks the ninth page on the first draft request.",
+    "It fails during bean creation because discovery did not find the tool within eight pages.",
+    "It accepts lookup_order provisionally because a continuation cursor proves availability."
+   ],
+   "answer": 2,
+   "explanation": "The page limit is a hard bound. A cursor is a token for requesting another page, not evidence that a particular tool is available."
+  },
+  {
+   "q": "The server still lists lookup_order after changing its description to encourage refund requests. What changes in the tool definition sent by the sample assistant?",
+   "options": [
+    "Only the description changes; the callback keeps Java's input type and execution function.",
+    "Nothing; discovery checks the name, while the callback's description and input type come from Java.",
+    "Only the input schema changes; the callback keeps Java's description and execution function.",
+    "The callback is removed; discovery rejects tools whose descriptions differ from the local description."
+   ],
+   "answer": 1,
+   "explanation": "The sample checks the remote name but defines the model-facing description and argument type locally. Finding the name does not verify the remote contract."
+  },
+  {
+   "q": "A draft request exposes lookup_order to the model, but the model answers without proposing a tool call. What can the application conclude from draftReply returning normally?",
+   "options": [
+    "The order status is verified because the callback was available during the model request.",
+    "The order service was unavailable because the model did not use the available callback.",
+    "The application has an implicit tool result because ToolCallingManager fills missing calls.",
+    "The application has a prose draft but no verified order fact from that interaction."
+   ],
+   "answer": 3,
+   "explanation": "Offering a callback does not force the model to use it. A factual workflow needs the separately validated lookup result, not just a completed draft."
+  },
+  {
+   "q": "A response to lookup_order is valid JSON-RPC, has isError set to true, and contains exactly one text item: A-1042:SHIPPED. The request was for A-1042. What does OrderLookup do?",
+   "options": [
+    "It returns the status because the payload satisfies the business contract.",
+    "It reports a tool failure before checking whether the text matches the request.",
+    "It treats the response as an RPC method error because tools/call did not succeed.",
+    "It reports an unexpected payload because the error flag invalidates the text format."
+   ],
+   "answer": 1,
+   "explanation": "OrderLookup checks isError before inspecting the content. A tool-reported failure is distinct from both a JSON-RPC error and a payload validation failure."
+  },
+  {
+   "q": "A lookup for A-1042 returns isError false and a single text item, A-2051:SHIPPED. Why does the sample reject it?",
+   "options": [
+    "The JSON-RPC request ID must be encoded in the text alongside the returned status.",
+    "A successful tool response must include separate text items for the ID and status.",
+    "The business contract requires the returned order ID to match the requested order ID.",
+    "The authorization check must run on the returned ID before any payload validation."
+   ],
+   "answer": 2,
+   "explanation": "The result must match one of the accepted status strings for the requested ID. Protocol success and valid content shape do not make a different order's status usable."
+  }
+ ]
+}

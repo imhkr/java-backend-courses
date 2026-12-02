@@ -1,0 +1,115 @@
+{
+ "title": "ArrayList vs LinkedList Quiz",
+ "questions": [
+  {
+   "q": "In `insertByIndex`, an `ArrayList` starts with `n` IDs and enough capacity for all the markers. Exactly the first `k` IDs match, with `2 <= k < n`. How many references are shifted across all insertions?",
+   "options": [
+    "`k * n - k * (k + 1) / 2`",
+    "`k * n + k * (k - 1) / 2`",
+    "`k * n - k * (k - 1) / 2`",
+    "`k * n + k * (k + 1) / 2`"
+   ],
+   "answer": 2,
+   "explanation": "The first insertion shifts all `n` IDs, including the matched ID. Each later insertion shifts one fewer ID because the earlier IDs and their markers are already before the insertion point."
+  },
+  {
+   "q": "A page has `p` consecutive entries in a `LinkedList` of size `n`. Every page position is at least `n/4` links from either end. Which tight growth bounds apply when reading the page, including any work to position the iterator?",
+   "options": [
+    "`Θ(n × p)` for repeated `get`; `Θ(n + p)` for one `listIterator(offset)`.",
+    "`Θ(n + p)` for repeated `get`; `Θ(n + p)` for one `listIterator(offset)`.",
+    "`Θ(n × p)` for repeated `get`; `Θ(p)` for one `listIterator(offset)`.",
+    "`Θ(n + p)` for repeated `get`; `Θ(p)` for one `listIterator(offset)`."
+   ],
+   "answer": 0,
+   "explanation": "Every `get` independently walks from an end to a position a distance proportional to `n`. The iterator pays that cost once to reach the offset, then advances one entry at a time."
+  },
+  {
+   "q": "A developer deletes only `cursor.previous()` from `InPlaceReview.insertMarkers`. What does the method leave in `[S-10, S-11, S-12, S-13]` when only `S-11` and `S-12` need review?",
+   "options": [
+    "[S-10, S-11, [REVIEW], S-12, [REVIEW], S-13]",
+    "[S-10, [REVIEW], S-11, S-12, S-13]",
+    "[S-10, S-11, S-12, [REVIEW], S-13]",
+    "[S-10, S-11, [REVIEW], S-12, S-13]"
+   ],
+   "answer": 3,
+   "explanation": "After reading `S-11`, the cursor is already after it, so the marker goes there. The extra `cursor.next()` then consumes `S-12` without checking it for review."
+  },
+  {
+   "q": "A long `LinkedList` receives `add(size() - 1, marker)` and then `add(size(), marker)`, evaluating the current size each time. How do the two calls locate their insertion points?",
+   "options": [
+    "Both calls look up the current last node by index and insert immediately before that node.",
+    "The first call finds the last node without following links; the second appends without an index lookup.",
+    "The first call appends without a lookup; the second finds the last node and inserts after it.",
+    "The first call walks from the head to the last node; the second appends without an index lookup."
+   ],
+   "answer": 1,
+   "explanation": "Index `size() - 1` identifies the last element, which `node(index)` can reach directly from `last`. Index `size()` identifies the gap after that element, so the insertion takes the `linkLast` path without calling `node(index)`."
+  },
+  {
+   "q": "An `ArrayList` created with `new ArrayList<String>(3)` receives three IDs, then executes `add(1, marker)`. How many references to the original IDs are copied during growth, and how many are shifted to open the insertion slot?",
+   "options": [
+    "Three references are copied during growth; two are shifted for insertion.",
+    "Three references are copied during growth; none are shifted for insertion.",
+    "Two references are copied during growth; three are shifted for insertion.",
+    "Two references are copied during growth; two are shifted for insertion."
+   ],
+   "answer": 0,
+   "explanation": "The backing array is full, so growth copies all three references in order. The insertion then shifts the references at indices `1` and `2` one slot to the right."
+  },
+  {
+   "q": "The shipping endpoint's p99 rises during large requests, and the team suspects backing-array growth. Which experiment most directly tests whether avoiding growth lowers p99?",
+   "options": [
+    "Compare small and large batches with the current `ArrayList` while holding request concurrency steady.",
+    "Replay the same workload with the current `ArrayList` and with a `LinkedList` that appends the same entries.",
+    "Replay the same workload with the current `ArrayList` and with one pre-sized from trusted output counts.",
+    "Compare low and high concurrency with the current `ArrayList` while holding batch sizes steady."
+   ],
+   "answer": 2,
+   "explanation": "Replaying the same requests at the same concurrency keeps the transformation and its output fixed while changing whether the array grows. Comparing p99 alongside allocation and garbage collection activity helps show whether avoiding growth matters."
+  },
+  {
+   "q": "Two calls to `labelsInOrder` read the same ID objects in the same order and do identical label work. Why can traversal still take different amounts of time even though both walks are linear?",
+   "options": [
+    "The array stores the ID objects together, while the linked list stores those objects in separate nodes.",
+    "The array stores adjacent reference slots, while the linked walk must load each node to find the next.",
+    "The array reads the ID contents directly, while the linked walk must dereference each ID object separately.",
+    "The linked list stores adjacent node addresses, while the array walk must look up where each slot resides."
+   ],
+   "answer": 1,
+   "explanation": "Adjacent array slots can bring several references into the processor's cache together; the ID objects themselves need not be adjacent. A linked walk depends on reading the current node to discover the address of the next one."
+  },
+  {
+   "q": "A request-local buffer accepts only non-null IDs and processes them in arrival order. Which implementation avoids routine shifts on both enqueue and dequeue without allocating a linked node for each entry?",
+   "options": [
+    "Use a pre-sized `ArrayList`, appending at the tail and removing at index zero.",
+    "Use a `LinkedList`, adding entries at the tail and polling them from the head.",
+    "Use a pre-sized `ArrayList`, inserting at the front and removing from the tail.",
+    "Use an `ArrayDeque`, adding entries at the tail and polling them from the head."
+   ],
+   "answer": 3,
+   "explanation": "`ArrayDeque` reuses array slots as its head and tail move. It may occasionally grow, but ordinary end operations neither shift the remaining entries nor allocate a node for each ID."
+  },
+  {
+   "q": "One thread builds an `ArrayList` manifest of non-null strings, then clears and reuses it. Several workers need to read the completed result. Which handoff preserves that result and makes it reliably available to the workers?",
+   "options": [
+    "Publish a read-only view backed by the original list through a thread-safe queue.",
+    "Publish a `List.copyOf` snapshot of the original list through a thread-safe queue.",
+    "Publish the original list through a thread-safe queue, then clear it for reuse.",
+    "Publish a `List.copyOf` snapshot through a plain shared field with no synchronization."
+   ],
+   "answer": 1,
+   "explanation": "The snapshot is unmodifiable and does not reflect later edits to the original list. The queue provides a thread-safe handoff, and the strings themselves need no defensive copying."
+  },
+  {
+   "q": "In `reviewPage`, a developer computes the exclusive end index with `int end = Math.min(offset + limit, manifest.size());`. The existing guards pass, the manifest size is `100`, `offset` is `20`, and `limit` is `Integer.MAX_VALUE`. What happens?",
+   "options": [
+    "`end` is `100` because `Math.min` caps the sum before integer overflow.",
+    "`end` is `80` because only that many entries remain after the offset.",
+    "`end` is negative because the sum wraps before `Math.min` compares its arguments.",
+    "The expression throws `ArithmeticException` because the sum exceeds the range of `int`."
+   ],
+   "answer": 2,
+   "explanation": "Java evaluates `offset + limit` as an `int` before calling `Math.min`. Clamping `limit` to the remaining entry count before adding it to `offset` keeps the sum within the manifest size."
+  }
+ ]
+}

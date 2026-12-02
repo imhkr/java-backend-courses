@@ -1,0 +1,115 @@
+{
+ "title": "Release Versioning and Tags Quiz",
+ "questions": [
+  {
+   "q": "Staging tested the image recorded for v1.8.0, but production has not deployed it yet. Both `latest` and the Dockerfile's base image tag have moved. Which handoff preserves exactly what staging tested?",
+   "options": [
+    "Redeploy `latest` after verifying that its image label names the v1.8.0 commit.",
+    "Rebuild the v1.8.0 commit and deploy the digest returned by the new push.",
+    "Deploy the repository-and-digest reference recorded for v1.8.0 and verified in staging.",
+    "Rebuild the v1.8.0 commit and deploy after confirming that Maven reports version 1.8.0."
+   ],
+   "answer": 2,
+   "explanation": "The recorded digest selects the published content staging tested. The same commit or Maven version does not guarantee the same image, especially when a base image tag has moved."
+  },
+  {
+   "q": "An Orders release adds a new endpoint, fixes an incorrect response to match the documented contract, and makes a previously optional request field mandatory on an existing endpoint. What version bump does the lesson call for?",
+   "options": [
+    "A major bump, because requests allowed by the current contract will stop working.",
+    "A minor bump, because the new endpoint is additive and existing routes remain available.",
+    "A minor bump, because callers can adapt without changing the endpoint they call.",
+    "A patch bump, because the response fix restores behavior described by the current contract."
+   ],
+   "answer": 0,
+   "explanation": "Making an optional field mandatory breaks existing callers. The additive endpoint and compatible bug fix do not make the combined release backward compatible."
+  },
+  {
+   "q": "A maintainer pushes a newly created annotated tag named `v1.8.0-rc.1` at a reviewed commit on `main`. What happens in the example workflow?",
+   "options": [
+    "The tag filter excludes it, so Actions does not start a run.",
+    "The build job condition skips it, so no checkout takes place.",
+    "Validation removes the prerelease suffix, so Maven builds version `1.8.0`.",
+    "The tag filter matches it, but source validation stops the build before Maven."
+   ],
+   "answer": 3,
+   "explanation": "The `v*` trigger admits the tag, and a newly created tag satisfies the build job condition. The shell expression requires three numeric components with no suffix, so the run stops before Maven."
+  },
+  {
+   "q": "`v1.8.0` was created with `git tag v1.8.0 <commit>` and pushed. The fetched tag resolves to the event commit, which is an ancestor of `origin/main`. Which validation still fails?",
+   "options": [
+    "`git rev-parse` cannot resolve a lightweight tag with the `^{commit}` suffix.",
+    "`git cat-file -t` reports `commit` rather than `tag` for the fetched ref.",
+    "`git merge-base` requires the release commit to equal the fetched `main` tip.",
+    "Comparing the two peeled commits requires `HEAD` to be attached to a branch."
+   ],
+   "answer": 1,
+   "explanation": "A lightweight tag points directly to the commit. The workflow checks for a separate annotated tag object before comparing the commits."
+  },
+  {
+   "q": "`main` advances after an annotated release tag is pushed but before the runner fetches. The tagged commit remains reachable from the fetched `origin/main`, and the checkout, event revision, and tag all resolve to that commit. What does validation establish?",
+   "options": [
+    "It accepts the release because the selected commit is reachable from the fetched `main` tip.",
+    "It accepts the release and proves that the selected commit passed the required review.",
+    "It rejects the release because the selected commit no longer equals the fetched `main` tip.",
+    "It rejects the release because the tag must be created after the newest commit on `main`."
+   ],
+   "answer": 0,
+   "explanation": "The ancestry check follows commit parent links instead of comparing the two IDs for equality. Reachability lets `main` advance without blocking the release, but it does not prove that review occurred."
+  },
+  {
+   "q": "The POM declares `<version>${revision}</version>` and `<finalName>orders</finalName>`. Assuming `./mvnw -B -Drevision=1.8.0 clean verify` succeeds, what version and JAR path does the release use?",
+   "options": [
+    "Project version `0.0.0-SNAPSHOT`, with the JAR at `target/orders.jar`.",
+    "Project version `1.8.0`, with the JAR at `target/orders-1.8.0.jar`.",
+    "Project version `1.8.0`, with the JAR at `target/orders.jar`.",
+    "Project version `0.0.0-SNAPSHOT`, with the JAR at `target/orders-1.8.0.jar`."
+   ],
+   "answer": 2,
+   "explanation": "The command-line `revision` overrides the snapshot default and resolves the project version to `1.8.0`. The fixed `finalName` sets the JAR filename independently."
+  },
+  {
+   "q": "Maven succeeds, and the runner stages the Dockerfile and JAR in `.release-image`. A refactor removes `context: .release-image` from the build action, after which the image build fails at `COPY orders.jar`. What is the root cause?",
+   "options": [
+    "The builder uses the runner's repository root, so `COPY` searches alongside `pom.xml`.",
+    "The builder uses the default Git context, which excludes files generated on the runner.",
+    "The builder uses the Dockerfile's directory, but `WORKDIR` changes the source path for `COPY`.",
+    "The builder uses the Maven output directory, so `COPY` ignores the staged JAR."
+   ],
+   "answer": 1,
+   "explanation": "The default Git context comes from the selected repository ref. Passing `.release-image` explicitly gives BuildKit the staged Dockerfile and the exact JAR produced by Maven."
+  },
+  {
+   "q": "The `record` job has no checkout and downloads no artifacts. Which handoff lets it publish the exact image reference returned by the build?",
+   "options": [
+    "Read the build step output directly through `steps.identity.outputs` from the `record` job.",
+    "Write the reference into `.release-image` and read that path on the `record` runner.",
+    "Set a shell environment variable in `build` and read it on the `record` runner.",
+    "Expose the step value as a `build` job output and read it through `needs.build.outputs`."
+   ],
+   "answer": 3,
+   "explanation": "Writing to `GITHUB_OUTPUT` creates a step output. Declaring that value as a job output makes it available to a dependent job; shell variables and workspace files do not cross runners automatically."
+  },
+  {
+   "q": "The build publishes an image index that refers to a platform manifest and attestations. Which digest belongs in the Release's `Image:` line if it must name the exact top-level result pushed by the action?",
+   "options": [
+    "The digest of the platform manifest referenced by the top-level image index.",
+    "The digest of the top-level image index reported by the build action.",
+    "The digest of the image configuration referenced by the platform manifest.",
+    "The digest of the JAR copied into the image by the Docker build."
+   ],
+   "answer": 1,
+   "explanation": "The action reports the digest of the pushed result. When that result is an index, recording a child manifest, configuration, or JAR hash would identify a different object."
+  },
+  {
+   "q": "GHCR accepted the attempt image, but `gh release create` timed out. The first lookup of the Release also times out. What should the operator do next?",
+   "options": [
+    "Rerun the workflow immediately because the create request did not return success.",
+    "Create the Release from the attempt image because its registry push succeeded.",
+    "Resolve the lookup failure before deciding whether to recover or retry publication.",
+    "Delete the attempt image before retrying so only one image can be published."
+   ],
+   "answer": 2,
+   "explanation": "A timeout does not reveal whether GitHub completed the create request. Establish whether a Release exists before creating another build, publishing a record, or deleting content it might reference."
+  }
+ ]
+}

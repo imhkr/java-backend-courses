@@ -2,114 +2,114 @@
  "title": "The Spring Cloud Toolbox Quiz",
  "questions": [
   {
-   "q": "A service calls inventory-service. Which description correctly separates discovery from load balancing?",
+   "q": "Orders must discover inventory replicas as their addresses change and choose a concrete replica inside the orders process. Which division of responsibility matches the lesson?",
    "options": [
-    "Load balancing registers each instance's address in a registry, while discovery picks one instance for every individual request",
-    "Discovery and load balancing are the same responsibility, so one component must both list instances and perform the HTTP call",
-    "Discovery provides information about available instances, while load balancing chooses an instance for a given request",
-    "Discovery sends the request to the selected address, and load balancing returns the response to the original caller"
+    "Eureka chooses a replica, LoadBalancer rewrites the path, and RestClient sends the request.",
+    "LoadBalancer discovers addresses, Eureka ranks the replicas, and RestClient sends the request.",
+    "Eureka supplies candidates, LoadBalancer selects a replica, and RestClient sends the request.",
+    "RestClient discovers addresses, Eureka chooses a replica, and LoadBalancer sends the request."
    ],
    "answer": 2,
-   "explanation": "Discovery supplies the list of available instances, and load balancing selects one instance for a request. The HTTP client performs the call."
+   "explanation": "Discovery supplies the candidate addresses. Spring Cloud LoadBalancer selects one, and the HTTP client sends the request to the selected destination."
   },
   {
-   "q": "A team uses Spring Boot 4.2.0. How should it manage Spring Cloud dependency versions?",
+   "q": "An old tutorial uses a Ribbon rule to choose an inventory instance in the calling application. An upgrade must preserve caller-side selection on the current Spring Cloud stack. What should the team do?",
    "options": [
-    "Import the Spring Cloud BOM for the matching release train and let it manage Cloud dependency versions",
-    "Pick the newest version of each Cloud project separately so that every component uses its latest release",
-    "Copy version numbers from a blog post for each starter and skip the BOM to keep the pom explicit",
-    "Use a different release train for each Cloud project so that incompatible features can be mixed freely"
+    "Replace Ribbon with Spring Cloud LoadBalancer and revisit the selection rule there.",
+    "Keep Ribbon for selection and add Spring Cloud LoadBalancer for discovery only.",
+    "Move the Ribbon rule to Eureka and let the registry select each request.",
+    "Move the Ribbon rule to Gateway and let the gateway select each request."
    ],
    "answer": 0,
-   "explanation": "Cloud projects are released as coordinated trains intended for particular Boot lines. Importing the matching BOM keeps the managed versions compatible."
+   "explanation": "Ribbon is no longer part of current Spring Cloud. Spring Cloud LoadBalancer replaces it for caller-side instance selection. Moving selection to a gateway would change who makes the choice."
   },
   {
-   "q": "A developer injects a plain RestClient.Builder without @LoadBalanced and sets the base URL to http://inventory-service. What happens?",
+   "q": "A project imports the Spring Cloud BOM and includes the Boot MVC and RestClient starters. It declares neither the LoadBalancer starter nor a managed load-balanced builder. Why don't its configured inventory addresses drive request routing?",
    "options": [
-    "The service ID is resolved through the load balancer, and the request reaches a registered inventory instance",
-    "The request is retried automatically until Eureka registers an inventory instance with the caller",
-    "Spring Cloud Stream publishes the request to a broker, and the inventory service consumes it asynchronously",
-    "inventory-service is treated as an ordinary hostname resolved by normal networking, so service-ID resolution does not occur"
+    "The BOM activates selection only after a Eureka server confirms the configured addresses.",
+    "The RestClient starter enables selection only when the target has an HTTPS base URL.",
+    "The simple discovery settings activate selection only when the application serves no MVC routes.",
+    "The BOM manages versions; the application still needs LoadBalancer and a managed builder that opts in."
    ],
    "answer": 3,
-   "explanation": "Service-ID resolution happens only through the load-balanced builder. A plain builder treats the name as a hostname for ordinary DNS resolution."
+   "explanation": "Importing a BOM manages dependency versions without adding runtime features. The LoadBalancer starter supplies selection machinery, and the managed `@LoadBalanced` builder is customized to use it."
   },
   {
-   "q": "A local developer runs order-service without Config Server, using the import value optional:configserver:http://config-server:8888. What is the effect?",
+   "q": "A refactor keeps `@LoadBalanced RestClient.Builder builder` as the constructor parameter but builds the client with `RestClient.builder().baseUrl(\"http://inventory\").build()`. Platform DNS resolves `inventory`, and the call succeeds. What does that success establish?",
    "options": [
-    "The application fails at startup because the optional prefix requires Config Server to be reachable",
-    "The application starts without remote configuration when the server is unavailable, which suits local setups",
-    "The application ignores remote configuration only when the Config Server URL has been commented out",
-    "The application starts and retries Config Server indefinitely, blocking every HTTP request until it responds"
+    "Spring Cloud selected a configured instance and used DNS to resolve its address.",
+    "The plain client reached a DNS-resolved host without using the configured candidate list.",
+    "The constructor qualifier attached the interceptor to every builder created inside the constructor.",
+    "The load balancer tried the configured candidates before falling back to the DNS address."
    ],
    "answer": 1,
-   "explanation": "The optional prefix allows startup when Config Server is unreachable, which is useful locally. Production teams should decide explicitly whether a missing configuration source is fatal."
+   "explanation": "The constructor ignores the managed builder and creates an ordinary one. A successful DNS-based call does not show that Spring Cloud discovery or selection ran."
   },
   {
-   "q": "Which statement correctly contrasts retries with circuit breakers?",
+   "q": "Orders starts successfully while both configured inventory ports are closed. Before the first availability request, which description matches the example's startup behavior?",
    "options": [
-    "A retry makes another attempt at an operation, while a circuit breaker can stop calls to a failing dependency",
-    "A retry replaces the need for timeouts, while a circuit breaker replaces the need for monitoring",
-    "A retry stops calls to a failing dependency, while a circuit breaker makes another attempt for the same request",
-    "A retry chooses the healthiest instance, while a circuit breaker registers new instances with discovery"
+    "The client is built, the addresses are loaded, and inventory-specific selection setup waits for first use by default.",
+    "The builder is created, but the client itself waits to be built until an inventory port accepts a connection.",
+    "The client is built, and an initial candidate is selected and held for the first request.",
+    "The client is built, and startup connection checks remove the two unreachable addresses from discovery."
    ],
    "answer": 0,
-   "explanation": "Retries and circuit breakers solve different problems. A retry tries again, while a circuit breaker can halt calls to a dependency that is failing."
+   "explanation": "The application builds the reusable client during startup. Loading fixed addresses does not probe them, pick a destination, or open a connection. The service-specific child context normally initializes on first use."
   },
   {
-   "q": "Which approach fits the lesson's guidance on secrets and configuration?",
+   "q": "Two orders replicas use the default round-robin selector and the same two inventory addresses. Their first requests both reach port 8082. Why is that consistent with the default behavior?",
    "options": [
-    "Store database passwords in Config Server because it is a complete secret-management system with no further access controls needed",
-    "Use Vault integration to store the address of each registered service instance, since Vault replaces Eureka for discovery",
-    "Use Vault integration for secrets from HashiCorp Vault, and do not treat ordinary configuration storage as secret management",
-    "Config Server and Vault are interchangeable, so credentials can be placed in either without protecting access to them"
+    "Both replicas reuse a shared selection position loaded from the simple discovery configuration.",
+    "An open connection to port 8082 takes precedence over each replica's round-robin position.",
+    "Each replica has a local selection position, and neither must start at the first YAML entry.",
+    "The selector checks the live load of each instance and currently favors port 8082."
    ],
    "answer": 2,
-   "explanation": "Vault integration supplies secrets from HashiCorp Vault, while Config Server supplies general application configuration. Ordinary configuration storage should not be assumed to protect credentials."
+   "explanation": "Each orders process has its own round-robin position, and the initial choice is not tied to YAML order. Round robin does not coordinate across callers or measure how busy an instance is."
   },
   {
-   "q": "Which statement about Spring Cloud Stream is accurate?",
+   "q": "A developer argues that because the candidate supplier and selector expose reactive types, an MVC request thread is released while the example waits for inventory. Which account is accurate?",
    "options": [
-    "Using Spring Cloud Stream removes the need to design consumers so they handle duplicate deliveries safely",
-    "Spring Cloud Stream reduces broker-specific code through binders, but event contracts and consumer idempotency still need design",
-    "Using Spring Cloud Stream means order code is written against one broker's API and cannot change brokers later",
-    "Spring Cloud Stream guarantees exactly-once delivery across all brokers, so consumers need no duplicate handling"
+    "The MVC thread waits for selection, then resumes serving other requests during the HTTP exchange.",
+    "The MVC thread waits for selection and HTTP execution, even if transport I/O uses other threads.",
+    "The MVC thread waits only during initial setup, then receives subsequent responses asynchronously.",
+    "The MVC thread skips waiting for selection, then blocks only while reading the response body."
    ],
    "answer": 1,
-   "explanation": "Stream uses binders to reduce broker-specific code. It does not remove the need to design event contracts, delivery behaviour, or idempotent consumers."
+   "explanation": "The example uses `BlockingLoadBalancerClient` and synchronous `RestClient`. Reactive types inside selection do not make the surrounding call asynchronous, and work on transport threads does not release the waiting MVC thread."
   },
   {
-   "q": "A team already runs on Kubernetes, where Services and DNS provide discovery. What should it do before adding Eureka?",
+   "q": "With retries disabled, three separate calls encounter an empty candidate list, a selected port that refuses connections, and a selected server that responds with HTTP 503. How should the team classify those failures, in that order?",
    "options": [
-    "Use a gateway in place of discovery, because Kubernetes provides no mechanism for finding service instances",
-    "Add Eureka anyway, because every Spring Boot application needs a registry to find the other services it calls",
-    "Replace all Kubernetes Services with Eureka so that a single Spring component handles discovery for the cluster",
-    "Compare what the platform already provides with the application's needs before adding another registry to operate"
+    "Transport failure, selection failure, and remote HTTP error.",
+    "Selection failure, remote HTTP error, and transport failure.",
+    "Remote HTTP error, transport failure, and selection failure.",
+    "Selection failure, transport failure, and remote HTTP error."
    ],
    "answer": 3,
-   "explanation": "Spring Cloud is not required for every Spring Boot application. Platform features may already meet the discovery need, so a team should evaluate before adding another component."
+   "explanation": "With no candidate, no request goes out. A refused connection occurs after selection but before any HTTP response. A 503 is an HTTP response from the selected server."
   },
   {
-   "q": "Which statement about Spring Cloud Gateway is correct?",
+   "q": "The orders client has a 300 ms connection timeout and a 700 ms JDK request timeout. An engineer proposes an alert that treats every incoming orders request lasting over one second as proof these settings were ignored. What is wrong with that conclusion?",
    "options": [
-    "Every gateway deployment uses the same runtime model, so the choice of stack has no effect on how it is operated",
-    "A gateway provides a stable HTTP entry point with filters at the edge, and the option chosen should match the intended stack",
-    "A gateway generates service contracts automatically, so teams do not need to define stable API boundaries themselves",
-    "Gateways are needed only for internal service-to-service calls, and external clients should always call services directly"
+    "The two settings impose a one-second deadline only when both inventory addresses remain available.",
+    "The settings govern parts of the outbound exchange, not an end-to-end deadline for the incoming request.",
+    "The settings govern only the first call to each address, so subsequent requests have no time limits.",
+    "LoadBalancer replaces both settings with a service-specific timeout when the URI host is rewritten."
    ],
    "answer": 1,
-   "explanation": "A gateway supplies routing and filters at an HTTP edge. Teams should choose a gateway option that matches their application stack, since runtime models differ."
+   "explanation": "The connection setting limits new connection establishment, and the factory's request timeout applies to the JDK request. They do not bound the entire orders request, which also includes work such as instance selection."
   },
   {
-   "q": "A developer changes the fallback so that a failed or uncertain payment returns a SUCCEEDED status, so that orders are not blocked. What is the main problem?",
+   "q": "An inventory replica becomes unreachable. An orders instance using Eureka continues to select it. Which explanation and comparison with the fixed-list demo are consistent with the lesson?",
    "options": [
-    "It breaks compilation, because a record cannot be constructed with a String status inside a fallback lambda",
-    "It is acceptable, because the circuit breaker runs the fallback only after the provider has confirmed the charge",
-    "It makes an uncertain outcome look like a successful charge, which can hide payments that never happened",
-    "It stops the circuit breaker from opening, since successful-looking results are never counted as failures"
+    "A Eureka renewal guarantees the next HTTP call will work; a fixed entry expires after a refusal.",
+    "A Eureka candidate disappears on the caller's next attempt; a fixed entry disappears when its port closes.",
+    "A caller can retain a stale Eureka view; a fixed entry remains a candidate until its configuration changes.",
+    "Round robin removes a failed Eureka candidate on its next turn; a fixed entry returns after a delay."
    ],
    "answer": 2,
-   "explanation": "A fallback must not pretend that an uncertain outcome succeeded. Reporting success for an unknown charge misrepresents the payment state and must be reconciled instead."
+   "explanation": "Registry updates do not instantly reach every caller, and caching can lengthen the gap. The demo's fixed list does not track process health, so stopping a process does not remove its address."
   }
  ]
 }

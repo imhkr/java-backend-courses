@@ -1,0 +1,115 @@
+{
+ "title": "Caching Abstraction Quiz",
+ "questions": [
+  {
+   "q": "Which workload best fits the lesson's local cache without changing its freshness or durability requirements?",
+   "options": [
+    "Repeated checkout reads that must reflect the latest committed change.",
+    "Mostly unique catalog searches that can tolerate briefly outdated results.",
+    "Repeated display-name reads that can tolerate briefly outdated results.",
+    "Occasional product edits that must survive an application restart."
+   ],
+   "answer": 2,
+   "explanation": "Repeated lookups can reuse the same entry, and display names can tolerate brief staleness. Mostly unique searches rarely hit, checkout needs a current value, and durable edits belong in PostgreSQL."
+  },
+  {
+   "q": "Each tenant has many products, and the same product ID can occur in different tenants. Which design identifies the requested product correctly on both a cache hit and a miss?",
+   "options": [
+    "Use tenant ID and product ID in both the cache key and the SQL predicate.",
+    "Use product ID alone in the cache key and both IDs in the SQL predicate.",
+    "Use both IDs in the cache key and product ID alone in the SQL predicate.",
+    "Use tenant ID alone in the cache key and both IDs in the SQL predicate."
+   ],
+   "answer": 0,
+   "explanation": "A hit skips SQL, so the cache key must distinguish tenants and products. On a miss, the SQL predicate must use those same two fields to select the correct row."
+  },
+  {
+   "q": "`find(long)` and `rename(long, String)` use the same cache name but neither declares a `key`. What keys does Spring generate for `find(42L)` and `rename(42L, \"Alpine Bottle\")`?",
+   "options": [
+    "The read uses a one-element `SimpleKey`; eviction uses a two-element `SimpleKey`.",
+    "The read uses a boxed `Long`; eviction uses that same `Long` value.",
+    "The read uses a method-qualified key; eviction uses a different method-qualified key.",
+    "The read uses a boxed `Long`; eviction uses a `SimpleKey` containing both arguments."
+   ],
+   "answer": 3,
+   "explanation": "The default generator uses a single non-null, non-array argument directly. With two arguments, it builds a `SimpleKey` from both. The eviction therefore misses the entry stored under the boxed product ID."
+  },
+  {
+   "q": "You replace `rename`'s eviction with `@CachePut(cacheNames = \"product-summaries\", key = \"#p0\")`. What does a successful rename of product `42` do if its old summary is already cached?",
+   "options": [
+    "It skips the UPDATE and returns the summary already stored under key `42`.",
+    "It runs the UPDATE and stores the returned summary under key `42`.",
+    "It runs the UPDATE and removes key `42` so the next read reloads.",
+    "It runs the UPDATE and leaves the old summary under key `42` until expiry."
+   ],
+   "answer": 1,
+   "explanation": "`@CachePut` executes the target even when the key is already present. It stores the summary returned by `UPDATE ... RETURNING`, and `#p0` selects the same product ID used by `find`."
+  },
+  {
+   "q": "On a fresh process, two sequential GETs request product `42` before its cache entry can expire. What are the breakpoint counts at `CacheInterceptor.invoke`, `CaffeineCache.lookup`, and `ProductSummaryStore.find`, in that order?",
+   "options": [
+    "2, 2, 1",
+    "2, 1, 1",
+    "2, 2, 2",
+    "1, 1, 1"
+   ],
+   "answer": 0,
+   "explanation": "Both calls cross the proxy and check the cache. Startup does not load product summaries, so the first lookup calls the store on a miss. The second lookup hits and skips the store."
+  },
+  {
+   "q": "Caffeine caches `Trail Bottle` at 12:00:00 with `expireAfterWrite=60s`. A direct SQL edit changes the name to `Alpine Bottle` at 12:00:20 without invalidating the cache. With no other traffic or size eviction, what do reads at 12:00:50 and 12:01:05 return, respectively?",
+   "options": [
+    "`Trail Bottle`, then `Trail Bottle`.",
+    "`Alpine Bottle`, then `Alpine Bottle`.",
+    "`Trail Bottle`, then `Alpine Bottle`.",
+    "`Alpine Bottle`, then `Trail Bottle`."
+   ],
+   "answer": 2,
+   "explanation": "The expiration timer starts when Caffeine stores the entry. Neither the direct SQL edit nor the first cache hit resets it. By the second read the entry has expired, so the service loads the new name."
+  },
+  {
+   "q": "A mutable DTO replaces the `ProductSummary` record. A caller hits a warm Caffeine entry and changes its `displayName` from `Trail Bottle` to `Alpine Bottle` without issuing SQL. With no intervening changes, what does the next cache hit observe, and what name is still in PostgreSQL?",
+   "options": [
+    "The hit sees `Trail Bottle`; PostgreSQL still holds `Trail Bottle`.",
+    "The hit sees `Alpine Bottle`; PostgreSQL still holds `Trail Bottle`.",
+    "The hit sees `Alpine Bottle`; PostgreSQL now holds `Alpine Bottle`.",
+    "The hit sees `Trail Bottle`; PostgreSQL now holds `Alpine Bottle`."
+   ],
+   "answer": 1,
+   "explanation": "The in-process cache shares the DTO reference, so changing the object can affect later hits. A Java field assignment does not update PostgreSQL, which is why the lesson caches an immutable snapshot."
+  },
+  {
+   "q": "Two application instances start with empty Caffeine caches and use `@Cacheable(sync = true)`. Four requests for product `42` arrive together on each instance. All loads succeed, and nothing evicts the entries. What work should you expect?",
+   "options": [
+    "One SQL load in total; callers share it across both instances.",
+    "Two SQL loads in total; waiting callers return before their load finishes.",
+    "Eight SQL loads in total; every caller runs its own load.",
+    "Two SQL loads in total; callers on each instance share its load."
+   ],
+   "answer": 3,
+   "explanation": "Caffeine coordinates loads for the same key within one cache instance. Each process still needs its own first load, and callers waiting for that result do not receive it until the load completes."
+  },
+  {
+   "q": "`ProductSummaries` still requires a subclass proxy. In one variant, only `find` becomes `final`. In another, the class itself becomes `final`. What happens?",
+   "options": [
+    "With a final method, startup fails. With a final class, startup fails.",
+    "With a final method, advice is skipped. With a final class, startup fails.",
+    "With a final method, advice still runs. With a final class, startup fails.",
+    "With a final method, advice is skipped. With a final class, startup succeeds."
+   ],
+   "answer": 1,
+   "explanation": "A subclass proxy cannot override a final method, so calls to it are not advised. It cannot subclass a final class at all, so Spring fails to create the bean when that proxy is required."
+  },
+  {
+   "q": "Key `42` is already warm. You call `compare(42L, 42L)` once on `WrongProductComparison`, which calls `this.find`, and once on `ProductComparison`, which calls the injected service. How many store calls does each comparison make?",
+   "options": [
+    "The self-invoking version makes none; the injected-service version makes two.",
+    "The self-invoking version makes one; the injected-service version makes none.",
+    "The self-invoking version makes two; the injected-service version makes none.",
+    "The self-invoking version makes two; the injected-service version makes one."
+   ],
+   "answer": 2,
+   "explanation": "Both calls to `this.find` bypass the proxy and reach the store, even though the arguments are identical. Both calls to the injected service cross the proxy and hit the warm entry."
+  }
+ ]
+}

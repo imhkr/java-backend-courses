@@ -1,0 +1,115 @@
+{
+ "title": "Securing Eureka and Config Server Quiz",
+ "questions": [
+  {
+   "q": "A security review proposes moving all Eureka and Config Server authentication to the public API gateway. Why would that leave a gap in the deployment shown?",
+   "options": [
+    "The Git repository supplies the HTTP identities, so the gateway cannot verify their passwords.",
+    "The startup calls happen before the gateway can load its rules, so only later calls are covered.",
+    "The control-plane calls go directly to the servers, so gateway rules would never see them.",
+    "The gateway can protect registry writes, but private DNS prevents it from protecting config reads."
+   ],
+   "answer": 2,
+   "explanation": "Orders and the monitor connect directly to the control-plane servers. A gateway policy cannot authenticate or authorize requests that never pass through it."
+  },
+  {
+   "q": "A maintainer removes `/orders/default/main` from the Config Server allowlist because `orders` explicitly activates `prod`. A manual GET of `/orders/prod/main` still succeeds. What can the maintainer conclude?",
+   "options": [
+    "Startup can still fail because Config Data may request the default profile before loading prod.",
+    "Startup is safe because a successful prod lookup lets the client reuse it for the default profile.",
+    "Startup is safe because a locally activated profile replaces the default lookup before imports run.",
+    "Startup can still fail because the client resolves the main label through Eureka before loading prod."
+   ],
+   "answer": 0,
+   "explanation": "Config Data can make an initial lookup for `default` and a later lookup for active profiles. A successful manual request for `prod` does not exercise the initial lookup."
+  },
+  {
+   "q": "A developer proposes putting the Config Server password in `orders-prod.yml` in the Git repository, while leaving the server URL local. Why does this create a startup dependency cycle?",
+   "options": [
+    "Config Server must authenticate to Eureka before it can use credentials stored in a Git profile.",
+    "The client must authenticate to Git before Config Server can resolve the profile selected by `orders`.",
+    "The application must construct `ProcessingLimits` before Config Client can read the remote password.",
+    "Config Client must authenticate to fetch the same remote file that would supply its password."
+   ],
+   "answer": 3,
+   "explanation": "Config Client needs its credentials during environment preparation, before the authenticated response can contribute any remote properties. The Git credential belongs to Config Server and does not solve the client's bootstrap problem."
+  },
+  {
+   "q": "An engineer replaces the Eureka authorization rules with `anyRequest().authenticated()` but keeps the three CSRF exemptions. What happens when `registry-reader` sends a valid PUT heartbeat for an existing instance?",
+   "options": [
+    "The request gets a 403 because the reader role is rejected by the Eureka renewal resource.",
+    "The request can renew the lease because Basic authentication succeeds and no role rule remains.",
+    "The request gets a 401 because stateless sessions cannot authenticate a request that changes a lease.",
+    "The request gets a 403 because CSRF exemptions apply only to identities with the writer role."
+   ],
+   "answer": 1,
+   "explanation": "The heartbeat matches a CSRF exemption, and the replacement rule requires only an authenticated identity. Nothing in that policy distinguishes the reader from the writer."
+  },
+  {
+   "q": "A maintainer keeps the writer authorization rule but removes only the PUT matcher from the Eureka CSRF exemptions. What happens to a stock client's next heartbeat with valid writer credentials?",
+   "options": [
+    "It can fail with 403 in the CSRF filter before Basic authentication verifies the credentials.",
+    "It can fail with 401 in the Basic filter because the missing CSRF token invalidates the password.",
+    "It reaches the renewal handler because stateless session management disables CSRF checks for PUT.",
+    "It reaches the renewal handler because an explicit writer role takes precedence over CSRF checks."
+   ],
+   "answer": 0,
+   "explanation": "The stock client sends no CSRF token. Without the exemption, `CsrfFilter` can reject the heartbeat before `BasicAuthenticationFilter` or the writer authorization rule runs."
+  },
+  {
+   "q": "The server intentionally shares a nonsecret property through `application.yml` in the config Git repository. The `config-orders` identity can see it in the approved environment response. Why is that consistent with the policy?",
+   "options": [
+    "The path rule applies only to files named after the target application, not to shared files.",
+    "The password encoder grants access to shared properties after verifying the application's password.",
+    "The rule authorizes an environment request, and that environment can include shared property sources.",
+    "The client merges in shared files after the response, so Config Server never returns those properties."
+   ],
+   "answer": 2,
+   "explanation": "Authorization is based on the requested method, path, and role, not on individual properties. The repository can include shared files when assembling the approved environment."
+  },
+  {
+   "q": "The Config Server import succeeds, but neither the remote response nor any local source supplies `orders.processing.max-items`. What stops `orders` from accepting the missing setting?",
+   "options": [
+    "The repository rejects an environment response that lacks a property declared by the client.",
+    "The required import succeeds, but the configuration record rejects the missing value's zero default.",
+    "The config loader rejects the successful response because required imports validate every bound property.",
+    "The required import succeeds, but Eureka rejects registration because the limit is absent from metadata."
+   ],
+   "answer": 1,
+   "explanation": "A required import checks whether remote configuration can be loaded; it does not enforce the application's property requirements. The missing primitive `int` binds as zero, which the record constructor rejects."
+  },
+  {
+   "q": "A Eureka client receives 404 on a heartbeat after its lease has gone missing. Later, another client receives 403 on a heartbeat. Which response to those failures fits the lesson?",
+   "options": [
+    "For 404, rotate the writer secret; for 403, retry after the registry response cache refreshes.",
+    "For 404, refresh the full registry; for 403, wait until the original lease reaches expiry.",
+    "For 404, inspect role assignment; for 403, register again with the same credentials.",
+    "For 404, register the instance again; for 403, inspect method, path, role, and CSRF policy."
+   ],
+   "answer": 3,
+   "explanation": "A renewal 404 can signal that the lease is absent. A 403 indicates a request was denied, so re-registering with the same rejected credentials is not a remedy."
+  },
+  {
+   "q": "A writer successfully registers a new instance. A reader then gets 200 from `/eureka/apps`, but the response omits that instance. Which explanation fits both outcomes?",
+   "options": [
+    "The reader role omits recently registered instances until their first successful heartbeat arrives.",
+    "The lease registry accepted the write, but the server can still return an older cached payload.",
+    "The registration succeeded at the security layer, but a 204 means the lease was not yet stored.",
+    "The monitor received its own local registry view because Eureka GET requests bypass the server cache."
+   ],
+   "answer": 1,
+   "explanation": "The lease registry and the server's rendered response cache are distinct. A successful write need not be reflected immediately in the payload returned by an authorized GET."
+  },
+  {
+   "q": "A deployment has 900 instances that renew every 30 seconds. A capacity review excludes registry fetches from its authentication budget because the server response cache is usually warm. What should the reviewer change?",
+   "options": [
+    "Budget about 30 heartbeat authentications per second, then count fetches only when they miss the cache.",
+    "Budget about 30 total authentications per second, since a heartbeat's identity also covers later fetches.",
+    "Budget about 30 heartbeat authentications per second, then add authentication for fetches and other requests.",
+    "Budget about 30 initial authentications per second, since lease renewals reuse the registration identity."
+   ],
+   "answer": 2,
+   "explanation": "Heartbeats alone average 900 divided by 30, or 30 authentications per second. Authentication happens before Eureka consults its response cache, so cache hits also incur authentication work."
+  }
+ ]
+}

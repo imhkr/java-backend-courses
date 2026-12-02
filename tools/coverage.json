@@ -91,19 +91,6 @@
  "spring-boot/logging-configuration": [
   "log levels, SLF4J and Logback"
  ],
- "spring-boot/maven-and-the-pom": [
-  "groupId, artifactId, version, SNAPSHOT versus release, packaging",
-  "installing Maven and the Maven wrapper",
-  "creating a project from an archetype"
- ],
- "spring-boot/dependencies-transitive-resolution-and-exclusions": [
-  "scopes",
-  "transitive dependencies, nearest-wins conflict resolution, exclusions, mvn dependency:tree"
- ],
- "spring-boot/maven-lifecycle-plugins-and-repositories": [
-  "clean, compile, test, package, verify, install, deploy",
-  "local, central and company remote repositories (Nexus or Artifactory), credentials in settings.xml"
- ],
  "spring-boot/spring-batch-fundamentals": [
   "job, step, chunk, ItemReader, ItemProcessor, ItemWriter, JobRepository",
   "bulk work such as statements, imports"
@@ -166,5 +153,18 @@
  ],
  "spring-cloud-microservices/the-spring-cloud-toolbox": [
   "Ribbon is gone: Spring Cloud LoadBalancer replaces it"
+ ],
+ "build-and-git/maven-and-the-pom": [
+  "groupId, artifactId, version, SNAPSHOT versus release, packaging",
+  "installing Maven and the Maven wrapper",
+  "creating a project from an archetype"
+ ],
+ "build-and-git/dependencies-transitive-resolution-and-exclusions": [
+  "scopes",
+  "transitive dependencies, nearest-wins conflict resolution, exclusions, mvn dependency:tree"
+ ],
+ "build-and-git/maven-lifecycle-plugins-and-repositories": [
+  "clean, compile, test, package, verify, install, deploy",
+  "local, central and company remote repositories (Nexus or Artifactory), credentials in settings.xml"
  ]
 }

@@ -1,115 +1,115 @@
 {
-  "title": "What is Spring Boot? Quiz",
-  "questions": [
-    {
-      "q": "Which statement best describes Spring Boot?",
-      "options": [
-        "A separate framework that replaces Spring's container and annotations",
-        "A layer on Spring that picks libraries, configures them and runs the app",
-        "A tool that generates your service and controller source files",
-        "An application server that hosts many deployed Spring applications"
-      ],
-      "answer": 1,
-      "explanation": "Boot builds on the Spring Framework and handles assembly, configuration and launching."
-    },
-    {
-      "q": "What does adding spring-boot-starter-webmvc give you?",
-      "options": [
-        "Spring MVC only, with the server installed separately",
-        "Spring MVC, a relational database and a connection pool",
-        "Spring MVC, an embedded Tomcat, Jackson and logging",
-        "Spring MVC, Actuator endpoints and a metrics dashboard"
-      ],
-      "answer": 2,
-      "explanation": "A starter pulls in a working set of dependencies; this one covers web, server, JSON and logging."
-    },
-    {
-      "q": "How does auto-configuration decide what to set up?",
-      "options": [
-        "It evaluates conditions, such as which classes, beans and properties exist",
-        "It reads a source file that the build generates from your controllers",
-        "It enables every integration and lets unused ones fail silently",
-        "It asks you to list each required bean in application.yml first"
-      ],
-      "answer": 0,
-      "explanation": "Each auto-configuration applies only when its conditions match at startup."
-    },
-    {
-      "q": "You define your own DataSource bean. What happens to Boot's default DataSource?",
-      "options": [
-        "Both are created and one is picked at random per query",
-        "Startup always fails because the type is declared twice",
-        "Your bean is ignored unless you exclude all auto-configuration",
-        "Boot's default backs off and your bean is used"
-      ],
-      "answer": 3,
-      "explanation": "Auto-configuration is written to back away when you provide the DataSource yourself."
-    },
-    {
-      "q": "You want the application on port 9090. What is the simplest change?",
-      "options": [
-        "Set the server.port property",
-        "Define a custom Tomcat bean in Java",
-        "Exclude the web server auto-configuration",
-        "Install Tomcat and edit its XML files"
-      ],
-      "answer": 0,
-      "explanation": "Changing a value is a property; replacing components is only needed for bigger changes."
-    },
-    {
-      "q": "A bean you expected was not created and you do not know why. What should you do first?",
-      "options": [
-        "Declare every auto-configured bean by hand",
-        "Start with --debug and read the conditions report",
-        "Downgrade Boot until the bean shows up again",
-        "Remove all starters and add the jars one by one"
-      ],
-      "answer": 1,
-      "explanation": "The report lists which auto-configurations matched, which did not, and the reasons."
-    },
-    {
-      "q": "QuoteController lives in com.example.quotes, the same package as the @SpringBootApplication class. Why is it found?",
-      "options": [
-        "Every class on the classpath is registered as a bean automatically",
-        "The embedded server searches the jar for classes ending in Controller",
-        "The annotation scans that package and its subpackages for components",
-        "The starter parent lists each controller class during the build"
-      ],
-      "answer": 2,
-      "explanation": "@SpringBootApplication includes component scanning from the main class's package downward."
-    },
-    {
-      "q": "In a Boot web application, what is the relationship between the application and Tomcat?",
-      "options": [
-        "Tomcat loads the application from a shared deployment folder",
-        "Tomcat runs as a system service that the application calls over HTTP",
-        "The application uses Tomcat only during tests, not in production",
-        "The application starts Tomcat as a library inside its own process"
-      ],
-      "answer": 3,
-      "explanation": "The server is embedded, so deploying means running a Java process."
-    },
-    {
-      "q": "A team wants a command-line batch job with no web endpoints. Is Spring Boot suitable?",
-      "options": [
-        "Yes, Boot can run applications that have no web server",
-        "No, Boot always requires an embedded web server",
-        "No, Boot is limited to services in a microservice system",
-        "Only if the job is packaged as a WAR for a container"
-      ],
-      "answer": 0,
-      "explanation": "Boot does not decide your architecture; non-web applications are valid."
-    },
-    {
-      "q": "Where do @Service and @RestController come from?",
-      "options": [
-        "Spring Boot's auto-configuration module",
-        "The Jakarta Servlet API used by Tomcat",
-        "The Spring Framework, which Boot builds on",
-        "The Maven plugin that builds the jar"
-      ],
-      "answer": 2,
-      "explanation": "The programming model is Spring's; Boot configures it."
-    }
-  ]
+ "title": "What is Spring Boot? Quiz",
+ "questions": [
+  {
+   "q": "A teammate sees Tomcat on the Maven dependency tree and concludes that Spring has already registered a server factory. Which statement corrects that conclusion?",
+   "options": [
+    "The web starter registers the server factory; dependency management decides whether it is used.",
+    "Dependency management registers the server factory; auto-configuration supplies its library version.",
+    "The web starter brings in the libraries; conditional auto-configuration can register the factory.",
+    "The Maven plugin registers the server factory; component scanning supplies its library version."
+   ],
+   "answer": 2,
+   "explanation": "The dependency tree shows which libraries Maven resolved. Their presence can satisfy an auto-configuration condition, but it does not show which beans Spring registered at startup."
+  },
+  {
+   "q": "The packaged YAML contains `server.port: 8080` and `orders.paused: false`. With no other overrides, what happens when you launch the JAR with `SERVER_PORT=8095` and pass `--orders.paused=true` to the application?",
+   "options": [
+    "The service listens on 8095 and returns `{\"status\":\"PAUSED\"}`.",
+    "The service listens on 8080 and returns `{\"status\":\"PAUSED\"}`.",
+    "The service listens on 8095 and returns `{\"status\":\"AVAILABLE\"}`.",
+    "The service listens on 8080 and returns `{\"status\":\"AVAILABLE\"}`."
+   ],
+   "answer": 0,
+   "explanation": "The environment variable overrides the packaged port, and the command-line argument overrides the packaged pause setting. Neither change requires a rebuild."
+  },
+  {
+   "q": "The service starts with `orders.paused=false`. An operator edits the YAML on disk to set it to `true` but leaves the sample process running. What does the next request return, and why?",
+   "options": [
+    "`PAUSED`, because MVC resolves the service's constructor arguments for every request.",
+    "`PAUSED`, because `@Value` updates the injected field when the YAML file changes.",
+    "`AVAILABLE`, because MVC caches the first response until its route is registered again.",
+    "`AVAILABLE`, because the existing service keeps the boolean it received at construction."
+   ],
+   "answer": 3,
+   "explanation": "The sample injects a boolean once and stores it in a final field. Requests reuse that service instance, and the sample has no mechanism for live configuration updates."
+  },
+  {
+   "q": "You launch the sample from an alternative `@SpringBootApplication` in `com.example.launch` without specifying a scan package. The controller and service remain in `com.example.orders`. What should you expect?",
+   "options": [
+    "Startup fails because the controller is discovered but the service is outside the scan.",
+    "Startup can succeed, but `GET /orders/status` returns `404` because the controller is not discovered.",
+    "Startup can succeed, and the endpoint responds because scanning starts at the common `com.example` package.",
+    "Startup fails because servlet auto-configuration requires at least one application controller."
+   ],
+   "answer": 1,
+   "explanation": "The default scan includes the launcher's package and its subpackages, not sibling packages. Auto-configuration can still start the web stack, but there is no application mapping for that endpoint."
+  },
+  {
+   "q": "A launcher must stay in `com.example.launch`, while both application components must stay in `com.example.orders`. Which single change to `@SpringBootApplication` restores their discovery without hard-coding a package name?",
+   "options": [
+    "Set `scanBasePackageClasses` to `OrderStatusController.class`.",
+    "Set `scanBasePackageClasses` to `SpringApplication.class`.",
+    "Set `scanBasePackageClasses` to the launcher class.",
+    "Set `scanBasePackageClasses` to the controller's nested `StatusResponse.class` to register the record as the handler."
+   ],
+   "answer": 0,
+   "explanation": "`scanBasePackageClasses` uses the supplied class's package as the scan root. Pointing it at `OrderStatusController` scans `com.example.orders`, where both application components live. The response record is not the request handler."
+  },
+  {
+   "q": "A debugger shows a `DefaultListableBeanFactory` before refresh starts. What should you expect when refresh invokes `obtainFreshBeanFactory()` for this servlet application context?",
+   "options": [
+    "It creates a child factory and leaves the original holding the definitions.",
+    "It creates a replacement factory and copies the registered definitions into it.",
+    "It returns the same factory that was created during context construction.",
+    "It returns a separate servlet factory that later creates the bean registry."
+   ],
+   "answer": 2,
+   "explanation": "This servlet context inherits from `GenericApplicationContext`, which constructs its bean factory in its constructor. In this context, the refresh step retrieves that existing factory rather than allocating a new one."
+  },
+  {
+   "q": "You add a scanned `@Service` class and a separate `@Bean` factory method to the sample. Which pair identifies what registers the resulting bean definitions?",
+   "options": [
+    "The configuration reader registers the scanned service; the scanner registers the factory method.",
+    "The scanner registers the scanned service; the configuration reader handles the factory method.",
+    "The import selector registers the scanned service; the scanner registers the factory method.",
+    "The bean creation methods register both definitions when they first instantiate the beans."
+   ],
+   "answer": 1,
+   "explanation": "`ClassPathBeanDefinitionScanner` registers the components it finds. `ConfigurationClassBeanDefinitionReader` handles definitions contributed by configuration classes and their `@Bean` methods. Registration describes how to create the beans; it does not instantiate them."
+  },
+  {
+   "q": "A debug report shows a matching auto-configuration class but a non-matching bean method inside it. What should you infer?",
+   "options": [
+    "The method was registered anyway because its enclosing configuration matched.",
+    "The entire configuration was rejected because one of its methods did not match.",
+    "The method's bean was created and then removed after the condition report ran.",
+    "The class and method can have different conditions, so the results are consistent."
+   ],
+   "answer": 3,
+   "explanation": "A matching class-level condition does not guarantee that every bean method in the class matches. Inspect the reason beside the method's report entry to see why that bean was not contributed."
+  },
+  {
+   "q": "With no other process listening on port 8080, you suspend startup at the entry to `WebServerStartStopLifecycle.start()`. Which state should you expect in the sample?",
+   "options": [
+    "Tomcat exists and the port is open, but the remaining non-lazy singletons are not built.",
+    "Tomcat exists and the remaining non-lazy singletons are built, but the port is closed.",
+    "Tomcat does not exist yet, though the remaining non-lazy singletons are already built.",
+    "Tomcat does not exist yet, and the remaining non-lazy singletons are not built."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates Tomcat during `onRefresh()` without leaving its connectors active. It finishes creating the remaining non-lazy singletons before the lifecycle component starts the server and opens the port."
+  },
+  {
+   "q": "You add a startup callback that loads essential warehouse data after context refresh. A load balancer sends traffic as soon as it can connect to the port. What change addresses the race?",
+   "options": [
+    "Route traffic after a successful port check, because callbacks finish before connectors open.",
+    "Route traffic once Tomcat initializes, because server creation waits for all startup work.",
+    "Route traffic only after a readiness signal reports that the required data has loaded.",
+    "Route traffic when the Java process is alive, because refresh includes the callback."
+   ],
+   "answer": 2,
+   "explanation": "The port can open during refresh before a post-refresh callback finishes. A readiness signal can tell the load balancer to withhold traffic until the work required to serve requests is complete."
+  }
+ ]
 }

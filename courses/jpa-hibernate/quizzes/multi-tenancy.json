@@ -1,0 +1,115 @@
+{
+ "title": "Multi-Tenancy Quiz",
+ "questions": [
+  {
+   "q": "The migration is applied to an empty database. Acme issues invoice `2026-0042`, Globex issues the same number, and Acme tries to issue it again. Which calls succeed?",
+   "options": [
+    "Only the first call; the invoice number must be unique across the table.",
+    "The first and third calls; an existing number can be reused only by its original tenant.",
+    "The first and second calls; the invoice number must be unique within each tenant.",
+    "All three calls; each insert receives a different UUID as its primary key."
+   ],
+   "answer": 2,
+   "explanation": "The primary key identifies each row, but a separate unique constraint on `(tenant_id, invoice_number)` rejects Acme’s second insert while allowing Globex to use the same number."
+  },
+  {
+   "q": "Globex asks to restore its shared-table invoice data to yesterday without rewinding Acme. Which recovery plan fits the lesson’s design?",
+   "options": [
+    "Restore the backup separately, extract Globex’s rows, and reconcile them with production.",
+    "Restore the invoice table in production, then select Globex through the tenant resolver.",
+    "Restore the shared database in production, then open a new session for Acme.",
+    "Restore yesterday’s invoice index, then query Globex through its current tenant scope."
+   ],
+   "answer": 0,
+   "explanation": "Restoring the shared database or invoice table in place would rewind both tenants. A separate restore lets the team recover Globex’s rows and reconcile them without replacing Acme’s live data."
+  },
+  {
+   "q": "A schema-per-tenant design resets the schema correctly whenever it returns a connection to the pool. The application role still has grants on every tenant schema. What risk remains?",
+   "options": [
+    "Hibernate cannot reuse the same entity mappings across schemas with identical table names.",
+    "The pool must allocate a fresh physical connection for each tenant transaction.",
+    "An unqualified table name resolves to the schema used by the previous tenant.",
+    "A statement can explicitly name another tenant’s schema and read from it."
+   ],
+   "answer": 3,
+   "explanation": "Selecting and resetting a schema controls how unqualified names resolve. It does not revoke grants, so a qualified reference can still reach another schema the role is allowed to read."
+  },
+  {
+   "q": "A developer moves `TenantScope.call(...)` into the body of the proxied `@Transactional` method `issue()`. The caller has no active scope or transaction. Why can the call fail before `persist()` runs?",
+   "options": [
+    "Hibernate resolves the tenant while Boot builds the factory, before `issue()` can run.",
+    "Spring can open the persistence context before entering `issue()`, so the resolver finds no tenant.",
+    "Spring checks tenant ownership before invoking the membership check inside `issue()`.",
+    "Hibernate assigns the tenant at flush, after Spring has already returned from the proxy."
+   ],
+   "answer": 1,
+   "explanation": "On this call path, the transaction interceptor opens the `EntityManager` before the service body runs. Hibernate needs the tenant during session creation, so the scope must wrap the call through the proxy."
+  },
+  {
+   "q": "A refactor makes it possible to change the thread’s tenant from Acme to Globex while keeping the same transaction-bound `EntityManager`. What should the developer expect?",
+   "options": [
+    "The session stays bound to Acme, and a lookup may return an already managed Acme entity.",
+    "The next lookup clears managed entities and rebinds the existing session to Globex.",
+    "The next mapped query uses Globex, but previously managed entities remain associated with Acme.",
+    "The resolver’s validation setting guarantees a mismatch exception before every JPA operation."
+   ],
+   "answer": 0,
+   "explanation": "Hibernate fixes the tenant when it opens the session, and a lookup may be served from that session’s first-level cache. The resolver’s current-session validation does not run on every use of Spring’s transaction-bound `EntityManager`."
+  },
+  {
+   "q": "`findIds()` finds the correct UUID when called for Acme. Which observation shows that PostgreSQL, rather than Java-side filtering, excludes the Globex row?",
+   "options": [
+    "The JPQL names the `Invoice` entity and binds the requested invoice number.",
+    "The resolver returns `acme` before the service method executes its query.",
+    "The executed SQL restricts both columns and binds `acme` to the tenant predicate.",
+    "The result contains Acme’s UUID and the `EntityManager` closes after the transaction."
+   ],
+   "answer": 2,
+   "explanation": "The executed SQL and its bind values show that PostgreSQL receives both the invoice-number and tenant restrictions. A correct result or a resolver invocation alone does not show where the rows were filtered."
+  },
+  {
+   "q": "`issue()` calls `persist()` and reaches `return invoice.id()` for a duplicate Acme invoice number. Why might `issueFor()` still throw instead of returning the UUID?",
+   "options": [
+    "The job commits outside the tenant scope and asks the resolver to recover the previous tenant.",
+    "The proxy can flush on commit and surface the constraint violation before the call returns.",
+    "The resolver checks invoice-number uniqueness after the service method has finished executing.",
+    "The first-level cache detects duplicate business keys when Spring closes the persistence context."
+   ],
+   "answer": 1,
+   "explanation": "`persist()` can queue the insert rather than execute it immediately. The service body can produce a UUID before the proxy flushes and PostgreSQL rejects the insert, so the outer job call never returns that UUID."
+  },
+  {
+   "q": "A CSV export replaces JPQL with a native query through the same tenant-bound `EntityManager`. It binds the invoice number but supplies no tenant predicate. The database has no row-level security. What should the export do?",
+   "options": [
+    "Keep the SQL unchanged and rely on `@TenantId` on the mapped result type.",
+    "Add a tenant predicate to the SQL and bind its value from the request body.",
+    "Keep the SQL unchanged and invoke it through the read-only service transaction.",
+    "Add a tenant predicate to the SQL and bind its value from the verified scope."
+   ],
+   "answer": 3,
+   "explanation": "Hibernate does not insert its tenant restriction into native SQL, even through a tenant-bound `EntityManager`. Bind the missing predicate from the verified tenant context, not from untrusted request data."
+  },
+  {
+   "q": "A line-item import supplies tenant `acme` and a real invoice UUID owned by Globex. Which database change rejects that relationship even if the import bypasses Hibernate?",
+   "options": [
+    "Give `invoice_line` a unique `(tenant_id, invoice_id)` key and keep an invoice-ID-only foreign key.",
+    "Give `invoice` a unique `(tenant_id, id)` key and reference both columns from `invoice_line`.",
+    "Give `invoice` a unique `(tenant_id, invoice_number)` key and keep an invoice-ID-only foreign key.",
+    "Give `invoice_line.tenant_id` a `NOT NULL` constraint and keep an invoice-ID-only foreign key."
+   ],
+   "answer": 1,
+   "explanation": "The composite foreign key checks that the child’s tenant and invoice UUID match the same parent row. A foreign key on the UUID alone can confirm that the invoice exists but not that Acme owns it."
+  },
+  {
+   "q": "A verified invoice lookup must run on a worker thread after the submitting call returns. Where should the application bind the tenant and start the transaction?",
+   "options": [
+    "Start the transaction on the submitting thread and bind the tenant after the worker joins it.",
+    "Bind the tenant on the submitting thread and let the worker call the transactional service directly.",
+    "Pass the verified tenant to the worker, bind it there, and then call the transactional service.",
+    "Pass the caller’s `EntityManager` to the worker and reuse its tenant instead of opening a transaction."
+   ],
+   "answer": 2,
+   "explanation": "The worker does not inherit the submitting thread’s `ThreadLocal` tenant or its Spring transaction. It must receive the verified tenant explicitly and bind it before opening its own transaction."
+  }
+ ]
+}

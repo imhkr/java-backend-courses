@@ -1,0 +1,115 @@
+{
+ "title": "Testing Kafka Consumers Quiz",
+ "questions": [
+  {
+   "q": "The producer successfully sends reservation-42 with acks=all. What does that result establish in the lesson's single-broker fixture?",
+   "options": [
+    "The listener fetched the record, but its projection update may still be pending.",
+    "The group saved the next offset, but its projection update may still be pending.",
+    "The broker acknowledged the append, but listener handling and group progress remain unverified.",
+    "The listener updated the projection, but its synchronous offset commit may still be pending."
+   ],
+   "answer": 2,
+   "explanation": "The send future reports the broker's response to the produce request. It does not wait for the listener, the projection, or the consumer group's offset commit."
+  },
+  {
+   "q": "A consumer polls records at offsets 17, 18, and 19. Its listener successfully handles offset 17 and the synchronous commit succeeds. Before the next callback starts, which pair can be observed for that partition?",
+   "options": [
+    "Consumer position 20, committed offset 18.",
+    "Consumer position 20, committed offset 17.",
+    "Consumer position 18, committed offset 20.",
+    "Consumer position 19, committed offset 18."
+   ],
+   "answer": 0,
+   "explanation": "Polling can advance the consumer's local position past all three records before their callbacks run. With record acknowledgment, the successful commit after handling offset 17 saves 18, the next position to read."
+  },
+  {
+   "q": "Why does the restart test append reservation-43 after closing the first application but before starting its replacement?",
+   "options": [
+    "It makes the second application restore reservation-42 from the broker without invoking the listener.",
+    "It makes the second application use earliest instead of reading the existing group checkpoint.",
+    "It makes the second application retain the original partition assignment without joining the group.",
+    "It distinguishes resuming at the checkpoint from both replaying old work and starting at the log end."
+   ],
+   "answer": 3,
+   "explanation": "The replacement has an empty projection. Resuming at the checkpoint applies only reservation-43. Starting at the beginning applies both reservations, while starting at the end skips the already appended reservation-43."
+  },
+  {
+   "q": "What makes the test's empty string value suitable for exercising listener recovery rather than a deserialization failure?",
+   "options": [
+    "The client decodes it as null, and the container rejects it before invoking the listener.",
+    "The client decodes it as a string, and the listener rejects it during validation.",
+    "The client rejects the bytes, and the listener translates the decoding error into a validation error.",
+    "The client decodes it as a string, and the recoverer rejects it before invoking the listener."
+   ],
+   "answer": 1,
+   "explanation": "An empty string is valid for the configured string deserializer. The listener receives the record, detects the blank value with isBlank(), and throws an exception."
+  },
+  {
+   "q": "The recovery test finds the matching dead letter, observes reservation-44, and sees the checkpoint advance past it. Which claim would require another observation?",
+   "options": [
+    "The listener invoked its callback exactly three times for the invalid record.",
+    "The dead letter carries the source offset assigned to the invalid record.",
+    "The later valid reservation became visible through the inventory projection.",
+    "The consumer group saved a position past the later valid record."
+   ],
+   "answer": 0,
+   "explanation": "The configured backoff allows two retries after the initial attempt, but the assertions observe the final outcomes rather than counting listener calls. Verifying the exact attempt count requires observing those calls."
+  },
+  {
+   "q": "A developer disables setFailIfSendResultIsError while leaving acknowledgment after handling enabled. What failure is this change most likely to conceal?",
+   "options": [
+    "The DLT send may succeed while the consumer position stays behind the committed offset.",
+    "The source commit may succeed while the invalid record appears in the inventory projection.",
+    "The DLT send may fail while recovery returns normally and the source checkpoint advances.",
+    "The source commit may fail while the producer assigns the invalid record a new offset."
+   ],
+   "answer": 2,
+   "explanation": "Sending the dead letter and committing the source offset are separate operations. If an unsuccessful send does not cause recovery to fail, the container can treat the invalid record as handled and commit past it."
+  },
+  {
+   "q": "A developer replaces awaitCommit in the restart test with a bounded wait for reservation-42 to appear, then immediately closes the first context. What assumption did the test introduce?",
+   "options": [
+    "That closing the context rewinds the broker to the first retained offset.",
+    "That finding the reservation is sufficient evidence that the group checkpoint was saved.",
+    "That closing the context preserves the first instance's in-memory projection for the replacement.",
+    "That finding the reservation proves the producer used partition 0 for the record."
+   ],
+   "answer": 1,
+   "explanation": "The listener updates the projection before the container commits the offset. A projection assertion can pass during that interval, so it does not establish that the checkpoint was saved before shutdown."
+  },
+  {
+   "q": "A fresh application starts with auto.offset.reset set to earliest, but its group already has a usable committed offset. Where does it begin on the assigned partition?",
+   "options": [
+    "At the earliest retained offset, because starting a fresh context resets the consumer's position.",
+    "At the current log end, because joining an existing group bypasses the fallback policy.",
+    "Immediately after the committed offset, because the saved value marks the last record processed.",
+    "At the committed offset, because the saved value already marks the next position to read."
+   ],
+   "answer": 3,
+   "explanation": "A usable checkpoint takes precedence over the reset policy and already identifies the next position. The earliest policy applies when there is no usable checkpoint."
+  },
+  {
+   "q": "The independent dead-letter reader uses assign and seekToBeginning. Why is this a better fit than subscribing it with the application's group ID?",
+   "options": [
+    "It reads only dead letters whose matching source records have already been committed.",
+    "It reads the chosen dead-letter partition from the beginning without joining the application's group.",
+    "It reads from the source checkpoint without asking the group coordinator for an assignment.",
+    "It reads from the source offset header without seeking to a dead-letter log position."
+   ],
+   "answer": 1,
+   "explanation": "Manual assignment lets the reader inspect a known dead-letter partition without participating in group assignment. Seeking to the beginning positions it in the dead-letter log, independently of the application's source checkpoint."
+  },
+  {
+   "q": "A developer starts a replacement with the same topic and group, but the first application is still running. Why can the checkpoint assertion pass even though the replacement's projection stays empty?",
+   "options": [
+    "The replacement may restore the first projection before the replacement's own poll loop starts.",
+    "The replacement may commit the record without applying it because synchronous commits bypass callbacks.",
+    "The first member may handle and commit the record while the replacement owns no partition.",
+    "Both members may own partition 0 and commit independent checkpoints for the same group."
+   ],
+   "answer": 2,
+   "explanation": "The checkpoint belongs to the group, not to either application instance. With one source partition, the first member can retain ownership and advance the group checkpoint without the replacement handling anything."
+  }
+ ]
+}

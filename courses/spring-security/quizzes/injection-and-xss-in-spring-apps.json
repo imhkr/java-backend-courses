@@ -1,0 +1,115 @@
+{
+ "title": "Injection and XSS in Spring Apps Quiz",
+ "questions": [
+  {
+   "q": "A note arrives as `O%27Brien` in a search URL. Which statement correctly describes the transition from the request to the database?",
+   "options": [
+    "MVC decoding makes the apostrophe safe for insertion into a SQL literal.",
+    "The decoded value must retain `%27` until the database compares it.",
+    "MVC recovers `O'Brien`; JDBC binding keeps it out of statement syntax.",
+    "JDBC binding requires the controller to double the decoded apostrophe."
+   ],
+   "answer": 2,
+   "explanation": "URL decoding recovers the original string. Binding passes that string unchanged as a value, without making the apostrophe part of the SQL statement."
+  },
+  {
+   "q": "A reviewer changes `WHERE note = ?` to `WHERE note = '?'` but keeps passing `note` as a JDBC argument. What is wrong with the revised call?",
+   "options": [
+    "The quoted question mark is a literal, so there is no slot for the argument.",
+    "The quoted question mark is a slot that can accept only non-null strings.",
+    "The quoted question mark makes JDBC add SQL literal quotes to the argument.",
+    "The quoted question mark makes PostgreSQL compare the note as a pattern."
+   ],
+   "answer": 0,
+   "explanation": "SQL string quotes turn the question mark into literal text. Passing a separate argument cannot create a parameter slot where the statement has none."
+  },
+  {
+   "q": "The API must support both `oldest` and `newest` ordering. Which design correctly handles both the sort key and the note?",
+   "options": [
+    "Bind the sort key after `ORDER BY` and bind the note in the filter.",
+    "Bind `ASC` or `DESC` after `ORDER BY id` and bind the note in the filter.",
+    "Map the key to fixed ordering, then insert the note into a quoted literal.",
+    "Map the key to a fixed statement, reject unknown keys, and bind the note."
+   ],
+   "answer": 3,
+   "explanation": "The ordering direction is SQL structure, so it must come from application-written SQL. The note remains a value and is passed separately."
+  },
+  {
+   "q": "After changing the search from `=` to `LIKE`, the team binds `%` and sees many more matches than expected. What explains the change?",
+   "options": [
+    "The wildcard shows that the driver inserted the value into statement text.",
+    "The operator interprets `%` as a wildcard even when the value is bound.",
+    "The percent sign is decoded as an empty string during statement execution.",
+    "The operator interprets `%` only when a server-side cached plan is reused."
+   ],
+   "answer": 1,
+   "explanation": "Binding prevents a value from changing SQL syntax, but it does not change the semantics of `LIKE`. Literal matching requires handling the operator's wildcard rules."
+  },
+  {
+   "q": "`TicketPage.heading` receives the literal four-character string `&lt;`. What does the response contain, and what does the reader see?",
+   "options": [
+    "The response contains `<h1>&amp;lt;</h1>`; the reader sees `&lt;`.",
+    "The response contains `<h1>&lt;</h1>`; the reader sees `&lt;`.",
+    "The response contains `<h1>&amp;lt;</h1>`; the reader sees `<`.",
+    "The response contains `<h1>&lt;</h1>`; the reader sees `<`."
+   ],
+   "answer": 0,
+   "explanation": "The renderer escapes the original ampersand. The browser decodes `&amp;` to a visible ampersand without interpreting the resulting `&lt;` a second time."
+  },
+  {
+   "q": "A product change lets users supply a link destination. The template already escapes the quoted `href` attribute. What safety decision is still missing?",
+   "options": [
+    "Whether to HTML-escape the destination again before the template runs.",
+    "Whether to serialize the destination as JSON before filling the attribute.",
+    "Whether to permit the destination's URL scheme before rendering the link.",
+    "Whether to store the escaped destination instead of the original URL."
+   ],
+   "answer": 2,
+   "explanation": "HTML attribute escaping protects the attribute boundary. It does not decide whether the URL itself uses a permitted scheme."
+  },
+  {
+   "q": "A ticket page now fetches a note as JSON. Which implementation preserves the note as text after `response.json()`?",
+   "options": [
+    "Assign the decoded note to `innerHTML` after verifying the JSON media type.",
+    "Assign the decoded note to `textContent` without first applying HTML encoding.",
+    "HTML-encode the decoded note, then assign the result to `textContent`.",
+    "Sanitize the decoded note with a rich-text policy, then assign it to `innerHTML`."
+   ],
+   "answer": 1,
+   "explanation": "JSON parsing returns the original string. `textContent` displays it without parsing markup; pre-encoding would display character references literally, and rich-text sanitization serves a different contract."
+  },
+  {
+   "q": "An unsafe HTML template renders notes from two sources: a saved ticket note and a search term echoed in the same response. How should a reviewer use that distinction?",
+   "options": [
+    "Encode stored notes at write time and echoed terms when rendering the response.",
+    "Treat saved notes as trusted values and check only the terms being echoed.",
+    "Apply different HTML encoders solely because the two inputs arrive by different paths.",
+    "Trace stored and reflected paths separately, then protect each rendering context."
+   ],
+   "answer": 3,
+   "explanation": "Stored and reflected XSS describe how untrusted input reaches the response. The browser context, not the source of the input, determines how to protect the output."
+  },
+  {
+   "q": "The JDBC template log shows `WHERE note = ?`, and a breakpoint confirms that the note is set on a `PreparedStatement`. What do these observations establish?",
+   "options": [
+    "The driver obtains a fresh server-side plan each time the placeholder appears in the log.",
+    "Spring uses a separate parameter, but the observations do not establish server-side plan reuse.",
+    "The driver reuses a server-side plan whenever the application uses the same statement text.",
+    "PostgreSQL receives the query and its value in the same format shown by the Spring log."
+   ],
+   "answer": 1,
+   "explanation": "The log and breakpoint show the statement template and the separate JDBC binding operation. They do not show wire traffic or prove that PostgreSQL cached or reused a plan."
+  },
+  {
+   "q": "A teammate wants to store the current search note in a `TicketController` field so the handler and a helper can both read it. Why is that a bug?",
+   "options": [
+    "MVC resolves `@RequestParam` only after the handler starts calling its helpers.",
+    "Only the repository can retain decoded request values after argument resolution.",
+    "The singleton controller is shared, so concurrent requests could overwrite the field.",
+    "The dispatcher creates one controller per request but shares fields across them."
+   ],
+   "answer": 2,
+   "explanation": "A singleton bean is a shared instance, not a guarantee of single-threaded execution. Keep request-specific state in method parameters or local variables."
+  }
+ ]
+}

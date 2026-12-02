@@ -1,0 +1,115 @@
+{
+ "title": "Distributed Tracing Quiz",
+ "questions": [
+  {
+   "q": "Checkout accepts valid trace context from an upstream client, then calls Inventory using its instrumented RestClient. What parent relationships should you expect?",
+   "options": [
+    "Checkout's server span is a root, and Inventory's server span is a child of Checkout's client span.",
+    "Checkout's server span is a child of the upstream span, and Inventory's server span is a child of Checkout's server span.",
+    "Checkout's server span is a child of the upstream span, and Inventory's server span is a child of Checkout's client span.",
+    "Checkout's server span is a child of the upstream span, and Inventory's server span is a direct child of that same span."
+   ],
+   "answer": 2,
+   "explanation": "Checkout uses the upstream context for its inbound server span. Its outbound client span is created under that server span and supplies the context that Inventory uses as its remote parent."
+  },
+  {
+   "q": "Inventory receives `traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`. How should it interpret `00f067aa0ba902b7` and the low bit of `01`?",
+   "options": [
+    "Use the ID for Inventory's remote parent, and treat the bit as the sender's sampling decision.",
+    "Use the ID for Inventory's remote parent, and treat the bit as confirmation of successful export.",
+    "Use the ID for Inventory's remote parent, and treat the bit as a request to sample independently.",
+    "Use the ID for Inventory's own span, and treat the bit as the sender's sampling decision."
+   ],
+   "answer": 0,
+   "explanation": "The shorter ID identifies the sending span. Inventory assigns its own span ID and uses the sender's ID as its parent. The sampled flag says nothing about whether export succeeded."
+  },
+  {
+   "q": "Checkout still returns `in stock` after a refactor, but Inventory now starts a separate trace. Which change directly explains both observations, assuming there is no additional instrumentation?",
+   "options": [
+    "The client now passes the SKU as a URI template argument rather than concatenating the path.",
+    "The client now uses a different base URL that still routes to the same instrumented Inventory application.",
+    "The client now accepts the Boot-configured builder through another constructor-injected component.",
+    "The client now comes from `RestClient.create(baseUrl)` rather than the Boot-configured builder."
+   ],
+   "answer": 3,
+   "explanation": "Direct client creation bypasses the observation settings on Boot's builder. The HTTP request can still succeed, but this client does not create the outgoing span or inject its context."
+  },
+  {
+   "q": "A developer works around missing client instrumentation by injecting Checkout's current server span context into the Inventory request. What trace can result if Inventory accepts the header?",
+   "options": [
+    "Inventory joins Checkout's trace, and the trace backend reconstructs the missing client span.",
+    "Inventory joins Checkout's trace directly under the Checkout server span, with no client span.",
+    "Inventory starts a separate trace because only a client span can be a remote parent.",
+    "Inventory joins Checkout's trace by reusing the Checkout server span's ID as its own."
+   ],
+   "answer": 1,
+   "explanation": "Inventory uses the span identified in the header as its parent. Sending the Checkout server span's context can link the services, but it skips the timed client operation and gives Inventory the wrong parent for this trace shape."
+  },
+  {
+   "q": "A developer steps through `get()`, `uri(...)`, `retrieve()`, and `body(String.class)` in the instrumented Checkout client. When should the outgoing tracing handler inject context?",
+   "options": [
+    "During `body(String.class)`, when RestClient starts the observation before executing the request.",
+    "During `get()`, when RestClient chooses the HTTP method but has not resolved the target URI.",
+    "During `uri(...)`, when RestClient resolves the SKU and knows which server will receive the request.",
+    "During `retrieve()`, when RestClient first obtains the response used by the later body conversion."
+   ],
+   "answer": 0,
+   "explanation": "In the lesson's call chain, reading the body drives the exchange. The sender handler starts a client span and injects its context before the request executes."
+  },
+  {
+   "q": "After the Inventory response body is decoded, Checkout logs the result inside the controller. Assuming synchronous execution, which span should be current at that log statement?",
+   "options": [
+    "The Inventory server span, because receiving the response makes the remote context current.",
+    "The Checkout client span, because its context remains current until the controller returns.",
+    "The Checkout server span, because closing the client scope restores the previous context.",
+    "No span, because closing the client scope clears all context on the request thread."
+   ],
+   "answer": 2,
+   "explanation": "The client scope temporarily makes the client span current. Closing that scope restores the enclosing Checkout server context, which is still active while the controller runs."
+  },
+  {
+   "q": "A breakpoint in Inventory shows a valid `traceparent`. Which component uses that header to establish the relationship before the Inventory controller runs?",
+   "options": [
+    "The servlet observation filter copies the header's span ID into the new server span as its own ID.",
+    "The receiver tracing handler extracts context from the incoming observation carrier and uses it as the remote parent.",
+    "The OpenTelemetry span processor extracts the header when Inventory's server span enters the export queue.",
+    "The Checkout sender handler extracts the header after the HTTP exchange and assigns Inventory's parent."
+   ],
+   "answer": 1,
+   "explanation": "The receiving observation exposes the HTTP request as a carrier. The receiver handler extracts the context and uses it to start a new server span before application code handles the request."
+  },
+  {
+   "q": "The backend receives Inventory's server span before either Checkout span. What can it know from the Inventory span alone?",
+   "options": [
+    "It can identify the trace, but it must wait for the root span to learn the Inventory span's parent ID.",
+    "It can identify the trace and infer the parent span's start time from Inventory's recorded start time.",
+    "It can identify the parent span, but it must wait for the Checkout server span to determine the trace ID.",
+    "It can identify the trace and the referenced parent ID, but it cannot recover the parent's duration."
+   ],
+   "answer": 3,
+   "explanation": "The Inventory span carries the trace ID and parent span ID regardless of arrival order. Neither identifier contains the missing parent's start time, end time, or duration."
+  },
+  {
+   "q": "Checkout uses `BatchSpanProcessor` and full sampling. The OTLP receiver becomes unreachable during a traffic spike. What can happen?",
+   "options": [
+    "Checkout can still return HTTP responses, but full sampling keeps all ended spans queued until delivery succeeds.",
+    "Checkout can still return HTTP responses while ended spans are lost to queue pressure or failed export.",
+    "Checkout can still return HTTP responses, but receiver failures affect only requests whose trace context was not sampled.",
+    "Checkout can still return HTTP responses, but the exporter clears their sampled flags so Inventory stops recording."
+   ],
+   "answer": 1,
+   "explanation": "The batch processor separates HTTP handling from export using a bounded queue. Full sampling selects traces for recording but does not provide durable buffering or guaranteed delivery."
+  },
+  {
+   "q": "A team needs to retain rare high-latency traces, but its collector never sees most of those requests under the current 5% head sampling policy. Which design addresses that limitation?",
+   "options": [
+    "Keep 5% head sampling and extend the collector's decision window so unsampled spans can arrive later.",
+    "Keep 5% head sampling and let each downstream service sample independently so the collector gets more complete traces.",
+    "Export candidate traces without that head-sampling loss and route each trace's spans to one latency-aware tail sampler.",
+    "Keep 5% head sampling and enlarge the collector's queue so it can reconstruct missing spans from parent IDs."
+   ],
+   "answer": 2,
+   "explanation": "Tail sampling can use final latency only for spans it receives. It cannot recover spans filtered out at the head, and a useful tail decision requires gathering the spans for a trace at the same decision point."
+  }
+ ]
+}

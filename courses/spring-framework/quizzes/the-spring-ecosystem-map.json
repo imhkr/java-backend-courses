@@ -2,114 +2,114 @@
  "title": "The Spring Ecosystem Map Quiz",
  "questions": [
   {
-   "q": "What is a Spring Boot starter?",
+   "q": "The team moves to a different Maven parent and imports spring-boot-dependencies. What must it do to retain the stock application's MVC stack?",
    "options": [
-    "A runtime container that loads the ApplicationContext and runs the application.",
-    "A compiled native executable that replaces the JVM at deployment time.",
-    "A dependency bundle that brings in the libraries commonly needed for a feature.",
-    "A plugin that automatically rewrites source code during compilation."
+    "Import the BOM alone; its managed entries add MVC to the runtime classpath.",
+    "Declare spring-webmvc alone; the BOM adds Tomcat and JSON support at runtime.",
+    "Declare the MVC starter; the BOM manages versions without adding the libraries.",
+    "Enable auto-configuration alone; it resolves the MVC libraries from the BOM."
    ],
    "answer": 2,
-   "explanation": "A starter is a dependency bundle that gathers the libraries typically needed for a capability. It does not create the feature by itself, so the underlying libraries are still part of what it brings in."
+   "explanation": "A BOM supplies dependency management, not runtime libraries. The MVC starter brings in the stack, and Boot evaluates auto-configuration against the resulting classpath."
   },
   {
-   "q": "When does Boot auto-configuration back off for a supported extension point?",
+   "q": "A batch utility needs Spring's JDBC and transaction libraries but does not need an application context. Which dependency conclusion follows from the lesson?",
    "options": [
-    "When the application defines its own bean for that extension point.",
-    "When the application is started with a command-line argument naming any profile.",
-    "When the build file contains no starter dependency for the same project.",
-    "When the application is packaged as a WAR file instead of an executable JAR."
+    "Using spring-jdbc and spring-tx does not, by itself, require spring-context.",
+    "Using spring-tx requires spring-context, which spring-jdbc inherits through spring-tx.",
+    "Using both modules requires spring-context, even though using either alone does not.",
+    "Using spring-jdbc requires spring-context, while using spring-tx alone does not."
    ],
    "answer": 0,
-   "explanation": "Auto-configuration uses the classpath, configuration, and existing beans to decide what to set up. If the application supplies its own bean for a supported extension point, auto-configuration steps back and uses that bean."
+   "explanation": "Neither spring-jdbc nor spring-tx depends on spring-context. The Framework's JDBC and transaction modules do not pull in the application context merely because they belong to Spring Framework."
   },
   {
-   "q": "A nightly job imports a large file and must resume from the point of failure rather than starting over. Which project is the most appropriate?",
+   "q": "A breakpoint in obtainFreshBeanFactory() fires while Boot refreshes the stock application's servlet context. Where did the returned factory originate?",
    "options": [
-    "Spring MVC, because a controller endpoint can resume a job from its last completed step.",
-    "Spring Integration, because it is the project designed for finite, restartable jobs.",
-    "Spring Security, because it records job progress so authorization checks can resume work.",
-    "Spring Batch, because it supports finite, restartable processing jobs."
+    "The configuration reader creates the factory when it encounters stockService().",
+    "The refresh operation creates a new factory to replace the constructor's factory.",
+    "The component scanner creates the factory when it first finds StockController.",
+    "The GenericApplicationContext constructor created the factory before refresh began."
    ],
    "answer": 3,
-   "explanation": "Spring Batch is designed for finite processing jobs that can be restarted after failure. Spring Integration focuses on connecting systems through messaging patterns, and the other choices do not own batch job restart behaviour."
+   "explanation": "GenericApplicationContext creates its DefaultListableBeanFactory in its constructor. Despite its name, obtainFreshBeanFactory() returns that existing factory in this context."
   },
   {
-   "q": "A team needs a continuous flow that routes messages between several internal systems. Which project best matches this need?",
+   "q": "While reviewing startup traces, you want to identify what registers the definitions for StockController and the StockService produced by stockService(). Which pairing is accurate?",
    "options": [
-    "Spring Batch, because it runs continuous flows that route messages between systems.",
-    "Spring Integration, or a broker-specific Spring project, for routing messages between systems.",
-    "Spring MVC, because its controllers route every incoming message to other systems.",
-    "Spring Data JPA, because it maps incoming messages onto entity tables for routing."
+    "The configuration reader registers StockController; the scanner registers the stockService() definition.",
+    "The scanner registers StockController; the configuration reader registers the stockService() definition.",
+    "The scanner finds both candidates; the configuration reader registers both bean definitions.",
+    "The scanner registers both definitions; the configuration reader instantiates the resulting beans."
    ],
    "answer": 1,
-   "explanation": "Spring Integration provides components for connecting systems through messaging and integration patterns, and a broker-specific Spring project may be chosen when a particular broker is involved. Batch is for finite jobs, while Data and MVC address persistence and HTTP handling."
+   "explanation": "ClassPathBeanDefinitionScanner registers scanned components such as StockController itself. ConfigurationClassBeanDefinitionReader handles definitions from configuration classes and @Bean methods such as stockService()."
   },
   {
-   "q": "Using the catalog application with the security configuration from the lesson, an unauthenticated client sends GET /products. What happens?",
+   "q": "Startup is paused just after onRefresh() returns, before finishBeanFactoryInitialization(), and curl cannot connect to port 8081. What best explains the observation?",
    "options": [
-    "The request is rejected with 401 Unauthorized before it reaches the controller.",
-    "The controller returns the product list because the controller has no security annotation.",
-    "The request is rejected with 403 Forbidden by the controller after it runs.",
-    "The server returns 500 because CatalogService has not been configured for authentication."
+    "Tomcat is created, but its connectors were removed; finishRefresh() starts the web server.",
+    "Tomcat is not yet created; eager singleton initialization creates it and opens the port.",
+    "Tomcat is listening, but it refuses connections until request mapping discovery completes.",
+    "Tomcat is created, but the first DispatcherServlet dispatch opens the configured port."
    ],
    "answer": 0,
-   "explanation": "The security filter chain runs before Spring MVC dispatches the request, and the rule requires authentication for every request. Since the client has not authenticated, the request is refused at that stage with an unauthorized response, so the controller never runs."
+   "explanation": "Boot creates embedded Tomcat during onRefresh() but removes its connectors at that stage. WebServerStartStopLifecycle starts the server during finishRefresh(), after the eager singleton initialization pass."
   },
   {
-   "q": "The Product record is returned from a controller method, and Spring MVC serializes the result as JSON. What is produced for a Product with name Keyboard and priceCents 4999?",
+   "q": "A teammate accidentally removes @Bean from stockService() but leaves the method in StockApplication. With no other StockService registration, what happens?",
    "options": [
-    "A JSON array of strings containing the name and price as separate elements.",
-    "A JSON object with product_name and price_cents fields converted from the record's names.",
-    "A JSON object with name and priceCents fields holding the record's component values.",
-    "A plain text line that combines the name and price, separated by a space."
+    "Startup succeeds, but the first request fails when MVC resolves the controller's constructor.",
+    "Startup succeeds because component scanning treats the method's return type as a component.",
+    "Startup fails while creating the eager controller because its constructor dependency cannot be resolved.",
+    "Startup fails while building route mappings because MVC requires return types to be beans."
    ],
    "answer": 2,
-   "explanation": "Java records expose their components, and Spring MVC's message conversion serializes them as JSON objects keyed by those component names. The record's field names are kept as they are, and the response is JSON rather than plain text."
+   "explanation": "A plain method on the application class does not register its return value as a bean. Spring cannot supply StockService to the eagerly created controller, so startup fails before the server starts accepting requests."
   },
   {
-   "q": "A developer writes the following method. What is the problem?\n\n```java\n@Bean\nSecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {\n    http.authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated());\n}\n```",
+   "q": "The map now contains Stock(\"sku-00\", 0) under the key sku-00, but has no entry for sku-99. What do requests to the two URLs return?",
    "options": [
-    "The lambda has no braces, so Boot ignores the rule and allows every request through.",
-    "The method has no return statement for a SecurityFilterChain, so the code does not compile.",
-    "The method must be static, so Boot never registers the SecurityFilterChain bean.",
-    "The method should declare a checked exception, so the call to authorizeHttpRequests is rejected."
+    "Both return 404 with no body because neither item has any available units.",
+    "sku-00 returns 200 with a zero-count record; sku-99 returns 404 without a body.",
+    "Both return 200 with a stock record whose available count is zero.",
+    "sku-00 returns 200 without a body; sku-99 returns 404 with a stock record."
    ],
    "answer": 1,
-   "explanation": "A method declared to return SecurityFilterChain must return a value, and this one does not. The compiler reports the missing return, so the application will not build, which is a more basic error than any runtime authorization issue."
+   "explanation": "ResponseEntity.of() distinguishes a present Optional from an empty one. A stock record with zero available units is still present and is serialized as the response body."
   },
   {
-   "q": "True or false: adding spring-boot-starter-security to a project also provides Spring Data repository support.",
+   "q": "The stock controller returns a ResponseEntity containing a Stock record. Which description correctly separates applying the HTTP status from encoding the body?",
    "options": [
-    "True, because Security and Data share one starter and one set of auto-configuration.",
-    "True, because Boot requires all Spring portfolio projects to be enabled together.",
-    "False, because Security requires the Spring Data project to be declared before any starter.",
-    "False, because Security owns authentication and authorization and does not provide repository support."
+    "The handler mapping applies the status; the argument resolver delegates body encoding to Jackson.",
+    "The controller applies the status directly; Tomcat delegates record encoding to Jackson.",
+    "The message converter applies the status; DispatcherServlet delegates record encoding to Jackson.",
+    "HttpEntityMethodProcessor applies the status; a message converter delegates body encoding to Jackson."
    ],
    "answer": 3,
-   "explanation": "Portfolio projects have distinct responsibilities, and choosing one does not automatically supply the features of another. Spring Security addresses authentication and authorization, while repository support comes from a Spring Data module."
+   "explanation": "MVC's HttpEntityMethodProcessor processes the ResponseEntity, applying its HTTP status and using a message converter to write the body. For JSON, the converter delegates encoding to Jackson."
   },
   {
-   "q": "Which module provides JdbcTemplate and JdbcClient in Spring Framework?",
+   "q": "GET /stock/sku-99 returns 404, and a breakpoint inside StockController.find confirms that the method ran. Which check best distinguishes this from an unmapped URL?",
    "options": [
-    "spring-core, which holds the JdbcTemplate and JdbcClient abstractions.",
-    "spring-jdbc, which includes JDBC support such as JdbcTemplate and JdbcClient.",
-    "spring-orm, which integrates object-relational mapping technologies with JDBC templates.",
-    "spring-aop, which applies transactional proxies around JDBC calls."
+    "Inspect the route registry for a mapping specific to the literal value sku-99.",
+    "Inspect the Optional returned by StockService for the bound value sku-99.",
+    "Inspect Jackson's output for evidence that it converted the missing value to 404.",
+    "Inspect the Tomcat connector to see whether it accepted connections on port 8081."
    ],
    "answer": 1,
-   "explanation": "The spring-jdbc module contains JDBC support, including JdbcTemplate and JdbcClient. The spring-orm module integrates object-relational mapping technologies, while the core and AOP modules provide foundational and proxy-based facilities."
+   "explanation": "Entering the controller proves that MVC matched the request. Inspecting the service result shows whether ResponseEntity.of() produced the 404 because the requested SKU was absent."
   },
   {
-   "q": "Which Spring Framework module provides the ApplicationContext, events, environment support, and annotation-based configuration?",
+   "q": "A teammate replaces the fixed Map.of with a plain HashMap, and a new endpoint updates it while stock requests continue. Why does leaving the Spring annotations unchanged matter?",
    "options": [
-    "spring-beans, which provides events, environment support, and the ApplicationContext.",
-    "spring-tx, which provides the ApplicationContext and annotation-based configuration.",
-    "spring-context, which builds on core and bean infrastructure to provide the ApplicationContext.",
-    "spring-aop, which supplies the ApplicationContext for proxy-based aspect behaviour."
+    "MVC serializes calls to a singleton controller, but only when both calls use the same HTTP method.",
+    "Constructor injection gives each request its own service reference, but the references share the same map.",
+    "Requests can use the same singleton concurrently, and the annotations do not coordinate map access.",
+    "Synchronous dispatch runs every lookup on one Tomcat thread, but update handlers run on another."
    ],
    "answer": 2,
-   "explanation": "The spring-context module builds on the core and bean infrastructure to provide the ApplicationContext, events, environment support, and annotation-based configuration. The beans module supplies the bean infrastructure, while transactions and AOP address different concerns."
+   "explanation": "Synchronous dispatch means each request runs its lookup on its own processing thread, not that requests run one at a time. The shared mutable map needs a concurrency strategy that the original immutable map did not."
   }
  ]
 }

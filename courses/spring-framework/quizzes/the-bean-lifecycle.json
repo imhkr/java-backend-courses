@@ -1,0 +1,115 @@
+{
+ "title": "The Bean Lifecycle Quiz",
+ "questions": [
+  {
+   "q": "A reviewer is fixing the imports for the journal's two lifecycle annotations. Which pair matches the lesson's Jakarta EE baseline?",
+   "options": [
+    "`javax.annotation.PostConstruct` and `javax.annotation.PreDestroy`",
+    "`jakarta.annotation.PostConstruct` and `javax.annotation.PreDestroy`",
+    "`jakarta.annotation.PostConstruct` and `jakarta.annotation.PreDestroy`",
+    "`javax.annotation.PostConstruct` and `jakarta.annotation.PreDestroy`"
+   ],
+   "answer": 2,
+   "explanation": "Both annotations come from `jakarta.annotation`. The `javax.annotation` namespace belongs to the older API."
+  },
+  {
+   "q": "A second eager `@Bean` method returns `new DecisionJournal(...)` with a different path. Both definitions use the default scope in the same context. What does Spring create?",
+   "options": [
+    "One journal per definition, with each initialized for its own path.",
+    "One journal per Java class, with both definitions sharing its writer.",
+    "One journal per injection point, with separate writers for each consumer.",
+    "One journal for the first definition, with the second treated as an alias."
+   ],
+   "answer": 0,
+   "explanation": "Singleton scope shares an instance per bean definition in a container, not per Java class or injection point. Each eager definition therefore produces its own initialized journal."
+  },
+  {
+   "q": "The team moves `DecisionJournal.open()` out of `@PostConstruct` and into the first call to `append()`. What changes if the destination is not writable and nothing else checks it?",
+   "options": [
+    "Refresh still fails because the definition specifies a destination that Spring must validate.",
+    "Refresh still fails because resolving the recorder calls the journal's append method.",
+    "Refresh succeeds because Spring defers constructing the journal until the first append.",
+    "Refresh succeeds because construction does not open the file; the first append fails."
+   ],
+   "answer": 3,
+   "explanation": "The journal remains eager, so Spring constructs it during refresh. But an eager bean only fails startup for work it actually does during creation; the file open has moved to the request path."
+  },
+  {
+   "q": "`JournalConfiguration` declares `decisionRecorder(...)` before `decisionJournal()`. What ensures the journal has opened before the recorder's constructor receives it?",
+   "options": [
+    "The configuration reader sorts factory methods so resource owners appear before their consumers.",
+    "The factory resolves the method parameter to an initialized journal before invoking `decisionRecorder(...)`.",
+    "The factory invokes `decisionRecorder(...)` first and fills its constructor dependency during property population.",
+    "The factory passes the constructed journal first and opens it after all singleton factory methods return."
+   ],
+   "answer": 1,
+   "explanation": "Resolving the factory-method parameter requires the journal bean. In this example, Spring completes the journal's initialization before passing it to the recorder factory method, regardless of declaration order."
+  },
+  {
+   "q": "A bean has an injected field and three distinct initialization methods: `@PostConstruct`, `afterPropertiesSet()`, and a configured `initMethod`. What is the order on the normal creation path?",
+   "options": [
+    "Field injection → `@PostConstruct` → `afterPropertiesSet()` → configured method",
+    "`@PostConstruct` → field injection → `afterPropertiesSet()` → configured method",
+    "Field injection → `afterPropertiesSet()` → `@PostConstruct` → configured method",
+    "Field injection → `@PostConstruct` → configured method → `afterPropertiesSet()`"
+   ],
+   "answer": 0,
+   "explanation": "Spring populates dependencies before initialization. The before-initialization processor invokes `@PostConstruct`, then the factory invokes `afterPropertiesSet()` and the distinct configured init method."
+  },
+  {
+   "q": "A teammate removes `@PreDestroy` from `DecisionJournal.close()` but leaves `@Bean(destroyMethod = \"\")` and `AutoCloseable` unchanged. No application code closes the journal. What happens when the context closes?",
+   "options": [
+    "Spring calls `close()` through `AutoCloseable`, independently of the empty setting.",
+    "Spring infers `close()` from its public signature despite the empty setting.",
+    "Spring does not call `close()` because annotation-based cleanup and inference are both absent.",
+    "Spring treats the removed annotation as a default and still calls `close()`."
+   ],
+   "answer": 2,
+   "explanation": "The empty `destroyMethod` setting disables inference, including inference from `AutoCloseable`. With `@PreDestroy` also removed, the example has no remaining mechanism that registers `close()` for shutdown."
+  },
+  {
+   "q": "`UnclosedJournalDemo` prints no errors, and the file contains the acceptance record. Which change ensures Spring runs the journal's destruction callback even if recording throws?",
+   "options": [
+    "Put the looked-up journal in try-with-resources while leaving the context open.",
+    "Put the context in try-with-resources so exiting the block closes the container.",
+    "Call `context.close()` immediately after `recordAcceptance(...)` in the same method.",
+    "Catch the recording exception and rethrow it so Spring observes the failure."
+   ],
+   "answer": 1,
+   "explanation": "Try-with-resources closes the context on both normal and exceptional exit, triggering registered destruction callbacks. Closing the journal directly releases its writer but does not make Spring run the context's destruction pass."
+  },
+  {
+   "q": "An experiment obtains a prototype journal from a context, then closes the context without closing the journal. What happened to that journal's lifecycle callbacks?",
+   "options": [
+    "Spring called `open()` on lookup and `close()` when the context shut down.",
+    "Spring skipped `open()` on lookup but called `close()` when the context shut down.",
+    "Spring skipped `open()` on lookup and did not call `close()` at context shutdown.",
+    "Spring called `open()` on lookup but did not call `close()` at context shutdown."
+   ],
+   "answer": 3,
+   "explanation": "Spring initializes a managed prototype but does not register it for automatic destruction. The code that obtains the journal must close it, for example with try-with-resources."
+  },
+  {
+   "q": "A singleton recorder receives a prototype journal through its constructor and stores it in a field. It then records two orders. How many journal instances do those two calls use?",
+   "options": [
+    "Two, because the prototype scope is applied each time an append begins.",
+    "One, because Spring resolved the prototype once when constructing the recorder.",
+    "Two, because Spring resolves the constructor dependency again for each recorder call.",
+    "One, because injecting the prototype into a singleton changes the journal's scope."
+   ],
+   "answer": 1,
+   "explanation": "Constructor injection resolves the dependency once for that recorder instance. The recorder then reuses the same reference; the journal's definition remains prototype-scoped."
+  },
+  {
+   "q": "An eager journal now opens its writer and then opens a second required resource in `@PostConstruct`. The writer opens, but the second acquisition fails. What should the initialization code do?",
+   "options": [
+    "Keep the writer open and propagate the failure so shutdown can invoke `@PreDestroy`.",
+    "Keep the writer open and return normally so the first append can retry acquisition.",
+    "Close the writer in the failure path and propagate the acquisition failure.",
+    "Close the writer and return normally so the container can finish creating the bean."
+   ],
+   "answer": 2,
+   "explanation": "A bean that fails initialization may never reach destruction registration. Initialization must release the resource it already acquired and report the failure so the context does not start without a required resource."
+  }
+ ]
+}

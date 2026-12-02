@@ -1,0 +1,115 @@
+{
+ "title": "Records and Immutable Data Quiz",
+ "questions": [
+  {
+   "q": "A customer corrects the destination for order 42. A caller still holds the original ShippingAddress. Which result matches the lesson’s model?",
+   "options": [
+    "The correction creates a new order, and the caller retains the original address.",
+    "The correction keeps order 42, and the caller sees the replacement address.",
+    "The correction keeps order 42, and the caller retains the original address.",
+    "The correction keeps order 42, and the caller’s original reference becomes invalid."
+   ],
+   "answer": 2,
+   "explanation": "The order keeps its identity and points to a new address record. Reassigning the entity field does not modify or invalidate the original record."
+  },
+  {
+   "q": "What happens when new ShippingAddress(\" Cambridge \", \" 02139 \") is constructed and compared with new ShippingAddress(\"Cambridge\", \"02139\") using equals?",
+   "options": [
+    "The records compare equal because the fields receive the normalized parameter values.",
+    "The records compare unequal because the fields capture the parameters before normalization.",
+    "The records compare unequal because generated equality compares their object identities.",
+    "The records compare equal because generated equality strips whitespace from strings."
+   ],
+   "answer": 0,
+   "explanation": "The compact constructor strips each parameter before Java assigns the component fields. Generated equality compares the stored component values; it does not normalize them."
+  },
+  {
+   "q": "A developer argues that field access and an assigned identifier make a record suitable for PurchaseOrder. Which review comment is accurate?",
+   "options": [
+    "The mapping is portable because field access makes an entity’s final fields acceptable.",
+    "The mapping is portable because assigned identifiers remove the need for entity construction by JPA.",
+    "The mapping is not portable because record components must use property access instead.",
+    "The mapping is not portable because JPA does not permit records as entity classes."
+   ],
+   "answer": 3,
+   "explanation": "JPA permits records as embeddables in this lesson’s version, but not as entities. Neither the access strategy nor the identifier assignment changes that distinction."
+  },
+  {
+   "q": "A legacy row contains a blank shipping city and a valid postal code. No valid copy of that order is already managed. What can happen when the application calls find for the order?",
+   "options": [
+    "The load succeeds because field access bypasses the record constructor during hydration.",
+    "The load fails when Hibernate passes the blank city to the record constructor.",
+    "The load succeeds because Hibernate waits until flush to validate embedded values.",
+    "The load fails because nullable = false treats blank strings as database nulls."
+   ],
+   "answer": 1,
+   "explanation": "Hibernate constructs the embedded record from the row’s values. The compact constructor rejects the blank city during the load, before the service receives an order it could repair."
+  },
+  {
+   "q": "A new transaction loads order 42, replaces its address with a different one, and runs no further query. What is true immediately after the field assignment?",
+   "options": [
+    "The managed order exposes the new address, but the assignment has sent no update SQL.",
+    "The managed order still exposes the old address until dirty checking has run.",
+    "The address update has run over JDBC, but the database has not committed it.",
+    "The order has detached from the persistence context, so a save call is required."
+   ],
+   "answer": 0,
+   "explanation": "Assignment changes the managed Java object immediately. In this flow, Hibernate detects and writes the change when it flushes at commit."
+  },
+  {
+   "q": "A fresh transaction loads Cambridge, 02139 and replaces it with a separately constructed ShippingAddress containing those same values. With ordinary snapshot-based checking and no other changes, what happens at flush?",
+   "options": [
+    "Hibernate updates the owner row because the embedded reference now points to another object.",
+    "Hibernate updates the owner row because a writable load always schedules an update.",
+    "Hibernate skips the update because the mapped address values have not changed.",
+    "Hibernate skips the update because record embeddables are excluded from dirty checking."
+   ],
+   "answer": 2,
+   "explanation": "Hibernate compares the mapped embedded state with the loaded state. A different reference alone does not make the address dirty."
+  },
+  {
+   "q": "A new method on ShippingService calls this.changeDestination(...). The new method has no transaction annotation, and no transaction is active. What does the inner method’s annotation do in the proxy setup described?",
+   "options": [
+    "It starts a transaction when the inner method first uses the injected EntityManager.",
+    "It does not start a transaction because the inner invocation bypasses the proxy.",
+    "It starts a transaction only if the inner method replaces a mapped value.",
+    "It starts a transaction because the outer call entered the same Spring service proxy."
+   ],
+   "answer": 1,
+   "explanation": "A call through this goes straight to the target method. The transaction interceptor applies the annotation only when the invocation passes through the proxy."
+  },
+  {
+   "q": "The destination change joins a transaction started by an outer service, and a later operation triggers a flush before the outer service returns. What does the flush establish?",
+   "options": [
+    "The update becomes durable as soon as the inner service returns to the outer service.",
+    "The update commits independently, but other changes in the outer transaction can roll back.",
+    "The update stays queued in memory until the outer transaction starts its commit.",
+    "The update can reach the database, but the outer transaction can still roll it back."
+   ],
+   "answer": 3,
+   "explanation": "A flush synchronizes pending changes with the database; it does not commit them. The outer transaction still determines whether the update becomes durable."
+  },
+  {
+   "q": "An order has a blank shipping city in the database. The entity load fails, but the unchanged firstPage query includes that row. Why can firstPage still return a result for it?",
+   "options": [
+    "The query hydrates the entity but skips embedded validation in a read-only transaction.",
+    "The query constructs OrderSummary from scalar values without constructing ShippingAddress.",
+    "The query instantiates ShippingAddress without validation because it returns a projection.",
+    "The query returns a managed summary whose address validation waits until flush."
+   ],
+   "answer": 1,
+   "explanation": "The JPQL constructor expression selects the city and postal code directly and passes them to OrderSummary. It does not materialize the entity or call the address constructor."
+  },
+  {
+   "q": "A developer removes readOnly = true from firstPage but keeps @Transactional and leaves the JPQL unchanged. What happens to the returned OrderSummary records?",
+   "options": [
+    "They become managed entities because the transaction now permits persistent writes.",
+    "They become detached entities because the persistence context closes after the query.",
+    "They remain unmanaged values because the query constructs plain projection records.",
+    "They remain unmanaged only if the corresponding orders were not loaded earlier."
+   ],
+   "answer": 2,
+   "explanation": "The projection is unmanaged because of what the query constructs, not because of the transaction’s read-only hint. It does not inherit managed status from any order already in the persistence context."
+  }
+ ]
+}

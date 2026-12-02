@@ -1,0 +1,115 @@
+{
+ "title": "Embeddings, Vector Stores, and RAG Quiz",
+ "questions": [
+  {
+   "q": "Your support team updates payout policies weekly. Why use RAG rather than fine-tune the chat model or paste every runbook into each prompt?",
+   "options": [
+    "RAG adapts model weights to revised policies without requiring a new training job.",
+    "RAG reduces the prompt by sending passage vectors for the chat model to decode.",
+    "RAG lets you re-index revised passages and send only relevant evidence with each question.",
+    "RAG keeps policies current by checking live payout records during every vector search."
+   ],
+   "answer": 2,
+   "explanation": "RAG changes the evidence supplied for a request, not the model's weights. Re-indexing revised passages lets the application retrieve a small, relevant subset instead of sending the entire corpus."
+  },
+  {
+   "q": "A payout passage has cosine similarity 0.82 to a question. What can you conclude from that score alone?",
+   "options": [
+    "The vectors point in similar directions, so the passage is a candidate worth inspecting.",
+    "The question and passage vectors have similar lengths, even if their directions differ.",
+    "The passage answers the question because its score exceeds the exercise's retrieval threshold.",
+    "The answer drawn from that passage has an estimated 82 percent chance of being correct."
+   ],
+   "answer": 0,
+   "explanation": "Cosine similarity measures directional alignment. It helps rank candidates, but it is neither a probability of correctness nor proof that a passage answers the question."
+  },
+  {
+   "q": "A migration replaces `PgVectorStore` with another `VectorStore` implementation. Which assumption should the team review before carrying over its retrieval settings?",
+   "options": [
+    "The application can still choose not to call the chat model after an empty search.",
+    "The service can still add documents and request similar documents through a Java interface.",
+    "The service can still build its prompt from the retrieved text rather than the stored vectors.",
+    "The same threshold and result limit will produce comparable rankings with the new backend."
+   ],
+   "answer": 3,
+   "explanation": "`VectorStore` provides a common API, not identical search behavior. Distance measures, index choices, and ranking can differ, so the team should validate search settings against known questions."
+  },
+  {
+   "q": "Which sequence describes the sample's pipeline from seeding the runbook to answering a question?",
+   "options": [
+    "Store passage text, embed the question, embed candidate passages at query time, then generate from the closest text.",
+    "Embed and store passages with their text, embed the question, retrieve matching text, then generate if evidence exists.",
+    "Embed passages and store their vectors, send the question to chat, then retrieve passages to verify the draft.",
+    "Embed and store passages with their text, retrieve by word overlap, then embed the shortlist before generation."
+   ],
+   "answer": 1,
+   "explanation": "Ingestion embeds passages in advance and retains their text and metadata. At request time, the store embeds the question and retrieves matching passages. The service calls chat only if retrieval returns evidence."
+  },
+  {
+   "q": "What does the sample application do if the question embedding succeeds but no rows pass the similarity threshold?",
+   "options": [
+    "It returns a fixed message and an empty source list without calling chat.",
+    "It repeats the search with a lower threshold before deciding whether to call chat.",
+    "It sends the question with an empty context and returns chat's unsupported-answer message.",
+    "It returns the nearest passage as evidence but omits generated text from the response."
+   ],
+   "answer": 0,
+   "explanation": "`RunbookAnswers` checks `evidence.isEmpty()` before building the prompt. A successful search with no matching evidence is an expected outcome, not a provider failure."
+  },
+  {
+   "q": "A generated answer lists `payouts.md / Timeout` in `retrievedSources` but tells the engineer to retry when the provider status is unknown. What does the source list establish?",
+   "options": [
+    "The model cited that section, but the application has not checked whether the citation is accurate.",
+    "The model used that section to make its recommendation, but the section may be out of date.",
+    "The service included that section in the prompt, but the list does not show whether the model followed it.",
+    "The application validated the recommendation against that section, but not against live payout status."
+   ],
+   "answer": 2,
+   "explanation": "The service builds `retrievedSources` from document metadata, independently of the generated text. The listed Timeout section was supplied to the model, but the recommendation contradicts it."
+  },
+  {
+   "q": "A chunk says only, “If it is unknown, do not resubmit.” The heading and surrounding paragraphs explain that “it” means the provider status after a payout timeout. What is the best ingestion fix?",
+   "options": [
+    "Keep the split and raise `topK` so adjacent paragraphs are more likely to be retrieved together.",
+    "Keep the heading, the status check, and the resubmission rule together in a self-contained chunk.",
+    "Put the missing context only in metadata and rely on the sample prompt to include it.",
+    "Keep the split and lower the threshold so the short rule survives more searches."
+   ],
+   "answer": 1,
+   "explanation": "The rule needs its subject and condition to make sense when retrieved alone. A larger result set may still miss the neighboring text, and the sample prompt does not include arbitrary metadata."
+  },
+  {
+   "q": "The diagnostic SQL uses cosine distance and `LIMIT 3` on a table with no approximate vector index. Why can the query still become slow as the table grows?",
+   "options": [
+    "PostgreSQL asks the embedding model to re-embed the stored text before comparing each row.",
+    "PostgreSQL returns every qualifying row to Java, where the store applies the result limit.",
+    "PostgreSQL converts each distance into a probability before deciding which rows pass the cutoff.",
+    "PostgreSQL may compute distances for many eligible rows before it can return the closest three."
+   ],
+   "answer": 3,
+   "explanation": "`LIMIT 3` caps the result size, not the work required to find those results. Without an approximate index, an exact search may evaluate distances across the eligible rows."
+  },
+  {
+   "q": "After adding an HNSW index, p95 retrieval latency improves, but a known timeout passage no longer appears for some paraphrases. What should the team measure next?",
+   "options": [
+    "Answer agreement with the exact-search run, using the generated prose as the only comparison.",
+    "Retrieval recall against the exact-search baseline, using known questions and expected passages.",
+    "Average similarity of returned passages, using stable scores as evidence that none were missed.",
+    "Result counts before and after indexing, using equal counts as evidence of equal search quality."
+   ],
+   "answer": 1,
+   "explanation": "Approximate search can miss relevant candidates while returning the same number of results. Comparing which expected passages appear under approximate and exact search reveals the latency–recall trade-off."
+  },
+  {
+   "q": "A tenant-aware service retrieves the global top five passages, then discards rows from other tenants. Why can this return no evidence even when an authorized match exists?",
+   "options": [
+    "The Java filter reapplies the similarity threshold against the smaller authorized result set.",
+    "The store requires a different query embedding for each tenant named in document metadata.",
+    "Other tenants can occupy every result slot before the application applies its tenant filter.",
+    "The chat model removes unauthorized passages before the application can attach source labels."
+   ],
+   "answer": 2,
+   "explanation": "Filtering a completed global top-K result cannot recover authorized rows that fell below the cutoff. Apply the authenticated scope in the search query so unauthorized rows do not enter application memory or compete for slots."
+  }
+ ]
+}

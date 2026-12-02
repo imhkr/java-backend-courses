@@ -1,0 +1,115 @@
+{
+ "title": "Failure in Distributed Systems Quiz",
+ "questions": [
+  {
+   "q": "In one run, inventory commits but its reply is lost. In another, the request never reaches inventory. Checkout sees the same timeout in both runs. What should checkout record when each call ends?",
+   "options": [
+    "Rejected in both runs, because neither call returned a stock decision.",
+    "Confirmed in the first run and unknown in the second, based on whether stock changed.",
+    "Unknown in both runs, because the timeout does not distinguish the two inventory states.",
+    "Unknown in the first run and rejected in the second, based on whether inventory received the request."
+   ],
+   "answer": 2,
+   "explanation": "The timeout tells checkout that it stopped waiting. It has no evidence of a stock decision in either run, even though inventory committed in one of them."
+  },
+  {
+   "q": "BooleanInventoryClient receives the contract's 409 on one call and loses the connection before receiving a status on another. What does its caller observe?",
+   "options": [
+    "Both calls return false, although only the 409 establishes a stock rejection.",
+    "The 409 returns false, while the connection failure propagates to the caller.",
+    "The 409 propagates to the caller, while the connection failure returns false.",
+    "Both calls return false, and both establish that no reservation was recorded."
+   ],
+   "answer": 0,
+   "explanation": "The catch block collapses the HTTP error from retrieve() and the transport exception into false. That discards the distinction between a known rejection and an unknown outcome."
+  },
+  {
+   "q": "Inventory returns 422 because a caller reused a reservation ID with different input. What does InventoryClient.reserve return for that response?",
+   "options": [
+    "Outcome REJECTED, evidence INVENTORY_DECISION, and HTTP status 422.",
+    "Outcome UNKNOWN, evidence TEMPORARY_HTTP_FAILURE, and HTTP status 422.",
+    "Outcome UNKNOWN, evidence CLIENT_ERROR, and local status sentinel 0.",
+    "Outcome UNKNOWN, evidence PROTOCOL_ERROR, and HTTP status 422."
+   ],
+   "answer": 3,
+   "explanation": "The exchange callback reads 422 directly, and the classifier sends it to the default branch. It signals an ID and input mismatch, not a stock decision about the original reservation."
+  },
+  {
+   "q": "A developer changes the exchange callback to return the response body stream, then tries to read it after exchange returns. Why is this unsafe with the exchange method shown?",
+   "options": [
+    "The transport closes the body stream as soon as it receives the response headers.",
+    "Spring closes the response when the exchange ends, before the caller reads the stream.",
+    "Spring keeps the response open only when the callback returns a status instead of a stream.",
+    "The transport leaves the stream open but permits reads only on the callback's thread."
+   ],
+   "answer": 1,
+   "explanation": "Returning the stream does not transfer ownership of the response. Extract the needed data inside the callback while the response is still open."
+  },
+  {
+   "q": "Checkout currently creates a reservation ID in memory and saves it only after receiving a usable reply. Which change makes the ID recoverable after a crash without holding a checkout transaction open during the HTTP call?",
+   "options": [
+    "Commit the pending order and its reservation ID before sending the first PUT.",
+    "Write the pending order and ID before the PUT, but commit them after a usable reply.",
+    "Commit the pending order before the PUT, but save the ID only after a usable reply.",
+    "Commit the pending order and ID in the timeout handler before scheduling reconciliation."
+   ],
+   "answer": 0,
+   "explanation": "Committing both before the first call lets a restarted worker recover the same ID even if checkout crashes before it handles a reply or timeout."
+  },
+  {
+   "q": "Inventory commits a stock decrement, then crashes before recording the reservation decision. A replay with the same ID decrements stock again. Which change closes that crash window?",
+   "options": [
+    "Keep the separate commits, but use an upsert when recording the reservation decision.",
+    "Commit the success decision first, then decrement stock in a separate transaction.",
+    "Commit the stock change and decision together, enforcing uniqueness on the reservation ID.",
+    "Keep the separate commits, but lock the reservation ID in memory across both writes."
+   ],
+   "answer": 2,
+   "explanation": "The stock change and its durable decision must succeed or roll back together. Inventory can then recognize a replay by its ID and return the stored decision without changing stock again."
+  },
+  {
+   "q": "Inventory stores the original 409 rejection for an ID requesting two mugs. After restocking, it receives an identical replay, then another request with the same ID for three mugs. Which statuses should it return?",
+   "options": [
+    "201 for the identical replay; 422 for the changed quantity.",
+    "409 for the identical replay; 422 for the changed quantity.",
+    "409 for the identical replay; 409 for the changed quantity.",
+    "200 for the identical replay; 409 for the changed quantity."
+   ],
+   "answer": 1,
+   "explanation": "New stock does not change a stored decision for the same operation. The changed quantity conflicts with the input bound to that ID, so inventory reports a contract violation rather than reconsidering stock."
+  },
+  {
+   "q": "After a PUT times out, a reconciliation read against inventory's primary returns 404. The original PUT may still be running. What should checkout do?",
+   "options": [
+    "Decline the order because the primary has no record for the reservation ID.",
+    "Keep polling on the current thread until a reservation decision becomes visible.",
+    "Create a new reservation ID because the primary ruled out a stock change.",
+    "Keep the order pending and schedule another check using the same ID."
+   ],
+   "answer": 3,
+   "explanation": "A primary read avoids replica lag, but it can still occur before the original write commits. A delayed check with the same ID avoids both a duplicate hold and a busy polling loop."
+  },
+  {
+   "q": "Checkout starts with 600 ms until its deadline. It spends 150 ms on local work, reserves 100 ms to save and return the result, and waits 120 ms for admission to inventory. What budget remains for inventory exchanges?",
+   "options": [
+    "350 ms",
+    "230 ms",
+    "330 ms",
+    "250 ms"
+   ],
+   "answer": 1,
+   "explanation": "Subtract the local work, the time reserved to finish, and the admission wait from the original 600 ms. The resulting 230 ms is shared by any attempts, not renewed for each one."
+  },
+  {
+   "q": "Inventory calls arrive at 200 per second and take 250 ms on average. Each occupies one checkout thread while it runs, and only 40 threads are available. What does the lesson's steady-state estimate imply?",
+   "options": [
+    "Sustaining the arrival rate would require about 20 in-flight calls, leaving half the threads free.",
+    "The thread limit reduces demand to about 40 in-flight calls without queuing or shedding work.",
+    "Sustaining the arrival rate would require about 50 in-flight calls, exceeding the thread budget.",
+    "About 50 calls arrive per second at that latency, so the thread budget is sufficient."
+   ],
+   "answer": 2,
+   "explanation": "Multiply 200 calls per second by 0.25 seconds per call to get about 50 concurrent calls. Forty threads cannot sustain that rate at that latency without some work waiting or being shed."
+  }
+ ]
+}

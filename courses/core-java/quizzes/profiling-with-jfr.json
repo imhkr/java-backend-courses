@@ -1,0 +1,115 @@
+{
+ "title": "Profiling with JFR Quiz",
+ "questions": [
+  {
+   "q": "At 14:05, you run JFR.dump with maxage=2m. The recording started at 13:45 with maxage=20m and maxsize=256m, but the dump contains only about one minute of history. How could this happen?",
+   "options": [
+    "The dump selects only events from chunks written since the previous diagnostic command.",
+    "The dump's age limit applies separately to each thread, so idle threads shorten the window.",
+    "The recording's size cap can evict older chunks, leaving less history than the dump requested.",
+    "The recording keeps the full window until it stops, but a live dump exports only the latest chunk."
+   ],
+   "answer": 2,
+   "explanation": "The age and size limits both constrain retained data. The dump can select recent data that is still available, but it cannot recover chunks that have already been evicted."
+  },
+  {
+   "q": "A PriceLookup lasts 350 ms. Its thread spends 310 ms entering the cache monitor, and a 290 ms socket read on the monitor's previous owner falls entirely within that wait. Which interpretation is supported?",
+   "options": [
+    "The monitor wait accounts for 310 ms of the lookup; the read is a lead about the previous owner's activity.",
+    "The socket read accounts for 290 ms of the lookup; only the other 20 ms count as monitor contention.",
+    "The monitor wait establishes a 310 ms lock hold; the read explains what the owner did during most of it.",
+    "The lookup spent 310 ms waiting for the monitor and another 290 ms waiting for the socket read."
+   ],
+   "answer": 0,
+   "explanation": "The lookup's thread waited 310 ms to acquire the monitor. The overlapping read is evidence about another thread, not additional elapsed time for the lookup. The acquisition wait does not measure the owner's full hold time."
+  },
+  {
+   "q": "In LockedPriceCache, a refactor moves event.begin() to the first line inside synchronized (cacheLock) but leaves end() and commit() in finally. What does the custom event measure on a successful cache miss?",
+   "options": [
+    "It includes the wait to acquire the monitor but excludes the remote fetch.",
+    "It includes both the wait to acquire the monitor and the remote fetch.",
+    "It excludes both the wait to acquire the monitor and the remote fetch.",
+    "It excludes the wait to acquire the monitor but includes the remote fetch."
+   ],
+   "answer": 3,
+   "explanation": "The thread must acquire the monitor before it can execute the first line inside the block. The fetch still runs between begin() and end(), so its duration remains part of the event."
+  },
+  {
+   "q": "You add an expensive diagnostic field to PriceLookupEvent. Computing it must not extend the measured lookup, and you want to skip the computation when the event does not meet the duration threshold. What should you do when the lookup finishes?",
+   "options": [
+    "Call end(), compute the field, then check shouldCommit() before calling commit().",
+    "Call end(), check shouldCommit(), then compute the field and commit if eligible.",
+    "Call end(), check isEnabled(), then compute the field and commit if enabled.",
+    "Check shouldCommit(), compute the field if true, then call end() and commit()."
+   ],
+   "answer": 1,
+   "explanation": "Calling end() fixes the measured duration before field collection. Calling shouldCommit() next lets JFR check eligibility, including the threshold, before you incur the field's cost."
+  },
+  {
+   "q": "With stacks enabled, a slow PriceLookup points to its instrumentation site, while a matching JavaMonitorEnter points to the synchronized block. Why can both stacks be correct?",
+   "options": [
+    "The lookup stack is captured at commit(), while the monitor stack identifies where the waiting thread tried to acquire the lock.",
+    "The lookup stack comes from an execution sample, while the monitor stack is captured when the caller releases the lock.",
+    "The lookup stack is captured at begin(), while the monitor stack comes from the previous owner's lock acquisition.",
+    "The lookup stack represents the longest phase, while the monitor stack represents the code that held the lock."
+   ],
+   "answer": 0,
+   "explanation": "A custom event's stack identifies the commit site; it does not reconstruct where the thread spent its time. The monitor event identifies the waiting thread's acquisition site."
+  },
+  {
+   "q": "Two checkouts call the same pricing endpoint through synchronous HttpClient.send calls. A socket read on a client worker overlaps both calls. What is the strongest way to determine which checkout made the downstream request associated with the read?",
+   "options": [
+    "Assign the read to the checkout whose lookup began nearest to the socket event's start timestamp.",
+    "Assign the read to the checkout that held the cache monitor nearest to the socket event's end timestamp.",
+    "Use propagated trace context or correlated service logs to identify the downstream request and match it to the read.",
+    "Use the worker's recorded stack to identify which checkout thread called send on the shared client."
+   ],
+   "answer": 2,
+   "explanation": "A synchronous API call can use other threads internally. When requests overlap, timing and worker identity alone do not establish attribution; request-level correlation supplies evidence that JFR does not automatically provide."
+  },
+  {
+   "q": "After you lower event thresholds and enable more stack traces, JVM CPU use rises, but the recorder does not issue a disk write for every event. Which mechanism explains both observations?",
+   "options": [
+    "Event fields are encoded in memory, but stack traces are reconstructed only when the diagnostic file is exported.",
+    "Stack collection and event encoding cost CPU, while thread buffers let the recorder write data in chunks.",
+    "Events are queued as Java objects, and the recorder reconstructs their earlier call stacks while writing chunks.",
+    "Every eligible event writes a separate chunk, but the repository's size cap suppresses most of those writes."
+   ],
+   "answer": 1,
+   "explanation": "Recording eligible events requires work even when the bytes go into a buffer rather than straight to disk. More eligible events and more captured stacks can increase CPU cost independently of the number of disk writes."
+  },
+  {
+   "q": "You stop a focused diagnostic recording, but a fresh dump of the rolling recording contains occurrences of the same event type that started after the stop. What should you check first?",
+   "options": [
+    "Whether buffered occurrences received new start times when they were written into the rolling recording's chunks.",
+    "Whether the stopped recording kept collecting until its existing chunks reached their age limit.",
+    "Whether JFR.dump temporarily restored the stopped recording's settings while it copied retained chunks.",
+    "Whether the rolling recording or another active recording still requests collection of that event type."
+   ],
+   "answer": 3,
+   "explanation": "Stopping one recording removes its request for events. Collection can continue if another active recording still requests the same event type."
+  },
+  {
+   "q": "In ShortLockPriceCache, two callers both miss on the same key. Priya fetches 1200 cents and Lee fetches 1300 cents. Priya enters the second synchronized block first. What values do the callers return, and what value stays in the map?",
+   "options": [
+    "Priya returns 1200, Lee returns 1300, and the map holds 1300.",
+    "Priya returns 1200, Lee returns 1200, and the map holds 1200.",
+    "Priya returns 1200, Lee returns 1300, and the map holds 1200.",
+    "Priya returns 1300, Lee returns 1300, and the map holds 1300."
+   ],
+   "answer": 1,
+   "explanation": "Priya's putIfAbsent publishes 1200. Lee's later putIfAbsent finds that value, leaves it in place, and returns it to Lee's caller. The cache publishes one value even though both remote calls ran."
+  },
+  {
+   "q": "In ShortLockPriceCache, Lee's fetch throws IOException after another caller has populated the same key. Lee's event is enabled and meets the threshold. What does Lee's caller see, and what does the event record?",
+   "options": [
+    "The caller gets the newly cached price, and the event records succeeded=true.",
+    "The caller gets IOException, and no event is committed for the failed lookup.",
+    "The caller gets IOException, and the event records succeeded=false.",
+    "The caller gets the newly cached price, and the event records succeeded=false."
+   ],
+   "answer": 2,
+   "explanation": "The failed fetch exits before the second synchronized block, so there is no fallback read of the cache. The finally block still ends and commits the event, whose success flag was never set."
+  }
+ ]
+}

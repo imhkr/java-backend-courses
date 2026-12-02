@@ -1,0 +1,115 @@
+{
+ "title": "Login with OAuth2 and OpenID Connect Quiz",
+ "questions": [
+  {
+   "q": "The portal receives both an ID token and an access token after exchanging the authorization code. Which use respects the intended recipient of each credential?",
+   "options": [
+    "Use the access token to establish identity; use the ID token to call UserInfo.",
+    "Use the ID token for both login and UserInfo if both services trust the same issuer.",
+    "Use the ID token to establish identity; use an access token intended for UserInfo to call it.",
+    "Use the access token for both login and UserInfo if it contains an employee subject."
+   ],
+   "answer": 2,
+   "explanation": "The validated ID token is an identity assertion for the portal as client. UserInfo is a protected endpoint called with an access token intended for it."
+  },
+  {
+   "q": "The `company` registration still uses `authorization_code` and `oauth2Login`, but someone removes `openid` and leaves `profile`. Which behavior does that change?",
+   "options": [
+    "Spring selects the plain OAuth 2.0 path, so the configured OIDC user service is not used.",
+    "Spring selects the OIDC path because `profile` requests information about the user.",
+    "Spring selects the OIDC path because the callback still uses `/login/oauth2/code/company`.",
+    "Spring selects the OIDC path because the registration still uses issuer discovery."
+   ],
+   "answer": 0,
+   "explanation": "`oauth2Login` supports both paths. The requested `openid` scope selects OIDC processing; discovery, `profile`, and the callback path do not replace it."
+  },
+  {
+   "q": "A valid ID token from a newly trusted issuer contains the same `sub` and verified email as an existing employee's token. The directory contains only the old issuer's entry. What should the portal do?",
+   "options": [
+    "Admit the employee if the new token names the same audience as the old token.",
+    "Admit the employee because a matching subject is sufficient once both issuers are trusted.",
+    "Admit the employee because verified email confirms continuity across trusted issuers.",
+    "Reject local admission until a trusted process links the new issuer and subject to the employee."
+   ],
+   "answer": 3,
+   "explanation": "An OIDC subject is scoped to its issuer. Neither a matching email nor a matching audience establishes that the new `(issuer, subject)` pair belongs to the same employee."
+  },
+  {
+   "q": "The callback recovers the pending authorization request, and the code exchange succeeds. The returned ID token passes signature, issuer, audience, and time checks, but its nonce does not match. What happens next?",
+   "options": [
+    "The employee lookup proceeds because matching callback state already binds the ID token.",
+    "Authentication fails before the custom employee user service runs or a login context is saved.",
+    "The employee lookup proceeds only if UserInfo returns the same subject as the ID token.",
+    "Authentication succeeds, but the portal discards the access token because its binding failed."
+   ],
+   "answer": 1,
+   "explanation": "`state` correlates the browser callback with the pending authorization request. The nonce separately binds the ID token to that attempt, and the OIDC provider checks it before loading the user."
+  },
+  {
+   "q": "A custom request cache stops saving `/expenses`, but the session-backed authorization request repository is unchanged. What can still work, assuming the callback and token checks succeed?",
+   "options": [
+    "Callback correlation can work, but the original `/expenses` destination is no longer available from the cache.",
+    "The return to `/expenses` can work, but the callback can no longer be correlated.",
+    "Both can work because the authorization request repository also records the originally requested page.",
+    "Neither can work because the request cache supplies the state used for callback correlation."
+   ],
+   "answer": 0,
+   "explanation": "The request cache remembers where to send the browser after login. The authorization request repository separately stores the pending attempt used to correlate the callback."
+  },
+  {
+   "q": "The real login chain is active. A provisioned employee passes OIDC validation and the directory lookup, but the directory grants only `expense:approve`. What happens when the authenticated browser requests `/expenses`?",
+   "options": [
+    "Login fails because the OIDC user service requires the authority for the saved destination.",
+    "The request succeeds because the controller finds the employee in the local directory.",
+    "Login succeeds, but the filter chain denies the request before the controller runs.",
+    "The request succeeds because the approval authority implicitly includes the read authority."
+   ],
+   "answer": 2,
+   "explanation": "The user service admits the known employee and maps the employee's permissions. The route independently requires `expense:read`, which the authenticated principal does not have."
+  },
+  {
+   "q": "An employee already has `expense:read` in an authenticated session. The directory then removes that permission but keeps the employee entry, and the session is not invalidated. How does the sample handle the next request to `/expenses`?",
+   "options": [
+    "The filter denies the request after refreshing the saved authorities from the directory.",
+    "The filter permits the request using the saved authority, and the controller still finds the employee.",
+    "The filter permits the request, but the controller denies it after rechecking the current permissions.",
+    "The filter redirects to sign-in because the directory change invalidates the saved authentication."
+   ],
+   "answer": 1,
+   "explanation": "The session retains the authority assigned at login. The controller checks whether the employee entry still exists, not whether the entry still grants `expense:read`."
+  },
+  {
+   "q": "A login starts on replica A, but A terminates before the callback reaches replica B. Which design lets B continue that same attempt without weakening callback validation?",
+   "options": [
+    "Use session affinity so B can reconstruct A's missing session from the browser cookie.",
+    "Share authorized-client token storage so B can recover the pending request during the exchange.",
+    "Keep the same registration on both replicas so B can rebuild the pending request from the callback.",
+    "Share servlet sessions so B can load the pending authorization request and match the returned state."
+   ],
+   "answer": 3,
+   "explanation": "The pending authorization request is stored in the servlet session before the browser leaves for the provider. Affinity cannot recover a terminated replica's in-memory session, and authorized-client storage serves a different purpose."
+  },
+  {
+   "q": "A genuinely cross-site provider returns the browser through a top-level HTTPS GET callback. The callback reaches the right replica, but the browser omits the portal session cookie, which is set to `SameSite=Strict`. Which change addresses that failure while preserving callback correlation?",
+   "options": [
+    "Keep `SameSite=Strict` and remove `HttpOnly` so the callback can recover the session cookie.",
+    "Use `SameSite=Lax` and retain `Secure` and `HttpOnly` for the portal session cookie.",
+    "Keep `SameSite=Strict` and share servlet sessions so a replica can look up the missing cookie.",
+    "Keep `SameSite=Strict` and pin the callback URI so the browser treats the navigation as same-site."
+   ],
+   "answer": 1,
+   "explanation": "`SameSite=Lax` allows the session cookie on this top-level cross-site GET navigation. The callback still needs that cookie to recover the session and validate the returned `state`."
+  },
+  {
+   "q": "Two tabs in the same browser session start company sign-in. Both outbound redirects finish before either callback arrives. The older callback arrives first. What does the default authorization request repository imply?",
+   "options": [
+    "The older callback reaches the token endpoint because a valid code takes precedence over pending state.",
+    "The older callback succeeds because the repository keeps separate pending requests for each returned state.",
+    "The older callback fails before the code exchange because the session holds the newer pending request.",
+    "The newer outbound redirect was rejected because the session already held a pending authorization request."
+   ],
+   "answer": 2,
+   "explanation": "The default repository keeps one pending authorization request per session. The second attempt replaces the first, so the older callback's `state` cannot recover a matching request."
+  }
+ ]
+}

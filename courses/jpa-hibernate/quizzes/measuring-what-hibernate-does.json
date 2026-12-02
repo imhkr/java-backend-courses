@@ -1,0 +1,115 @@
+{
+ "title": "Measuring What Hibernate Does Quiz",
+ "questions": [
+  {
+   "q": "A reviewer moves the end of the baseline measurement to immediately after `getResultList()` and sees one statement preparation. What did the revised measurement leave out?",
+   "options": [
+    "The fixture inserts that establish the customer distribution",
+    "The HQL translation needed to construct the invoice query",
+    "The customer selects triggered while mapping the returned invoices",
+    "The JDBC preparation needed to apply the invoice page limit"
+   ],
+   "answer": 2,
+   "explanation": "The initial query returns invoice entities. The mapper then calls `getDisplayName()`, which can trigger customer selects before the reader returns its completed rows."
+  },
+  {
+   "q": "With the original test settings, a fresh baseline call returns 20 invoices: 12 for one customer, 5 for another, and 3 for a third. How many statement preparations should the full call add?",
+   "options": [
+    "Four: one page select and three customer selects",
+    "Three: one page select and two customer selects",
+    "Six: two page selects and four customer selects",
+    "Seven: one page select and six customer selects"
+   ],
+   "answer": 0,
+   "explanation": "The page select costs one preparation, and the first name access for each of the three distinct customers costs one more. Later invoices for the same customer reuse its loaded state."
+  },
+  {
+   "q": "A helper now opens one transaction around both reader calls, and both calls join it. What assumption of the original comparison no longer holds?",
+   "options": [
+    "Both readers can apply the same explicit page limit.",
+    "Both readers can construct records with the same mapper.",
+    "Both readers can take deltas from the same counter.",
+    "Each reader starts with a fresh persistence context."
+   ],
+   "answer": 3,
+   "explanation": "Calls that join the same Spring-managed transaction use its bound entity manager. The second read can encounter entity state loaded by the first, even if the original statement counts happen to remain unchanged."
+  },
+  {
+   "q": "The lazy read yields one recorded query execution but 11 JDBC statement preparations. How can both counters be correct?",
+   "options": [
+    "The unit of work records only the final query but prepares earlier queries immediately.",
+    "The customer loads prepare JDBC statements without being additional JPQL query executions.",
+    "The driver prepares one JDBC statement per fetched customer within the page select.",
+    "The query interpretation cache combines repeated query executions into one recorded event."
+   ],
+   "answer": 1,
+   "explanation": "The JPQL page query and the entity-by-ID customer loads are recorded differently. The secondary loads prepare JDBC statements even though the reader did not issue additional JPQL queries."
+  },
+  {
+   "q": "Someone removes `setMaxResults(20)` from the shared reader method. With the original 40-invoice fixture, which assertions detect the regression?",
+   "options": [
+    "The expected-rows check catches it; the equality and count checks still pass.",
+    "The lazy statement-count check catches it; both result checks still pass.",
+    "The equality check between the baseline and the join catches it; both count checks still pass.",
+    "The join statement-count check catches it; both result checks still pass."
+   ],
+   "answer": 0,
+   "explanation": "Both readers return the same 40 invoices, so comparing them to each other still passes. All 40 invoices still reference only 10 customers, so the counts remain 11 and one. Comparing against the expected 20 rows catches the missing limit."
+  },
+  {
+   "q": "Hibernate reuses its cached interpretation of the baseline JPQL on a second call. The call has a fresh persistence context, and the test's cache settings are unchanged. What should happen?",
+   "options": [
+    "Hibernate reuses the invoice rows and prepares only the customer selects.",
+    "Hibernate reuses the customer state and prepares only the invoice select.",
+    "Hibernate skips translation on the cache hit but still prepares 11 statements.",
+    "Hibernate rebuilds the interpretation because the previous transaction has ended."
+   ],
+   "answer": 2,
+   "explanation": "The interpretation cache avoids translating the JPQL again. It does not store the query's result or the loaded customer state, so the database work repeats in the fresh persistence context."
+  },
+  {
+   "q": "Why is the customer fetch join suitable for preserving the bounded invoice page in this example?",
+   "options": [
+    "Shared customer IDs make SQL collapse duplicate customers before limiting the invoices.",
+    "Each invoice matches one customer, so the join leaves one result row per invoice.",
+    "The persistence context deduplicates invoice entities before PostgreSQL applies the limit.",
+    "Hibernate limits distinct customer IDs before joining them back to the invoice rows."
+   ],
+   "answer": 1,
+   "explanation": "The join is to a required single customer. Multiple invoices can share a customer, but a single invoice cannot match multiple customer rows, so the SQL limit still applies to invoice rows."
+  },
+  {
+   "q": "The page now needs all line items for each of the first 20 invoices. Which design preserves the parent page without relying on pagination over a collection fetch join?",
+   "options": [
+    "Fetch invoices with their line items and limit the joined SQL result to 20 rows.",
+    "Fetch all joined rows, limit the stream to 20 rows, then deduplicate invoice IDs.",
+    "Select 20 line items in invoice order, then group the results into invoices.",
+    "Page invoice IDs first, then fetch line items for those IDs and restore page order."
+   ],
+   "answer": 3,
+   "explanation": "Paging invoice IDs establishes the 20 parent invoices before the collection expands each parent into multiple rows. The second step retrieves the children for that fixed page and preserves the intended invoice order."
+  },
+  {
+   "q": "A production request takes a before-and-after delta of `getPrepareStatementCount()` without clearing the statistics. Other requests use the same factory during that interval. Why is the delta unsuitable as a per-request count?",
+   "options": [
+    "The counter advances only when a transaction successfully commits.",
+    "The counter includes preparations from other sessions in the same interval.",
+    "The counter excludes statements prepared by lazy association loads.",
+    "The counter reports each distinct SQL text only once per factory."
+   ],
+   "answer": 1,
+   "explanation": "The counter is shared across the factory's sessions. Taking a delta avoids resetting it, but only request-attributed observation can distinguish one request's JDBC activity from concurrent activity."
+  },
+  {
+   "q": "Why is it safe for the singleton `InvoiceReader` to keep the `EntityManager` returned by `SharedEntityManagerCreator` in a field?",
+   "options": [
+    "The reference holds a single Hibernate session guarded by a read-only transaction.",
+    "The reference opens a separate Hibernate session for every proxy method call.",
+    "The reference delegates to the entity manager bound to the current transaction.",
+    "The reference shares only JDBC connections and bypasses Hibernate session state."
+   ],
+   "answer": 2,
+   "explanation": "The stored reference is a proxy, not a single session shared by callers. Inside the reader's transaction, the proxy resolves the transaction-bound entity manager."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Inheritance and Polymorphism Quiz",
+ "questions": [
+  {
+   "q": "A `TaxSummary` needs the CSV formatting provided by `CsvExporter`, but it must not be usable wherever a `CsvExporter` is expected. Which design best fits?",
+   "options": [
+    "Extend `CsvExporter` and make `TaxSummary` final.",
+    "Extend `CsvExporter` and override the formatting method.",
+    "Store a `CsvExporter` field and delegate formatting to it.",
+    "Make `CsvExporter` abstract and extend it from `TaxSummary`."
+   ],
+   "answer": 2,
+   "explanation": "Delegation reuses the formatter without promising that a tax summary is itself an exporter. Making a subclass final does not remove its relationship to its superclass."
+  },
+  {
+   "q": "A new `SeniorManager extends Manager` inherits `Manager.monthlyPay()` without overriding it. How do the lesson's two payroll loops handle one `SeniorManager`?",
+   "options": [
+    "`PayrollV1` skips it; `PayrollV2` calls `Manager.monthlyPay()`.",
+    "`PayrollV1` skips it; `PayrollV2` calls `Employee.monthlyPay()`.",
+    "`PayrollV1` and `PayrollV2` both call `Manager.monthlyPay()`.",
+    "`PayrollV1` calls `Manager.monthlyPay()`; `PayrollV2` skips it."
+   ],
+   "answer": 0,
+   "explanation": "`PayrollV1` compares exact classes, so `SeniorManager` matches neither branch. `PayrollV2` calls the method without filtering, and the inherited implementation comes from `Manager`."
+  },
+  {
+   "q": "Both `Manager` and `Engineer` declare `monthlyPay()`. Why does `Employee employee = new Manager(...); employee.monthlyPay();` compile to a call referencing `Employee` but execute the manager's method?",
+   "options": [
+    "The compiler uses the initializer type; the JVM uses the return type.",
+    "The compiler uses the receiver type; the JVM uses the variable name.",
+    "The compiler uses the object type; the JVM uses the declared type.",
+    "The compiler uses the declared type; the JVM dispatches on the receiver."
+   ],
+   "answer": 3,
+   "explanation": "`Employee` supplies the method declaration checked at compile time. When the call runs, the receiver is a `Manager`, so dynamic dispatch selects its override."
+  },
+  {
+   "q": "A superclass declares `protected Object render() throws IOException`. With `@Override` on each candidate, which subclass declaration is legal?",
+   "options": [
+    "`private String render() throws IOException`",
+    "`public String render() throws FileNotFoundException`",
+    "`public String render() throws Exception`",
+    "`protected String render(String format) throws IOException`"
+   ],
+   "answer": 1,
+   "explanation": "An override may widen access, narrow the reference return type, and narrow the checked exception type. `String` is an `Object`, and `FileNotFoundException` is an `IOException`."
+  },
+  {
+   "q": "Using the lesson's counter classes, what does `BaseCounter counter = new ChildCounter(); System.out.println(counter.label + \":\" + counter.limit());` print?",
+   "options": [
+    "`base:10`",
+    "`base:20`",
+    "`child:10`",
+    "`child:20`"
+   ],
+   "answer": 0,
+   "explanation": "Field access and static method selection both use the compile-time type of `counter`, which is `BaseCounter`. The `ChildCounter` object does not affect either selection."
+  },
+  {
+   "q": "A formatter overloads `format(Employee)` and `format(Manager)`. The body of `format(Employee employee)` calls `employee.monthlyPay()`. Given `Employee worker = new Manager(...);`, what happens when the caller invokes `format(worker)`?",
+   "options": [
+    "`format(Manager)` runs and calls `Manager.monthlyPay()`.",
+    "`format(Manager)` runs and calls `Employee.monthlyPay()`.",
+    "`format(Employee)` runs and calls `Manager.monthlyPay()`.",
+    "`format(Employee)` runs and calls `Employee.monthlyPay()`."
+   ],
+   "answer": 2,
+   "explanation": "Overload selection uses the compile-time type of `worker`, so the compiler selects `format(Employee)`. The instance call inside that method dispatches on the actual `Manager` object."
+  },
+  {
+   "q": "A superclass's `public run()` method calls its own `private step()`. A subclass declares `public step()` with the same parameter list and inherits `run()` unchanged. What happens when `run()` is called on a subclass object?",
+   "options": [
+    "The superclass's `run()` calls the subclass's `step()`.",
+    "The superclass's `run()` calls the superclass's `step()`.",
+    "The subclass fails to compile because `run()` cannot resolve `step()`.",
+    "The subclass fails to compile because `step()` widens access."
+   ],
+   "answer": 1,
+   "explanation": "The private superclass method is not overridden. The subclass's same-named method is a separate declaration, so it does not change the call inside `run()`."
+  },
+  {
+   "q": "The lesson's `Engineer` overrides `monthlyPay()`. A developer adds an `int` parameter to that method, keeps `@Override`, and changes nothing in `Employee`. What happens?",
+   "options": [
+    "Compilation fails because overloading an inherited method is forbidden.",
+    "Compilation succeeds because an override may add a parameter.",
+    "Compilation succeeds because `@Override` also marks valid overloads.",
+    "Compilation fails because the new signature overrides no inherited method."
+   ],
+   "answer": 3,
+   "explanation": "Changing the parameter list creates an overload, not an override. `@Override` turns that signature mistake into a compile-time error."
+  },
+  {
+   "q": "What does `invokevirtual` for `employee.monthlyPay()` identify symbolically in the bytecode of `PayrollV2`?",
+   "options": [
+    "The receiver's actual class, the method name, and the return value.",
+    "`Employee`, the method name, and the method descriptor.",
+    "`Manager`, the method name, and the inherited field layout.",
+    "`Employee`, the source variable name, and the receiver's class."
+   ],
+   "answer": 1,
+   "explanation": "The instruction references a constant-pool entry for `Employee.monthlyPay:()Ljava/math/BigDecimal;`. That symbolic reference fixes the method signature, not the implementation selected for a particular receiver."
+  },
+  {
+   "q": "In the lesson's HotSpot vtable model, `Employee` has a slot for `monthlyPay()` and `Manager` overrides it. What makes the same resolved slot work for both receiver classes?",
+   "options": [
+    "Each receiver uses `Employee`'s table, then searches for an override.",
+    "Each receiver stores the selected method directly in its object fields.",
+    "`Manager` keeps the slot position but puts its own method there.",
+    "`Manager` appends a new slot and rewrites the caller's bytecode."
+   ],
+   "answer": 2,
+   "explanation": "The slot position stays consistent across the hierarchy. Looking up that position in the actual receiver class's table selects either the base implementation or the override."
+  }
+ ]
+}

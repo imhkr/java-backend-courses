@@ -1,0 +1,115 @@
+{
+ "title": "Schema Migrations with Flyway and Liquibase Quiz",
+ "questions": [
+  {
+   "q": "A release artifact contains V1 and V2. Staging has an unchanged V1 recorded, while a new test database is empty. After both migrate successfully, what should an immediate second startup do?",
+   "options": [
+    "Apply V2 in staging and V1 then V2 in test; rerun V2 on both at the next startup.",
+    "Apply V1 then V2 on both databases; apply neither on either database at the next startup.",
+    "Apply V2 in staging and V1 then V2 in test; apply neither on either database at the next startup.",
+    "Apply V2 on both databases because V2 is the newest version; apply neither at the next startup."
+   ],
+   "answer": 2,
+   "explanation": "Each database has its own migration history. Staging needs only V2, while the empty database needs both versions. Once both versions are recorded, neither database needs to execute them again."
+  },
+  {
+   "q": "Flyway has recorded V2 in a shared environment. You want to add SET LOCAL lock_timeout to that migration for future deployments. What is the safest way to proceed?",
+   "options": [
+    "Leave V2 unchanged and configure the lock budget for deployment sessions that still need it.",
+    "Add SET LOCAL to V2 and disable validation so every database runs the revised migration.",
+    "Add SET LOCAL to V2 and repair history so previously migrated databases execute it again.",
+    "Add SET LOCAL to V2 and let Flyway rerun it where the recorded checksum differs."
+   ],
+   "answer": 0,
+   "explanation": "Adding a SQL statement to an applied migration changes its checksum. Set the lock budget for the migration session without rewriting V2. A later versioned migration would run after V2 and could not bound V2's wait."
+  },
+  {
+   "q": "A Liquibase changelog is moved to a new path without preserving its original logical path. Its changeset IDs, authors, and SQL are unchanged. What should you check before running it against an existing database?",
+   "options": [
+    "Whether the unchanged IDs cause Liquibase to skip both old and pending changesets.",
+    "Whether the move sorts the changesets by ID instead of their declaration order.",
+    "Whether the new directory forces Liquibase to use separate history and lock tables.",
+    "Whether the path change makes Liquibase treat previously applied changesets as new work."
+   ],
+   "answer": 3,
+   "explanation": "Liquibase matches history using the path, author, and ID together. Unchanged SQL and IDs do not preserve a changeset's identity if its recorded path changes."
+  },
+  {
+   "q": "V2 adds currency_code as NOT NULL DEFAULT 'USD'. What happens to a pre-V2 row, a new insert that omits the column, and a direct SQL insert that explicitly supplies NULL, respectively?",
+   "options": [
+    "The old row reads as NULL, the omitted value becomes USD, and the explicit NULL is rejected.",
+    "The old row reads as USD, the omitted value becomes USD, and the explicit NULL is rejected.",
+    "The old row reads as USD, the omitted value becomes NULL, and the explicit NULL is rejected.",
+    "The old row reads as USD, the omitted value becomes USD, and the explicit NULL becomes USD."
+   ],
+   "answer": 1,
+   "explanation": "Existing rows read as having the constant default, and inserts use it when they omit the column. An explicitly supplied NULL is not an omission and violates NOT NULL."
+  },
+  {
+   "q": "An operator manually drops currency_code after Liquibase records the changeset that added it. What should you expect from an ordinary restart, with the changelog and history left unchanged?",
+   "options": [
+    "Liquibase leaves the recorded changeset alone, so a later insert referencing the column can fail.",
+    "Liquibase reapplies the addColumn changeset because its expected column is no longer present.",
+    "Liquibase rejects startup because the changeset checksum now reflects the missing live column.",
+    "Liquibase rolls back the recorded changeset and reapplies it before application startup completes."
+   ],
+   "answer": 0,
+   "explanation": "Liquibase uses migration history to decide whether an ordinary changeset has run. The checksum is not a fingerprint of the live database schema, so the manual drop does not make the changeset pending."
+  },
+  {
+   "q": "With the lesson's default startup migration setup, PostgreSQL blocks ALTER TABLE on a lock. What does a connection check against the starting application's new HTTP port tell you?",
+   "options": [
+    "The port starts listening once the runner takes its coordination lock, even while the DDL waits.",
+    "The port is listening because Tomcat creation opens it, although requests wait for bean initialization.",
+    "The port is not listening yet because migration initialization must return before the listeners start.",
+    "The port is listening because Boot runs migration initialization after the web server starts."
+   ],
+   "answer": 2,
+   "explanation": "Boot creates embedded Tomcat during refresh but starts its listeners later, after singleton initialization. A migration waiting synchronously during bean initialization prevents startup from reaching that point."
+  },
+  {
+   "q": "V1 creates purchase_order and commits. V2 then fails while waiting for a table lock. Under the lesson's normal Flyway transaction settings for PostgreSQL, what state should you expect after the failure?",
+   "options": [
+    "Both schema changes are rolled back because Flyway wraps all pending versions in one transaction.",
+    "The V1 table remains, and V2's change has not committed; verify the state before retrying.",
+    "The V1 table is dropped, but its history entry remains because history commits separately.",
+    "The V1 table remains and V2 is recorded as successful because its SQL reached PostgreSQL."
+   ],
+   "answer": 1,
+   "explanation": "Each versioned migration runs in its own transaction in this setup. A failure in V2 does not undo the already committed V1, and the failed ALTER TABLE does not add the column."
+  },
+  {
+   "q": "A long-running read holds a table lock. The migration queues for ACCESS EXCLUSIVE, and requests that start reading the table afterward also stall. What best explains this?",
+   "options": [
+    "The migration runner's coordination lock blocks reads until it records a successful history entry.",
+    "PostgreSQL rewrites existing rows before granting the exclusive lock, and those writes block the reads.",
+    "The exclusive request can block inserts while queued, but later reads must wait for the DDL to commit.",
+    "The queued exclusive request can make later reads wait before the migration changes the table."
+   ],
+   "answer": 3,
+   "explanation": "The earlier read can keep the exclusive lock from being granted, while later reads can queue behind the waiting DDL. A constant default avoids a row rewrite but does not eliminate lock contention."
+  },
+  {
+   "q": "V2 sets SET LOCAL lock_timeout = '2s'. It gets the requested table lock after one second and then spends three more seconds executing without waiting for another lock. Does this setting alone cancel it?",
+   "options": [
+    "Yes, because lock_timeout measures the statement's elapsed time from when it arrives.",
+    "No, because lock_timeout limits each lock acquisition wait, not execution after acquisition.",
+    "Yes, because lock_timeout measures how long the statement holds the acquired lock.",
+    "No, because PostgreSQL stops counting the budget while the statement waits for a lock."
+   ],
+   "answer": 1,
+   "explanation": "The one-second acquisition wait is under the two-second budget. This setting neither caps the statement's total runtime nor limits how long an acquired lock is held."
+  },
+  {
+   "q": "Two migration jobs start against the same database while checkout traffic continues. What can the runner's coordination lock accomplish that PostgreSQL's table locks do not?",
+   "options": [
+    "It gives migration SQL priority over checkout queries so checkout cannot delay the change.",
+    "It lets one job modify the table without waiting for locks held by checkout transactions.",
+    "It coordinates the jobs so they do not both apply the same migration concurrently.",
+    "It makes checkout wait for migration history to update before taking any table locks."
+   ],
+   "answer": 2,
+   "explanation": "The coordination lock governs competing migration runs. PostgreSQL's table locks still govern interactions between the migration's SQL and ordinary application queries."
+  }
+ ]
+}

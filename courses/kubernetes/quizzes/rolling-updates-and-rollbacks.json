@@ -1,0 +1,115 @@
+{
+ "title": "Rolling Updates and Rollbacks Quiz",
+ "questions": [
+  {
+   "q": "Checkout has four available old Pods. The first new Pod has been Ready for eight seconds. With maxSurge: 1, maxUnavailable: 0, and minReadySeconds: 15, what can happen now?",
+   "options": [
+    "The new Pod cannot serve traffic, but one old replica can be removed because readiness is already true.",
+    "The new Pod can serve traffic, and one old replica can be removed as soon as the probe succeeds.",
+    "The new Pod can serve traffic, but all four old replicas are still needed for the availability budget.",
+    "The new Pod cannot serve traffic, and all four old replicas must remain until the timer expires."
+   ],
+   "answer": 2,
+   "explanation": "Readiness makes the new Pod eligible for ordinary Service traffic. The Deployment cannot count it toward the availability budget until it has been continuously Ready for 15 seconds."
+  },
+  {
+   "q": "A Deployment has five desired replicas, maxSurge: 25%, and maxUnavailable: 25%. What ceiling on requested replicas and floor for availability guide the controller during the update?",
+   "options": [
+    "Seven requested replicas at most; four available replicas as the floor.",
+    "Six requested replicas at most; four available replicas as the floor.",
+    "Six requested replicas at most; three available replicas as the floor.",
+    "Seven requested replicas at most; three available replicas as the floor."
+   ],
+   "answer": 0,
+   "explanation": "Twenty-five percent of five is 1.25. The surge rounds up to two extra replicas, while allowed unavailability rounds down to one replica."
+  },
+  {
+   "q": "During a rollout with four desired replicas and maxSurge: 1, monitoring briefly shows six live checkout Java processes, including one in a terminating Pod. How can that happen without exceeding the surge budget?",
+   "options": [
+    "The controller excludes new Pods until they pass readiness, even when their Java processes are already running.",
+    "The controller adds a temporary surge slot when a Pod enters its configured minimum readiness interval.",
+    "The controller gives each ReplicaSet its own surge slot, so old and new sets can each request one extra Pod.",
+    "The controller can request another Pod while an old process keeps running after its replica target was lowered."
+   ],
+   "answer": 3,
+   "explanation": "The surge budget limits replica targets across ReplicaSets. Lowering the old target does not stop the Java process immediately, so it can overlap with another replacement."
+  },
+  {
+   "q": "A cluster can fit exactly four checkout Pods, and peak traffic needs all four. The rollout uses maxSurge: 1 and maxUnavailable: 0. What lets the rollout proceed without relaxing the capacity floor?",
+   "options": [
+    "Set minReadySeconds to zero so the new Pod can count toward availability sooner.",
+    "Free enough schedulable CPU and memory for one additional Pod before continuing.",
+    "Raise maxSurge to two so the controller has more freedom to place the new Pods.",
+    "Raise progressDeadlineSeconds so the scheduler has longer to place the new Pod."
+   ],
+   "answer": 1,
+   "explanation": "The controller can request the surge Pod, but the scheduler still needs a node that can fit its resource requests. Changing timers or increasing surge does not create space."
+  },
+  {
+   "q": "The new image must report 1.4.3 from /version, and no intermediate template should pair that image with APP_VERSION=1.4.2. What should the operator do?",
+   "options": [
+    "Change the image and APP_VERSION together in spec.template, then apply the manifest once.",
+    "Publish the new image under the existing tag and leave the Deployment template unchanged.",
+    "Apply the new image first, then apply APP_VERSION before the first readiness probe succeeds.",
+    "Set the new image in spec.template and put APP_VERSION in the Deployment's top-level metadata."
+   ],
+   "answer": 0,
+   "explanation": "The controller reads checkout.version, which the YAML obtains from APP_VERSION. Updating the image and environment variable in one template write avoids an intermediate revision with mismatched values."
+  },
+  {
+   "q": "The startup probe succeeds, but the readiness probe keeps failing. The four old Pods remain healthy. What does the new Pod's startup success establish?",
+   "options": [
+    "The new Pod can receive Service traffic, but the failed readiness probe keeps it out of the availability count.",
+    "The new Pod can count as available after 15 seconds, but it cannot receive Service traffic until readiness succeeds.",
+    "The new Pod can begin readiness checks, but it cannot serve ordinary Service traffic or count as available yet.",
+    "The new Pod can trigger removal of an old replica, but it cannot count as available until readiness succeeds."
+   ],
+   "answer": 2,
+   "explanation": "A successful startup probe allows readiness probing to begin. It does not make the Pod Ready, and the continuous readiness interval required for availability has not started."
+  },
+  {
+   "q": "The API server accepts an updated checkout Deployment just before the operator's terminal disconnects. What still happens without kubectl?",
+   "options": [
+    "The Deployment controller creates replacement Pods, and the ReplicaSet controller assigns each one to a suitable node.",
+    "The Deployment controller scales ReplicaSets, and the ReplicaSet controller creates or deletes Pods to match their targets.",
+    "The API server creates replacement Pods, and the Deployment controller updates their readiness after the probes pass.",
+    "The ReplicaSet controller chooses the new template, and the Deployment controller creates Pods to match its target."
+   ],
+   "answer": 1,
+   "explanation": "The API write persists the desired state. The Deployment controller manages ReplicaSet targets, and the ReplicaSet controller reconciles Pod counts independently of the client."
+  },
+  {
+   "q": "During an update, an operator adds the old pod-template-hash to the checkout Service selector alongside app: checkout. The new Pods become Ready. What is the likely effect once the selector change propagates?",
+   "options": [
+    "New Pods receive traffic after minReadySeconds because availability overrides the hash in the Service selector.",
+    "New Pods stay out of Service traffic, so the Deployment stops counting them as available and preserves the old Pods.",
+    "New Pods receive traffic once the old set reaches zero because the Service selector follows the current ReplicaSet.",
+    "New Pods can count as available but receive no ordinary Service traffic, so scaling down the old set can leave no usable backends."
+   ],
+   "answer": 3,
+   "explanation": "The added hash restricts the Service to old Pods. The Deployment counts available replicas independently of Service selection, so the rollout can finish while the Service loses its matching backends."
+  },
+  {
+   "q": "The new checkout Pod has a node assigned, but its container is waiting with ImagePullBackOff. Which diagnostic step addresses the first failed stage?",
+   "options": [
+    "Inspect Spring Boot's health configuration and verify that the startup probe uses the application port.",
+    "Inspect the Pod's pull events and verify that the node can access the exact image reference.",
+    "Inspect scheduler placement events and verify that enough requested CPU and memory are available.",
+    "Inspect the Service's EndpointSlices and verify that the Pod matches the configured selector."
+   ],
+   "answer": 1,
+   "explanation": "Node assignment shows that scheduling succeeded. ImagePullBackOff occurs before the container starts, so pull events are more useful than application logs or probe configuration at this stage."
+  },
+  {
+   "q": "A new checkout Pod passes readiness but declines valid orders. Its errors are barely visible in the fleet-wide rate. The team wants evidence before the release expands beyond that Pod. What should it change?",
+   "options": [
+    "Increase minReadySeconds and use the fleet-wide error rate as a promotion signal during the longer wait.",
+    "Put a checkout transaction in the readiness probe and let probe success determine when the release expands.",
+    "Control traffic and promotion explicitly, and run representative checkout checks with results tracked by release.",
+    "Keep the one-Pod surge and treat successful Deployment progress as evidence that checkout works under load."
+   ],
+   "answer": 2,
+   "explanation": "A rolling update does not hold the new version at a chosen exposure or wait for business metrics. Explicit promotion control and release-specific checks can catch failures hidden by the healthy old fleet."
+  }
+ ]
+}

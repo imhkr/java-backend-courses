@@ -1,0 +1,115 @@
+{
+ "title": "Timeouts, Retries, and Fallbacks Quiz",
+ "questions": [
+  {
+   "q": "A page starts with a 700 ms deadline. When it calls the lookup, 250 ms have elapsed and the page still needs 100 ms after the lookup. What budget should it pass?",
+   "options": [
+    "Pass 600 ms, the lookup's configured upper limit.",
+    "Pass 450 ms, the time left until the page deadline.",
+    "Pass 350 ms, the time left after reserving rendering time.",
+    "Pass 220 ms, the minimum allowance for one admitted attempt."
+   ],
+   "answer": 2,
+   "explanation": "After 250 ms, the page has 450 ms left. Reserving 100 ms for its own work leaves 350 ms for Inventory. The 600 ms limit is a ceiling, not a fresh allocation."
+  },
+  {
+   "q": "The first attempt returns 504 with 260 ms remaining. The sampled pause is 40 ms, and exactly 219 ms remain at the next loop check after the pause. What does the code do?",
+   "options": [
+    "It sleeps, then returns unknown without sending a second request because the allowance no longer fits.",
+    "It rejects the retry before sleeping because the initial check requires more than 260 ms.",
+    "It sleeps, then sends a second request because 219 ms still exceeds the transport timeout.",
+    "It sleeps, then sends a second request because the initial check already admitted the retry."
+   ],
+   "answer": 0,
+   "explanation": "The initial check permits equality: 260 ms covers the 40 ms pause and 220 ms allowance. The check after sleeping is independent and rejects a new attempt at 219 ms."
+  },
+  {
+   "q": "Inventory sends successful response headers promptly but stalls partway through the body. Which mechanism bounds how long the page waits for the lookup result, even if body consumption has not finished?",
+   "options": [
+    "The connect timeout, which remains active until the response body has been consumed.",
+    "The request timeout, which also covers scheduling the worker and decoding its JSON.",
+    "The attempt allowance, which interrupts an exchange when the allowance has elapsed.",
+    "The caller's timed wait, which can expire while the worker is still reading."
+   ],
+   "answer": 3,
+   "explanation": "The timed wait covers lookup completion, not just receipt of headers. When it expires, the page can return unknown and request cancellation without proving the body read has stopped."
+  },
+  {
+   "q": "All 32 permits are held by workers that have not exited, but several of their callers have already returned unknown. A new lookup arrives with enough time for an attempt. What happens?",
+   "options": [
+    "It starts an attempt using a permit freed when one of the earlier callers returned.",
+    "It returns unknown without sending a request because the workers still hold every permit.",
+    "It waits for a permit until its own deadline because the earlier cancellations are pending.",
+    "It starts an attempt because timed-out lookups stop counting toward the bulkhead immediately."
+   ],
+   "answer": 1,
+   "explanation": "The worker owns its permit until it leaves the protected section. The new worker uses `tryAcquire`, so it neither queues for a permit nor bypasses the limit."
+  },
+  {
+   "q": "The normal wait completes before the deadline, but `task.get()` reports an `ExecutionException` caused by an unexpected `IllegalStateException` from the worker. What does `lookup` do?",
+   "options": [
+    "It rethrows the original `IllegalStateException` to the caller.",
+    "It starts a replacement worker if the attempt allowance still fits.",
+    "It returns unknown because the worker did not produce a stock value.",
+    "It wraps the failure in another `IllegalStateException` before throwing."
+   ],
+   "answer": 0,
+   "explanation": "`IllegalStateException` is a `RuntimeException`, so the execution-failure handler rethrows the cause itself. The typed fallback does not swallow unexpected programming failures."
+  },
+  {
+   "q": "A refactor moves permit release to the page caller's `finally` block and guards it so each acquired permit is released exactly once. What property can still break?",
+   "options": [
+    "The retry loop can exceed two attempts because its counter is reset when the permit is released.",
+    "The caller can wait past its deadline because releasing a permit requires the timed wait to complete normally.",
+    "The local concurrency bound can be exceeded because a replacement can start while a canceled worker is still active.",
+    "The worker can skip backoff because releasing a permit makes the pending sleep complete early."
+   ],
+   "answer": 2,
+   "explanation": "Releasing a permit exactly once is not enough; it must happen when the protected work ends. Cancellation requests interruption but does not guarantee that the old worker has exited."
+  },
+  {
+   "q": "A developer proposes admitting an attempt with only 205 ms remaining because the request timeout is 200 ms. Why does the lesson's policy reject the attempt?",
+   "options": [
+    "Admission requires 200 ms plus a second full attempt; a lookup must reserve time to retry.",
+    "Admission requires 220 ms; the request timeout is a separate transport setting, not an end-to-end bound.",
+    "Admission requires at least 230 ms; the first attempt must include the minimum jitter pause.",
+    "Admission requires 300 ms; the connect and request timeouts always run consecutively on every attempt."
+   ],
+   "answer": 1,
+   "explanation": "The 220 ms allowance is the policy's gate for starting either attempt. It leaves some margin above the request timeout without promising that an attempt will finish within it."
+  },
+  {
+   "q": "A gateway tries Inventory once for each application request and retries that downstream attempt at most once. If both layers use their full allowances, how many gateway-to-Inventory attempts can one page lookup cause?",
+   "options": [
+    "Two, because the application's attempt cap also limits the gateway.",
+    "Six, because application calls and gateway attempts count at the downstream boundary.",
+    "Three, because the two layers share a single additional downstream attempt.",
+    "Four, because each of two application attempts can trigger two gateway attempts."
+   ],
+   "answer": 3,
+   "explanation": "Each application attempt can trigger an initial gateway-to-Inventory attempt and a retry. Two application attempts therefore produce up to four downstream attempts under the stated policy."
+  },
+  {
+   "q": "A reservation POST times out after the connection is established. The team wants to reuse the lookup's retry loop for that write. What would make the repeat safe with respect to double reservation?",
+   "options": [
+    "Retry only after a transport timeout, because no HTTP status was available to confirm the write.",
+    "Reuse a key for the logical reservation, and have Inventory apply that key's effect at most once.",
+    "Generate a new key for each attempt, so Inventory can distinguish each request in its logs.",
+    "Retry only after the page abandons the original worker, so the previous request is no longer awaited."
+   ],
+   "answer": 1,
+   "explanation": "A timeout leaves the outcome of the first write uncertain. A stable key and server-side deduplication make the repeated submission refer to the same logical effect."
+  },
+  {
+   "q": "A maintainer replaces `StockLabel.forProductPage` with `stock.available().orElse(0) + \" in stock\"`. Which distinction does that change erase?",
+   "options": [
+    "A valid positive count and a negative quantity rejected by the decoder.",
+    "A first-attempt success and a retry success that reports the same count.",
+    "A verified zero and a missing quantity caused by an unsuccessful lookup.",
+    "An upstream status failure and a missing quantity in a successful response."
+   ],
+   "answer": 2,
+   "explanation": "`orElse(0)` maps absence to zero, so `UNKNOWN` displays the same count as verified `OUT_OF_STOCK`. The source of a successful result or an unknown result was not part of the original label."
+  }
+ ]
+}

@@ -8,15 +8,22 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/styles/github-dark.min.css">
 <script src="https://cdn.jsdelivr.net/npm/marked@14.1.3/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/dockerfile.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/groovy.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/nginx.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/properties.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.0/dist/mermaid.min.js"></script>
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="#/">Java<span>Backend</span></a>
-  <nav><a href="#/">Courses</a> &nbsp; <a href="#/highlights">My Highlights</a></nav>
+  <nav><a href="#/">Courses</a> &nbsp; <a href="#/practice">Practice</a> &nbsp; <a href="#/highlights">My Highlights</a></nav>
+  <span class="fontctl" role="group" aria-label="Text size"><button type="button" data-font="-1" title="Smaller text" aria-label="Smaller text">A&minus;</button><button type="button" data-font="0" title="Reset text size" aria-label="Reset text size" id="fontNow">100%</button><button type="button" data-font="1" title="Larger text" aria-label="Larger text">A+</button></span>
+  <button type="button" class="focusbtn" id="focusBtn" title="Focus mode: only the lesson (F)" aria-pressed="false">Focus</button>
 </header>
 <div id="app"></div>
 <script src="site/features.js"></script>
+<script src="site/progress.js"></script>
 <script src="site/app.js"></script>
 </body>
 </html>

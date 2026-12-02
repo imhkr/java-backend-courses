@@ -1,0 +1,115 @@
+{
+ "title": "Cloud Concepts, Regions and Availability Zones Quiz",
+ "questions": [
+  {
+   "q": "An orders team must keep data in an approved geographic area and continue accepting orders after losing one Availability Zone (AZ). Which plan addresses both requirements?",
+   "options": [
+    "Choose an approved Region, then place both targets in its lowest-latency AZ.",
+    "Choose two nearby Regions, then treat their closest AZs as one deployment location.",
+    "Choose an approved Region, then verify the full order path survives either AZ's loss.",
+    "Choose the nearest Regional endpoint, then use its location to verify data placement."
+   ],
+   "answer": 2,
+   "explanation": "Region selection addresses geographic requirements. AZ resilience depends on whether live application capacity, network paths, and required dependencies remain usable after either zone is lost."
+  },
+  {
+   "q": "A deployment tool successfully creates a virtual server through a Regional EC2 endpoint. A reviewer takes this as evidence that the server survives an AZ outage. What is wrong with that conclusion?",
+   "options": [
+    "The API uses a Regional endpoint, but the virtual server itself runs in one AZ.",
+    "The server's failure scope becomes Regional only after a load balancer registers it.",
+    "The Regional endpoint guarantees that the server stays reachable, but not that its database does.",
+    "The API's endpoint confirms AZ resilience only when the server uses an explicit Region."
+   ],
+   "answer": 0,
+   "explanation": "The API endpoint tells you where the control-plane request goes, not where the resulting resource runs. A virtual server occupies one AZ regardless of the scope of the endpoint used to create it."
+  },
+  {
+   "q": "Two teams inspect their running instances in different AWS accounts. One reports `us-east-1a` with ID `use1-az2`; the other reports `us-east-1c` with the same ID. What should the teams conclude?",
+   "options": [
+    "The instances share a Regional endpoint, but their AZ names establish separate failure locations.",
+    "The instances occupy distinct physical AZs because the name suffixes differ.",
+    "The instances share a Region, but the matching IDs cannot resolve placement across accounts.",
+    "The instances share a physical AZ despite the different account-visible names."
+   ],
+   "answer": 3,
+   "explanation": "An AZ ID identifies the same physical AZ across accounts. Different account-visible names do not provide isolation when both instances have the same AZ ID."
+  },
+  {
+   "q": "An operator needs to inspect `us-east-1` under the deployment account. The workstation has a different default Region and credentials for a different account. What happens if the operator changes only the Java code from `Ec2Client.create()` to a client built with `.region(Region.of(\"us-east-1\"))`?",
+   "options": [
+    "The request targets the workstation's default Region but uses the deployment account.",
+    "The request targets `us-east-1` but still uses the workstation's resolved credentials.",
+    "The client fails to build because explicit Regions require explicit credentials providers.",
+    "The request targets `us-east-1` and switches to an account associated with that Region."
+   ],
+   "answer": 1,
+   "explanation": "Setting the Region explicitly changes endpoint selection and signing context, not caller identity. Without a supplied credentials provider, the SDK still uses its default credentials provider chain."
+  },
+  {
+   "q": "A deployment check catches every exception from `describeAvailabilityZones` and returns an empty list. The release tool reports 'no matching AZs' when the deployment credentials expire. Which change fixes the bug without misclassifying a genuinely empty response?",
+   "options": [
+    "Report an empty inventory only on a successful response and surface request failures separately.",
+    "Keep returning an empty list, but label every empty result as an authentication failure.",
+    "Retry without the zone filters when the original call throws, then report the resulting list.",
+    "Cache the last successful list and report it as the current inventory if the call throws."
+   ],
+   "answer": 0,
+   "explanation": "An empty successful response means no zones matched. An exception means the check did not obtain inventory; it might have failed during credential resolution, network communication, or authorization."
+  },
+  {
+   "q": "The Java inventory command returns two distinct, available standard AZs, sorted by ID. The deployment script treats those rows as proof that both planned servers can launch. What did the command actually establish?",
+   "options": [
+    "Both AZs can launch the chosen server type if each account has enough quota.",
+    "Both AZs reserve capacity for the caller until the next successful inventory request.",
+    "Both AZs matched the inventory filters; neither row guarantees a later launch.",
+    "Both AZs can host the full order path if the application targets register successfully."
+   ],
+   "answer": 2,
+   "explanation": "The `available` filter matches the state reported for the zone. The inventory request neither reserves compute capacity nor tests whether a particular server can launch."
+  },
+  {
+   "q": "A developer builds the synchronous EC2 client and the filtered request, then pauses before calling `describeAvailabilityZones`. Which statement correctly describes the zone lookup?",
+   "options": [
+    "The client already fetched Regional zones; the synchronous call filters those cached records locally.",
+    "No zone lookup has run; the synchronous call waits for a result or failure before execution moves on.",
+    "The request builder already sent the filters; the synchronous call only decodes the pending response.",
+    "No zone lookup has run; the synchronous call schedules it and returns before the response arrives."
+   ],
+   "answer": 1,
+   "explanation": "Building the client and request prepares local objects. The `describeAvailabilityZones` invocation performs the lookup, and the calling thread does not continue to print results while that synchronous invocation is pending."
+  },
+  {
+   "q": "An engineer adds a successful `DescribeAvailabilityZones` call as a prerequisite for every order submission. The EC2 API becomes unreachable, but the load balancer, application targets, and database are still working. What flaw does this expose?",
+   "options": [
+    "The request path uses an account-specific API, so zone names cannot be compared across requests.",
+    "The request path uses a synchronous client, so EC2 cannot return filtered zone records reliably.",
+    "The request path checks the Region too often, so the database may reject cross-AZ connections.",
+    "The request path now depends on control-plane availability even though accepting orders needs no inventory."
+   ],
+   "answer": 3,
+   "explanation": "Inventory is an operator or deployment task. Making it a prerequisite for order submission turns a control-plane failure into a customer-visible failure even when the data plane can still accept orders."
+  },
+  {
+   "q": "Orders A becomes unreachable while handling a submission. Orders B remains healthy, but the load balancer has not yet marked A unhealthy. What can the customer observe?",
+   "options": [
+    "New requests immediately move to B, but the submission already running on A can still fail.",
+    "New requests can still reach A and fail; the in-flight submission does not resume on B.",
+    "New requests may wait for B's next health check, which also allows B to resume A's submission.",
+    "New requests stay on A until it recovers, even after the load balancer marks it unhealthy."
+   ],
+   "answer": 1,
+   "explanation": "Marking a target unhealthy takes time, so routing can still select A during the detection window. Once routing shifts, B can handle new requests but cannot resume execution that began in A's JVM."
+  },
+  {
+   "q": "Both registered targets in the Application Load Balancer's enabled AZs fail enough health checks to be marked unhealthy. An operator still sees requests forwarded to the targets. Which explanation fits the lesson?",
+   "options": [
+    "A Regional load balancer selects targets by AZ and does not apply per-target health results.",
+    "The health checks affect target selection only if the unhealthy targets are in the same AZ.",
+    "The load balancer can forward to unhealthy targets when no registered target in the enabled AZs is healthy.",
+    "The load balancer keeps targets healthy for routing until a deployment explicitly deregisters them."
+   ],
+   "answer": 2,
+   "explanation": "When all registered targets in the enabled AZs are unhealthy, an Application Load Balancer can still route traffic to them. Health checks are not a guarantee that forwarding stops when the whole target group is unhealthy."
+  }
+ ]
+}

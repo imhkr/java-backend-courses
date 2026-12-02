@@ -1,0 +1,115 @@
+{
+ "title": "What Happens When You Call an API Quiz",
+ "questions": [
+  {
+   "q": "Inventory moves to another machine and is reachable from checkout at inventory.internal:8080. The stock API is unchanged. Which configuration change should checkout make?",
+   "options": [
+    "Put inventory.internal in the request path and keep the base URL on localhost.",
+    "Point the browser at inventory.internal:8080 and leave the Java client unchanged.",
+    "Set the base URL to http://inventory.internal:8080 and keep the stock path unchanged.",
+    "Set inventory's listening port to 8080 and keep the base URL on localhost."
+   ],
+   "answer": 2,
+   "explanation": "The base URL identifies the destination from checkout's machine. On that machine, localhost refers to checkout's own host. Moving inventory changes where the request goes, not the path it asks for."
+  },
+  {
+   "q": "Checkout sends Accept: application/json and receives 200 with Content-Type: text/html. What do those headers establish?",
+   "options": [
+    "Checkout asked for JSON, but the response declares its body to be HTML.",
+    "Checkout sent JSON, but the response declares that it accepted only HTML.",
+    "Checkout asked for JSON, and the success status confirms that JSON was returned.",
+    "Inventory declared HTML, which is the format checkout advertised in its request."
+   ],
+   "answer": 0,
+   "explanation": "Accept describes what the client can read. The response's Content-Type describes what the server says it sent. A success status does not make an HTML response a usable stock record."
+  },
+  {
+   "q": "A developer changes the controller to return ResponseEntity.of(catalog.find(sku).filter(stock -> stock.available() > 0)). What happens to the sample lookups for BK-43 and BK-99?",
+   "options": [
+    "BK-43 still returns 200 with zero; BK-99 still returns 404.",
+    "BK-43 now returns 200 with no body; BK-99 still returns 404.",
+    "BK-43 now returns 404; BK-99 now returns 200 with no body.",
+    "BK-43 now returns 404 with no body; BK-99 still returns 404."
+   ],
+   "answer": 3,
+   "explanation": "The filter discards the existing record for BK-43 because its count is zero. BK-99 already has no record. ResponseEntity.of turns both empty results into 404, erasing a distinction the API is meant to preserve."
+  },
+  {
+   "q": "A refactor ends the RestClient chain at retrieve() and saves the result, but never calls body(...) or another terminal operation. Why does this Java call produce no matching request in inventory's logs?",
+   "options": [
+    "The request reaches MVC, but MVC waits for the client to choose a Java response type.",
+    "The client sets up response handling, but it never triggers the HTTP exchange.",
+    "The client opens the connection, but Tomcat waits for a body before routing the GET.",
+    "The client sends the request, but it leaves the SKU placeholder in the path."
+   ],
+   "answer": 1,
+   "explanation": "retrieve() configures what to do with a response. In the lesson's chain, body(StockResponse.class) triggers the exchange and reads the response as the requested type."
+  },
+  {
+   "q": "On a fresh start, a debugger stops just after Boot's onRefresh() returns. WebServerStartStopLifecycle has not started, and no other process uses port 8080. What state is the server in?",
+   "options": [
+    "Tomcat exists, but its HTTP connector is not yet accepting connections.",
+    "Tomcat accepts connections, but MVC queues requests until startup finishes.",
+    "Tomcat has not been created; Boot will create it when the lifecycle starts.",
+    "Tomcat accepts connections, but its lifecycle has not published the route registry."
+   ],
+   "answer": 0,
+   "explanation": "Boot creates embedded Tomcat during onRefresh() but removes its connectors during that setup. The listening port opens when WebServerStartStopLifecycle starts during finishRefresh()."
+  },
+  {
+   "q": "Tomcat has parsed GET /api/stock/BK-42 and passed a servlet request to MVC. Which components select the route and invoke the controller?",
+   "options": [
+    "Tomcat selects the route from MVC's registry, then RequestMappingHandlerAdapter invokes the controller.",
+    "RequestMappingHandlerAdapter selects the route, then RequestMappingHandlerMapping invokes the controller.",
+    "RequestMappingHandlerMapping selects the route, then RequestMappingHandlerAdapter invokes the controller.",
+    "DispatcherServlet selects the route directly, then HttpEntityMethodProcessor invokes the controller."
+   ],
+   "answer": 2,
+   "explanation": "DispatcherServlet consults its handler mappings. RequestMappingHandlerMapping matches the method and path, and RequestMappingHandlerAdapter prepares the arguments and invokes getStock."
+  },
+  {
+   "q": "Inventory is deployed independently of checkout. Which server change can checkout tolerate without changing its request or how it reads the response?",
+   "options": [
+    "Rename the JSON count field while preserving the URL, status, and Java record name.",
+    "Rename the Java response record while preserving the URL, status, and JSON fields.",
+    "Rename the mapped URL path while preserving the status and JSON response fields.",
+    "Replace the JSON count with a nested object while preserving the Java record name."
+   ],
+   "answer": 1,
+   "explanation": "Checkout reads JSON into its own Java type. The server's record name is not part of this wire contract, but the path and the names and types of the JSON fields are."
+  },
+  {
+   "q": "A stock request returns 404. Which observation establishes that the controller returned it because the SKU was unknown, rather than because the request missed the route?",
+   "options": [
+    "The startup trace lists the stock mapping, and curl reports a 404 for the request.",
+    "The dispatch trace shows DispatcherServlet handled the request, and curl reports a 404.",
+    "The curl trace shows a connection to port 8080, followed by an HTTP 404 response.",
+    "The debugger stops in getStock, and catalog.find(sku) returns an empty Optional."
+   ],
+   "answer": 3,
+   "explanation": "Entering getStock confirms that the stock route matched. The empty lookup result then explains why ResponseEntity.of produced 404. A route registered at startup or an HTTP response alone does not establish that the catalog ran."
+  },
+  {
+   "q": "In separate runs, findKnownStock looks up BK-43, looks up BK-99, then looks up BK-42 after inventory has stopped. What does the caller observe, in order?",
+   "options": [
+    "A record with zero stock; an empty result; an empty result.",
+    "A record with zero stock; an empty result; a propagated failure.",
+    "A record with zero stock; a propagated failure; an empty result.",
+    "An empty result; an empty result; a propagated failure."
+   ],
+   "answer": 1,
+   "explanation": "BK-43 is a known SKU with zero copies. BK-99 produces the 404 that the wrapper converts to an empty Optional. A failed connection produces no HTTP status and is not caught by the wrapper."
+  },
+  {
+   "q": "A gateway can return the same empty 404 as inventory returns for an unknown SKU. Checkout must distinguish those cases using only the response to its lookup. Which change makes that possible?",
+   "options": [
+    "Probe a known SKU at startup, then treat later 404 responses as unknown SKUs.",
+    "Repeat the lookup after a 404, then treat two matching statuses as an unknown SKU.",
+    "Return a defined error code in the inventory body, then require it alongside the 404.",
+    "Send an Accept header for JSON, then interpret an empty 404 as an unknown SKU."
+   ],
+   "answer": 2,
+   "explanation": "The two empty responses carry the same evidence. A machine-readable code defined for an unknown SKU gives checkout something specific to check. A successful probe or a repeated status cannot identify who generated this response."
+  }
+ ]
+}

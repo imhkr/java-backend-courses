@@ -1,0 +1,115 @@
+{
+ "title": "Request Authorization Rules Quiz",
+ "questions": [
+  {
+   "q": "A GET rule for `/api/invoices/{invoiceId}` requires `invoice:read`. A later GET rule for `/api/invoices/**` requires only authentication. What happens when a signed-in caller with only `invoice:refund` sends `GET /api/invoices/42`?",
+   "options": [
+    "The prefix rule grants access after the read rule fails its authority check.",
+    "Both rules make a decision, and the prefix grant overrides the read denial.",
+    "The read rule denies access without consulting the later prefix rule.",
+    "The read rule is skipped because the caller lacks its required authority."
+   ],
+   "answer": 2,
+   "explanation": "The first rule matches the method and path regardless of the caller's authorities. Its decision is final for that request; a denial does not fall through."
+  },
+  {
+   "q": "Clients now need HEAD requests for individual invoices under the same permission as GET. All other HEAD requests must remain denied. Which change preserves that policy?",
+   "options": [
+    "Add a HEAD rule for `/api/invoices/{invoiceId}` requiring `invoice:read` before the fallback.",
+    "Add a HEAD rule for `/api/invoices/**` requiring `invoice:read` before the fallback.",
+    "Add a HEAD rule for `/api/invoices/{invoiceId}` requiring sign-in before the fallback.",
+    "Keep the GET rule unchanged and rely on MVC to route HEAD to the same handler."
+   ],
+   "answer": 0,
+   "explanation": "MVC can route HEAD to a GET handler, but the GET-only security matcher does not match HEAD. An explicit HEAD rule can use the same path and authority without opening other paths."
+  },
+  {
+   "q": "Two clients send `GET /api/invoices/42` under the sample policy. The first sends no credentials. The second authenticates with HTTP Basic and has only `invoice:refund`. How do the responses differ?",
+   "options": [
+    "The first gets 403; the second gets 401 with a Basic challenge.",
+    "Both get 401 with a Basic challenge because neither has `invoice:read`.",
+    "Both get 403 because neither caller satisfies the read authority check.",
+    "The first gets 401 with a Basic challenge; the second gets 403."
+   ],
+   "answer": 3,
+   "explanation": "The anonymous caller is prompted to authenticate. The second caller has already authenticated, so the missing read authority results in an access denial rather than another challenge."
+  },
+  {
+   "q": "A reviewer finds `.requestMatchers(\"/api/invoices/**\").authenticated()` above the read and refund rules. Which fix restores both authority checks and keeps unlisted invoice operations denied?",
+   "options": [
+    "Move the prefix rule below both operation rules but above the final denial.",
+    "Remove the prefix rule and keep both operation rules and the final denial.",
+    "Change the prefix rule to require `invoice:read` and keep it above both operation rules.",
+    "Restrict the prefix rule to GET and keep it above both operation rules."
+   ],
+   "answer": 1,
+   "explanation": "Removing the broad grant lets the two operation rules make their intended decisions and leaves all unlisted operations to the deny fallback. Moving the grant down would still let signed-in callers reach unlisted invoice routes."
+  },
+  {
+   "q": "A caller with `invoice:read` sends `GET /api/invoices/not-a-number`. What happens on the initial dispatch, before any error redispatch?",
+   "options": [
+    "The read rule grants access, but MVC cannot convert the invoice ID to `long`.",
+    "The read rule matches, but its authority manager rejects the nonnumeric invoice ID.",
+    "The read rule fails to match, so the final rule denies access before MVC runs.",
+    "The read rule grants access, and MVC invokes the handler with the ID as text."
+   ],
+   "answer": 0,
+   "explanation": "The matcher accepts a single path segment in place of `{invoiceId}`, and the authority check does not use its value. MVC attempts the conversion to `long` before invoking the controller method."
+  },
+  {
+   "q": "Which description correctly separates startup work from per-request work for the sample's authorization rules?",
+   "options": [
+    "Startup parses the patterns; each request combines the decisions from all matching rules.",
+    "Startup builds the authority managers; each request parses the path patterns as needed.",
+    "Startup builds the parsed matchers; each request checks them in declaration order.",
+    "Startup ranks the rules by path specificity; each request checks the highest-ranked match."
+   ],
+   "answer": 2,
+   "explanation": "Spring Security builds the matchers and their associated decision managers when it assembles the chain. Requests reuse those objects and walk the list in order until a matcher succeeds."
+  },
+  {
+   "q": "A trace shows session access during a request that matches the final `denyAll()` rule. What does that observation establish about the denial itself?",
+   "options": [
+    "The authorization filter loads the caller before passing the request to any rule.",
+    "The rule needs no caller lookup; another component can still access the session.",
+    "The deny decision loads the caller to choose between a denial and a challenge.",
+    "The path matcher loads the caller before selecting a rule that ignores identity."
+   ],
+   "answer": 1,
+   "explanation": "A constant denial does not need to call the supplier that retrieves the current authentication. Other components, including the one that translates the denial into a response, are not bound by that choice."
+  },
+  {
+   "q": "A reader's refund test sends a POST without a CSRF token and expects 403. Which revision makes the test catch a regression where a sign-in-only prefix rule shadows the refund rule?",
+   "options": [
+    "Keep the reader and omit the token, but also assert that the handler never ran.",
+    "Use a refund operator and a valid token, then expect the stub to return 204.",
+    "Use a refund operator, omit the token from the POST, and keep the 403 assertion.",
+    "Keep the reader, add a valid token to the POST, and keep the 403 assertion."
+   ],
+   "answer": 3,
+   "explanation": "A valid token lets the request reach authorization. The correct policy denies the reader for lacking `invoice:refund`, while the misordered policy admits the signed-in reader and lets the stub return 204."
+  },
+  {
+   "q": "The application's only `SecurityFilterChain` gains `http.securityMatcher(\"/api/**\")`. What does that chain's `anyRequest().denyAll()` do to a direct `GET /status`?",
+   "options": [
+    "It denies the request after the chain tries the more specific authorization entries.",
+    "It has no effect on the request because the request never enters this chain.",
+    "It denies the request because `anyRequest()` acts as a fallback for chain selection.",
+    "It challenges the caller before the chain checks whether the path is in scope."
+   ],
+   "answer": 1,
+   "explanation": "`securityMatcher` determines whether the whole chain applies. A fallback inside that chain cannot protect requests that never select it. With no other chain, Spring Security applies no security filter chain to `/status`."
+  },
+  {
+   "q": "Boot redispatches a controller failure to `/error` with dispatcher type `ERROR`. Which rule before the final denial lets the error render while keeping direct HTTP requests to `/error` denied?",
+   "options": [
+    "Require authentication for every dispatch whose path matches `/error`.",
+    "Permit every dispatch whose path matches the exact pattern `/error`.",
+    "Permit dispatches of type `ERROR` regardless of their target path.",
+    "Permit dispatches of type `FORWARD` regardless of their target path."
+   ],
+   "answer": 2,
+   "explanation": "A dispatcher-type rule distinguishes an internal error dispatch from a direct HTTP request to the same path. A path-only rule does not distinguish how the request reached `/error`."
+  }
+ ]
+}

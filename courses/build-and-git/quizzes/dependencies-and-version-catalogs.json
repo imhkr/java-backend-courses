@@ -1,0 +1,115 @@
+{
+ "title": "Dependencies and Version Catalogs Quiz",
+ "questions": [
+  {
+   "q": "The orders tests start throwing NoSuchMethodError after a test-only HTTP client is added. The packaged service still works. What should the team do first?",
+   "options": [
+    "Compare compileClasspath and runtimeClasspath to see which version production compiles against.",
+    "Compare the catalog and lockfile to find the first version that appears in both.",
+    "Compare dependencyInsight for the affected module on testRuntimeClasspath and runtimeClasspath.",
+    "Compare the Boot archive and runtimeClasspath to confirm that the deployed files agree."
+   ],
+   "answer": 2,
+   "explanation": "The failing process uses testRuntimeClasspath. Comparing its selection and requesting paths with runtimeClasspath can show whether the new test dependency changed the version only for tests."
+  },
+  {
+   "q": "A production class starts importing a PostgreSQL driver type, but the driver is declared only in runtimeOnly. Which change fixes the missing import while keeping the driver internal to orders?",
+   "options": [
+    "Move the PostgreSQL dependency to implementation.",
+    "Move the PostgreSQL dependency to compileOnly.",
+    "Keep the PostgreSQL dependency in runtimeOnly and add a version constraint.",
+    "Move the PostgreSQL dependency to testImplementation."
+   ],
+   "answer": 0,
+   "explanation": "An implementation dependency is available for production compilation and execution without being exposed as part of a library's compile-time API. A version constraint cannot make a runtime-only dependency available to the compiler."
+  },
+  {
+   "q": "A versioned library first appears as a private field type in order-model, then becomes the return type of a public method. Consumers need to compile against that method. What should change?",
+   "options": [
+    "Keep the dependency in implementation and add it to testImplementation in orders.",
+    "Move the dependency from implementation to runtimeOnly in order-model.",
+    "Keep the dependency in implementation and add an api constraint in order-model.",
+    "Move the dependency from implementation to api in order-model."
+   ],
+   "answer": 3,
+   "explanation": "The return type is now part of the library's public API. Declaring the dependency in api communicates that consumers need it on their compile classpaths."
+  },
+  {
+   "q": "An independent subproject declares implementation(libs.boot.webmvc), but no dependency path supplies a version for the starter. What fixes the build while keeping the alias versionless?",
+   "options": [
+    "Apply the Boot plugin in the subproject and leave its dependencies unchanged.",
+    "Import platform(libs.boot.bom) into a configuration the failing classpath inherits from.",
+    "Declare libs.boot.bom as an ordinary implementation dependency in the subproject.",
+    "Import platform(libs.boot.bom) into testImplementation to align the subproject's classpaths."
+   ],
+   "answer": 1,
+   "explanation": "A versionless alias supplies coordinates, not a version. The failing classpath must receive the platform's constraints; applying the Boot plugin or sharing its version key does not import them."
+  },
+  {
+   "q": "A catalog alias requests version 1.4 of a module. A transitive dependency on the same classpath requests 1.6. There are no strict constraints, locks, or custom resolution rules. What normally happens?",
+   "options": [
+    "Gradle selects 1.6 because it normally chooses the higher of competing ordinary version requests.",
+    "Gradle selects 1.4 because direct requests take precedence over transitive requests.",
+    "Gradle keeps 1.4 and 1.6 because the two requests come from different dependency paths.",
+    "Gradle rejects both versions because a transitive request cannot override a catalog version."
+   ],
+   "answer": 0,
+   "explanation": "The catalog's 1.4 is an ordinary version request. It has no special priority during conflict resolution, so Gradle normally selects 1.6 on that classpath."
+  },
+  {
+   "q": "A reviewer sees that the Boot BOM lists a module not otherwise requested anywhere on runtimeClasspath. What does importing the BOM with platform(...) do to that module?",
+   "options": [
+    "It adds the module to runtimeClasspath but leaves it off compileClasspath.",
+    "It adds the module only when the build also applies the Boot plugin.",
+    "It makes a version constraint available without adding the module to the classpath.",
+    "It downloads the module's JAR but leaves it out of the Boot archive."
+   ],
+   "answer": 2,
+   "explanation": "A BOM constraint participates in version selection if the module is requested. The constraint itself does not introduce the module as a dependency."
+  },
+  {
+   "q": "The same declared library contributes a transitive module at runtime but not at compile time. Which mechanism can explain the difference without any change to the catalog?",
+   "options": [
+    "The runtime classpath sees the version catalog, while the compile classpath sees only direct coordinates.",
+    "The runtime classpath can select a variant with different dependencies from the API variant used for compilation.",
+    "The runtime classpath reads constraints from the BOM, while the compile classpath imports the BOM as a JAR.",
+    "The runtime classpath keeps transitive dependencies, while the compile classpath discards them after version selection."
+   ],
+   "answer": 1,
+   "explanation": "Gradle matches consumer and producer attributes when selecting variants. A component can publish different transitive dependencies in its API and runtime variants."
+  },
+  {
+   "q": "A developer adds a top-level print statement that reads runtimeClasspath's concrete files. Why can this make an unrelated Gradle invocation do extra work?",
+   "options": [
+    "Reading the files rewrites the catalog with versions selected during initialization.",
+    "Reading the files makes Gradle run JavaCompile to establish the runtime graph.",
+    "Reading the files makes Gradle refresh the dependency cache for every project.",
+    "Reading the files can trigger resolution while the build script is being evaluated."
+   ],
+   "answer": 3,
+   "explanation": "Accessing concrete configuration files asks Gradle for resolved artifacts during configuration, even when none of the requested tasks needs those files."
+  },
+  {
+   "q": "A custom diagnostic needs to report selected components and their dependency edges without requiring the selected JARs. Which Gradle API should it use?",
+   "options": [
+    "Read the concrete file collection for the target configuration.",
+    "Read Configuration.incoming.resolutionResult for the target configuration.",
+    "Read the archive entries produced by the project's bootJar task.",
+    "Read the catalog providers used in the project's dependencies block."
+   ],
+   "answer": 1,
+   "explanation": "ResolutionResult exposes selected components and dependency edges. Gradle can resolve the graph without fetching every selected artifact."
+  },
+  {
+   "q": "The orders build already declares runtimeOnly(libs.postgresql). A developer adds a second runtimeOnly declaration for the same module with an explicit version. What does that second line do?",
+   "options": [
+    "It replaces the catalog declaration because the explicit dependency appears later.",
+    "It places a separate copy of the driver on the same runtime classpath.",
+    "It adds another version request for the same module to runtime resolution.",
+    "It promotes the explicit version to a strict constraint for the entire build."
+   ],
+   "answer": 2,
+   "explanation": "Both declarations target the same group and artifact on the same classpath. Gradle resolves their requests together; declaration order does not turn the second line into a strict override."
+  }
+ ]
+}

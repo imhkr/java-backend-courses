@@ -1,0 +1,115 @@
+{
+ "title": "HTTP Caching Quiz",
+ "questions": [
+  {
+   "q": "A browser receives a catalog response from a shared cache with `Age: 20` and `Cache-Control: public, max-age=30`. Ignoring transit time, how much longer can the browser reuse it without checking?",
+   "options": [
+    "About 30 seconds, measured from when the browser receives it.",
+    "About 20 seconds, using the age passed by the shared cache.",
+    "About 10 seconds, after accounting for the age it already has.",
+    "No time at all, because another cache has already reused it."
+   ],
+   "answer": 2,
+   "explanation": "The freshness lifetime is 30 seconds, and the response is already about 20 seconds old. Passing it to another cache does not reset its age."
+  },
+  {
+   "q": "A customer dashboard may keep a copy in the browser, but no shared cache may store it and the browser must check before every reuse. Which response policy meets all three requirements?",
+   "options": [
+    "`Cache-Control: private, no-cache`",
+    "`Cache-Control: private, no-store`",
+    "`Cache-Control: public, no-cache`",
+    "`Cache-Control: private, max-age=30`"
+   ],
+   "answer": 0,
+   "explanation": "`private` forbids shared storage, while `no-cache` allows private storage but requires successful validation before reuse."
+  },
+  {
+   "q": "Two requests use the same catalog URL and method, but one asks for English and the other for French. The stored English response is fresh. What role does `Vary: Accept-Language` play?",
+   "options": [
+    "It gives the French request a new freshness window for the stored English entry.",
+    "It allows the English entry to satisfy the French request until freshness expires.",
+    "It makes the cache validate the English entry before serving its body in French.",
+    "It keeps the English entry from satisfying the French request, even while fresh."
+   ],
+   "answer": 3,
+   "explanation": "`Vary` makes the language request field part of selecting a suitable stored response. Freshness cannot make an English entry match a different language request."
+  },
+  {
+   "q": "The running catalog sample has revision 17. A client sends `If-None-Match: \"catalog-json-v1-16\", \"catalog-json-v1-17\"`. What does the endpoint return?",
+   "options": [
+    "A `200` with JSON, because the first tag in the list is obsolete.",
+    "A `304` with the current weak tag and no body.",
+    "A `200` with JSON, because neither tag carries the weak marker.",
+    "A `304` with the current weak tag and the JSON body."
+   ],
+   "answer": 1,
+   "explanation": "`If-None-Match` can contain multiple tags, and weak comparison matches the revision-17 value regardless of the `W/` marker. The matching `GET` returns no body."
+  },
+  {
+   "q": "A refactor removes `response.setHeader(...)` and attaches the same cache policy only to `ResponseEntity.ok()`. The `checkNotModified` branch still returns `null`. What regression follows?",
+   "options": [
+    "A conditional hit still returns `304`, but the controller omits `Cache-Control` on that path.",
+    "A conditional hit still returns `304`, but the controller omits `ETag` on that path.",
+    "A conditional hit now returns `200`, because the cache policy is set after validation.",
+    "A conditional hit now writes JSON, because the response builder controls body suppression."
+   ],
+   "answer": 0,
+   "explanation": "The matching branch exits before reaching the response builder. `checkNotModified` still sets the `304` status and current `ETag`, but it does not set the controller's cache policy."
+  },
+  {
+   "q": "A deployment changes the JSON contract from `priceCents` to a decimal `price` without changing the published catalog revision. What prevents an old tag from incorrectly validating the old JSON?",
+   "options": [
+    "Shorten `max-age` so clients send their old tag to the origin sooner.",
+    "Add `must-revalidate` so expired entries must pass a check before reuse.",
+    "Bump the representation revision so the old tag no longer matches.",
+    "Remove the weak marker so the same opaque tag compares differently."
+   ],
+   "answer": 2,
+   "explanation": "The representation revision describes changes to what the endpoint sends, independently of changes to catalog data. Changing it makes the old tag fail the next check, though it does not force a check while the old response is fresh."
+  },
+  {
+   "q": "A service reads revision 17 and finds that the client's tag does not match. Before the service loads the response body, revision 18 is published. Which approach avoids pairing the wrong body and tag?",
+   "options": [
+    "Load the latest body and keep the tag from the earlier revision lookup.",
+    "Load the body for the exact revision used in the conditional check.",
+    "Read the revision twice before loading whichever body is currently published.",
+    "Load the latest body and read the current revision again after serialization."
+   ],
+   "answer": 1,
+   "explanation": "Reading the body for the checked revision keeps the validator and body tied to the same view. Independent reads of the latest revision and body can observe different publications."
+  },
+  {
+   "q": "Which work still happens when the sample receives a matching conditional `GET` instead of serving a fresh browser cache hit?",
+   "options": [
+    "The request reaches Tomcat, but Spring answers before invoking the controller.",
+    "The request reaches Spring MVC, but the adapter supplies the tag from the route registry.",
+    "The request reaches the controller, which serializes JSON but skips sending the body.",
+    "The request reaches the controller, which selects a snapshot but skips JSON serialization."
+   ],
+   "answer": 3,
+   "explanation": "The controller selects the snapshot before calling `checkNotModified`. A match suppresses body writing, not the network trip, request dispatch, or snapshot selection."
+  },
+  {
+   "q": "A shared cache receives an unconditional client `GET`. It validates a stale entry with the origin and receives `304 Not Modified`. What can the cache send to the client?",
+   "options": [
+    "A `304` without a body, forwarding the origin status unchanged.",
+    "A `200` with the stored body and updated response metadata.",
+    "A `200` with a replacement body extracted from the origin response.",
+    "A `200` after downloading the entire body in a second origin request."
+   ],
+   "answer": 1,
+   "explanation": "The origin's `304` answers the cache's conditional request, not the client's unconditional one. The cache can update the entry's metadata and use the body it already has."
+  },
+  {
+   "q": "A cache holds a catalog response with `public, max-age=30, must-revalidate`. The origin goes offline. How does the policy treat an otherwise eligible request just before expiry versus one just after expiry?",
+   "options": [
+    "It permits reuse both before and after expiry whenever the origin is unreachable.",
+    "It requires validation both before and after expiry, even for an eligible entry.",
+    "It permits reuse while fresh but forbids stale fallback without successful validation.",
+    "It forbids reuse before expiry but permits stale fallback once validation fails."
+   ],
+   "answer": 2,
+   "explanation": "`must-revalidate` constrains stale reuse, not fresh reuse. Once the response is stale, the cache cannot serve it as a fallback when validation is unavailable."
+  }
+ ]
+}

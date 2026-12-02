@@ -1,0 +1,115 @@
+{
+ "title": "AOT and GraalVM Native Images Quiz",
+ "questions": [
+  {
+   "q": "A team runs the packaged jar with `-Dspring.aot.enabled=true` and sees a shorter startup time. What changed in that run?",
+   "options": [
+    "The JVM used native machine code produced during packaging instead of compiling hot methods at runtime.",
+    "Spring evaluated bean conditions again at launch but reused singleton objects created during the build.",
+    "Spring used generated context setup while the JVM still ran the application and could JIT-compile hot methods.",
+    "The JVM reused build-time class initialization while Spring rediscovered bean definitions during startup."
+   ],
+   "answer": 2,
+   "explanation": "The system property selects generated Spring setup without replacing the JVM. Native compilation and the absence of JIT warm-up belong to the separate native executable."
+  },
+  {
+   "q": "The application adds a `@ConditionalOnProperty` bean that requires `shipping.backup-enabled=true`. The native build sees `false`. The executable starts with that property set to `true` and `SHIPPING_SITE=Pune`. What should you expect?",
+   "options": [
+    "The backup bean is absent, but the renderer uses `Pune` as its site.",
+    "The backup bean is registered, and the renderer uses `Pune` as its site.",
+    "The backup bean is absent, and the renderer uses the site from the build.",
+    "The backup bean is registered, but the renderer uses the site from the build."
+   ],
+   "answer": 0,
+   "explanation": "The condition controls registration, so the build excludes the backup bean. The renderer's injected site is a value resolved when the process creates the bean, so the launch environment can still set it."
+  },
+  {
+   "q": "A developer moves `labels/default.txt` into a `static final String` and passes that constant to `ClassPathResource`. The jar works, but the native executable reports the file missing. What fixes the bug without broadening resource inclusion?",
+   "options": [
+    "Register the template's parent directory as an additional classpath location when the native process starts.",
+    "Register `LabelRenderer.render` for reflective invocation through a registrar imported with `@ImportRuntimeHints`.",
+    "Register `ClassPathResource` for reflective construction through a registrar imported with `@ImportRuntimeHints`.",
+    "Register `labels/default.txt` as a resource pattern through a registrar imported with `@ImportRuntimeHints`."
+   ],
+   "answer": 3,
+   "explanation": "A constant passed to the Spring wrapper does not declare that the executable must contain the file. An exact resource hint includes the bytes needed by the lookup; reflection hints address different operations."
+  },
+  {
+   "q": "A developer adds an external audit write immediately before `SpringApplication.run` in `main`. Why might `mvn -Pnative native:compile` trigger the write?",
+   "options": [
+    "Boot starts the finished executable during packaging to verify that the embedded server can bind its port.",
+    "Boot uses the application's entry point to obtain the context for AOT analysis, so the preceding code can run.",
+    "Spring invokes controller methods during definition processing to discover their reachable resources and dependencies.",
+    "The generated context initializer replays startup statements to determine which configuration values to serialize."
+   ],
+   "answer": 1,
+   "explanation": "Boot's AOT processor obtains the context through the application entry point. Skipping normal server startup does not make arbitrary code before `SpringApplication.run` safe from build-time execution."
+  },
+  {
+   "q": "Which trace matches the build-time Spring context preparation in the lesson?",
+   "options": [
+    "The generator prepares the existing context, definition post-processors run, and generation uses the resulting bean definitions.",
+    "The context creates its ordinary singletons, then the generator inspects their instances to produce bean registration code.",
+    "The generator writes the initializer from unprocessed candidates, then the initializer evaluates registration conditions at launch.",
+    "The context runs a normal servlet refresh, then the generator derives bean definitions from the listening server."
+   ],
+   "answer": 0,
+   "explanation": "`ApplicationContextAotGenerator` calls `refreshForAotProcessing` on the context. Its existing bean factory holds definitions that post-processors can change before generation; this is not a normal refresh that builds the application singletons and starts the server."
+  },
+  {
+   "q": "During native startup, a breakpoint fires in `ServletWebServerApplicationContext.onRefresh()` just after embedded Tomcat is created. What can a network observer conclude?",
+   "options": [
+    "The port can already accept HTTP connections because `onRefresh()` starts the connectors before singleton construction.",
+    "The next request opens the connector because the server defers binding until the renderer is first invoked.",
+    "Tomcat exists, but its connectors open the port when `WebServerStartStopLifecycle` starts it during `finishRefresh()`.",
+    "The readiness probe opens the connector after confirming that the platform can route traffic to the replica."
+   ],
+   "answer": 2,
+   "explanation": "Boot removes the connectors during Tomcat initialization. The server lifecycle starts after non-lazy singletons are built, and port binding still does not establish platform readiness."
+  },
+  {
+   "q": "The label service's ordinary JVM run and AOT JVM run both return `Pune: Order 412`. The native executable starts but throws a file-not-found exception on that request. Where should you look first?",
+   "options": [
+    "Check the generated bean registrations for a missing renderer and re-enable component scanning at native launch.",
+    "Check native resource inclusion for `labels/default.txt` and confirm that its hint reached the native build inputs.",
+    "Check the launch environment for `SHIPPING_SITE` and bake the site value into the build to restore the template path.",
+    "Check the readiness timing and delay incoming requests until Tomcat has initialized the executable's classpath."
+   ],
+   "answer": 1,
+   "explanation": "The request reaches the renderer, but the native resource lookup fails. The AOT JVM run exercises generated Spring setup while retaining ordinary classpath access, so its success does not verify that the file was included in the executable."
+  },
+  {
+   "q": "Operations needs to switch to a backup label format by restarting the same native artifact with a different environment value. Which design meets that requirement?",
+   "options": [
+    "Put the backup bean behind `@ConditionalOnProperty` and make the controller inject it only if it is present.",
+    "Assign primary and backup renderers to separate profiles and activate the desired profile when launching the binary.",
+    "Load the backup formatter from a class supplied at launch and add a reflection hint for its shared interface.",
+    "Keep both formatting branches in the artifact and inject a boolean into a bean whose registration stays fixed."
+   ],
+   "answer": 3,
+   "explanation": "A stable bean definition lets a launch-time value select between branches already present in the artifact. Profiles and property conditions that change bean registration are resolved during AOT processing."
+  },
+  {
+   "q": "The label service switches to one small immutable template and wants a missing resource to fail startup rather than the first request. Which change achieves that trade-off?",
+   "options": [
+    "Cache the resource path in the renderer constructor and continue opening the stream inside `render`.",
+    "Read and retain the template in the non-lazy renderer's constructor, keeping the resource hint.",
+    "Keep the renderer lazy and cache the template on its first successful call to `render`.",
+    "Read the template in the hints registrar and remove the hint because the build verified the file."
+   ],
+   "answer": 1,
+   "explanation": "Reading the file when Spring constructs the renderer moves lookup failure to startup and eliminates repeated reads. The retained text costs some memory, and the native executable still needs the hint to include the file."
+  },
+  {
+   "q": "Both variants pass readiness and the default-label check, but only the native variant fails when a rarely used carrier selects a locale-specific template. What is the most informative next check?",
+   "options": [
+    "Compare startup timestamps across locales to see whether the carrier delays context initialization.",
+    "Run the locale case on the AOT JVM and use its result as the release gate for the executable.",
+    "Exercise the affected carrier and locale on the shipped binary, then trace the lookup on the failing path.",
+    "Repeat the default native request at higher concurrency to see whether the carrier failure becomes more common."
+   ],
+   "answer": 2,
+   "explanation": "Readiness and default requests do not exercise every resource path. Reproducing the specific case on the shipped binary identifies the actual lookup and helps distinguish missing metadata from an unrelated downstream failure."
+  }
+ ]
+}

@@ -2,114 +2,114 @@
  "title": "The N+1 Problem Quiz",
  "questions": [
   {
-   "q": "A query returns 25 authors, then code reads each author's lazy posts collection. Without batch fetching, how many statements run?",
+   "q": "The author query returns 12 authors in a persistence context where five of their posts collections are already initialized. The service traverses all 12 collections, and neither batch fetching nor a second-level cache is in use. How many selects does this call issue?",
    "options": [
-    "2",
-    "26",
-    "25",
-    "50"
-   ],
-   "answer": 1,
-   "explanation": "One query for the authors plus one per author for the posts."
-  },
-  {
-   "q": "You change Post.author to the default eager @ManyToOne and run `select p from Post p`. What can happen?",
-   "options": [
-    "Hibernate rewrites the JPQL into a single join automatically",
-    "Authors are skipped until the code calls getAuthor",
-    "Extra selects load the authors, even if the code never reads them",
-    "The query fails because eager fetching needs an entity graph"
+    "Five: the initialized collections determine how many selects the call needs.",
+    "Seven: the uninitialized collections determine the entire select count.",
+    "Eight: the author query runs once, then seven collections are loaded.",
+    "Thirteen: the author query runs once, then every collection is reloaded."
    ],
    "answer": 2,
-   "explanation": "Eager means the author must be loaded, and a JPQL query does not turn the mapping into a join."
+   "explanation": "The author query still executes. Only the seven uninitialized collections need secondary selects, so the call issues eight selects."
   },
   {
-   "q": "Why can a plain `join fetch a.posts` give a wrong author list?",
+   "q": "Inside the read transaction, you add every result of author.getPosts() to an outer list without inspecting the returned collections. You then traverse each saved collection. With batching disabled, when should the collection selects occur?",
    "options": [
-    "It is an inner join, so authors without posts are dropped",
-    "It returns each author once per post in the result list",
-    "It loads posts but leaves author names null",
-    "It ignores the order by clause of the query"
+    "When each saved collection is first traversed and needs its contents.",
+    "While the author query assembles its result, before it returns any authors.",
+    "When each getPosts() call returns its collection to the caller.",
+    "When each returned collection is added to the outer list."
    ],
    "answer": 0,
-   "explanation": "Use left join fetch to keep authors with no posts. Duplicate parents are removed by Hibernate."
+   "explanation": "The getter returns Hibernate's lazy wrapper. Storing a reference to that wrapper does not require the collection contents; traversing it does."
   },
   {
-   "q": "An entity has two List collections and a query fetch joins both. What does Hibernate do?",
+   "q": "A debugger shows that both Ana's Author and one of her Post entities are managed, but Ana's posts collection is still uninitialized. Why can traversing it still issue SQL?",
    "options": [
-    "Runs two separate selects on its own",
-    "Silently loads only the first collection",
-    "Merges both lists into one collection",
-    "Throws MultipleBagFetchException"
+    "The identity map retains authors but does not retain posts loaded by a different query.",
+    "The collection's owner key becomes available only once the first traversal begins.",
+    "A read-only transaction prevents managed entities from being reused for collection loading.",
+    "The managed entities do not establish that the collection's full membership is known."
    ],
    "answer": 3,
-   "explanation": "Hibernate refuses to fetch two bags at once. Switching to Set hides the error but still multiplies rows."
+   "explanation": "Hibernate tracks entity identities separately from collection initialization. Knowing that one managed post belongs to Ana does not establish that all of her posts have been loaded."
   },
   {
-   "q": "With 120 authors and a batch size of 50, how many statements load all authors and then all their posts?",
+   "q": "A teammate proposes parallelStream() for the original service so that lazy collection selects can overlap. Why is that not an appropriate fix?",
    "options": [
-    "2",
-    "4",
-    "50",
-    "121"
+    "The author query would have to run again before each worker could read its assigned author.",
+    "The collections rely on a session that is not thread-safe, and the separate loads remain.",
+    "JPQL would have to join the posts before Java could split the author result across workers.",
+    "Hibernate would batch the collection selects only after the parallel stream completed."
    ],
    "answer": 1,
-   "explanation": "One query for authors and three batches for posts: 50, 50 and 20."
+   "explanation": "The lazy collections depend on the Hibernate session, which must not be used concurrently. Parallelizing traversal also does not remove the per-collection database work."
   },
   {
-   "q": "A read-only screen shows only each author's name and post count. Which fix fits best?",
+   "q": "Two authors share the same name. One has posts, and the other has none. Which change to the count projection silently merges them into one result while leaving the query valid?",
    "options": [
-    "Make the posts collection eager",
-    "Fetch join the posts and call size()",
-    "Select into a DTO with a grouped count",
-    "Enable the second-level cache for Post"
-   ],
-   "answer": 2,
-   "explanation": "A projection fetches only the needed values and leaves nothing lazy to trigger."
-  },
-  {
-   "q": "On Hibernate 6, a collection fetch join is combined with setMaxResults(10). What happens by default?",
-   "options": [
-    "All matching rows are read and the list is cut in memory",
-    "The SQL limit returns ten post rows and truncates authors",
-    "An exception is thrown before the query is sent",
-    "The fetch join is ignored and posts stay lazy"
+    "Group and order by author name alone while continuing to count post.id.",
+    "Order by author name and keep grouping by both author ID and author name.",
+    "Count post.id and keep grouping by both author ID and author name.",
+    "Count joined rows and keep grouping by both author ID and author name."
    ],
    "answer": 0,
-   "explanation": "Before 7.4 the limit was applied in the JVM, with warning HHH90003004."
+   "explanation": "Grouping by name alone puts both authors in the same group. Counting joined rows would give the empty author an incorrect count, but it would not merge authors grouped by ID."
   },
   {
-   "q": "What does Hibernate 7.4 add for that same query on PostgreSQL, when it is first translated?",
+   "q": "After adding @EntityGraph(attributePaths = \"posts\") to a repository method, a team wants to claim that the read now uses exactly one SQL statement. What should it do before making that claim?",
    "options": [
-    "It is rejected unless a count query is supplied",
-    "It loads every row but streams them lazily",
-    "It switches to one select per author",
-    "The limit is applied inside the SQL and counts authors"
-   ],
-   "answer": 3,
-   "explanation": "Hibernate 7.4 pushes the limit into the SQL on databases that support limits in subqueries. Test it anyway: reusing the same JPQL unpaged and paged returned every row in 7.4.15 and 7.4.17 tests on H2."
-  },
-  {
-   "q": "A test seeds one author with five posts and asserts the statement count is at most 2. Why is it weak?",
-   "options": [
-    "Statistics cannot count the select statements it runs",
-    "With one parent, N+1 is only 2 statements and passes",
-    "Five posts are more than the default batch size allows",
-    "The count can only be read after the context restarts"
-   ],
-   "answer": 1,
-   "explanation": "Seed several parents so a per-parent query shows up in the count."
-  },
-  {
-   "q": "A page of entities touches several lazy collections and needs to stay paginated. Which approach fits without multiplying rows?",
-   "options": [
-    "Fetch join every collection in one query",
-    "Mark all the collections as eager",
-    "Page the plain entities and use batch fetching",
-    "Add distinct to the paginated query"
+    "Check only that the returned posts collections are initialized, because this proves a join was used.",
+    "Check that the association is mapped lazy, because applying a graph then forces a join.",
+    "Check the emitted SQL on a fresh read, because the graph specifies what to fetch.",
+    "Check the SQL after repeating the call in the same persistence context, because that isolates the fetch plan."
    ],
    "answer": 2,
-   "explanation": "The page query stays simple and each collection loads in batches."
+   "explanation": "An entity graph requests that the association be fetched, but it does not portably prescribe a one-statement plan. A fresh read avoids mistaking previously loaded state for evidence about the plan."
+  },
+  {
+   "q": "A team keeps Hibernate 7.4's direct collection-fetch pagination. Which integration test most directly covers the query reuse failure described in the lesson?",
+   "options": [
+    "Run the paged JPQL twice with offset zero, then compare the sizes of both results.",
+    "Run the same JPQL unpaged first, then check the size and exact IDs at a nonzero offset.",
+    "Run the paged JPQL at a nonzero offset first, then check the size of the unpaged result.",
+    "Run an unpaged author-only query first, then check the exact IDs from the paged fetch join."
+   ],
+   "answer": 1,
+   "explanation": "The reported failure depends on the same JPQL running unpaged before the paged call. A nonzero offset and exact ID assertions verify that the page starts at the intended author and contains only the intended roots."
+  },
+  {
+   "q": "A new requirement orders the two-query author page by name descending, with ID ascending breaking ties. Which implementation preserves both the intended page membership and the intended display order?",
+   "options": [
+    "Page the IDs in ID order, then sort the fetched authors by name descending and ID ascending.",
+    "Page the IDs by name descending alone, then break ties by ID in the fetch query.",
+    "Page the IDs by name descending and ID ascending, then rely on the order of the IN parameter.",
+    "Page the IDs by name descending and ID ascending, then repeat that ordering in the fetch query."
+   ],
+   "answer": 3,
+   "explanation": "The first query needs the complete ordering to select the right authors, including at ties. The second query must express that ordering again because IN filters by membership, not by list position."
+  },
+  {
+   "q": "At PostgreSQL's default READ COMMITTED isolation, the ID query selects ten authors. Before the fetch query begins, another transaction deletes one of those authors and commits. What can the read-only service return?",
+   "options": [
+    "Ten authors, because both selects in the transaction share the first statement's snapshot.",
+    "Nine authors, because the second select takes a new snapshot and fetches only the selected IDs.",
+    "Ten authors, because the second select fills the gap with the next author in order.",
+    "Nine authors, because the persistence context keeps the deleted author but discards its posts."
+   ],
+   "answer": 1,
+   "explanation": "READ COMMITTED allows the second statement to see the committed deletion. The IN predicate restricts the fetch to the original IDs, so it cannot bring in a replacement author."
+  },
+  {
+   "q": "An author has 20 posts and 30 children in a second, independent collection. The team changes a mapping to a set so that Hibernate can fetch both collections in one query. Which cost can remain?",
+   "options": [
+    "Up to 50 joined rows can arrive, because the child counts are added together.",
+    "Up to 30 joined rows can arrive, because the larger collection determines the result size.",
+    "Up to 600 joined rows can arrive, because each post can pair with each other child.",
+    "Up to 20 joined rows can arrive, because the first joined collection determines the result size."
+   ],
+   "answer": 2,
+   "explanation": "Changing the collection type can avoid the two-bag restriction, but it does not change the SQL join's row combinations. Twenty posts paired with thirty other children can produce six hundred rows for one author."
   }
  ]
 }

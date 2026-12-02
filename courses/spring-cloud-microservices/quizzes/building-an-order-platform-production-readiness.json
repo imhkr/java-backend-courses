@@ -1,0 +1,115 @@
+{
+ "title": "Building an Order Platform: Production Readiness Quiz",
+ "questions": [
+  {
+   "q": "The order and its outbox row commit, but the first HTTP response is lost. Inventory confirms the reservation before the customer repeats the same request with the same key. What should the repeated submission return?",
+   "options": [
+    "Return 200 with the current status and omit the original Location.",
+    "Return 409 with the original Location because the order is no longer pending.",
+    "Return 202 with the original Location and let the status endpoint report confirmation.",
+    "Return 201 with the original Location because the first response never arrived."
+   ],
+   "answer": 2,
+   "explanation": "A matching replay recovers the original acceptance and status URL. The status endpoint reports the later transition to CONFIRMED."
+  },
+  {
+   "q": "During a rolling deployment, the new version adds a per-attempt trace ID to the request fingerprint. A request accepted by the old version is retried against the new version with the same key and order details. What bug can this introduce?",
+   "options": [
+    "The retry can return a false conflict even though the intended order is unchanged.",
+    "The retry can publish another event without creating a second order.",
+    "The retry can return the original ID while silently replacing its fingerprint.",
+    "The retry can create a second order because the fingerprint changed."
+   ],
+   "answer": 0,
+   "explanation": "The unique key still identifies the original order, but the changed fingerprint fails the replay lookup. Fingerprints must exclude per-attempt metadata and remain compatible across versions serving retries."
+  },
+  {
+   "q": "At READ COMMITTED, request A inserts an order but has not committed. Request B runs the lesson's INSERT for the same customer, key, and fingerprint. A then commits. How does B recover the order ID?",
+   "options": [
+    "Its insert raises a uniqueness error, and its lookup continues in the same transaction.",
+    "Its insert returns A's ID directly, so its separate lookup is unnecessary.",
+    "Its insert returns no row, and its lookup retains the insert's earlier snapshot.",
+    "Its insert returns no row, and its separate lookup sees A's committed row."
+   ],
+   "answer": 3,
+   "explanation": "The unique constraint can make B wait for A. After A commits, ON CONFLICT DO NOTHING returns no row, and B's next statement gets a fresh view of committed data."
+  },
+  {
+   "q": "The order insert succeeds, but the outbox insert raises an uncaught DataAccessException. The controller called the transactional Spring proxy with no existing transaction. What happens?",
+   "options": [
+    "The proxy commits the order because its insert already returned an ID.",
+    "The proxy rolls back the order insert and propagates the exception to the caller.",
+    "The proxy rolls back both writes and returns an empty Optional to the controller.",
+    "The proxy preserves the order insert and rolls back only the failed statement."
+   ],
+   "answer": 1,
+   "explanation": "Both statements use the same transaction, and DataAccessException is unchecked, so the default rollback rule applies. The exception does not become the empty result used for a fingerprint conflict."
+  },
+  {
+   "q": "A refactor makes the unannotated method submit() call this.accept(...). The controller now invokes submit() on the injected bean, and there is no existing transaction. What guarantee did the refactor remove?",
+   "options": [
+    "The order and outbox writes no longer have the transaction supplied by accept's advice.",
+    "The transaction now begins only when the first insert returns an order ID.",
+    "The unique constraint no longer arbitrates inserts issued by separate requests.",
+    "The controller now receives the result before either SQL statement has executed."
+   ],
+   "answer": 0,
+   "explanation": "The direct call on the same instance bypasses the Spring proxy, so accept's transaction advice does not run. PostgreSQL still enforces the unique constraint."
+  },
+  {
+   "q": "The JDBC connection drops while Orders waits for PostgreSQL to acknowledge COMMIT. The client gets no success response. How should the client resolve this ambiguity?",
+   "options": [
+    "Generate a fresh key because the missed acknowledgement means the original transaction rolled back.",
+    "Wait for Kafka to deliver a reservation result before deciding whether to reuse the key.",
+    "Repeat the same request with the same key so a committed order can be recovered.",
+    "Treat the order as accepted because both SQL statements returned successful results."
+   ],
+   "answer": 2,
+   "explanation": "A lost commit acknowledgement does not tell the caller whether the transaction committed. Replaying the same key and payload recovers the original order if it did, or lets an eligible request claim the key if it did not."
+  },
+  {
+   "q": "A burst of identical submissions arrives while the first request holds an uncommitted insert. Most contenders will write nothing. Why can they still exhaust the JDBC pool?",
+   "options": [
+    "Each contender gets a second connection to compare fingerprints after the collision.",
+    "Each contender can hold a connection while its insert waits for the winning transaction.",
+    "Spring keeps each connection checked out until the client reads the HTTP response.",
+    "The transaction manager holds each connection until Kafka confirms publication."
+   ],
+   "answer": 1,
+   "explanation": "The conflict is resolved inside PostgreSQL. A waiting insert still occupies a checked-out connection, even if it eventually returns no row."
+  },
+  {
+   "q": "The relay calls KafkaProducer.send, waits for a successful result, then crashes before updating published_at. What should the replacement relay do when it finds the row?",
+   "options": [
+    "Leave it unpublished until the order status shows that Inventory processed it.",
+    "Mark it published without sending because a prior attempt might have reached Kafka.",
+    "Publish it again with a new event ID so Inventory can distinguish the attempts.",
+    "Publish it again with the same event ID and let Inventory deduplicate processing."
+   ],
+   "answer": 3,
+   "explanation": "The broker acknowledgement and the database update are separate operations. An unpublished row remains eligible for replay, and its stable event ID lets Inventory recognize a duplicate."
+  },
+  {
+   "q": "Which Inventory processing sequence avoids both losing the reservation result and reserving stock twice if the consumer crashes before or after its database commit?",
+   "options": [
+    "Commit the event ID first, then commit stock and the result outbox row separately, then advance the offset.",
+    "Commit the event ID, stock change, and result outbox row together, then advance the offset.",
+    "Advance the offset first, then commit the event ID, stock change, and result outbox row together.",
+    "Commit the stock change and result outbox row, then advance the offset, then record the event ID."
+   ],
+   "answer": 1,
+   "explanation": "The local transaction makes deduplication, stock changes, and the result durable together. If the offset has not advanced after that commit, redelivery finds the recorded event ID and avoids a second reservation."
+  },
+  {
+   "q": "Kafka is unavailable, the outbox backlog has crossed the admission threshold, and the Orders database is healthy. Which behavior preserves the platform's promises?",
+   "options": [
+    "Keep serving status lookups, but return 503 for every POST until Kafka recovers.",
+    "Fail readiness for Kafka, but continue accepting new submissions during routing propagation.",
+    "Keep serving lookups and matching replays, but return 503 for new submissions before writing.",
+    "Keep serving new submissions, but mark them rejected if they cannot be published promptly."
+   ],
+   "answer": 2,
+   "explanation": "Admission control limits new durable work while preserving access to already accepted orders. A publication delay does not mean that Inventory refused stock."
+  }
+ ]
+}

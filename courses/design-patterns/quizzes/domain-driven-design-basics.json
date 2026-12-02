@@ -1,0 +1,115 @@
+{
+ "title": "Domain-Driven Design Basics Quiz",
+ "questions": [
+  {
+   "q": "Which requirement best captures the agreed fulfillment rule without using a label as evidence of carrier custody?",
+   "options": [
+    "Allow cancellation until a tracking number is assigned, even if the carrier has not collected the parcel.",
+    "Allow cancellation until the carrier confirms delivery, even if it has already collected the parcel.",
+    "Allow cancellation while awaiting handoff, even if a tracking number has already been assigned.",
+    "Allow cancellation while Sales marks the order confirmed, even if Fulfillment has recorded handoff."
+   ],
+   "answer": 2,
+   "explanation": "A tracking number does not establish custody. The aggregate permits cancellation while awaiting handoff; after recorded handoff, a return is a separate process."
+  },
+  {
+   "q": "Sales confirms an order while Fulfillment still shows it as awaiting handoff. Which design preserves both meanings in one Spring Boot application?",
+   "options": [
+    "Use separate models in the same deployment and link them by an order reference.",
+    "Use separate entity classes and have both modules write the same lifecycle column.",
+    "Use separate deployments and have both services update the same order record.",
+    "Use one lifecycle enum and have each module display its own names for the same states."
+   ],
+   "answer": 0,
+   "explanation": "Sales owns the commercial agreement and Fulfillment owns carrier custody. Sharing a reference lets the contexts coordinate without sharing the meaning or lifecycle of an order."
+  },
+  {
+   "q": "The cancellation and handoff endpoints each check the current state before changing it. Why move that check into the aggregate root?",
+   "options": [
+    "It makes the in-memory transition and the physical transfer of custody part of one transaction.",
+    "It gives both use cases the same managed instance even when they run in separate transactions.",
+    "It makes Hibernate reject invalid transitions when another component updates the row using bulk JPQL.",
+    "It gives both use cases the same transition rule while leaving stale-write detection to the version check."
+   ],
+   "answer": 3,
+   "explanation": "The root decides which transitions are legal for the state it sees. A separate database version check rejects a write if that state has become stale."
+  },
+  {
+   "q": "How can Hibernate load an order that is already `HANDED_TO_CARRIER` without calling `recordCarrierHandoff()`?",
+   "options": [
+    "It invokes the public constructor and applies the stored status through a generated setter.",
+    "It invokes the protected constructor and populates the mapped fields using field access.",
+    "It invokes the protected constructor and asks the repository to replay the handoff transition.",
+    "It invokes the public constructor and passes the stored status through the version mapping."
+   ],
+   "answer": 1,
+   "explanation": "Placing `@Id` on a field selects field access. Hibernate uses the protected no-argument constructor and restores persisted fields without performing a new business action."
+  },
+  {
+   "q": "A developer keeps `findById(UUID id)` but changes the repository supertype to `Repository<FulfillmentOrder, FulfillmentOrderId>`. Which mismatch should they fix?",
+   "options": [
+    "The repository's identifier parameter should use UUID because the mapped `@Id` field is a UUID.",
+    "The method parameter should use the wrapper because the entity's public `id()` method defines the JPA identifier type.",
+    "The entity's identifier should use the wrapper because the service argument defines the JPA identifier type.",
+    "The method parameter should use a string because the UUID is unwrapped before calling the repository."
+   ],
+   "answer": 0,
+   "explanation": "`FulfillmentOrderId` is the domain value object, but the mapped identifier is the `UUID` field. The service unwraps the value object before crossing the repository boundary."
+  },
+  {
+   "q": "A maintainer wants to add `save` because `FulfillmentCommands.cancel()` only mutates a Java object. Why does the existing code persist the change?",
+   "options": [
+    "The repository proxy automatically calls `save` after each method invocation on an entity it returned.",
+    "The `@Version` field causes each business method to issue an update directly over JDBC.",
+    "The loaded entity stays managed, so Hibernate detects and writes the field change when it flushes.",
+    "The transaction proxy reattaches changed entity instances when the service method returns normally."
+   ],
+   "answer": 2,
+   "explanation": "The repository loads the order into the transaction's persistence context. Hibernate dirty-checks the managed entity during flush, so the service does not need to call `save`."
+  },
+  {
+   "q": "A debugger shows the target `FulfillmentCommands.cancel()` method returning normally. The proxy started this transaction. What can the caller conclude at that moment?",
+   "options": [
+    "The version check has passed, but the caller still needs to send the response.",
+    "The local transition returned normally, but flush or commit can still cause the call to fail.",
+    "The update has committed, but Hibernate still needs to detach the managed order.",
+    "The update has reached PostgreSQL, but the repository still needs to verify the affected row count."
+   ],
+   "answer": 1,
+   "explanation": "The target's return hands control back to the transaction interceptor. The interceptor still has to finish the transaction, and a stale-write failure can surface during that work."
+  },
+  {
+   "q": "Two PostgreSQL transactions at `READ COMMITTED` read version 7. The handoff update waits for the cancellation update on the same row. Cancellation commits at version 8. What happens to the waiting update?",
+   "options": [
+    "It writes handoff at version 8 because its earlier read already validated the transition.",
+    "It writes handoff at version 9 because PostgreSQL advances the expected version after waiting.",
+    "It fails the aggregate's state check because Hibernate refreshes the entity after waiting.",
+    "It matches zero rows because PostgreSQL rechecks the original version predicate after waiting."
+   ],
+   "answer": 3,
+   "explanation": "PostgreSQL rechecks the waiting update's condition against the committed row. The predicate still requires version 7, so Hibernate sees the zero-row update as a stale write."
+  },
+  {
+   "q": "A bean executes the lesson's bulk JPQL cancellation inside its own transaction. The row is already `HANDED_TO_CARRIER`. What does that statement do if it succeeds?",
+   "options": [
+    "It refuses cancellation because the entity's transition rule is applied before the row changes.",
+    "It sets the row to cancelled without checking the transition or advancing the version.",
+    "It sets the row to cancelled and advances its version through normal entity dirty checking.",
+    "It reports zero updated rows because the version mapping adds an awaiting-handoff condition."
+   ],
+   "answer": 1,
+   "explanation": "The bulk statement writes directly to rows selected by ID. It does not invoke `cancel()`, and this query neither checks nor increments the version."
+  },
+  {
+   "q": "A team deliberately adds a one-statement SQL cancellation path that must coexist with Hibernate's versioned writes. Which implementation preserves the rule and concurrency policy?",
+   "options": [
+    "Match the order ID and expected version, set cancelled, advance the version, and check the row count.",
+    "Match the order ID, awaiting-handoff status, and expected version; set cancelled, leave the version unchanged, and check the row count.",
+    "Match the order ID, awaiting-handoff status, and expected version; set cancelled, advance the version, and check the row count.",
+    "Match the order ID, awaiting-handoff status, and expected version; set cancelled, advance the version, and accept zero rows as success."
+   ],
+   "answer": 2,
+   "explanation": "The status predicate enforces the transition rule, and the version predicate and increment keep the write compatible with versioned writers. Zero affected rows do not confirm a cancellation."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Optional Quiz",
+ "questions": [
+  {
+   "q": "A merchant lookup successfully reads a disabled rate configured at zero cents. What should happen in the lesson's design?",
+   "options": [
+    "The repository returns empty, and the service reads the zone rate.",
+    "The repository returns the rate, and the service quotes zero cents.",
+    "The repository returns the rate, and the service reads the zone rate.",
+    "The repository returns empty, and the service reports a missing rate."
+   ],
+   "answer": 2,
+   "explanation": "The repository reports what is stored, so the disabled record is present. The service filters it out because it is disabled, not because its price is zero, then tries the zone."
+  },
+  {
+   "q": "A storage API documents that it returns null only when a successful read finds no row. Which repository adapter preserves that contract?",
+   "options": [
+    "Wrap the returned value with `ofNullable` and let read exceptions propagate.",
+    "Wrap the returned value with `of` and let read exceptions propagate.",
+    "Wrap the returned value with `ofNullable` and convert read exceptions to empty.",
+    "Wrap the returned value with `of` and convert read exceptions to empty."
+   ],
+   "answer": 0,
+   "explanation": "`ofNullable` translates the documented null into an empty result. If the read throws, there is no returned value to wrap, and the exception remains distinct from a miss."
+  },
+  {
+   "q": "An enabled merchant override costs zero cents, but the zone lookup would throw if called. What does `quoteInCents` do?",
+   "options": [
+    "It propagates the zone exception because the fallback is evaluated eagerly.",
+    "It propagates the zone exception because a zero price triggers fallback.",
+    "It returns zero after trying the zone lookup and suppressing its exception.",
+    "It returns zero without trying the zone lookup or creating the missing-rate exception."
+   ],
+   "answer": 3,
+   "explanation": "`filter` tests the enabled flag, so the zero-cent rate stays present. `or` skips the zone supplier, and `orElseThrow` skips its exception supplier because the mapped price is present."
+  },
+  {
+   "q": "What bug is introduced by moving the enabled check to the end: `rates.findMerchantRate(merchant, zone).or(() -> rates.findZoneRate(zone)).filter(ShippingRate::enabled)`?",
+   "options": [
+    "An enabled merchant rate now triggers a zone read before it can pass the filter.",
+    "A disabled merchant rate blocks the zone read and is then filtered out.",
+    "A missing merchant rate now skips the zone read and reaches the filter empty.",
+    "A disabled zone rate now survives the filter when the merchant rate is absent."
+   ],
+   "answer": 1,
+   "explanation": "`or` sees the disabled merchant rate as present because eligibility has not been checked yet. It skips the zone supplier, then `filter` removes the merchant rate."
+  },
+  {
+   "q": "A draft preview must distinguish no zone entered, zone entered but no eligible rate, and an available estimate. What does the existing `previewInCents` contract need?",
+   "options": [
+    "A result type with distinct outcomes for both kinds of absence and for a price.",
+    "A switch to `OptionalInt`, whose empty result carries the missing reason.",
+    "No change: `flatMap` preserves the source of an empty result.",
+    "A zero-cent default for missing rates, with empty reserved for missing zones."
+   ],
+   "answer": 0,
+   "explanation": "The current preview collapses both missing cases into the same empty `Optional`. An explicit result type preserves the distinction without confusing a missing rate with legitimate free shipping."
+  },
+  {
+   "q": "For a present `Optional<ShippingRate> rate`, how do the separate calls `rate.map(value -> null)` and `rate.flatMap(value -> null)` behave?",
+   "options": [
+    "`map` throws `NullPointerException`; `flatMap` returns empty.",
+    "Both return empty because neither callback produces a value.",
+    "`map` returns empty; `flatMap` throws `NullPointerException`.",
+    "Both throw `NullPointerException` because a present wrapper rejects null."
+   ],
+   "answer": 2,
+   "explanation": "`map` wraps the callback result as if with `ofNullable`, so a null result becomes empty. `flatMap` expects the callback to return a non-null `Optional`."
+  },
+  {
+   "q": "`cacheHit` is a present `Optional<Integer>`. If invoking `clientFactory()` throws, which expression has that failure on this cache hit?",
+   "options": [
+    "Both forms throw because Java evaluates the supplier argument first.",
+    "Only `cacheHit.orElseGet(clientFactory()::load)` throws.",
+    "Neither form throws because a present value skips the supplier body.",
+    "Only `cacheHit.orElseGet(() -> clientFactory().load())` throws."
+   ],
+   "answer": 1,
+   "explanation": "The bound method reference evaluates `clientFactory()` to obtain its receiver before `orElseGet` runs. The lambda places that call inside its body, which is skipped on a hit."
+  },
+  {
+   "q": "A team replaces an eager database fallback passed to `orElse` with `orElseGet`. What improves, and what can still happen when the cache is cold?",
+   "options": [
+    "Hits skip fallback reads, and concurrent misses share one supplier invocation.",
+    "Hits still perform fallback reads, but misses no longer block the caller.",
+    "Hits still perform fallback reads, but concurrent misses share one result.",
+    "Hits skip fallback reads, but concurrent misses can each issue a read."
+   ],
+   "answer": 3,
+   "explanation": "`orElseGet` skips its supplier on hits. It does not coordinate concurrent misses, cache the supplier's result across calls, or move the read off the caller's thread."
+  },
+  {
+   "q": "The merchant lookup throws a timeout exception, and an enabled zone rate exists. Which test expectation matches `quoteInCents` as written?",
+   "options": [
+    "The quote returns the zone price, and the zone lookup runs once.",
+    "The quote throws the timeout, and the zone lookup never runs.",
+    "The quote throws the timeout, and the zone lookup runs once.",
+    "The quote throws `MissingShippingRateException`, and the zone lookup never runs."
+   ],
+   "answer": 1,
+   "explanation": "The merchant read throws before returning an `Optional`, so the chain never reaches `or`. The missing-rate exception is reserved for a search that completes without an eligible rate."
+  },
+  {
+   "q": "A checkout method may fail, but every successful call must provide a price, including zero when configured. Which public contract best fits?",
+   "options": [
+    "Return `int`, and use zero when the search finds no eligible rate.",
+    "Return `OptionalInt`, and let each caller decide whether a price is required.",
+    "Return `int`, and throw a pricing exception if no eligible rate exists.",
+    "Return `Integer`, and use null when the search finds no eligible rate."
+   ],
+   "answer": 2,
+   "explanation": "The plain return type expresses that success always supplies a price. Reporting a missing rate as a pricing failure keeps it distinct from a valid zero-cent charge."
+  }
+ ]
+}

@@ -1,0 +1,200 @@
+{
+ "slug": "kubernetes",
+ "title": "Kubernetes",
+ "description": "Deploy and operate Java services: workloads, networking, configuration, scaling and troubleshooting.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "why-kubernetes",
+     "title": "Why Kubernetes",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "architecture-and-the-control-plane",
+     "title": "Architecture and the Control Plane",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "kubectl-and-declarative-yaml",
+     "title": "kubectl and Declarative YAML",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "pods",
+     "title": "Pods",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Workloads",
+   "lessons": [
+    {
+     "slug": "deployments-and-replicasets",
+     "title": "Deployments and ReplicaSets",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "rolling-updates-and-rollbacks",
+     "title": "Rolling Updates and Rollbacks",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "statefulsets",
+     "title": "StatefulSets",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "daemonsets-jobs-and-cronjobs",
+     "title": "DaemonSets, Jobs and CronJobs",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Networking",
+   "lessons": [
+    {
+     "slug": "services",
+     "title": "Services",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "dns-and-service-discovery",
+     "title": "DNS and Service Discovery",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "ingress-and-the-gateway-api",
+     "title": "Ingress and the Gateway API",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "network-policies",
+     "title": "Network Policies",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Configuration and Storage",
+   "lessons": [
+    {
+     "slug": "configmaps",
+     "title": "ConfigMaps",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "secrets",
+     "title": "Secrets",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "volumes-and-persistentvolumeclaims",
+     "title": "Volumes and PersistentVolumeClaims",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "namespaces",
+     "title": "Namespaces",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Running Java Well",
+   "lessons": [
+    {
+     "slug": "liveness-readiness-and-startup-probes",
+     "title": "Liveness, Readiness and Startup Probes",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "requests-limits-and-jvm-sizing",
+     "title": "Requests, Limits and JVM Sizing",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "graceful-shutdown",
+     "title": "Graceful Shutdown",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "autoscaling",
+     "title": "Autoscaling",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "scheduling-affinity-and-disruption-budgets",
+     "title": "Scheduling, Affinity and Disruption Budgets",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Operations",
+   "lessons": [
+    {
+     "slug": "rbac-and-serviceaccounts",
+     "title": "RBAC and ServiceAccounts",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "pod-security",
+     "title": "Pod Security",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "troubleshooting-crashloopbackoff-and-friends",
+     "title": "Troubleshooting CrashLoopBackOff and Friends",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "helm",
+     "title": "Helm",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "gitops-with-argo-cd",
+     "title": "GitOps with Argo CD",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "logs-metrics-and-debugging-in-a-cluster",
+     "title": "Logs, Metrics and Debugging in a Cluster",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "custom-resources-and-operators",
+     "title": "Custom Resources and Operators",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "service-mesh-basics",
+     "title": "Service Mesh Basics",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

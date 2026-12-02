@@ -1,0 +1,115 @@
+{
+ "title": "Spring Authorization Server Quiz",
+ "questions": [
+  {
+   "q": "The Orders API starts accepting Mira's ID token because the issuer's public key verifies its signature. What is wrong with that decision?",
+   "options": [
+    "The ID token is meant for Orders, but it must be checked against the issuer's consent store first.",
+    "The ID token is meant for Checkout; Orders should accept it if it also carries Mira's username.",
+    "The ID token is meant for Checkout; Orders must validate an access token intended for its API.",
+    "The ID token is meant for Orders only after Checkout has redeemed the refresh token once."
+   ],
+   "answer": 2,
+   "explanation": "A valid signature identifies who signed the token; it does not make Orders the intended recipient. The ID token describes sign-in to Checkout. Orders needs an access token with the Orders audience."
+  },
+  {
+   "q": "Checkout receives a callback whose returned state does not match the value saved for this run. It still has its client secret and original PKCE verifier. What should it do?",
+   "options": [
+    "Stop before redemption because the callback is not tied to the authorization request Checkout saved.",
+    "Redeem the code with the original verifier, but discard the response if its audience differs.",
+    "Retry the authorization URL with the returned state, then redeem the code if Mira is signed in.",
+    "Redeem the code with the original verifier, then check whether the ID token nonce matches."
+   ],
+   "answer": 0,
+   "explanation": "Checkout checks state before calling the token endpoint. The verifier binds redemption to the earlier PKCE challenge, and the secret authenticates Checkout; neither replaces the callback check."
+  },
+  {
+   "q": "A maintainer removes the endpoint-specific security matcher from the first chain in IssuerSecurity. Why can GET /login stop showing the login form?",
+   "options": [
+    "Neither chain now matches /login, because protocol endpoint matching also controls the login chain.",
+    "The second chain now sees /login first, but only the issuer chain can render the login form.",
+    "Both chains now handle /login, so the issuer chain overwrites the form from the login chain.",
+    "The first chain can now match /login, so the second chain's form-login filters never handle it."
+   ],
+   "answer": 3,
+   "explanation": "FilterChainProxy uses only the first matching chain. Without the endpoint matcher, the first chain can also capture /login, which needs the form-login configuration in the second chain."
+  },
+  {
+   "q": "Mira successfully signs in, and the browser follows the redirect back to /oauth2/authorize. How does the new request recover the information it needs to resume?",
+   "options": [
+    "The browser sends the code cookie, and the issuer reads Mira's principal from the stored grant.",
+    "The browser sends the session cookie, and the issuer uses the saved request and session security context.",
+    "The browser sends the original state, and the issuer uses it to find Mira's stored consent.",
+    "The browser sends the PKCE challenge, and the issuer uses it to recover the saved request and principal."
+   ],
+   "answer": 1,
+   "explanation": "The issuer saves the original request when redirecting to login and stores the authenticated security context in the session after sign-in. The browser's session cookie lets the issuer resume across separate requests."
+  },
+  {
+   "q": "Checkout posts a fresh code with the correct callback and Basic credentials, but changes one character in the PKCE verifier. Where in this lesson's pipeline is the exchange rejected?",
+   "options": [
+    "The client-secret authentication provider rejects it during the PKCE check, before grant handling.",
+    "The authorization-code grant provider rejects it while checking the code's client and redirect URI.",
+    "The JWT generator rejects it while assembling claims for the access token and ID token.",
+    "The authorization service rejects it when the grant provider attempts to save the issued tokens."
+   ],
+   "answer": 0,
+   "explanation": "For this confidential client's code exchange, client authentication also checks the verifier against the stored challenge. A correct secret does not make a mismatched verifier acceptable."
+  },
+  {
+   "q": "The issuer saves the issued tokens and invalidates the code, but the connection drops before Checkout receives the response. What should Checkout expect if it repeats the identical request?",
+   "options": [
+    "The retry returns the saved token response because the code and authenticated client still identify it.",
+    "The retry issues a new token set because the previous response never reached the authenticated client.",
+    "The retry cannot redeem the code because the issuer already invalidated it before sending the response.",
+    "The retry returns only the saved access token because the refresh token requires a new code."
+   ],
+   "answer": 2,
+   "explanation": "The issuer saves the token state and consumes the code before replying. A lost response does not undo that write, so repeating the exchange is not equivalent to retrying a read."
+  },
+  {
+   "q": "A refactor removes the token-type check from ordersAudience, leaving the orders.read scope check. For an OIDC grant whose encoding context contains that scope, what bug can this introduce?",
+   "options": [
+    "The customizer can turn the refresh token into a JWT with orders-api as its audience.",
+    "The customizer can overwrite the ID token audience with orders-api, even though Checkout is its recipient.",
+    "The customizer can replace orders.read with orders-api in the access token's authorized scopes.",
+    "The customizer can add the audience only to the ID token and leave the access token unchanged."
+   ],
+   "answer": 1,
+   "explanation": "The customizer writes the audience on the JWT currently being encoded. Checking for the access-token type keeps that change from affecting the ID token, whose audience is Checkout."
+  },
+  {
+   "q": "The issuer uses shared JDBC authorization tables. Mira signs in on replica A, but the resumed authorization request goes to replica B and prompts her to sign in again. Which change addresses that failure?",
+   "options": [
+    "Give both replicas the same signing key so either one can verify Mira's login state.",
+    "Keep the client registration ID stable so either replica can reconstruct Mira's login state.",
+    "Copy the approved scopes into the consent record so either replica can recover the saved request.",
+    "Share the servlet session or route its requests consistently so login state remains available."
+   ],
+   "answer": 3,
+   "explanation": "The JDBC authorization service shares grants, not servlet sessions. The resumed browser request needs access to the session that holds Mira's security context and the saved request."
+  },
+  {
+   "q": "Replica A saves an approved code, and replica B cannot redeem it. Orders also reports that the issuer's JWKS sometimes lacks the kid on a fresh token. Both replicas use the lab profiles. Which changes address both symptoms?",
+   "options": [
+    "Share servlet sessions between replicas and configure both replicas with the same signing key.",
+    "Share authorization storage between replicas and configure both replicas with the same signing key.",
+    "Share authorization storage between replicas and configure both replicas with the same issuer URL.",
+    "Share consent storage between replicas and configure both replicas with the same issuer URL."
+   ],
+   "answer": 1,
+   "explanation": "Redemption requires the stored authorization, including the code and PKCE challenge. A common signing key also gives both replicas the same key to publish. Shared sessions and a stable issuer URL do not fix those two failures on their own."
+  },
+  {
+   "q": "A deployment provisions checkout-web with the same public client ID, secret, and policies, but gives it a new internal registration ID. What is the risk to existing grants?",
+   "options": [
+    "They remain linked by the public client ID, but their approved scopes are lost when tokens are renewed.",
+    "They remain linked by the encoded secret, but their callback addresses must be registered again.",
+    "They still refer to the old registration ID, so the replacement record does not preserve that link.",
+    "They are relinked when consent is next recorded, but only after an authorization code is redeemed."
+   ],
+   "answer": 2,
+   "explanation": "Saved grants reference the internal registration ID. Keeping the public client ID and secret unchanged does not make a new registration record equivalent to the old one."
+  }
+ ]
+}

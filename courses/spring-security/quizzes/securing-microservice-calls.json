@@ -1,0 +1,115 @@
+{
+ "title": "Securing Microservice Calls Quiz",
+ "questions": [
+  {
+   "q": "Checkout and scheduled replay both need ordinary stock availability, but checkout must also verify that the shopper may act on the order. Which design preserves both authorization decisions?",
+   "options": [
+    "Orders checks the shopper's order access and forwards the shopper token at checkout; replay uses a workload token.",
+    "Orders uses a workload token for both calls; Inventory treats its read scope as proof that the shopper controls the order.",
+    "Orders checks the shopper's order access and uses a workload token for both calls; Inventory checks that token's read scope.",
+    "Orders checks the shopper's order access and uses a workload token for both calls; Inventory checks its issuer but not its scope."
+   ],
+   "answer": 2,
+   "explanation": "Orders authorizes the shopper's action on the order. Inventory authorizes the workload's stock read. A scheduled replay needs the latter permission without needing a shopper session."
+  },
+  {
+   "q": "A reporting job receives a valid token for inventory-api with inventory.read. Inventory runs the filter chain shown in the lesson, but the business now requires that only Orders call the endpoint. What addresses the gap?",
+   "options": [
+    "Restrict which clients receive the grant or check a caller-identity claim whose meaning the issuer guarantees.",
+    "Require Inventory to compare sub with orders-service without checking how the issuer populates that claim.",
+    "Give Orders a different local application principal so the reporting job cannot satisfy the read rule.",
+    "Rename the Spring registration to orders-service so Inventory can validate the registration alongside the scope."
+   ],
+   "answer": 0,
+   "explanation": "The filter chain checks token validity and read permission, not a specific OAuth client. Exclusivity must come from issuance policy or from an explicit identity check backed by the issuer's claim contract."
+  },
+  {
+   "q": "Orders requests inventory.read and successfully obtains a signed token. The token has that scope, but its audience is checkout-api. Which change repairs the intended contract?",
+   "options": [
+    "Configure Inventory to accept checkout-api as its audience and continue requiring the inventory.read authority.",
+    "Rename the local Spring client registration to inventory-api and keep the issuer's audience mapping in place.",
+    "Change the fixed request principal to inventory-api and evict the existing authorized client from the cache.",
+    "Configure the issuer to mint an access token for inventory-api and keep Inventory's audience validation in place."
+   ],
+   "answer": 3,
+   "explanation": "The issuer controls the token's audience. The local registration and principal select client configuration and cached credentials; neither changes the claims the issuer puts in a token."
+  },
+  {
+   "q": "On one Orders replica, checkout first succeeds using the inventory registration and orders-workload principal. Before the token nears expiry, replay uses the same registration but a new principal named replay-workload. What happens on the first replay?",
+   "options": [
+    "Replay reuses the checkout entry because the OAuth client ID determines the authorized-client cache key.",
+    "Replay requests another token because its cache key differs, but it still authenticates as orders-service.",
+    "Replay reuses the checkout entry because both paths request the same downstream audience and scope.",
+    "Replay requests another token because its principal changes, and it authenticates as replay-workload."
+   ],
+   "answer": 1,
+   "explanation": "The cache key combines registration ID and principal name. Changing the principal creates a cache miss without changing the OAuth client credentials sent to the issuer."
+  },
+  {
+   "q": "A new Orders replica passes its startup checks but has not made an availability call. The token endpoint then becomes unreachable, while Inventory remains reachable. What should happen on the first call?",
+   "options": [
+    "Orders attempts token acquisition, reports a dependency failure, and does not send the stock request.",
+    "Orders sends a request without a bearer token and treats Inventory's 401 as a dependency failure.",
+    "Orders uses the access token created when the client registration was bound and reaches Inventory.",
+    "Orders sends its HTTP Basic client credentials to Inventory when it cannot reach the token endpoint."
+   ],
+   "answer": 0,
+   "explanation": "Startup creates the client machinery but does not obtain a token. On a cold cache, token acquisition must succeed before the interceptor can send the authenticated stock request."
+  },
+  {
+   "q": "Three GET requests reach the configured availability route. The first has no token. The second has a correctly signed, unexpired token with the right issuer and scope but the wrong audience. The third has a valid Inventory token without inventory.read. What statuses do they receive, in order?",
+   "options": [
+    "401, 403, 403",
+    "403, 401, 403",
+    "401, 401, 403",
+    "401, 403, 401"
+   ],
+   "answer": 2,
+   "explanation": "Missing credentials and an invalid audience each fail authentication. The third request authenticates successfully but fails the route's scope check."
+  },
+  {
+   "q": "A test injects an already authenticated JWT principal with inventory.read and gets HTTP 200. Which change lets the test establish that the production-style configuration rejects a wrong audience?",
+   "options": [
+    "Inject an authenticated JWT with the wrong audience through the test helper and run the real route rule; expect 401.",
+    "Send a signed bearer token with the wrong audience through the real filter chain and decoder; expect 401.",
+    "Send a signed bearer token with the correct audience but no read scope through the real decoder; expect 403.",
+    "Mock the decoder to return a JWT with the wrong audience and run the real route rule; expect 401."
+   ],
+   "answer": 1,
+   "explanation": "Audience validation happens in the decoder. A signed token with an otherwise valid issuer, signature, timestamps, and scope isolates that check without bypassing it."
+  },
+  {
+   "q": "Inventory configures both issuer-uri and jwk-set-uri. The issuer host is unavailable before Inventory receives its first bearer request, and the decoder has no verification keys. Which outcome is consistent with this configuration?",
+   "options": [
+    "Startup requires issuer metadata discovery, but the first request can verify its signature without fetching a key.",
+    "Startup fetches the signing keys from the explicit URL, so the first request never depends on that URL.",
+    "Startup can skip issuer metadata discovery, and the first request can fall back to checking only issuer and audience.",
+    "Startup can skip issuer metadata discovery, but the first validation cannot succeed if the required key is unavailable."
+   ],
+   "answer": 3,
+   "explanation": "The explicit JWK set URL tells the decoder where to look for public keys. It does not supply the keys or remove the requirement to verify the signature."
+  },
+  {
+   "q": "Inventory receives two requests with the same usable JWT. The second is handled with the signing key already cached. What work does Inventory still perform on that request?",
+   "options": [
+    "It reuses the first request's authentication and checks the route authority again against that authentication.",
+    "It validates the JWT again with the cached key and checks the route authority for the new request.",
+    "It verifies the signature again but reuses the first request's issuer, audience, and scope decisions.",
+    "It validates the claims again but asks the token endpoint whether the cached signing key is still valid."
+   ],
+   "answer": 1,
+   "explanation": "The key cache avoids a key retrieval when the needed key is already available. It does not cache authenticated requests or the results of token and route validation."
+  },
+  {
+   "q": "Many checkout threads on one replica use the same registration and principal. During a burst, the saved token enters the provider's clock-skew window. Why might the issuer receive several token requests?",
+   "options": [
+    "The manager discards a workload token whenever another thread starts using it, forcing each caller to obtain its own.",
+    "The interceptor requires a fresh token per thread once a cached token crosses its stated expiry, even after replacement.",
+    "The map protects individual operations, but several threads can see the old entry before any saves a replacement.",
+    "The authorized-client service permits reuse only on the thread that saved the entry, even with a shared principal."
+   ],
+   "answer": 2,
+   "explanation": "The provider can treat a token as unusable before its stated expiry. A concurrent map does not make the full load, acquire, and save sequence atomic."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Spring AI and ChatClient Quiz",
+ "questions": [
+  {
+   "q": "The service sends a system message and a billing ticket. What does it mean to say that the LLM generates the handoff one token at a time?",
+   "options": [
+    "It predicts the next whole word from the input messages and the words it has already generated.",
+    "It predicts each output chunk from the input messages and joins the independently chosen chunks.",
+    "It predicts the next text chunk from the input messages and the output it has already generated.",
+    "It predicts the next text chunk from the output so far, using the input only to choose the first chunk."
+   ],
+   "answer": 2,
+   "explanation": "An LLM is trained on large amounts of text to predict what comes next. It works with tokens, which can represent whole words, word fragments, or punctuation.\n\nDuring generation, the model uses the prompt and the tokens it has already produced to predict the next token. That process can produce a fluent handoff without verifying any billing facts."
+  },
+  {
+   "q": "Two requests reach the same singleton HandoffService concurrently. Which implementation reuses configuration without sharing mutable request state?",
+   "options": [
+    "Build the client in the constructor with default system instructions and create a fresh prompt specification for each ticket.",
+    "Build the client in the constructor, cache the latest ticket in a field, and read the field from a fresh specification.",
+    "Keep the builder in a field, set the current ticket as a default user message, and build a client for each request.",
+    "Build the client in the constructor, cache one prompt specification, and replace its user message for each ticket."
+   ],
+   "answer": 0,
+   "explanation": "ChatClient.Builder configures the client before use. The built client can share its default system instructions, but each invocation of prompt() should create the specification that holds that request's ticket."
+  },
+  {
+   "q": "A debugger pauses immediately after `chatClient.prompt().user(ticketText).call()` returns. What has happened at that point?",
+   "options": [
+    "The chat response has been cached, but `content()` still needs to select the primary generation.",
+    "The provider request has been sent, but the servlet thread will wait for the response only at `content()`.",
+    "The provider response has been received, but `content()` still needs to convert it into a chat response.",
+    "The request has been specified and the synchronous path selected, but no provider request has been sent."
+   ],
+   "answer": 3,
+   "explanation": "The chain assembles the request and returns a synchronous response specification. Calling `content()` executes the model request and reads the generated text."
+  },
+  {
+   "q": "The service now needs generated text and any token usage reported for that same completion. How should it read the result?",
+   "options": [
+    "Call `content()` and then `chatResponse()` on the same response specification to read the cached result.",
+    "Call `chatResponse()` once and read the generated text and available usage from that response.",
+    "Call `content()` once and derive provider usage from the lengths of the ticket and generated text.",
+    "Call `content()` on one prompt and `chatResponse()` on an identical prompt to pair their results."
+   ],
+   "answer": 1,
+   "explanation": "`chatResponse()` retains the generation and response metadata. Calling it instead of `content()` gives both kinds of information from one model invocation; calling both does not inspect a cached completion."
+  },
+  {
+   "q": "A team wants the same committed `application.yml` to work locally and in production without storing an OpenAI credential in Git. Which setup meets that goal?",
+   "options": [
+    "Commit `api-key: ${OPENAI_API_KEY}` and inject the credential into the running process's environment outside Git.",
+    "Commit `api-key: ${OPENAI_API_KEY}` and track a development `.env` file containing a shared credential.",
+    "Commit a development credential in `application.yml` and override it with an environment variable in production.",
+    "Commit `api-key: ${OPENAI_API_KEY}` and provide a real fallback credential in a tracked profile file."
+   ],
+   "answer": 0,
+   "explanation": "Spring resolves the placeholder from the application environment. The placeholder can be committed, but the credential itself must stay out of the repository, including tracked `.env` and profile files."
+  },
+  {
+   "q": "The application starts with the OpenAI starter and a configured key, but the first draft request fails because the account cannot use the selected model. Why did startup succeed?",
+   "options": [
+    "The client validated the credential at startup, but model permissions require an additional check on the first ticket.",
+    "The client completed a default request at startup, but access checks differ for prompts with user messages.",
+    "Startup wired the adapter and client without making a completion request to verify model access.",
+    "The adapter deferred creation of its Spring beans until the model received the first ticket."
+   ],
+   "answer": 2,
+   "explanation": "Creating the `OpenAiChatModel` and building the `ChatClient` prepares the integration without sending a test prompt. Startup alone does not establish that credentials work or that the account can use the configured model."
+  },
+  {
+   "q": "The controller rejects tickets longer than 4,000 UTF-16 code units. An oversized request still consumes memory before that check runs. Which change addresses the cause while preserving the text limit?",
+   "options": [
+    "Move the `String.length()` check from the controller to the service so it runs before the model call.",
+    "Enforce a request-body size limit at the HTTP boundary and keep the controller's decoded-text check.",
+    "Enforce a provider output-token limit and retain the existing check on the decoded request body.",
+    "Replace `String.length()` with a model-token estimate so the controller rejects costly prompts more accurately."
+   ],
+   "answer": 1,
+   "explanation": "MVC has already read the body into a string before the controller checks its length. An HTTP boundary limit can stop oversized input earlier, while the controller still enforces the text contract."
+  },
+  {
+   "q": "All eight permits are occupied when a valid ninth ticket arrives. Which behavior distinguishes `tryAcquire()` in the sample from a blocking `acquire()`?",
+   "options": [
+    "`tryAcquire()` waits until a permit is released, while `acquire()` rejects when the service is full.",
+    "`tryAcquire()` allows one overflow call, while `acquire()` keeps the provider at eight active calls.",
+    "`tryAcquire()` queues the ticket outside the servlet thread, while `acquire()` queues it on that thread.",
+    "`tryAcquire()` rejects without waiting, while `acquire()` can leave the servlet request waiting for capacity."
+   ],
+   "answer": 3,
+   "explanation": "The unqualified `tryAcquire()` call returns immediately when no permit is available. The wrapper returns 503 without sending the ninth ticket to the provider; a blocking `acquire()` would wait."
+  },
+  {
+   "q": "A refactor removes the `finally` block and puts `slots.release()` immediately after `delegate.draft(ticketText)`. The delegate sometimes throws. What failure can follow?",
+   "options": [
+    "Failed calls can hold permits until their servlet requests finish, at which point MVC returns them.",
+    "Failed calls can permanently reduce capacity because their acquired permits are never returned.",
+    "Failed calls can temporarily increase concurrency because exceptions release each permit twice.",
+    "Failed calls can hold permits until their HTTP connections close, at which point the transport returns them."
+   ],
+   "answer": 1,
+   "explanation": "An exception skips the statement after the delegate call. Neither MVC nor the HTTP transport manages these permits, so the wrapper must release each successfully acquired permit in `finally`."
+  },
+  {
+   "q": "An outer service allows two total attempts per ticket, and the model integration allows three total attempts per service attempt. If transient failures exhaust both layers, what is the worst case to budget for?",
+   "options": [
+    "Three outbound attempts, with the inner retry limit applying across the entire ticket.",
+    "Four outbound attempts, with a shared initial call and the retry counts added together.",
+    "Six outbound attempts, with the inner attempt budget starting over on each outer attempt.",
+    "Five outbound attempts, with each layer contributing its full attempt count once."
+   ],
+   "answer": 2,
+   "explanation": "Each outer attempt can trigger up to three outbound attempts. Two outer attempts can therefore produce six provider requests, and the overall deadline must account for call time and retry delays."
+  }
+ ]
+}

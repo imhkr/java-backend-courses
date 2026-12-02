@@ -1,0 +1,115 @@
+{
+ "title": "Strong, Soft, Weak and Phantom References Quiz",
+ "questions": [
+  {
+   "q": "A live service holds an invoice preview both as a strong map value and through a queued WeakReference. The last request using the preview finishes. What can the collector conclude?",
+   "options": [
+    "The preview is weakly reachable because its last request has finished.",
+    "The preview is softly reachable because the map retains it for reuse.",
+    "The preview is strongly reachable because the map still holds it.",
+    "The preview is phantom reachable because the wrapper has a queue."
+   ],
+   "answer": 2,
+   "explanation": "The path from the live service through the map to the preview is strong. Finishing a request removes at most one path; the weak wrapper does not cancel the map's path."
+  },
+  {
+   "q": "A registry tests `cached.get() != null` and then evaluates `cached.get().length`. No other application thread touches the wrapper. Why can the length read still fail?",
+   "options": [
+    "The collector can clear the wrapper after the first result is discarded.",
+    "The first call can clear the wrapper as part of returning its result.",
+    "Queue registration can make each successful read consume its referent.",
+    "The reference handler can replace the array with an invalid array."
+   ],
+   "answer": 0,
+   "explanation": "The null check does not retain the object returned by the first call. The collector can clear the weak link before the second call. Check and use the same local result."
+  },
+  {
+   "q": "An opportunistic preview slot holds a SoftReference<String> and a supplier created as `() -> prepared`, where `prepared` is the exact string stored in the slot. The slot strongly owns the supplier. What defeats the intended behavior?",
+   "options": [
+    "Synchronizing the accessor prevents the collector from clearing the slot.",
+    "Returning the string once keeps it reachable inside the wrapper.",
+    "Using a string prevents the collector from treating it as soft.",
+    "Capturing the string gives the supplier a strong path to it."
+   ],
+   "answer": 3,
+   "explanation": "The live slot reaches the supplier, which reaches the captured string. The preview is therefore strongly reachable independently of the soft reference."
+  },
+  {
+   "q": "A preview has no strong path from a GC root. It is the target of a weak reference and is also strongly reachable from a softly reachable object that the collector elects to retain. What happens to the weak reference on account of this reachability decision?",
+   "options": [
+    "It is cleared because only direct soft references can protect a preview.",
+    "It is kept because the retained soft path also reaches the preview.",
+    "It is cleared because weak processing ignores retained soft paths.",
+    "It is enqueued without clearing because the soft path remains."
+   ],
+   "answer": 1,
+   "explanation": "Reachability depends on entire paths, not just the links directly targeting the preview. The retained soft path prevents the collector from treating the preview as merely weakly reachable."
+  },
+  {
+   "q": "A registry retains a registered WeakReference. The collector clears it, but a subsequent `queue.poll()` returns `null`. No other application code drains the queue. What explains the two observations?",
+   "options": [
+    "The cleared wrapper may still be waiting for the Reference Handler.",
+    "Polling an empty queue cancels pending delivery for that wrapper.",
+    "Clearing occurs only after an application thread dequeues the wrapper.",
+    "The collector has to reclaim the referent before it can clear the wrapper."
+   ],
+   "answer": 0,
+   "explanation": "In HotSpot, clearing and delivery are separate steps. The Reference Handler may not yet have moved the processed wrapper onto the public queue, and `poll()` reports only what is available at that instant."
+  },
+  {
+   "q": "A registry has queued wrappers but receives no requests for hours. It currently polls only during registration. Which change processes notifications during idle periods without busy-waiting?",
+   "options": [
+    "Poll once after each registration, but move the poll outside the map lock.",
+    "Pause briefly before each existing poll so the collector can finish.",
+    "Run a managed worker that waits in `remove()` and supports interruption.",
+    "Keep the wrapper registered and let the Reference Handler remove map entries."
+   ],
+   "answer": 2,
+   "explanation": "`ReferenceQueue.remove()` blocks until work arrives and can be interrupted for shutdown. The JVM delivers the wrapper, but application code still owns registry removal and must synchronize access to shared state."
+  },
+  {
+   "q": "A diagnostic log reports an object as collected before the method that created it returns. The object was held in a local variable, but its last required use had already finished. Which interpretation fits the lesson?",
+   "options": [
+    "The local keeps the object alive until the method frame is removed.",
+    "The local can stop keeping the object alive before its scope ends.",
+    "The local stops keeping the object alive only after assignment to `null`.",
+    "The local keeps the object alive until the next application lock release."
+   ],
+   "answer": 1,
+   "explanation": "Lexical scope does not guarantee GC liveness. If the runtime no longer needs the local reference, it can stop treating that reference as live even though execution remains inside the method."
+  },
+  {
+   "q": "The weak-reference probe calls `System.gc()` and then `queue.remove(1_000)`. What can a tester conclude if it prints `Received wrapper: false` and `After wait, cleared: true`?",
+   "options": [
+    "The wrapper was dequeued before clearing, but the log lines appeared in reverse order.",
+    "The wrapper was enqueued during the timed wait, but the waiting call skipped it.",
+    "The wrapper was cleared before the timed wait started, so delivery must have failed.",
+    "The wrapper was not returned within the wait, but was cleared by the final check."
+   ],
+   "answer": 3,
+   "explanation": "The timed wait and the clearing check observe different events at different times. The output doesn't say whether clearing occurred before or after the wait expired, and `System.gc()` does not guarantee delivery by a deadline."
+  },
+  {
+   "q": "A `WeakHashMap<Request, Timing>` value no longer has a direct `Request` field, but it stores a callback that captures the key request. The map is still live. Why can the entry remain indefinitely?",
+   "options": [
+    "The callback changes the key comparison from equality to object identity.",
+    "The map reaches the request through the value and its callback.",
+    "The weak link becomes strong as soon as the map reads the value.",
+    "The callback prevents the map from polling its internal reference queue."
+   ],
+   "answer": 1,
+   "explanation": "The map strongly retains the value, which retains the callback, which retains the request. An indirect strong path defeats weak-key collection just as a direct field would."
+  },
+  {
+   "q": "A diagnostics registry switches to `WeakHashMap<Request, Long>`. Requests now compare equal by invoice ID. Two distinct request instances for the same invoice are both live and recorded. What can go wrong?",
+   "options": [
+    "Both timings are discarded because equal keys cannot be weakly referenced.",
+    "The map stores separate timings because weak keys always use instance identity.",
+    "The later timing can replace the earlier one because the map compares keys by equality.",
+    "The first timing is retained because the live first key blocks replacement."
+   ],
+   "answer": 2,
+   "explanation": "`WeakHashMap` follows `equals()` and `hashCode()`. Weakness determines whether the map keeps a key alive, not whether two distinct instances are treated as the same key."
+  }
+ ]
+}

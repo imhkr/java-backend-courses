@@ -1,0 +1,115 @@
+{
+ "title": "Building a Batch Job Quiz",
+ "questions": [
+  {
+   "q": "A developer removes `@StepScope` from `stockReader` but leaves its `@Value` expression unchanged. Why can the application now fail before the job starts?",
+   "options": [
+    "The reader factory requires a saved `ExecutionContext` before it can construct the singleton.",
+    "The reader constructor opens the CSV before the step can tell it to skip the header.",
+    "Spring tries to resolve `jobParameters` while creating the singleton, before a step execution exists.",
+    "The launcher requires a separate reader bean definition for every job execution ID."
+   ],
+   "answer": 2,
+   "explanation": "With `@StepScope`, Spring injects a proxy at startup and creates the actual reader during the step execution, when the job parameters are available."
+  },
+  {
+   "q": "The configured reader encounters `northwind,DRILL-02,ten` and then `northwind,SAW-03`. With skip budget remaining, how are the two rejects counted, in order?",
+   "options": [
+    "A process skip, then a read skip.",
+    "A read skip, then a process skip.",
+    "A process skip, then another process skip.",
+    "A read skip, then another read skip."
+   ],
+   "answer": 0,
+   "explanation": "The reader maps `ten` to a string, so integer conversion fails in the processor. The missing field causes a parse failure before the reader returns an item."
+  },
+  {
+   "q": "A replacement CSV reader returns `VendorStockLine` instead of `StockLine`. The JDBC writer still accepts `StockRow`. Which processor and Spring Batch 6 builder declarations align with both components?",
+   "options": [
+    "`ItemProcessor<StockLine, StockRow>` with `.<VendorStockLine, StockRow>chunk(200)`.",
+    "`ItemProcessor<VendorStockLine, StockRow>` with `.<StockRow, VendorStockLine>chunk(200)`.",
+    "`ItemProcessor<VendorStockLine, VendorStockLine>` with `.<VendorStockLine, StockRow>chunk(200)`.",
+    "`ItemProcessor<VendorStockLine, StockRow>` with `.<VendorStockLine, StockRow>chunk(200)`."
+   ],
+   "answer": 3,
+   "explanation": "The first chunk type is the reader output and processor input. The second is the processor output and the type accepted by the writer."
+  },
+  {
+   "q": "A refactor changes the writer's `MapSqlParameterSource` key from `supplier` to `supplierCode`. The SQL still uses `:supplier`. What is the smallest fix that preserves the SQL?",
+   "options": [
+    "Rename the tokenizer field from `supplier_code` to `supplierCode`.",
+    "Bind `row.supplierCode()` under the key `supplier` again.",
+    "Rename the `StockRow` component from `supplierCode` to `supplier`.",
+    "Bind `row.supplierCode()` under the key `supplier_code` instead."
+   ],
+   "answer": 1,
+   "explanation": "The JDBC writer looks up the name in the SQL placeholder in the parameter source. The CSV field, database column, and record accessor do not determine that lookup."
+  },
+  {
+   "q": "After a refactor, the stock writer and batch repository commit through separate local transactions. Which change restores atomic stock writes and checkpoints without a distributed transaction?",
+   "options": [
+    "Use one shared data source and transaction manager for both the writer and repository.",
+    "Commit the stock changes first, then immediately commit the checkpoint on the repository connection.",
+    "Commit the checkpoint first, then retry the stock transaction if its commit fails.",
+    "Point both data sources at the same database while keeping the two local transactions."
+   ],
+   "answer": 0,
+   "explanation": "Stock writes and progress updates must participate in the same transaction. Ordering independent commits, even against the same database, leaves a window in which only one change is durable."
+  },
+  {
+   "q": "Chunk one commits. Writing chunk two keeps throwing `CannotAcquireLockException` until the configured retry policy is exhausted. What should the operator expect?",
+   "options": [
+    "The execution fails, both chunks roll back, and the restart begins at the file header.",
+    "The execution completes, chunk one stays committed, and chunk two counts against the skip budget.",
+    "The execution fails, chunk one stays committed, and the checkpoint remains at that commit.",
+    "The execution fails, chunk one stays committed, and the checkpoint advances past chunk two."
+   ],
+   "answer": 2,
+   "explanation": "The lock error is retryable but not skippable. Exhausting retries fails the execution without committing chunk two or advancing its checkpoint."
+  },
+  {
+   "q": "One step execution has already committed six read skips and four process skips. The first record of the next chunk is malformed. How does the configured policy handle it?",
+   "options": [
+    "Skip the record because read skips have not reached their own limit.",
+    "Fail the step because the execution has spent its shared skip budget.",
+    "Skip the record because the new chunk starts with a fresh skip budget.",
+    "Retry the read because the skip budget is exhausted but retries remain."
+   ],
+   "answer": 1,
+   "explanation": "`skipLimit(10)` is shared across read, process, and write skips in one step execution. The next eligible error fails the step without undoing earlier commits."
+  },
+  {
+   "q": "A failed attempt committed seven skips before hitting an unrelated error. After repair, an eligible restart encounters four bad records beyond the checkpoint and no other failures. What should the metadata show?",
+   "options": [
+    "The restart completes with four skips, and the failed attempt's skip count resets.",
+    "The restart fails on the fourth bad record, and the failed attempt retains its seven.",
+    "The restart completes with eleven skips, and the failed attempt retains its seven.",
+    "The restart completes with four skips, and the failed attempt retains its seven."
+   ],
+   "answer": 3,
+   "explanation": "The skip budget and counts belong to each step execution. Restart restores progress but neither carries forward the previous attempt's skip count nor overwrites its history."
+  },
+  {
+   "q": "A CSV contains 601 valid, unique records. With chunks of 200, a non-skippable processor error on record 451 fails the first attempt. The cause is removed and the same input is restarted successfully. What should the repository show?",
+   "options": [
+    "One instance, two executions, and a restart `write_count` of 601.",
+    "One instance, two executions, and a restart `write_count` of 201.",
+    "Two instances, two executions, and a restart `write_count` of 201.",
+    "One instance, two executions, and a restart `write_count` of 150."
+   ],
+   "answer": 1,
+   "explanation": "The first two chunks commit 400 rows. The restart creates a new execution of the same instance and writes the remaining 201 rows, including work from the failed chunk."
+  },
+  {
+   "q": "A failed launch used `input=/stage/northwind.csv`. The operator relaunches with `input=/stage/northwind.csv run=2`, intending `run` to label the attempt. What does the runner actually request?",
+   "options": [
+    "The original instance from its checkpoint, because `input` still names the same file.",
+    "The original instance from its checkpoint, with `run` used as its execution ID.",
+    "A new instance from the beginning, because `run` adds an identifying job parameter.",
+    "The original instance from the beginning, because `run` resets its saved reader state."
+   ],
+   "answer": 2,
+   "explanation": "The simple non-option `name=value` syntax adds an identifying parameter. Adding `run=2` changes the instance identity; an ordinary restart already gets a new execution ID."
+  }
+ ]
+}

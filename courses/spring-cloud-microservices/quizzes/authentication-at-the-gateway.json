@@ -1,0 +1,115 @@
+{
+ "title": "Authentication at the Gateway Quiz",
+ "questions": [
+  {
+   "q": "A future Billing route trusts the same issuer as Orders but requires the audience `billing-api`. A caller presents an otherwise valid token whose only audience is `orders-api`. What should the gateway do?",
+   "options": [
+    "Accept it if the token includes the scope required by the Billing route.",
+    "Accept it if the signature verifies with the issuer's configured key set.",
+    "Reject it because the token was not issued for the Billing API.",
+    "Forward it because only the destination service can check a token's audience."
+   ],
+   "answer": 2,
+   "explanation": "The audience identifies the intended API. A trusted issuer, a valid signature, and even a matching scope do not make an Orders token valid for Billing."
+  },
+  {
+   "q": "Three requests target `GET /api/orders/42`: one has an expired token, one has a valid token without `orders.read`, and one has a valid token with `orders.read` but a different subject. Which sequence identifies the rejecting component and status?",
+   "options": [
+    "Gateway `401`, gateway `403`, Orders `403`.",
+    "Gateway `401`, Orders `403`, gateway `403`.",
+    "Gateway `403`, gateway `401`, Orders `403`.",
+    "Orders `401`, gateway `403`, Orders `403`."
+   ],
+   "answer": 0,
+   "explanation": "The gateway rejects the expired credential with `401` and the authenticated caller without the scope with `403`. The scoped caller reaches Orders, where the ownership check returns `403`."
+  },
+  {
+   "q": "You add `POST /api/orders/42` to Orders without changing the gateway. The gateway's path predicate matches the request, and the caller has a valid token with `orders.read`. What happens?",
+   "options": [
+    "The gateway forwards it because the route predicate does not restrict the method.",
+    "The gateway returns `401` because the token's read scope cannot authenticate a write.",
+    "The gateway forwards it and the Orders security chain returns `403`.",
+    "The gateway returns `403` because the request falls through to `denyAll()`."
+   ],
+   "answer": 3,
+   "explanation": "The gateway's authorization rule permits only `GET` on the Orders path. The authenticated `POST` falls through to `denyAll()` and never reaches route handling."
+  },
+  {
+   "q": "The issuer sends a verified JWT with `scope` set to `orders.read`, but the gateway rule was changed to `.hasAuthority(\"orders.read\")`. No custom authority converter is configured. What is the correct fix?",
+   "options": [
+    "Keep the rule and have the issuer put `SCOPE_orders.read` in the token.",
+    "Check `SCOPE_orders.read` in the rule and leave the token scope unchanged.",
+    "Keep the rule and move `orders.read` from the `scope` claim to `scp`.",
+    "Check `orders.read` with `hasRole` and leave the token scope unchanged."
+   ],
+   "answer": 1,
+   "explanation": "The default converter prefixes scopes from `scope` or `scp` with `SCOPE_`. The issuer supplies `orders.read`, and the application checks the resulting `SCOPE_orders.read` authority."
+  },
+  {
+   "q": "The gateway configures `issuer-uri`, `jwk-set-uri`, and the `orders-api` audience. A JWT verifies against the configured keys and names the correct audience, but its `iss` does not match `issuer-uri`. What happens?",
+   "options": [
+    "It is rejected because the explicit key-set address does not disable issuer validation.",
+    "It is accepted because the configured key-set address takes precedence over `iss`.",
+    "It is accepted because audience validation replaces issuer validation with explicit keys.",
+    "It is rejected only if issuer metadata points to a different key-set address."
+   ],
+   "answer": 0,
+   "explanation": "An explicit `jwk-set-uri` avoids metadata lookup to discover the public keys. The decoder still validates the token's issuer against `issuer-uri`."
+  },
+  {
+   "q": "The gateway accepts a token and forwards the request using the route shown in the lesson. Which credentials does Orders receive and use?",
+   "options": [
+    "A new bearer token minted by the gateway and validated by Orders.",
+    "A forwarded `X-User-Id` header that Orders treats as the caller's identity.",
+    "The original bearer token, which Orders validates independently before using its subject.",
+    "The original bearer token, whose signature Orders trusts the gateway to have checked."
+   ],
+   "answer": 2,
+   "explanation": "The route strips `X-User-Id` but leaves `Authorization` intact. Orders validates the forwarded token itself; forwarding it does not require a token relay filter."
+  },
+  {
+   "q": "A browser sends one authorized request to the gateway, then repeats it on the same connection without an `Authorization` header. With the lesson's no-op security context repository and bearer-only configuration, what happens?",
+   "options": [
+    "The gateway forwards it because the connection already has an authenticated identity.",
+    "The gateway returns `401` because the new request has no bearer credential.",
+    "The gateway returns `403` because the previous identity no longer has a scope.",
+    "The gateway forwards it because Reactor retains the identity across subscriptions."
+   ],
+   "answer": 1,
+   "explanation": "The no-op repository does not save or load a caller's identity across requests. Reusing a connection does not authenticate the second request, which receives `401`."
+  },
+  {
+   "q": "A gateway team adds cookie-based authentication for browser users to the same security chain. Which assumption behind disabling CSRF no longer holds?",
+   "options": [
+    "The assumption that security filters run before the gateway matches a route.",
+    "The assumption that the decoder checks the audience as well as the signature.",
+    "The assumption that the destination service makes the final authorization decision.",
+    "The assumption that browsers do not automatically attach an accepted credential."
+   ],
+   "answer": 3,
+   "explanation": "The original configuration accepts only explicitly attached bearer credentials. Browsers can attach authentication cookies automatically, so the original rationale for disabling CSRF no longer applies."
+  },
+  {
+   "q": "For a request with a malformed bearer token, which debugger trace is consistent with the gateway's request processing?",
+   "options": [
+    "`NettyRoutingFilter` runs before the decoder rejects the token and returns `401`.",
+    "`JwtReactiveAuthenticationManager` invokes the decoder, but `NettyRoutingFilter` never runs.",
+    "`RoutePredicateHandlerMapping` selects Orders before the decoder rejects the token.",
+    "`AuthorizationWebFilter` checks the token's scope before the authentication manager runs."
+   ],
+   "answer": 1,
+   "explanation": "For a presented bearer token, the authentication manager calls the decoder before the scope decision. A decoding failure ends the exchange before route selection or outbound routing."
+  },
+  {
+   "q": "The gateway starts successfully with a `ReactiveJwtDecoder` and a built `SecurityWebFilterChain`. What can you conclude from startup alone?",
+   "options": [
+    "The decoder has cached every signing key; individual requests need no key fetches.",
+    "The chain has authenticated the issuer; individual requests need only scope authorization.",
+    "The chain and decoder are configured; individual requests still need bearer authentication.",
+    "The chain has contacted Orders; individual requests can reuse the authenticated connection."
+   ],
+   "answer": 2,
+   "explanation": "Startup wires the filters and decoder. It does not establish a caller's identity, prove that all signing keys are cached, or make a request to Orders."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Debugging a Distributed Failure Quiz",
+ "questions": [
+  {
+   "q": "A gateway logs a 504 for a reservation while the matching Orders request is still waiting on Inventory. What does this establish about the failure?",
+   "options": [
+    "Orders stopped waiting first, and the gateway recorded the failure before Orders finished logging it.",
+    "Inventory stopped processing first, but Orders had not yet received the downstream error response.",
+    "The gateway stopped waiting first; the response does not establish whether Inventory committed.",
+    "The gateway stopped waiting first, so any later stock decrement belongs to another request."
+   ],
+   "answer": 2,
+   "explanation": "Identify which component generated the 504 before locating the expired timeout. The gateway's decision to stop waiting does not determine the outcome of work already underway downstream."
+  },
+  {
+   "q": "Reservations for MUG-42 slow down first. Later, other SKUs slow down while the Inventory pool reports four active connections and a rising pending count. Which explanation best fits that sequence?",
+   "options": [
+    "Blocked MUG-42 updates can hold all four connections, leaving unrelated requests waiting to borrow one.",
+    "Competing MUG-42 updates can make PostgreSQL lock the entire table, making unrelated updates wait there.",
+    "Timed-out Orders calls can retain Inventory connections until Orders sends a new request for each SKU.",
+    "Pending pool requests can already own connections, putting unrelated requests behind MUG-42 in PostgreSQL."
+   ],
+   "answer": 0,
+   "explanation": "Statements waiting on a row lock keep their borrowed connections. Once the pool is full, a request for another SKU can stall before sending any SQL to PostgreSQL."
+  },
+  {
+   "q": "In the lab, an Orders call succeeds after the controller switches to RestClient.create(baseUrl), but Inventory logs a different trace ID. What is the most direct correction?",
+   "options": [
+    "Force both services to sample every trace so they assign the same ID to the exchange.",
+    "Add a longer socket read timeout so the client span stays open while Inventory assigns its ID.",
+    "Export spans from both services so the backend can join requests by route and timestamp.",
+    "Build the client from the injected Boot-configured builder so it propagates the incoming trace."
+   ],
+   "answer": 3,
+   "explanation": "Creating a standalone client bypasses Boot's observation configuration. The injected builder preserves the instrumentation that propagates trace context, and building from it does not require giving up the custom request factory."
+  },
+  {
+   "q": "An Orders server span has ID S, and its outbound Inventory client span has ID C. With W3C trace propagation working, what should Inventory record for its server span?",
+   "options": [
+    "The same trace ID, a new span ID, and S as the parent span ID.",
+    "The same trace ID, a new span ID, and C as the parent span ID.",
+    "The same trace ID, C as the span ID, and S as the parent span ID.",
+    "A new trace ID, a new span ID, and C as the parent span ID."
+   ],
+   "answer": 1,
+   "explanation": "The outbound client sends its own span identity in traceparent. Inventory creates a distinct server span that belongs to the same trace and uses the outbound client span as its parent."
+  },
+  {
+   "q": "Inventory replies with HTTP 500 before the socket read timeout. What does the Orders controller return for that reservation?",
+   "options": [
+    "502 Bad Gateway, because Orders maps downstream HTTP errors other than 409 to that status.",
+    "504 Gateway Timeout, because Orders received a response but could not complete the reservation.",
+    "500 Internal Server Error, because Orders forwards the status carried by the downstream exception.",
+    "409 Conflict, because Orders maps downstream write failures to the reservation's conflict response."
+   ],
+   "answer": 0,
+   "explanation": "The HTTP 500 is handled by the RestClientResponseException branch. That branch preserves 409 and maps other downstream HTTP errors to 502; the socket-timeout check is in a different branch."
+  },
+  {
+   "q": "Stock starts at ten. One baseline reservation returns 204, then one blocked reservation returns 504. The audit session rolls back, Inventory logs changed=1 for the blocked request, and no other reservations run. What should a fresh stock query show?",
+   "options": [
+    "Nine units, because Inventory had to deliver its 204 before PostgreSQL could commit the update.",
+    "Nine units, because rolling back the audit also rolled back the update that was waiting on it.",
+    "Eight units, because the blocked statement committed after the audit transaction released the lock.",
+    "Ten units, because rolling back the audit restored the quantity from before the baseline request."
+   ],
+   "answer": 2,
+   "explanation": "The baseline consumes one unit. The audit rollback releases the lock but does not roll back another session's work. Inventory's waiting statement then completes in autocommit mode and consumes the second unit."
+  },
+  {
+   "q": "The database query links a waiting stock decrement to a blocker in the idle in transaction state. The blocker's last SQL updates audited_at. What is justified by that evidence?",
+   "options": [
+    "The audit update is still executing, and the state identifies a pause within that statement.",
+    "The audit session is blocking the decrement without currently running SQL; the displayed query is its last statement.",
+    "The audit worker is waiting on reporting, because the database state identifies what the application is doing.",
+    "The audit update is the transaction's only statement, because the activity view retains its full history."
+   ],
+   "answer": 1,
+   "explanation": "The blocker relationship identifies the session preventing progress. Idle in transaction means the session is not executing SQL but still has an open transaction. Its last query does not reveal its full transaction history or what the application is doing."
+  },
+  {
+   "q": "Why can the audit update block the reservation even though one sets audited_at and the other sets available?",
+   "options": [
+    "The shared primary-key index makes the two writes conflict even when they modify different stock rows.",
+    "The audit update blocks only while its SQL is running; the later wait must be in the connection pool.",
+    "The availability predicate reads the audit timestamp before checking whether the decrement is permitted.",
+    "Both statements update the same row, so the reservation waits for the audit transaction to end."
+   ],
+   "answer": 3,
+   "explanation": "Updating different columns does not avoid a write conflict on the same row. The audit transaction can keep its lock after its statement finishes, even while its session is idle."
+  },
+  {
+   "q": "On one request, Inventory spends 950 ms borrowing a connection before executing a transaction with lock_timeout of 700 ms and statement_timeout of 1100 ms. What can the team conclude about Orders' 1500 ms read timeout?",
+   "options": [
+    "The SQL limits leave a 400 ms response margin because the connection wait is part of statement_timeout.",
+    "The SQL limits do not guarantee a timely reply because the connection wait uses time outside both limits.",
+    "The SQL limits leave an 800 ms response margin because lock_timeout covers both pool and row waits.",
+    "The SQL limits reset the Orders read timer when Inventory obtains a connection and begins the transaction."
+   ],
+   "answer": 1,
+   "explanation": "Neither database timeout includes time spent borrowing a connection. A 950 ms pool wait followed by a 700 ms lock wait can already exceed Orders' read timeout, before Inventory returns a response."
+  },
+  {
+   "q": "A lock timeout aborts the UPDATE in the lab's explicit transaction. Before trying another SQL command to inspect stock, how should the operator recover without keeping transaction-local settings?",
+   "options": [
+    "Reset both timeout settings in the failed transaction, then rerun the query on the same connection.",
+    "Run the stock query in the failed transaction, then roll back once the quantity has been recorded.",
+    "Roll back the failed transaction, then run the stock query outside it or in a new transaction.",
+    "Run the stock query in a second session, leaving the failed transaction open to preserve the evidence."
+   ],
+   "answer": 2,
+   "explanation": "Roll back before continuing after an error in an explicit transaction. Ending that transaction also clears the SET LOCAL timeout settings."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Tasks, Plugins and the Build Cache Quiz",
+ "questions": [
+  {
+   "q": "Someone replaces `main.getJava().srcDir(generatedSources)` with `main.getJava().srcDir(\"build/generated/schema-revision\")`. Why can `compileJava` appear to work locally but fail in a clean checkout?",
+   "options": [
+    "The literal path makes the revision file optional when generated Java already exists.",
+    "The literal path keeps the producer dependency but excludes generated files from input snapshots.",
+    "The literal path finds existing sources but no longer identifies the task that produces them.",
+    "The literal path registers the generator only when the source directory already exists."
+   ],
+   "answer": 2,
+   "explanation": "The compiler can use files left by a previous build, but a plain path does not tell Gradle to schedule the generator. The output provider carries both the directory and its producer."
+  },
+  {
+   "q": "A teammate replaces `main.getJava().srcDir(generatedSources)` with `compileJava.dependsOn(generator)` and makes no other changes. What does this replacement preserve?",
+   "options": [
+    "It preserves the generator's execution order but loses generated-source discovery.",
+    "It preserves source discovery but loses the generator's execution order.",
+    "It loses both source discovery and the generator's execution order.",
+    "It preserves source discovery and still infers the generator's execution order."
+   ],
+   "answer": 0,
+   "explanation": "`dependsOn` schedules the generator before compilation, but it does not add the generator's output directory to the sources that the compiler reads."
+  },
+  {
+   "q": "Two checkouts use identical generator implementations and byte-identical revision files. The revision file has a different name in each checkout, and each task points to its own file. All other tracked inputs match. What does `PathSensitivity.NONE` imply?",
+   "options": [
+    "The second checkout can reuse local outputs but cannot restore another checkout's result.",
+    "The second checkout misses because relative filenames remain part of the input fingerprint.",
+    "The second checkout misses because the absolute output directory is part of the cache key.",
+    "The second checkout can restore the first result because the input file's path is ignored."
+   ],
+   "answer": 3,
+   "explanation": "`PathSensitivity.NONE` ignores the input file's name and location but still tracks its contents. Neither renaming that file nor changing the output destination prevents reuse by itself."
+  },
+  {
+   "q": "A successful generator run stored its outputs in the build cache. You delete only `SchemaRevision.java`, keep the build logic and revision unchanged, and run the generator with `--no-build-cache`. What should happen?",
+   "options": [
+    "Gradle reports `UP-TO-DATE` because the input fingerprint still matches local history.",
+    "Gradle runs the action because an output is missing and cache restoration is disabled.",
+    "Gradle reports `FROM-CACHE` because the local entry predates the cache flag.",
+    "Gradle fails validation because a declared output directory is no longer complete."
+   ],
+   "answer": 1,
+   "explanation": "Deleting a tracked output defeats the up-to-date check. With the build cache disabled, Gradle must run the action to recreate the file."
+  },
+  {
+   "q": "A previously non-cacheable generator reads `SCHEMA_REVISION` only through `System.getenv` inside its action. It sometimes stays `UP-TO-DATE` after the variable changes. What does making the task cacheable without changing its inputs do?",
+   "options": [
+    "It leaves stale local skips possible and adds a route for stale cache restores.",
+    "It leaves local checks unchanged but makes cache lookup track the environment automatically.",
+    "It fixes local checks but allows stale entries to be restored in clean workspaces.",
+    "It bypasses local checks and prevents stale restores when the environment changes."
+   ],
+   "answer": 0,
+   "explanation": "Making a task cacheable does not declare what the action reads. Gradle can still keep stale local output, and it can now also restore output stored under a key that omits the revision."
+  },
+  {
+   "q": "You replace the revision file with `SCHEMA_REVISION`, using `17` when the variable is absent. Which design makes the task reuse decisions track the same value that the action writes?",
+   "options": [
+    "Read the environment in the action and declare only the generated Java file as an output.",
+    "Resolve the environment provider in the action and rely on `@CacheableTask` to track the resolved value.",
+    "Bind the environment provider with its fallback to an `@Input` property and read that property in the action.",
+    "Declare the environment variable's name as an `@Input` and resolve its value separately in the action."
+   ],
+   "answer": 2,
+   "explanation": "The declared input must be the effective revision, including the fallback. Reading the same property in the action keeps the tracked value and generated output in agreement."
+  },
+  {
+   "q": "A second generator writes multiple Java types. After a schema is removed, the task runs successfully, yet code importing the removed type still compiles. The obsolete `.java` file is still in the generator's dedicated output directory. What is the root fix?",
+   "options": [
+    "Disable build caching for the generator so its action runs whenever compilation needs those sources.",
+    "Remove obsolete files from the generator's own output directory as part of regeneration.",
+    "Add an explicit compiler dependency so compilation waits for regeneration before reading the directory.",
+    "Use relative path sensitivity so Gradle deletes the output corresponding to each removed input."
+   ],
+   "answer": 1,
+   "explanation": "The action is already running but leaves obsolete source files behind. Neither task ordering nor input fingerprinting tells Gradle which files the generator should remove."
+  },
+  {
+   "q": "A service applies the schema revision plugin before applying the Java plugin. Why does the lesson's implementation still wire the generated sources correctly?",
+   "options": [
+    "`TaskProvider.flatMap` waits for the Java plugin before registering the generator.",
+    "`SourceSetContainer.named` creates the Java source sets if the Java plugin is not present.",
+    "The included build's `java-gradle-plugin` applies Java to the consuming service before configuration.",
+    "`withPlugin(\"java\", ...)` runs the source-set wiring when the Java plugin is present."
+   ],
+   "answer": 3,
+   "explanation": "`withPlugin` runs the callback immediately if Java is already applied, or when it is applied later. The callback can then access the Java source sets."
+  },
+  {
+   "q": "What can you conclude if `./gradlew compileJava --dry-run` lists `generateSchemaRevision` before `compileJava`?",
+   "options": [
+    "Gradle has verified the generator's local outputs, but it has not checked the compiler's output history.",
+    "The request selects both tasks in dependency order, but it does not reveal how outputs will be obtained.",
+    "Gradle would execute the generator action, but it has not decided whether compilation can be skipped.",
+    "Gradle found a generator cache entry, but it did not unpack that entry during the dry run."
+   ],
+   "answer": 1,
+   "explanation": "A dry run shows selected work and its order. It does not establish whether a real invocation would execute the action, keep local outputs, or restore cached ones."
+  },
+  {
+   "q": "The service has built successfully with revision `17`. You change the file to `0` and run `compileJava --build-cache` with the same plugin implementation. What happens to the dependent compilation?",
+   "options": [
+    "It compiles revision `17` because the old generated file remains in the output directory.",
+    "It proceeds after Gradle restores the cache entry for the last successful generator run.",
+    "It does not proceed because the changed input triggers generation and validation fails.",
+    "It proceeds if its own inputs still match the previous successful compiler execution."
+   ],
+   "answer": 2,
+   "explanation": "The changed input cannot reuse the result for `17`, and this implementation cannot have stored a successful result for `0`. The generator fails validation, so its dependent compiler does not proceed."
+  }
+ ]
+}

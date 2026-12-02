@@ -1,0 +1,115 @@
+{
+ "title": "UserDetailsService and Database Users Quiz",
+ "questions": [
+  {
+   "q": "A query returns one row with enabled = false and authority = NULL. What should loadUserByUsername do?",
+   "options": [
+    "Throw UsernameNotFoundException because the account is disabled.",
+    "Return enabled UserDetails and let the provider infer status from the empty grant list.",
+    "Return disabled UserDetails with the stored hash and no authorities.",
+    "Throw UsernameNotFoundException because the account has no grants."
+   ],
+   "answer": 2,
+   "explanation": "The row establishes that the account exists. A null authority from the left join means there are no grants; the enabled flag separately tells the provider that the account is disabled."
+  },
+  {
+   "q": "Support wants `mira` and `Mira` to identify the same account. Which change preserves a single definition of account identity?",
+   "options": [
+    "Use the same case-insensitive identity rule for lookup, account creation, and database uniqueness.",
+    "Lowercase lookup input and leave account creation and database uniqueness case-sensitive.",
+    "Lowercase newly created names and leave lookup and database uniqueness case-sensitive.",
+    "Make database uniqueness case-insensitive and keep lookup and account creation comparisons case-sensitive."
+   ],
+   "answer": 0,
+   "explanation": "All three paths must agree on what makes two login names the same. A case-insensitive constraint alone can prevent duplicates without making both spellings work at sign-in."
+  },
+  {
+   "q": "A mapper starts calling passwords.encode(account.passwordHash()) before building UserDetails. Why does Mira's correct password stop working?",
+   "options": [
+    "The encoder removes the algorithm identifier when its input is an encoded value.",
+    "The provider selects its password algorithm from the submitted password instead of the stored value.",
+    "The provider compares two newly encoded values, which differ because their salts are different.",
+    "The replacement hash verifies the stored hash text as input, not Mira's original password."
+   ],
+   "answer": 3,
+   "explanation": "Encoding the existing hash makes that hash string the input to a new password verifier. The provider instead needs the original stored value to check Mira's submitted password."
+  },
+  {
+   "q": "A developer replaces the left join with an inner join. Ren is enabled, has no grants, and submits the correct password from a fresh session. What happens when that session requests `/me`?",
+   "options": [
+    "The request returns HTTP 403 because Ren signs in without the required authority.",
+    "The request redirects to sign-in because the lookup returns no rows and authentication fails.",
+    "The request returns HTTP 200 because Ren's valid password satisfies the endpoint rule.",
+    "The request returns HTTP 500 because the mapper tries to convert a null authority."
+   ],
+   "answer": 1,
+   "explanation": "The inner join drops Ren's account row entirely. The lookup reports the account missing, so the later request is unauthenticated rather than authenticated but forbidden."
+  },
+  {
+   "q": "The database becomes unreachable during sign-in. What should the lookup and the application report?",
+   "options": [
+    "Propagate the database exception, keep the browser message generic, and count a backend failure separately.",
+    "Propagate the database exception, show its details on the sign-in page, and count a backend failure.",
+    "Throw UsernameNotFoundException, show a generic message, and count a rejected credential.",
+    "Throw UsernameNotFoundException, show a generic message, and infer an outage from the rejection count."
+   ],
+   "answer": 0,
+   "explanation": "A read failure does not establish that the account is absent. Preserving the failure internally makes outages diagnosable without exposing infrastructure details to the browser."
+  },
+  {
+   "q": "Which sequence matches a successful form login in the sample, which has no surrounding transaction?",
+   "options": [
+    "Map the query rows, verify the password, return the connection, then save the security context.",
+    "Map the query rows, return the connection, save the security context, then verify the password.",
+    "Map the query rows, return the connection, verify the password, then save the security context.",
+    "Verify the password, map the query rows, return the connection, then save the security context."
+   ],
+   "answer": 2,
+   "explanation": "Spring JDBC finishes reading the rows and releases the connection before returning the account details. The provider can then verify the password without holding the connection, and the filter saves the context after success."
+  },
+  {
+   "q": "After a successful login, what does the sample's ProviderManager erase before the filter saves the authentication?",
+   "options": [
+    "It clears the token's credentials but keeps the stored hash in the User principal.",
+    "It clears the token's credentials and the Spring Security User principal's password field.",
+    "It clears the User principal's password field but keeps the submitted password in the token.",
+    "It clears the token's credentials and the User principal's granted authorities."
+   ],
+   "answer": 1,
+   "explanation": "Credential erasure clears the successful token's credentials and reaches the Spring Security User principal, which also erases its password field. It leaves the authorities available for later access decisions."
+  },
+  {
+   "q": "Mira signs in with `ACCOUNT_READ`. Support then disables her account and removes the grant. No session is invalidated. What can happen on her next `/me` request with the same session?",
+   "options": [
+    "It redirects to sign-in because restoring the context reloads the enabled flag.",
+    "It returns HTTP 403 because the endpoint reads current grants from the database.",
+    "It returns HTTP 403 because the provider checks the enabled flag on each request.",
+    "It can return HTTP 200 because the saved authentication still carries the original grant."
+   ],
+   "answer": 3,
+   "explanation": "The endpoint authorizes against the authentication restored from the session. Database changes affect future logins but do not rewrite authentication already stored for an existing session."
+  },
+  {
+   "q": "Under load, connection acquisition and the account query remain fast, but password verification takes longer and CPUs are saturated. Which response targets the observed bottleneck?",
+   "options": [
+    "Increase the connection pool so more callers can reach the password verification stage.",
+    "Bound concurrent login work so verification does not build an unbounded CPU backlog.",
+    "Shorten the SQL query timeout so password verification cannot dominate total login time.",
+    "Wrap login in a transaction so verification can reuse the account lookup's connection."
+   ],
+   "answer": 1,
+   "explanation": "The measured delay is in compute, not database access. The lookup has already released its connection, so pool tuning and query timeouts do not address verification pressure."
+  },
+  {
+   "q": "Why does the DAO provider perform a dummy password check when the username is missing?",
+   "options": [
+    "To distinguish an account with no authorities from one that has no matching database row.",
+    "To make missing-account and wrong-password attempts take the same time regardless of query cost.",
+    "To reduce timing differences from wrong-password attempts without promising equal response times.",
+    "To ensure a failed database read can be reported as ordinary bad credentials without losing meaning."
+   ],
+   "answer": 2,
+   "explanation": "Dummy verification removes one obvious timing difference: skipping password work on a missing account. Query behavior and the verification cost of real stored hashes can still make the total times differ."
+  }
+ ]
+}

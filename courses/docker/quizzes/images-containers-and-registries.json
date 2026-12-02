@@ -1,0 +1,115 @@
+{
+ "title": "Images, Containers and Registries Quiz",
+ "questions": [
+  {
+   "q": "An engineer fixes a configuration file inside a running inventory container. After that container is replaced using the same image digest, the old configuration returns. How should the engineer make the fix part of the next release?",
+   "options": [
+    "Apply the fix in the running container, then stop and restart that instance.",
+    "Apply the fix in the running container, then push the existing release tag again.",
+    "Apply the fix to the build inputs, then build and publish a new image.",
+    "Apply the fix on the Docker host, then pull the existing release digest again."
+   ],
+   "answer": 2,
+   "explanation": "A change inside the container affects its writable layer, not the image. Changing the build inputs puts the fix into the starting filesystem of every new container made from the new image."
+  },
+  {
+   "q": "On a clean host with no mounts, you run `docker run --name inventory-a inventory:1.0.0 write`, then `docker run --rm inventory:1.0.0`, then `docker start --attach inventory-a`. What do the second and third commands print, respectively?",
+   "options": [
+    "`inventory ready; marker exists: false`, then `wrote marker: /tmp/inventory-marker.txt`",
+    "`inventory ready; marker exists: false`, then `inventory ready; marker exists: true`",
+    "`inventory ready; marker exists: true`, then `inventory ready; marker exists: true`",
+    "`inventory ready; marker exists: true`, then `wrote marker: /tmp/inventory-marker.txt`"
+   ],
+   "answer": 0,
+   "explanation": "The second command creates a fresh container with its own writable layer, so it cannot see the marker. The third command restarts the retained container with its original `write` argument, so Java writes the marker again."
+  },
+  {
+   "q": "You changed `InventoryApp.java` to print a new message but did not recompile or recreate the JAR. You build the lesson's Dockerfile again and run the resulting image. Why does it still print the old message?",
+   "options": [
+    "The build copies the unchanged JAR, which Java replaces with host classes.",
+    "The build copies the edited source but packages it only when Java starts.",
+    "The build reads the edited source but prefers classes from the base image.",
+    "The build copies the unchanged JAR and never compiles the edited source."
+   ],
+   "answer": 3,
+   "explanation": "The Dockerfile copies `build/inventory.jar` and does not compile anything. Editing a source file does not change the JAR that goes into the image."
+  },
+  {
+   "q": "On a fresh container with no mounts, what does `docker run --rm inventory:1.0.0 write extra` do with the Dockerfile and Java code shown in the lesson?",
+   "options": [
+    "It replaces the Java entrypoint with `write` and fails before the JVM starts.",
+    "It passes both arguments to Java and prints `inventory ready; marker exists: false`.",
+    "It passes both arguments to Java and writes the marker because `write` comes first.",
+    "It passes only `write` to Java and prints `wrote marker: /tmp/inventory-marker.txt`."
+   ],
+   "answer": 1,
+   "explanation": "Both arguments are appended to the exec-form entrypoint. The write branch requires exactly one argument, so the program instead checks for the marker, which is absent in the fresh container."
+  },
+  {
+   "q": "Two containers use the same image on Linux with an `overlayfs` snapshotter. One modifies a file that previously existed only in the image. Which account explains both the cost of the first write and why the other container still reads the original file?",
+   "options": [
+    "The file can be copied into the writer's upper layer, while the other container reads the lower layer.",
+    "The file is copied into a shared upper layer, but the other container keeps a cached copy.",
+    "The file is changed in the lower layer, but the other container keeps a snapshot of the old bytes.",
+    "The full image is copied at creation, so the writer updates its private copy without a copy-up."
+   ],
+   "answer": 0,
+   "explanation": "Modifying a file found only in a lower layer can require copying that file into the writing container's writable upper layer. The shared lower layer remains unchanged."
+  },
+  {
+   "q": "An ARM64 host pulls an image reference that resolves to an OCI image index. It already has one layer used by the ARM64 build. What should happen next?",
+   "options": [
+    "Docker selects the ARM64 configuration from the index and gets the layer list from that configuration.",
+    "Docker downloads the blobs for every platform in the index and selects the ARM64 manifest at startup.",
+    "Docker selects the ARM64 manifest and fetches the configuration and layers its image store is missing.",
+    "Docker selects the ARM64 manifest but downloads the cached layer again because the reference is an index."
+   ],
+   "answer": 2,
+   "explanation": "The index points to a manifest for the selected platform. That manifest describes the configuration and layers, and Docker can reuse matching content already in its image store."
+  },
+  {
+   "q": "During a pull, every downloaded blob matches the digest in its descriptor. A teammate says the successful checks prove the publisher can be trusted. What did the checks actually establish?",
+   "options": [
+    "The downloaded bytes came from the intended publisher, but the tag might still move later.",
+    "The downloaded bytes match their descriptors, but the checks do not establish publisher trust.",
+    "The downloaded bytes are safe to execute, but their compatibility with this host is not checked.",
+    "The downloaded bytes match the team's tested build, but the registry might delete them later."
+   ],
+   "answer": 1,
+   "explanation": "Digest verification compares received bytes with an expected fingerprint. It does not tell you who supplied that fingerprint, whether you should trust the publisher, or whether the content is a build your team approved."
+  },
+  {
+   "q": "You run `docker create --name inventory-trace inventory:1.0.0 write` and save the returned ID. Before any start command, a teammate expects the marker to exist because Docker returned an ID. What does the ID actually confirm?",
+   "options": [
+    "Docker ran Java successfully and retained an instance so its writes can be inspected.",
+    "Docker resolved the image and reserved an ID, but will create the instance at startup.",
+    "Docker launched Java and paused it before `main`, ready for the start command to resume it.",
+    "Docker created an instance with its run settings and writable state, but has not run Java."
+   ],
+   "answer": 3,
+   "explanation": "Creation prepares the container instance without executing its entrypoint. The marker is written only when the container starts and Java runs with the `write` argument."
+  },
+  {
+   "q": "`docker start --attach inventory-trace` prints the marker message and returns. Inspecting the retained container reports `exited 0`. How should you interpret that result?",
+   "options": [
+    "Java finished successfully, but Docker keeps the container running until it is removed.",
+    "Java finished successfully, and the container stopped because its main process exited.",
+    "The CLI detached successfully, but Java keeps running under the shim in the background.",
+    "Docker stopped Java after capturing its output, and zero reports that attachment succeeded."
+   ],
+   "answer": 1,
+   "explanation": "Java is the main process in this example. Its normal exit ends the container's execution with status zero; the stopped container remains available for inspection."
+  },
+  {
+   "q": "Host A has a cached `registry.example.com/backend/inventory:latest` that points to build A. The registry moves `latest` to build B, and host B has no local copy. Both hosts now run the same tagged reference using Docker's default pull behavior. What happens?",
+   "options": [
+    "Both hosts run build B because Docker refreshes `latest` before starting a container.",
+    "Host A runs build B, while host B fails because `docker run` cannot pull a missing image.",
+    "Host A runs cached build A, while host B pulls and runs build B.",
+    "Host A refuses the stale local tag, while host B pulls and runs build B."
+   ],
+   "answer": 2,
+   "explanation": "By default, `docker run` uses a matching local image when one exists and pulls when it does not. `latest` is an ordinary tag and does not force a registry check."
+  }
+ ]
+}

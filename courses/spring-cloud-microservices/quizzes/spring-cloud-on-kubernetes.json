@@ -1,0 +1,115 @@
+{
+ "title": "Spring Cloud on Kubernetes Quiz",
+ "questions": [
+  {
+   "q": "Inventory can answer a warehouse-specific stock query on any ready replica. A separate dispatcher must send work to a replica whose metadata names the destination warehouse. Which routing design fits both callers?",
+   "options": [
+    "Have both callers discover replicas and select one using the warehouse name.",
+    "Have both callers use the Service and pass the warehouse in the request.",
+    "Have orders call the Service and have the dispatcher discover and filter instances.",
+    "Have orders discover replicas and have the dispatcher call the regular Service."
+   ],
+   "answer": 2,
+   "explanation": "The warehouse is a business input for orders but a backend-selection rule for the dispatcher. The regular Service can route orders to any ready replica; the dispatcher needs metadata and a selection rule."
+  },
+  {
+   "q": "A reviewer suggests enabling automatic ServiceAccount token mounting so orders can read its mounted ConfigMap and resolve inventory. What should you tell the reviewer?",
+   "options": [
+    "The node prepares the volume, and Service DNS does not require an application API token.",
+    "The token is needed for Service DNS, but the volume mount works without it.",
+    "The token is needed during startup, but it can be removed once orders is ready.",
+    "The token is needed for the volume mount, but Service DNS works without it."
+   ],
+   "answer": 0,
+   "explanation": "The node prepares the ConfigMap volume before the container starts. Orders reads a local file and uses DNS and the cluster network; none of those operations requires orders to authenticate to the Kubernetes API."
+  },
+  {
+   "q": "Suppose orders instead mounts a mutable ConfigMap. You confirm that the mounted file now says 700ms, but the Pod has not restarted and no refresh mechanism is configured. What timeout does the next /stock call use?",
+   "options": [
+    "It uses 500ms until the next readiness check triggers configuration binding.",
+    "It uses 700ms if the transport opens a new connection for the next request.",
+    "It uses 700ms because each controller invocation binds the settings record again.",
+    "It uses 500ms because the existing request factory still holds its startup value."
+   ],
+   "answer": 3,
+   "explanation": "Boot binds the settings at startup, and the client bean copies the timeout into its request factory. Updating the mounted file does not rebind the record or reconfigure the factory."
+  },
+  {
+   "q": "Inventory becomes unreachable, but the orders process and its health endpoints remain healthy. Under the sample configuration, what should happen?",
+   "options": [
+    "Orders remains ready and returns zero stock instead of propagating an upstream failure.",
+    "Orders remains ready, and an availability call that fails to reach inventory returns HTTP 503.",
+    "Orders becomes unready after the next probe, even though inventory is absent from its health group.",
+    "Orders remains ready, but an availability call that fails to reach inventory returns HTTP 500."
+   ],
+   "answer": 1,
+   "explanation": "The readiness group does not check inventory, so the outage does not by itself remove orders from traffic. The controller converts the failed upstream call into HTTP 503 rather than reporting a stock quantity."
+  },
+  {
+   "q": "During startup, a debugger stops immediately after the embedded Tomcat server is created in onRefresh(). Why can the startup probe still fail to connect?",
+   "options": [
+    "Boot removes the server connectors during creation and starts the server later in finishRefresh().",
+    "The kubelet waits for the readiness endpoint to succeed before connecting to the liveness endpoint.",
+    "The HTTP port opens during onRefresh(), but Actuator refuses connections until orders is ready.",
+    "The HTTP port opens only after the orders Service adds the Pod to an EndpointSlice."
+   ],
+   "answer": 0,
+   "explanation": "Creating embedded Tomcat does not start accepting HTTP traffic. Boot starts the server through WebServerStartStopLifecycle during finishRefresh(), after singleton creation."
+  },
+  {
+   "q": "A debugger shows http://inventory:8080/stock entering the sample request factory. The destination Pod changes after an inventory rollout. What explains why the URI stays the same?",
+   "options": [
+    "The resolver returns a ready Pod IP, while preserving the hostname in the request URI.",
+    "Spring Cloud LoadBalancer selects a new instance after the request factory receives the URI.",
+    "DNS resolves the Service address, and the cluster network selects the backend for a new connection.",
+    "The EndpointSlice controller rewrites outgoing request URIs when inventory Pods are replaced."
+   ],
+   "answer": 2,
+   "explanation": "The ordinary client resolves inventory to the regular Service's ClusterIP. The cluster network forwards connections from that address to eligible backends without rewriting the Java client's URI."
+  },
+  {
+   "q": "A teammate switches the inventory client to an @LoadBalanced RestClient.Builder with the Spring Cloud LoadBalancer integration active. The base URL is unchanged. What assumption in the original design no longer holds?",
+   "options": [
+    "The factory still applies separate limits for establishing a connection and reading the response.",
+    "The inventory host is handled as ordinary DNS rather than as an instance lookup key.",
+    "The servlet request thread still waits while the synchronous outbound request completes.",
+    "The controller still supplies a relative stock path that is combined with the base URL."
+   ],
+   "answer": 1,
+   "explanation": "With the load-balancer integration active, the builder treats the URI host as a service ID. It selects a ServiceInstance and rewrites the request target rather than simply resolving that host as ordinary Service DNS."
+  },
+  {
+   "q": "Someone changes SPRING_CONFIG_ADDITIONAL_LOCATION from file:/etc/orders/ to file:/etc/orders, leaving the mount and its contents unchanged. Which diagnosis follows from the example?",
+   "options": [
+    "Boot still reads the mounted directory because configuration directories are inferred from volume mounts.",
+    "Boot reads the mounted directory but stops loading the application.yml packaged inside the image.",
+    "Boot treats the location as optional because it was supplied through an environment variable.",
+    "The trailing slash marks the location as a directory; restore it so Boot searches there for application.yml."
+   ],
+   "answer": 3,
+   "explanation": "The trailing slash identifies the additional location as a directory. The volume mount alone does not tell Boot to search that directory for configuration."
+  },
+  {
+   "q": "A new orders Pod has been Ready for two seconds during the rollout. Both old replicas are healthy. What do minReadySeconds: 5 and maxUnavailable: 0 imply at that moment?",
+   "options": [
+    "The Pod neither receives Service traffic nor counts as available until five seconds have elapsed.",
+    "The Pod may receive Service traffic, but it does not yet count as available for scaling down an old replica.",
+    "The Pod counts as available immediately, but Service routing waits until five seconds have elapsed.",
+    "The Pod may receive Service traffic and counts as available because the rollout allows no unavailable replicas."
+   ],
+   "answer": 1,
+   "explanation": "Pod readiness and Deployment availability are separate milestones. Readiness can make a Pod eligible for Service traffic before it has stayed ready long enough to count as an available replacement."
+  },
+  {
+   "q": "An operator creates orders-config-v2 with a 700ms timeout and restarts the orders Deployment without changing its ConfigMap reference. What do the replacement Pods use?",
+   "options": [
+    "They use 700ms because a restart picks the newest ConfigMap with the same name prefix.",
+    "They use 700ms because the restarted Pod template resolves the volume name to the latest revision.",
+    "They use 500ms because the Pod template still names orders-config-v1 as the volume source.",
+    "They use 500ms initially and switch to 700ms when the node refreshes the mounted directory."
+   ],
+   "answer": 2,
+   "explanation": "A restart replaces Pods but does not change the named ConfigMap in the template. Each replacement mounts orders-config-v1 and binds its 500ms value."
+  }
+ ]
+}

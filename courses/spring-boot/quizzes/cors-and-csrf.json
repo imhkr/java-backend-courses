@@ -1,0 +1,115 @@
+{
+ "title": "CORS and CSRF Quiz",
+ "questions": [
+  {
+   "q": "Why can the console use the API's host-only SameSite=Lax session cookie while still needing CORS for a credentialed token fetch?",
+   "options": [
+    "The hosts share an origin, but the cookie's host-only scope requires a CORS grant.",
+    "The hosts are cross-site but same-origin, and the cookie is sent to the console host.",
+    "The hosts are same-site but cross-origin, and the cookie is sent to the API host.",
+    "The hosts become same-origin for cookie purposes once the API allows credentials."
+   ],
+   "answer": 2,
+   "explanation": "Both HTTPS hosts belong to the same site, but their different hostnames make them different origins. The cookie is scoped to the request destination, the API host, and the cross-origin fetch must opt in to sending it."
+  },
+  {
+   "q": "The digest preflight response has status 200, the exact console origin, permission for credentials and POST, and only content-type in Access-Control-Allow-Headers. What happens?",
+   "options": [
+    "The browser withholds the POST because the response does not allow the requested token header.",
+    "The browser sends the POST without the token header because the JSON content type is allowed.",
+    "The browser sends the POST with the token header but hides the resulting response.",
+    "The browser sends the POST because a credentialed origin grant covers the remaining headers."
+   ],
+   "answer": 0,
+   "explanation": "The browser checks the requested headers as well as the origin and method. A successful status does not compensate for the missing permission to send X-CSRF-TOKEN."
+  },
+  {
+   "q": "A teammate replaces POST with OPTIONS in the policy's allowed methods, arguing that the probe is an OPTIONS request. What is the effect on the console's save?",
+   "options": [
+    "The probe succeeds, and authorization rejects the POST because OPTIONS is the only authenticated method.",
+    "The probe fails because the browser treats POST as the probe method when OPTIONS is configured.",
+    "The probe succeeds, and CSRF rejects the POST because OPTIONS does not require a token.",
+    "The probe fails because the browser asks for permission to send POST, which the policy no longer allows."
+   ],
+   "answer": 3,
+   "explanation": "The probe travels as OPTIONS, but Spring checks the proposed POST named in Access-Control-Request-Method. The policy must allow the actual method."
+  },
+  {
+   "q": "An allowed console preflight has no session cookie. Why can it succeed even though the digest endpoint requires authentication?",
+   "options": [
+    "AuthorizationFilter treats the allowed origin as an authenticated identity for the probe.",
+    "CorsFilter answers the probe and ends the chain before CSRF and endpoint authorization.",
+    "CsrfFilter marks the probe as authenticated because OPTIONS is a safe method.",
+    "DispatcherServlet handles the probe before the security filter chain examines the request."
+   ],
+   "answer": 1,
+   "explanation": "CorsFilter evaluates the probe and returns the allow headers without invoking the downstream filters. The rule requiring authentication still applies to the actual digest request."
+  },
+  {
+   "q": "Which operation forces Spring Security's deferred token to be loaded or created during an authenticated GET /csrf?",
+   "options": [
+    "Calling getToken() on the CsrfToken exposed to the controller.",
+    "Checking the authenticated access rule before the request reaches MVC.",
+    "Looking up the path's CORS policy before the request reaches MVC.",
+    "Setting Cache-Control to no-store on the controller's response."
+   ],
+   "answer": 0,
+   "explanation": "A safe-method request can carry a deferred token without resolving it. The controller needs the value to build its response, so getToken() loads it or causes a new token to be generated and saved in the session."
+  },
+  {
+   "q": "Two GET /csrf calls in the same signed-in session return different token strings. No login, logout, or session expiry occurs between them. Why can the first value still work?",
+   "options": [
+    "The values can use different session tokens while the repository retains the previous token for one write.",
+    "The values can use different session tokens while Spring binds both tokens to the same request origin.",
+    "The values can use different random masks while decoding to the same token stored in the session.",
+    "The values can use different random masks while the preflight cache keeps the first token valid."
+   ],
+   "answer": 2,
+   "explanation": "The request handler uses fresh random bytes to mask the same underlying token. On submission it decodes the mask, and Spring compares the recovered value with the expected session token."
+  },
+  {
+   "q": "Two requests go to the digest POST endpoint from the allowed console origin. One has a valid session but no token; the other has a header value issued for a different authenticated session. What do they have in common?",
+   "options": [
+    "Both fail CORS because the allowed header must contain a token bound to the origin.",
+    "Both receive 403 from CsrfFilter before the controller can change the preference.",
+    "Both redirect to login because a rejected token invalidates the authenticated session.",
+    "Both reach endpoint authorization because the session takes precedence over the supplied token."
+   ],
+   "answer": 1,
+   "explanation": "Neither request proves possession of the token expected for its own session. The CSRF filter denies the write before the controller runs, independently of the origin grant."
+  },
+  {
+   "q": "The gateway forwards the digest POST but strips Access-Control-Allow-Origin from the returned response. Backend logs confirm the controller saved the preference and returned 204. What should the console infer?",
+   "options": [
+    "The save was rolled back because the browser could not validate the response's origin.",
+    "The save succeeded and fetch can still inspect the 204 status because there is no response body.",
+    "The save was blocked by preflight because the POST response did not repeat the origin grant.",
+    "The save took effect despite the browser blocking access to the response; a blind retry is not a general fix."
+   ],
+   "answer": 3,
+   "explanation": "CORS enforcement on the returned response controls what the script can see. It does not undo a write the server already performed, and the same failure pattern can make automatic retries unsafe for other writes."
+  },
+  {
+   "q": "A team moves the console and its session API behind a single public origin, preserving cookie authentication. What policy change follows from that move?",
+   "options": [
+    "Keep the CORS grant and remove CSRF because the browser now sends cookies to one origin.",
+    "Remove the console's cross-origin grant but keep CSRF protection for session-backed writes.",
+    "Remove both controls because the proxy makes console requests appear to come from the API.",
+    "Keep both controls because separate upstream services still count as separate browser origins."
+   ],
+   "answer": 1,
+   "explanation": "The browser sees one public origin regardless of how the proxy routes requests internally. With no cross-origin call to permit, the grant is unnecessary, but the browser still attaches the session cookie automatically."
+  },
+  {
+   "q": "A team wants to remove session-based CSRF protection from a separate API. Which observation supports that change?",
+   "options": [
+    "The API accepts bearer tokens from HttpOnly cookies and permits only a narrow set of origins.",
+    "The API prefers explicitly supplied bearer headers but falls back to authenticating session cookies.",
+    "The API accepts only explicitly supplied bearer headers and has no automatic-credential fallback.",
+    "The API accepts session cookies but requires JSON and preflights for its main console writes."
+   ],
+   "answer": 2,
+   "explanation": "The deciding factor is what credentials the API accepts. A header-only bearer API with no automatic-credential fallback does not use the session credential model that this CSRF design protects."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Exception Translation Quiz",
+ "questions": [
+  {
+   "q": "Two requests check the same fresh email before either inserts it. Both checks say it is available. Each request then calls `RegistrationService.register` with auto-commit enabled. If the only possible failure is the uniqueness conflict, what happens?",
+   "options": [
+    "Both return `CREATED` because both availability checks ran before the first commit.",
+    "One returns `CREATED`; the other propagates the driver's checked `SQLException`.",
+    "One returns `CREATED`; the other returns `EMAIL_ALREADY_TAKEN` after its insert fails.",
+    "One returns `CREATED`; the other must repeat the lookup before it can report a conflict."
+   ],
+   "answer": 2,
+   "explanation": "The availability checks do not reserve the email. PostgreSQL enforces uniqueness during the inserts, and the service maps the losing insert's translated `DuplicateKeyException` to `EMAIL_ALREADY_TAKEN`."
+  },
+  {
+   "q": "The registration table gains a unique username, and the same insert now supplies both an email and a username. After catching `DuplicateKeyException`, which fact is sufficient to justify returning `EMAIL_ALREADY_TAKEN`?",
+   "options": [
+    "The violated constraint is the one that enforces email uniqueness.",
+    "The original JDBC exception reports SQL state `23505`.",
+    "The failed statement binds the email and username as separate parameters.",
+    "The repository executed only one statement during the registration call."
+   ],
+   "answer": 0,
+   "explanation": "A single insert can violate either uniqueness rule. The exception type and SQL state identify a duplicate, but the business outcome depends on which constraint failed."
+  },
+  {
+   "q": "A deployment starts without the `registration` table. A request attempts an insert with no enclosing transaction. How do `RegistrationService` and `BroadCatchRegistrationService` handle the resulting failure?",
+   "options": [
+    "Both let the failure escape because a missing table is not a duplicate.",
+    "Both report a taken email because the insert failed before writing a row.",
+    "The narrow catch reports a taken email; the broad catch lets the failure escape.",
+    "The narrow catch lets the failure escape; the broad catch reports a taken email."
+   ],
+   "answer": 3,
+   "explanation": "Spring JDBC translates the missing-table error into a data access exception that is not a `DuplicateKeyException`. The broad catch misclassifies it as an email conflict."
+  },
+  {
+   "q": "A developer removes `@Repository` from `RegistrationRepository` and registers the same class with a `@Bean` method. The class still uses the same `JdbcClient`. Where is the duplicate-key failure translated?",
+   "options": [
+    "The named-parameter layer translates it while replacing `:email` with a placeholder.",
+    "`JdbcTemplate` invokes its translator after the driver reports the failed update.",
+    "The service translates the checked JDBC exception as it leaves the repository method.",
+    "Repository advice invokes a persistence translator when the managed method exits."
+   ],
+   "answer": 1,
+   "explanation": "`JdbcClient` delegates statement execution to Spring's JDBC templates. `JdbcTemplate` translates the driver's exception itself, so this path does not require repository advice."
+  },
+  {
+   "q": "With the standard `JdbcTemplate` translator setup, the driver's exception subclass does not identify a duplicate, but its SQL state is `23505`. How can the template still produce `DuplicateKeyException`?",
+   "options": [
+    "The subclass translator falls back to a SQL-state translator that recognizes `23505`.",
+    "The named-parameter layer reads the constraint name and selects the duplicate-key category.",
+    "The repository advisor infers the duplicate-key category from the failed SQL statement.",
+    "The template consults a vendor error-code table and treats `23505` as a numeric vendor code."
+   ],
+   "answer": 0,
+   "explanation": "The default `SQLExceptionSubclassTranslator` can fall back to `SQLStateSQLExceptionTranslator`. That fallback recognizes `23505` even when the driver's Java exception type does not identify the failure as a duplicate."
+  },
+  {
+   "q": "A custom `SQLExceptionTranslator` returns `null` for a `SQLException` raised during statement execution. What does `JdbcTemplate` throw?",
+   "options": [
+    "The original checked `SQLException`, without wrapping it in a Spring exception.",
+    "A `DataIntegrityViolationException`, with the original JDBC exception as its cause.",
+    "An `UncategorizedSQLException`, with the original JDBC exception as its cause.",
+    "A `DataAccessResourceFailureException`, with the original JDBC exception as its cause."
+   ],
+   "answer": 2,
+   "explanation": "A `null` result means the translator could not classify the failure. `JdbcTemplate` uses `UncategorizedSQLException` to keep the JDBC cause without guessing at a narrower category."
+  },
+  {
+   "q": "A method invoked through a managed repository proxy explicitly declares `throws PersistenceException`. An exception of that type escapes the method, and a translator could classify it. What does the repository translation interceptor do by default?",
+   "options": [
+    "It throws the translated exception if the chain recognizes the provider's type.",
+    "It rethrows the original exception without consulting the translator chain.",
+    "It skips translation only if the exception declared by the method is checked.",
+    "It consults the translator chain first and checks the declaration only if none matches."
+   ],
+   "answer": 1,
+   "explanation": "By default, repository advice leaves an exception alone when the invoked method declares it. The fact that a translator could recognize the exception does not override that rule."
+  },
+  {
+   "q": "A transactional service calls a proxied JPA repository. The repository returns normally after `persist`, but commit triggers a flush that raises a unique violation. Without forcing an earlier flush, where should the caller catch the failure?",
+   "options": [
+    "Around `persist` inside the repository, where the insert was first scheduled.",
+    "Around the repository call, because its proxy remains active through the outer commit.",
+    "Immediately after the repository call returns, while still inside the transactional method.",
+    "Around the call that owns the transaction, so the catch also covers commit."
+   ],
+   "answer": 3,
+   "explanation": "`persist` can schedule an insert without executing it. Once the repository call returns, its advice is no longer on the stack; a catch outside the owning transaction boundary can see a failure raised at commit."
+  },
+  {
+   "q": "In `registerWithFallback`, a proxied `@Transactional` method catches a duplicate from its first insert and immediately tries to insert a fresh fallback email. PostgreSQL is in an explicit transaction, with no savepoint. What happens to the fallback insert?",
+   "options": [
+    "It runs on a fresh connection because the template released the original connection.",
+    "It fails because it runs in the same failed PostgreSQL transaction.",
+    "It succeeds because the catch keeps the unchecked exception inside the method.",
+    "It is skipped because Spring's transaction interceptor sees the first exception."
+   ],
+   "answer": 1,
+   "explanation": "Catching the Java exception does not clear PostgreSQL's failed transaction state. The fallback still uses the transaction-bound connection, and the database rejects the write."
+  },
+  {
+   "q": "An audit row and a registration must commit together or not at all. The caller still needs to report a confirmed email duplicate. Which design meets both requirements?",
+   "options": [
+    "Write the audit row outside registration's `REQUIRES_NEW` transaction and roll back the audit on a duplicate.",
+    "Put both writes in one transaction and catch the duplicate before attempting the audit insert.",
+    "Put both writes in one transaction and classify the duplicate outside the boundary that commits them.",
+    "Commit the audit first, then run registration separately and classify any duplicate after it rolls back."
+   ],
+   "answer": 2,
+   "explanation": "One transaction gives the two writes a shared commit or rollback. Handling the failure outside that boundary lets rollback finish before the caller reports the duplicate. A successful `REQUIRES_NEW` commit cannot be undone by an outer rollback."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Publishing Artifacts and Private Repositories Quiz",
+ "questions": [
+  {
+   "q": "Billing packages successfully on the publisher's laptop immediately after `mvn install`. The release store has no `1.4.0` yet. Which conclusion is justified?",
+   "options": [
+    "The repository group serves `1.4.0`, but the release store has not updated its metadata.",
+    "The release job can upload `1.4.0`, but Billing's read permissions remain untested.",
+    "Billing can compile with the locally installed artifact, but remote retrieval remains untested.",
+    "Billing's read credentials are valid, but the snapshot download policy remains untested."
+   ],
+   "answer": 2,
+   "explanation": "`install` puts the JAR and POM in the local repository. Billing can resolve them there without contacting the group or exercising any remote credentials."
+  },
+  {
+   "q": "The publisher lists an upload-capable URL under `<repositories>` and has a matching `<server>` entry, but no `<distributionManagement>` or command-line deployment override. What should change so plain `mvn deploy` has a release target?",
+   "options": [
+    "Declare the write URL and its matching ID under `<distributionManagement><repository>`.",
+    "Enable releases for the write URL under `<repositories><repository>`.",
+    "Declare the write URL and its matching ID under `<pluginRepositories><pluginRepository>`.",
+    "Add a `<mirror>` mapping the read repository ID to the write URL."
+   ],
+   "answer": 0,
+   "explanation": "`<distributionManagement>` supplies the deployment destination. Dependency repositories, plugin repositories, and mirrors configure downloads rather than the release upload target."
+  },
+  {
+   "q": "A release deployment targets ID `acme-release-write` at `/repository/maven-releases/`. The valid release credentials are under the server ID `maven-releases`, and the request returns `401`. What should you fix first without changing the target?",
+   "options": [
+    "Change the credential username to `acme-release-write` and leave both IDs unchanged.",
+    "Add `/repository/maven-releases/` to the credentials entry as its server ID.",
+    "Set the Billing download repository ID to `maven-releases` and rerun the upload.",
+    "Rename the credentials entry to `acme-release-write` and retain its username and token."
+   ],
+   "answer": 3,
+   "explanation": "Maven looks up credentials by the selected repository's exact ID. Neither the URL segment nor the username determines which `<server>` entry Maven uses."
+  },
+  {
+   "q": "Billing has both JARs on its class path. What happens if `invoiceTotal` is changed from `new BigDecimal(\"12.40\")` to `new BigDecimal(\"12.401\")`?",
+   "options": [
+    "It prints `1240` because the scale conversion truncates the remaining digit.",
+    "It throws `ArithmeticException` before shifting the decimal point.",
+    "It throws `ArithmeticException` after shifting the decimal point, during `longValueExact()`.",
+    "It prints `12401` because the conversion uses the amount's original scale."
+   ],
+   "answer": 1,
+   "explanation": "Reducing `12.401` to scale 2 requires rounding. `setScale(2, RoundingMode.UNNECESSARY)` throws before either of the later calls runs."
+  },
+  {
+   "q": "A normal `mvn clean deploy` finishes `install:install`, then the remote server rejects the deployment. What can you infer at that point?",
+   "options": [
+    "The JAR and POM remain local, and the remote target needs checking for partial writes.",
+    "The JAR remains local, but Maven removes the POM because deployment failed.",
+    "The JAR and POM remain local, and the reported failure proves neither file reached the server.",
+    "The JAR and POM remain in `target/`, but Maven rolls back the local installation."
+   ],
+   "answer": 0,
+   "explanation": "The completed install is not rolled back. Deployment consists of separate transfers, so a failure alone does not establish which writes the server accepted."
+  },
+  {
+   "q": "A consumer declares `1.5.0-SNAPSHOT`, but the downloaded JAR's remote filename includes a timestamp and build number. Which information lets Maven select that filename without changing the dependency declaration?",
+   "options": [
+    "The version list in the group-and-artifact directory's `maven-metadata.xml`.",
+    "The snapshot repository ID and its matching entry in `settings.xml`.",
+    "The snapshot-version directory's `maven-metadata.xml` for that artifact.",
+    "The snapshot download policy and the timestamp of the first local resolution."
+   ],
+   "answer": 2,
+   "explanation": "Metadata inside the `1.5.0-SNAPSHOT` directory maps the declared snapshot version to timestamped files. The artifact-level version list does not select a particular snapshot build."
+  },
+  {
+   "q": "Both `1.4.0` and `1.4.1` exist, but Billing declares exactly `1.4.0`. Which relative path must the group serve for Billing's JAR request?",
+   "options": [
+    "com/example/money/money-rules/1.4.0/money-rules.jar",
+    "com/example/money/money-rules/1.4.0/money-rules-1.4.0.jar",
+    "com.example.money/money-rules/1.4.0/money-rules-1.4.0.jar",
+    "com/example/money/money-rules/1.4.1/money-rules-1.4.1.jar"
+   ],
+   "answer": 1,
+   "explanation": "Maven maps the group ID to directories and uses the artifact ID and exact version in the path and filename. Publishing `1.4.1` does not redirect a request for `1.4.0`."
+  },
+  {
+   "q": "A release job times out. Builds Group does not serve `1.4.0`, and an administrator finds its JAR but cannot locate its POM in the write target. What's the next responsible action?",
+   "options": [
+    "Retry the whole deployment because the read group does not expose the release.",
+    "Upload just the POM because the JAR already appears in the write target.",
+    "Publish `1.4.1` immediately and assume the partial `1.4.0` will remain hidden.",
+    "Hold writes and verify the files, metadata, and any staging state before recovering."
+   ],
+   "answer": 3,
+   "explanation": "The JAR shows that a write may have succeeded despite the timeout. Establish whether the release is partial, complete, or staged before choosing a recovery action."
+  },
+  {
+   "q": "Two CI jobs each invoke Maven without `-T` and try to publish `1.4.0`. Which safeguard directly prevents either job from overwriting an existing release?",
+   "options": [
+    "Give the two jobs separate local repositories for `install:install`.",
+    "Enforce a no-overwrite policy on releases at the repository server.",
+    "Limit each Maven invocation to one project at a time.",
+    "Disable snapshot downloads in the consumer's group configuration."
+   ],
+   "answer": 1,
+   "explanation": "Serial scheduling within one Maven invocation does not coordinate independent CI jobs. The server's write policy must reject replacement at the same release coordinates."
+  },
+  {
+   "q": "Company policy requires all Maven dependency and plugin downloads to go through Builds Group. The publisher must still upload to Release Store. Which configuration satisfies both requirements?",
+   "options": [
+    "List Builds Group in `<repositories>` and keep Release Store in `<distributionManagement>`.",
+    "Mirror all repositories to Release Store and put Builds Group in `<pluginRepositories>`.",
+    "Mirror all download repositories to Builds Group and retain Release Store in `<distributionManagement>`.",
+    "List Builds Group in `<repositories>` and `<pluginRepositories>` and remove the deployment target."
+   ],
+   "answer": 2,
+   "explanation": "A wildcard mirror routes dependency and plugin downloads through Builds Group. It does not change the upload target in `<distributionManagement>`, and merely adding a repository does not remove Central."
+  }
+ ]
+}

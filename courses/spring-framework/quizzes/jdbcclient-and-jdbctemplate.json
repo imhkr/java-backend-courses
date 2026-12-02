@@ -1,0 +1,115 @@
+{
+ "title": "JdbcClient and JdbcTemplate Quiz",
+ "questions": [
+  {
+   "q": "A lookup finishes successfully inside a Spring-managed JDBC transaction using the same pooled DataSource. What happens when the lookup finishes but the transaction is still open?",
+   "options": [
+    "The result set closes; the statement and connection both stay open until transaction completion.",
+    "The result set and statement close; the pool immediately gets the transaction's connection back.",
+    "The result set and statement close; the transaction keeps its connection until completion.",
+    "The statement closes; the mapped record keeps the result set and connection open until completion."
+   ],
+   "answer": 2,
+   "explanation": "The DataSource supplies connections; it is not itself a connection. Spring closes the query's result set and statement, but DataSourceUtils leaves the transaction-bound connection available for later work in that transaction."
+  },
+  {
+   "q": "The repository's reserve method returns false after running its guarded UPDATE against a SKU. What can the caller conclude from that result alone?",
+   "options": [
+    "The update affected no rows; the SKU may be missing or may have less than the requested quantity.",
+    "The SKU existed with insufficient stock; a missing SKU would have caused a data-access exception.",
+    "The update ran but rolled back; a zero count is reported only after a failed reservation is undone.",
+    "The SKU was missing; an existing row would count as affected even if the stock predicate failed."
+   ],
+   "answer": 0,
+   "explanation": "Unlike a query, this update returns an affected-row count rather than a result set. Neither a missing SKU nor an existing row that fails the stock predicate is updated, so both yield zero."
+  },
+  {
+   "q": "A RowMapper begins by calling row.next() before it reads any columns. What should change to make the mapper correct?",
+   "options": [
+    "Keep next(), but call it only when the zero-based row number is zero.",
+    "Remove next() and close the result set immediately after copying the columns.",
+    "Keep next(), but check its return value and return null when it is false.",
+    "Remove next() and read the current row without closing the result set."
+   ],
+   "answer": 3,
+   "explanation": "Spring has already positioned the cursor on the row supplied to the mapper. A second next() can skip a row or move past the end, and closing the result set interferes with Spring's iteration."
+  },
+  {
+   "q": "A diagnostic edit removes the SKU predicate from findBySku. The table contains both seeded rows, and the method still calls query(STOCK_ITEM_MAPPER).optional(). What happens?",
+   "options": [
+    "Spring maps the first row and returns it, discarding the second without a cardinality check.",
+    "Spring maps both rows and then throws IncorrectResultSizeDataAccessException during the cardinality check.",
+    "Spring limits the SQL to one row and returns that row in a present Optional.",
+    "Spring maps both rows and returns Optional.empty() because neither row is uniquely identified."
+   ],
+   "answer": 1,
+   "explanation": "optional() accepts zero or one mapped result. It neither adds a SQL LIMIT nor silently chooses the first row; it rejects the mapped list when that list contains more than one item."
+  },
+  {
+   "q": "A developer stores the result of jdbcClient.sql(...) in a repository field and adds each request's SKU with param(...). What is the correct fix and why?",
+   "options": [
+    "Share the JdbcClient but create a specification per call, because the specification holds mutable parameter bindings.",
+    "Keep the specification and create a new mapper per request, because the mapper owns the bound SKU.",
+    "Create the specification once and synchronize only param(...), because query execution no longer reads its bindings.",
+    "Keep the specification and create a new JdbcClient per request, because each client resets existing specifications."
+   ],
+   "answer": 0,
+   "explanation": "The configured client can be shared, but the specification returned by sql(...) is mutable and belongs to one invocation. Bind its values locally and let the terminal operation execute that invocation."
+  },
+  {
+   "q": "The guarded update uses :quantity twice but calls param(\"quantity\", quantity) once. What reaches JDBC?",
+   "options": [
+    "The named-parameter adapter creates one positional placeholder that JDBC automatically reuses at both SQL locations.",
+    "The named-parameter adapter substitutes the first quantity as a literal and binds the second as a placeholder.",
+    "The named-parameter adapter creates two positional placeholders and binds the same quantity value into both.",
+    "The named-parameter adapter leaves both named placeholders intact and asks the driver to resolve them."
+   ],
+   "answer": 2,
+   "explanation": "NamedParameterJdbcTemplate converts named placeholders to JDBC positional placeholders. Each occurrence gets a position, and both occurrences of the same name get the same bound value."
+  },
+  {
+   "q": "An import uses batchUpdate with a batch size of 200. A later batch fails, and the requirement is that no rows from the import remain committed. What design meets that requirement?",
+   "options": [
+    "Set the batch size to the full import size so the single batch defines the commit boundary.",
+    "Put the whole import in one transaction and let the failure trigger rollback of that transaction.",
+    "Open a transaction per batch and stop submitting batches as soon as the first one fails.",
+    "Use the same JdbcTemplate for every batch so its batches automatically share one commit boundary."
+   ],
+   "answer": 1,
+   "explanation": "Batch size controls how many parameter sets are submitted together, not what commits together. A transaction around the entire import allows a rollback to undo earlier successful batches as well."
+  },
+  {
+   "q": "A successful import returns Statement.SUCCESS_NO_INFO for one entry in its int[][] result. How should the caller interpret that entry?",
+   "options": [
+    "The execution affected zero rows, so the caller can count the entry as a rejected insert.",
+    "The execution failed for that entry, but the driver skipped it and continued with the batch.",
+    "The entire batch committed, but the total for the batch must be calculated from later reads.",
+    "The execution succeeded, but JDBC did not provide an exact affected-row count for that entry."
+   ],
+   "answer": 3,
+   "explanation": "SUCCESS_NO_INFO indicates successful execution without an exact row count. It does not mean zero affected rows, and it does not say whether the surrounding transaction has committed."
+  },
+  {
+   "q": "JdbcTemplate encounters a SQLException while executing the warehouse query. How does that failure differ from optional() finding multiple mapped rows?",
+   "options": [
+    "Both failures come from SQLExceptionTranslator, which translates a JDBC error differently based on the row count.",
+    "JdbcTemplate translates the SQL failure; optional() rejects excess rows after successful JDBC execution.",
+    "The SQL failure escapes as a checked SQLException, while the cardinality failure is translated by JdbcTemplate.",
+    "Both failures come from the terminal cardinality check, which runs once the template returns its mapped list."
+   ],
+   "answer": 1,
+   "explanation": "JdbcTemplate uses a SQLExceptionTranslator to turn JDBC execution failures into unchecked DataAccessException instances. A cardinality failure needs no SQLException: the query completed, but the mapped list violates the terminal method's contract."
+  },
+  {
+   "q": "At READ COMMITTED, order A updates BOLT-M8 from eight to three without committing. Order B submits the same guarded update for five units and waits. What happens when A commits?",
+   "options": [
+    "B subtracts from three units and relies on the check constraint to reject the write.",
+    "B applies its subtraction to the original eight units and reports one affected row.",
+    "B rechecks the predicate against three units and reports zero affected rows.",
+    "B receives a serialization failure instead of checking the updated row at this isolation level."
+   ],
+   "answer": 2,
+   "explanation": "At PostgreSQL's READ COMMITTED isolation level, the competing update rechecks its predicate after the first writer commits. The updated quantity no longer satisfies available >= 5, so the second update does not change the row."
+  }
+ ]
+}

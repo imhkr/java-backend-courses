@@ -1,0 +1,115 @@
+{
+ "title": "Pods Quiz",
+ "questions": [
+  {
+   "q": "A node has enough unallocated CPU for Orders or its checker individually, but no eligible node has enough for both containers' declared requests. What happens to the Pod?",
+   "options": [
+    "It schedules both containers and uses their current CPU usage instead of their requests.",
+    "It starts Orders on the node and leaves the checker waiting for capacity to free up.",
+    "It remains unscheduled until one eligible node can satisfy the combined requests.",
+    "It places the two containers on different nodes until one can host both of them."
+   ],
+   "answer": 2,
+   "explanation": "The scheduler places the whole Pod on one node. It checks declared resource requests against available capacity rather than measuring the containers' current CPU usage."
+  },
+  {
+   "q": "Two ordinary Orders Pods land on the same node. Both run the unchanged Java server. Why can both bind to `0.0.0.0:8080`?",
+   "options": [
+    "Each Pod has a separate network namespace, so each bind uses a different port space.",
+    "Each container declares `containerPort`, so the kubelet assigns a distinct host port.",
+    "Each Pod has a different UID, so the node uses it to distinguish the listening sockets.",
+    "Each server has a separate process namespace, so the same socket can be bound twice."
+   ],
+   "answer": 0,
+   "explanation": "In this lab, the port space belongs to the Pod's network namespace. Two Pods can use the same wildcard address and port even when they share a node."
+  },
+  {
+   "q": "Orders changes its bind address to `127.0.0.1`. The local checker still gets HTTP 200. What happens when a suitably routed client connects to the Pod's IPv4 address on port `8080`?",
+   "options": [
+    "It reaches Orders because loopback and the Pod IP share the same port space.",
+    "It reaches Orders because `containerPort` forwards Pod IP traffic to loopback.",
+    "It reaches Orders whenever the local checker has already received HTTP 200.",
+    "It does not reach the listener because Orders bound only to the loopback address."
+   ],
+   "answer": 3,
+   "explanation": "Sharing a port space does not make a loopback-bound socket listen on the Pod IP. The checker succeeds because it addresses loopback from inside the same Pod."
+  },
+  {
+   "q": "You reapply `pod.yaml` without deleting the existing bare Pod and change only `containerPort` from `8080` to `9090`. What should you expect?",
+   "options": [
+    "The API accepts the update and the JVM moves its listener to port `9090`.",
+    "The API rejects the port change on the existing Pod, and Java keeps listening on `8080`.",
+    "The API accepts the update and forwards requests from port `9090` to port `8080`.",
+    "The API replaces the Pod and uses port `9090` for the new Java listener."
+   ],
+   "answer": 1,
+   "explanation": "A container port declaration is not an in-place update supported for an existing Pod. Even if you recreate the Pod with the new declaration, the unchanged Java code still binds to `8080`."
+  },
+  {
+   "q": "The scheduler assigns the lab Pod to a node that lacks `orders-pod:1`. The manifest still says `imagePullPolicy: Never`. What should you expect?",
+   "options": [
+    "The Pod stays assigned, but the kubelet cannot start the Orders container.",
+    "The runtime pulls the image once because the Pod has already been assigned.",
+    "The scheduler clears the assignment and searches for a node with the image.",
+    "The kubelet starts Orders directly from the image on your workstation."
+   ],
+   "answer": 0,
+   "explanation": "A node assignment does not make the image available there. With `Never`, the kubelet cannot pull a missing image, so it cannot start the container from that image."
+  },
+  {
+   "q": "`kubectl wait` reports the single-container Orders Pod as ready, but a request through an already established port-forward fails because there is no listener yet. Which explanation fits the lab?",
+   "options": [
+    "Port-forwarding makes readiness track the tunnel rather than the application container.",
+    "Declaring `containerPort` makes readiness track whether the runtime reserved that port.",
+    "Without a readiness probe, Kubernetes can mark the container ready before Java listens.",
+    "The kubelet treats the Java startup log as readiness before the server starts listening."
+   ],
+   "answer": 2,
+   "explanation": "The lab does not configure an application-level readiness probe. The container can be running and counted as ready while the JVM is still starting the HTTP server."
+  },
+  {
+   "q": "`kubectl apply` succeeds, but `.spec.nodeName` is still empty. Which component is responsible for the action that normally sets it?",
+   "options": [
+    "The API server chooses a node during admission and records it after the image loads.",
+    "The scheduler selects an eligible node and records the binding through the API.",
+    "The runtime picks an eligible node while creating the Pod's shared sandbox.",
+    "The kubelet claims the unassigned Pod and writes its node name before startup."
+   ],
+   "answer": 1,
+   "explanation": "The API server can store an unscheduled Pod. The scheduler makes the placement decision and records it through the API; the kubelet acts after seeing the assignment."
+  },
+  {
+   "q": "On a typical Linux node, which startup step establishes the Pod network environment that both regular containers will use?",
+   "options": [
+    "The scheduler establishes it when it records the node binding through the API.",
+    "The Orders JVM establishes it when it binds the wildcard IPv4 address.",
+    "The kubelet establishes it while creating the first application container.",
+    "The runtime sets it up during sandbox creation, using CNI plugins for networking."
+   ],
+   "answer": 3,
+   "explanation": "The kubelet requests a Pod sandbox before creating application containers. The runtime sets up the shared environment, and the containers join its network namespace."
+  },
+  {
+   "q": "In `orders-port-conflict`, `duplicate` is serving HTTP while `primary` repeatedly exits. Which action best tests whether `primary` lost the race to bind port `8080`?",
+   "options": [
+    "Run `kubectl logs pod/orders-port-conflict -c duplicate --previous` and look for `BindException`.",
+    "Run `kubectl logs pod/orders-port-conflict -c primary --previous` and look for `BindException`.",
+    "Run `kubectl describe pod orders-port-conflict` and check whether its Pod IP changed.",
+    "Run `kubectl port-forward pod/orders-port-conflict 18080:8080` and verify a successful response."
+   ],
+   "answer": 1,
+   "explanation": "The previous logs for `primary` show what its most recent terminated instance reported. A successful HTTP response only shows that one process owns the listener, not why the other exited."
+  },
+  {
+   "q": "The Orders process exits successfully. Later, the operator deletes the bare Pod. What does `restartPolicy: Always` do in these two cases?",
+   "options": [
+    "It leaves the successful exit alone and creates a new Pod after deletion.",
+    "It starts a new container after the exit and recreates the Pod after deletion.",
+    "It starts a new container in the same Pod after the exit but does not replace the deleted Pod.",
+    "It creates a new Pod after the exit but leaves the workload absent after deletion."
+   ],
+   "answer": 2,
+   "explanation": "`Always` applies to container exits, including successful ones, while the Pod is meant to run. It does not maintain a desired number of Pods."
+  }
+ ]
+}

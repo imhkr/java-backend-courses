@@ -1,0 +1,115 @@
+{
+ "title": "Method Security Quiz",
+ "questions": [
+  {
+   "q": "An HTTP controller and a queue consumer both approve refunds. Which design enforces the same permission on both paths without duplicating the approval rule?",
+   "options": [
+    "Require approval authority in the HTTP rule and let the queue consumer call the ledger directly.",
+    "Require approval authority on the controller method and have the queue consumer use the same ledger.",
+    "Require HTTP authentication at the endpoint and check approval authority on the shared service method.",
+    "Require HTTP authentication at the endpoint and let the pending-state check govern both approval paths."
+   ],
+   "answer": 2,
+   "explanation": "The HTTP rule controls access to the web entry point. Both adapters cross the shared service proxy, where the approval authority is checked before either path can write."
+  },
+  {
+   "q": "A registered version of SelfInvokingRefundService is injected into a queue adapter. An authenticated caller with only refund:view calls approveFromQueue for a pending refund. What happens?",
+   "options": [
+    "The target enters approveFromQueue, and its direct call to approve updates the ledger without a permission check.",
+    "The proxy allows approveFromQueue, then intercepts this.approve and denies the ledger write.",
+    "The target enters approveFromQueue, but the ledger rejects the update based on the caller's authority.",
+    "The proxy denies approveFromQueue because its body calls a method with an approval rule."
+   ],
+   "answer": 0,
+   "explanation": "The outer method has no approval rule of its own. Once it runs on the target, this.approve stays on that object and bypasses the interceptor on the inner method."
+  },
+  {
+   "q": "A developer makes RefundApprovalService.approve final but leaves its class non-final and without interfaces. What happens when Spring applies method security?",
+   "options": [
+    "Spring creates the class-based proxy and moves the check to immediately after the final method returns.",
+    "Spring rejects bean creation because any final method on an advised class prevents subclass proxying.",
+    "Spring switches to an interface proxy and still checks the authority before dispatching the final method.",
+    "Spring can create the class-based proxy, but the final method runs without its authorization advice."
+   ],
+   "answer": 3,
+   "explanation": "A class-based proxy cannot override a final method, so that method is silently not advised. Making the class itself final would prevent Spring from creating the required subclass proxy."
+  },
+  {
+   "q": "The sample service and controller are scanned, and the application includes the security starter, but MethodSecurityConfiguration is neither scanned nor imported. What does that omission mean?",
+   "options": [
+    "Both method checks and HTTP security are disabled because they depend on the same enabling annotation.",
+    "HTTP security can still apply, but the starter alone does not activate the approval annotation.",
+    "The method check applies to controller calls but not to direct calls from a queue consumer.",
+    "The method check activates automatically when Spring first creates a bean with an approval annotation."
+   ],
+   "answer": 1,
+   "explanation": "The security starter does not enable pre- and post-authorization annotations by itself. HTTP security and method security are configured separately."
+  },
+  {
+   "q": "A developer rewrites the denial test to call new RefundApprovalService(ledger) under @WithMockUser with refund:view. The refund is pending. What should the developer observe?",
+   "options": [
+    "The call returns normally, and the refund is marked approved.",
+    "The call throws an access-denied exception, and the refund remains pending.",
+    "The call throws a missing-authentication exception, and the refund remains pending.",
+    "The call returns normally, but the refund remains pending because the test lacks approval authority."
+   ],
+   "answer": 0,
+   "explanation": "The mock identity populates the security context, but a manually constructed service is not proxied. Its method body calls the ledger without evaluating the annotation."
+  },
+  {
+   "q": "A signed-in caller's only granted authority is ROLE_REFUND_APPROVER. The endpoint requires authentication, and the service uses hasAuthority('refund:approve'). What happens when the caller tries to approve a pending refund?",
+   "options": [
+    "The request is denied before the controller because the HTTP rule checks the service's authority string.",
+    "The request reaches the service, whose proxy maps the role name to the approval permission.",
+    "The request reaches the service, whose proxy denies the call before the ledger changes.",
+    "The request reaches the service, whose proxy strips ROLE_ before matching the approval permission."
+   ],
+   "answer": 2,
+   "explanation": "The caller satisfies the HTTP authentication rule, but hasAuthority requires the exact granted authority. It neither strips a role prefix nor maps a role name to a permission."
+  },
+  {
+   "q": "A queue adapter invokes the managed approval service on a thread with no Authentication in its SecurityContext. The refund exists and is pending. What can the adapter observe?",
+   "options": [
+    "A 403 response returned by the service proxy, with no ledger write.",
+    "An AuthenticationCredentialsNotFoundException before the ledger is called.",
+    "An authentication entry-point response produced before the ledger is called.",
+    "A successful return because method security defers to HTTP rules when authentication is absent."
+   ],
+   "answer": 1,
+   "explanation": "The authority expression needs an Authentication, so a missing identity can cause AuthenticationCredentialsNotFoundException before the method body runs. A direct Java caller receives an exception, not an HTTP response."
+  },
+  {
+   "q": "LateCheckedRefundService is registered as a bean and called through its proxy by an authenticated caller without refund:approve. The refund is pending in the in-memory ledger. What is the result?",
+   "options": [
+    "The proxy denies the call before the service body executes, leaving the refund pending.",
+    "The proxy skips the rule because the method returns void, so the approval succeeds without a denial.",
+    "The ledger records the approval, then the proxy reverses the map update before reporting the denial.",
+    "The ledger records the approval, then the proxy denies the call and the caller sees an exception."
+   ],
+   "answer": 3,
+   "explanation": "Post-authorization evaluates the rule after a normal return. The authority expression does not need a return value, and denial does not undo a map update that already happened."
+  },
+  {
+   "q": "A side-effect-free lookup must decide whether to release a record using an ownership field on the actual returned object. Which approach best fits that requirement?",
+   "options": [
+    "Use @PreAuthorize to check returnObject before allowing the lookup to execute.",
+    "Use @PostAuthorize to check returnObject before releasing the result to the caller.",
+    "Use @PreAuthorize on a helper and call that helper through this after loading the record.",
+    "Use an HTTP authentication rule and treat signing in as proof of ownership of the returned record."
+   ],
+   "answer": 1,
+   "explanation": "Post-authorization can inspect returnObject after the method returns normally. It can withhold that result, though it cannot prevent the lookup itself from running."
+  },
+  {
+   "q": "The first call to approve comes from a caller with refund:approve. A later call to the same bean comes from a caller with only refund:view. What can Spring Security reuse without carrying the first caller's permission into the second call?",
+   "options": [
+    "The first caller's Authentication, while reevaluating the parsed rule against the new arguments.",
+    "The first authorization decision, provided both callers invoke the method with the same refund ID.",
+    "The parsed rule metadata, while evaluating it against the current invocation and caller.",
+    "The first invocation's evaluation context, with the original caller retained for subsequent checks."
+   ],
+   "answer": 2,
+   "explanation": "Parsed expression metadata can be cached. The interceptor supplies the current invocation and a deferred lookup of the current Authentication, so the decision is made anew."
+  }
+ ]
+}

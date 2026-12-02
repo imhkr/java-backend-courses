@@ -1,0 +1,115 @@
+{
+ "title": "Workflows, Jobs and Steps Quiz",
+ "questions": [
+  {
+   "q": "You change the threshold from `5_000` to `6_000` without updating the tests. What happens in the first workflow?",
+   "options": [
+    "Checkout succeeds, but Java setup fails because the threshold changed.",
+    "Maven fails to compile because the tests still use the old threshold.",
+    "Maven compiles the code, but the test expecting free shipping at `5_000` fails.",
+    "Maven passes both tests, but packaging fails because the threshold changed."
+   ],
+   "answer": 2,
+   "explanation": "The new threshold is valid Java, so compilation succeeds. An order of `5_000` cents now costs `499` cents to ship, but the test still expects `0`. The failed assertion makes the Maven step fail."
+  },
+  {
+   "q": "Before any runner receives work, what causes GitHub to create a run of `Java CI`?",
+   "options": [
+    "GitHub matches the pull request update to the workflow's `on` rule.",
+    "The runner matches the pull request update to the `runs-on` label.",
+    "The checkout action detects the update and schedules the `verify` job.",
+    "The first shell reads the workflow's `on` rule and starts the job."
+   ],
+   "answer": 0,
+   "explanation": "GitHub evaluates the event trigger and creates the run before assigning a job. The `runs-on` label selects a runner environment; it does not subscribe to events."
+  },
+  {
+   "q": "Two jobs have no `needs` declarations. The first is still queued when the second starts. What does this tell you?",
+   "options": [
+    "GitHub reversed the dependency because the first job was queued.",
+    "The second job must be running on the first job's assigned runner.",
+    "GitHub treats a queued job as successful when scheduling later jobs.",
+    "The jobs are independently eligible, and file order does not schedule them."
+   ],
+   "answer": 3,
+   "explanation": "Without a dependency, either job can start when a suitable runner is available. Writing one job above another does not require it to start first."
+  },
+  {
+   "q": "A reviewer suggests making checkout, Java setup, and Maven three jobs linked by `needs`, with no other changes. What would the Maven job lack?",
+   "options": [
+    "The checkout files, but not the selected Java environment.",
+    "Both the checkout files and the selected Java environment.",
+    "The selected Java environment, but not the checkout files.",
+    "Neither prerequisite, because `needs` passes along both kinds of state."
+   ],
+   "answer": 1,
+   "explanation": "Each GitHub-hosted job starts in its own runner environment. `needs` waits for prerequisite results; it does not copy checkout files or carry the Java selection across jobs."
+  },
+  {
+   "q": "The checkout action succeeds, but the Java setup action fails. The Maven step has no custom condition. What happens next?",
+   "options": [
+    "Maven is skipped because an earlier step in the job failed.",
+    "Maven waits for GitHub to repeat Java setup on the same runner.",
+    "Maven runs with the runner's default JDK but inherits the setup failure.",
+    "Maven is queued as a separate job because setup did not finish."
+   ],
+   "answer": 0,
+   "explanation": "An ordinary step runs only if the preceding work succeeded. Maven does not fall back to a preinstalled JDK after the setup step fails."
+  },
+  {
+   "q": "The Maven step fails in CI. Which combination gives you the best starting point for diagnosing and reproducing the failure locally?",
+   "options": [
+    "Read the Maven step log and run `compile` on the same revision with Java 25.",
+    "Read the checkout step log and run `verify` on the base branch with Java 25.",
+    "Read the Maven step log and run `verify` on the same revision with Java 25.",
+    "Read the job summary and run the last successful JAR with Java 25."
+   ],
+   "answer": 2,
+   "explanation": "The Maven log shows which part of the build failed. Running the same Maven command against the same revision with the required JDK exercises the same build phases, though the environments may still differ."
+  },
+  {
+   "q": "A build step writes `target/shipping-1.0.0.jar` and runs `export SHIPPING_JAR=target/shipping-1.0.0.jar`. What can the next Bash step in that job use without additional configuration?",
+   "options": [
+    "The exported variable, but not the JAR at its workspace path.",
+    "The JAR at its workspace path, but not the exported variable.",
+    "Neither the exported variable nor the JAR at its workspace path.",
+    "Both the exported variable and the JAR at its workspace path."
+   ],
+   "answer": 1,
+   "explanation": "The JAR remains on disk in the shared workspace. The next step starts a new shell, so it does not inherit a variable exported by the build step's shell."
+  },
+  {
+   "q": "The JAR path is fixed and only the smoke step needs it. How should you supply `SHIPPING_JAR` to that step without combining it with the build?",
+   "options": [
+    "Export `SHIPPING_JAR` at the end of the preceding build step.",
+    "Write the JAR path to a workspace file named `SHIPPING_JAR`.",
+    "Write the JAR path to `GITHUB_PATH` during the build step.",
+    "Set `SHIPPING_JAR` in the `env` field of the smoke step."
+   ],
+   "answer": 3,
+   "explanation": "The step's `env` field tells the runner to include the named value when it starts the smoke step's shell. A plain file does not become a variable, and `GITHUB_PATH` changes the executable search path."
+  },
+  {
+   "q": "Why does the Maven step see the JDK selected by `actions/setup-java@v6` even though it starts in a new process?",
+   "options": [
+    "Maven reads the workflow's `with` inputs and selects the JDK itself.",
+    "The setup action requests environment and path changes for later steps.",
+    "Bash inherits the Java setup action's shell and its exported values.",
+    "Checkout stores the chosen JDK in `target`, where Maven looks first."
+   ],
+   "answer": 1,
+   "explanation": "The runner provides `GITHUB_ENV` and `GITHUB_PATH` so actions can request changes for later steps. The Maven shell receives the resulting `JAVA_HOME` and `PATH` when it starts."
+  },
+  {
+   "q": "A Windows job must run the exact JAR built by the Linux job and must not start until Linux succeeds. Which layout meets both requirements?",
+   "options": [
+    "Set both jobs to the same working directory; upload the JAR from Linux.",
+    "Keep `needs: verify`; check out the same revision and rebuild on Windows.",
+    "Keep `needs: verify`; upload the Linux JAR and download it on Windows.",
+    "Place the Windows job after Linux; read the JAR from the same relative path."
+   ],
+   "answer": 2,
+   "explanation": "`needs` enforces the success requirement, while artifact upload and download move the original file between runners. Rebuilding the same revision does not retrieve the Linux build output."
+  }
+ ]
+}

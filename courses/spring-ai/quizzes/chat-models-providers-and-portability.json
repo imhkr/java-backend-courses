@@ -1,0 +1,115 @@
+{
+ "title": "Chat Models, Providers and Portability Quiz",
+ "questions": [
+  {
+   "q": "After a switch from OpenAI to Ollama, the system and user messages are unchanged. The new model often adds `Subject:`, and the service rejects those replies. What does this result show?",
+   "options": [
+    "The switch preserved the prompt but failed to preserve validation, because portability requires both providers to return the same text.",
+    "The switch preserved the Java call but broke the output contract, because the contract applies directly to every provider reply.",
+    "The switch preserved the task code and acceptance rules, but the new model may produce fewer usable suggestions for the same notes.",
+    "The switch preserved the feature’s usefulness, because every subject that the service actually returns still passes the same validation."
+   ],
+   "answer": 2,
+   "explanation": "Portability preserves the application’s task and acceptance rules, not the provider’s success rate. Rejecting more replies can make the feature less useful without changing the contract for returned subjects."
+  },
+  {
+   "q": "A team wants to keep using OpenAI but try a different model available to the same account. Which change tests the new model without changing the provider or the task code?",
+   "options": [
+    "Keep the `hosted` profile and its provider selection, and set `OPENAI_CHAT_MODEL` to the new model name.",
+    "Keep the `hosted` profile and its model setting, and set `spring.ai.model.chat` to the new model name.",
+    "Keep the `hosted` profile and its model setting, and replace the Spring AI BOM with the new model version.",
+    "Keep the `hosted` profile and its model setting, and add the new model name to the system message."
+   ],
+   "answer": 0,
+   "explanation": "`spring.ai.model.chat` selects the provider integration. In the hosted document, `OPENAI_CHAT_MODEL` supplies the model name through `spring.ai.openai.chat.options.model`."
+  },
+  {
+   "q": "Both starters are on the classpath, both profiles are inactive, and both model-name environment variables are set. What can you conclude from the shown `application.yml` alone?",
+   "options": [
+    "OpenAI is selected, because `OPENAI_CHAT_MODEL` is present and the hosted document appears first in the file.",
+    "Ollama is selected, because `OLLAMA_CHAT_MODEL` is present and the local document appears last in the file.",
+    "Chat is disabled, because no active document supplies a value for the provider selection property.",
+    "Neither profile document selects a provider, but the starters’ defaults can still affect what gets configured."
+   ],
+   "answer": 3,
+   "explanation": "Model-name variables do not activate profile documents. With neither document active, this file does not select a chat provider, but that does not establish that chat is disabled."
+  },
+  {
+   "q": "A dependency cleanup keeps the imported `spring-ai-bom` and the OpenAI starter but removes the Ollama starter. No other dependency provides the Ollama integration. Why is activating `local` no longer enough for the shown setup?",
+   "options": [
+    "A provider starter matters only during compilation, so the packaged application now needs the BOM added to its runtime classpath.",
+    "The BOM still manages versions, but the build no longer includes the Ollama starter that supplies the integration and auto-configuration.",
+    "The OpenAI starter now supplies the only model name, so the local profile must reuse `OPENAI_CHAT_MODEL` to select Ollama.",
+    "The profile can still create an Ollama bean, but the service must inject its concrete type instead of the shared `ChatModel` interface."
+   ],
+   "answer": 1,
+   "explanation": "A BOM supplies dependency versions; it does not add provider integrations. Configuration can select an available integration, but it cannot bring the missing starter into the build."
+  },
+  {
+   "q": "The application deliberately registers two `ChatModel` beans and wants `SubjectLineService` to keep one implementation for its lifetime. Where should the choice be made?",
+   "options": [
+    "At the constructor injection point, by configuring Spring to resolve that dependency to the intended model bean.",
+    "In the first call to `suggest`, by selecting a bean based on whether the note matches the hosted profile.",
+    "In the model-name setting, by giving both beans the same model name so Spring treats them as one candidate.",
+    "In the system message, by naming the intended provider so Spring resolves the constructor argument on demand."
+   ],
+   "answer": 0,
+   "explanation": "Spring resolves the constructor dependency when it builds the service. Multiple candidate beans require an explicit selection rule; the prompt and model-name settings do not choose the injected instance."
+  },
+  {
+   "q": "A developer moves the task instructions into a `UserMessage` and the delivery note into a `SystemMessage`, arguing that both strings still reach the model. What is the best review response?",
+   "options": [
+    "Accept the change because provider adapters flatten the message list into plain text before sending it.",
+    "Accept the change because the subject rules restore the intended roles when they inspect the assistant message.",
+    "Reject the change because the adapters preserve message roles, and the customer note now occupies the instruction role.",
+    "Reject the change because Spring AI permits a system message only when the selected provider is OpenAI."
+   ],
+   "answer": 2,
+   "explanation": "The prompt includes roles as well as text. The intended system message states the task, and the user message carries the note. Swapping the roles changes what is sent even when the text is identical."
+  },
+  {
+   "q": "Which Java string is accepted by `SubjectRules.requireSubject` as written?",
+   "options": [
+    "`\" \\nsUbJeCt: Parcel not found\\r\\n \"`",
+    "`\" \\nParcel not found\\r\\n \"`",
+    "`\" \\nParcel missing\\nPlease investigate \"`",
+    "`\" \" + \"😀\".repeat(73) + \" \"`"
+   ],
+   "answer": 1,
+   "explanation": "`strip()` removes surrounding whitespace, including the outer line breaks, leaving `Parcel not found`. An internal newline survives stripping, prefix matching ignores case, and 73 emoji still count as 73 code points."
+  },
+  {
+   "q": "A model returns exactly 72 copies of `😀` and nothing else. What does the shown implementation do, and what does that result establish?",
+   "options": [
+    "It rejects the reply because the Java string’s length is 144, and the implementation uses that length as the limit.",
+    "It accepts the reply because each emoji counts once against the limit, which also proves the subject fits on screen.",
+    "It rejects the reply because a nonblank subject must contain something besides symbols, even when the length is valid.",
+    "It accepts the reply because the length check counts 72 code points, but that does not establish usefulness or display width."
+   ],
+   "answer": 3,
+   "explanation": "The implementation uses `codePointCount`, not the string’s UTF-16 length, to enforce the limit. It checks the shape of the text, not its meaning or how wide it appears."
+  },
+  {
+   "q": "Suppose a `ChatResponse` contains two generated results: the first starts with `Subject:`, and the second is a valid subject. What does the shown `suggest` method do?",
+   "options": [
+    "It returns the second result because `getResult()` selects the first generation that passes the application’s subject rules.",
+    "It rejects the reply because it validates only the first generated result and does not search the remaining results.",
+    "It returns the first result after `requireSubject` removes the prefix and checks the length of the remaining text.",
+    "It rejects the reply because `getResult()` returns no result whenever the response contains more than one generation."
+   ],
+   "answer": 1,
+   "explanation": "The method reads `getResult()`, which gives it the first generation. The prefix check throws rather than repairing the text or trying a later generation."
+  },
+  {
+   "q": "One request times out and `chatModel.call(prompt)` throws. Another returns a `ChatResponse` with no generated result. How should the calling feature treat the two outcomes?",
+   "options": [
+    "Classify both as call failures, because neither request reaches the text checks in `SubjectRules`.",
+    "Classify both as unusable replies, because neither request produces text that the caller can display.",
+    "Classify the timeout as a call failure and the empty response as an unusable reply; offer manual entry for both.",
+    "Classify the timeout as an unusable reply and the empty response as a call failure; offer manual entry for both."
+   ],
+   "answer": 2,
+   "explanation": "A thrown provider call never returns a reply. An empty response is a completed call whose reply cannot produce a subject. Operators need that distinction even when both outcomes lead to manual entry."
+  }
+ ]
+}

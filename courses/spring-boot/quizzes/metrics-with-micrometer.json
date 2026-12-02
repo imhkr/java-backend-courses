@@ -1,0 +1,115 @@
+{
+ "title": "Metrics with Micrometer Quiz",
+ "questions": [
+  {
+   "q": "One checkout calls the instrumented service twice in sequence. The first gateway call retries internally and returns false. The second gateway call throws. What does the timer record?",
+   "options": [
+    "Two declined completions and one error completion, with each internal provider call timed separately.",
+    "One error completion and no declined completion, with both gateway calls timed as one checkout.",
+    "One declined completion and one error completion, with the internal retry included in the decline duration.",
+    "One declined completion and no error completion, with only the call that returned a value timed."
+   ],
+   "answer": 2,
+   "explanation": "The service records once per gateway invocation, not once per order or internal provider call. The first invocation includes its internal retry and ends in a decline; the second records an error in the finally block and propagates the exception."
+  },
+  {
+   "q": "A refactor removes the finally block and calls sample.stop(outcomeTimer) immediately before return approved inside the try block. What happens when the gateway throws?",
+   "options": [
+    "The exception propagates, and none of the timers records a completion for that invocation.",
+    "The exception propagates, and the error timer records because it was selected before the call.",
+    "The exception propagates, and the error timer records when Prometheus collects the next scrape.",
+    "The exception propagates, and the error timer counts a completion without recording its duration."
+   ],
+   "answer": 0,
+   "explanation": "A thrown exception skips the remaining statements in the try block. Starting a sample and selecting a timer do not record anything; the finally block is what ensures the sample stops on exceptional exits."
+  },
+  {
+   "q": "A 250-millisecond attempt is the only observation on the approved timer. Which changes should appear in the exported data for that outcome?",
+   "options": [
+    "The count rises by one, the sum rises by 0.25 seconds, and only the 300-millisecond bucket rises.",
+    "The count rises by one, the sum rises by 0.25 seconds, and all three explicit buckets rise.",
+    "The count rises by two, the sum rises by 0.25 seconds, and both larger explicit buckets rise.",
+    "The count rises by one, the sum rises by 0.25 seconds, and both larger explicit buckets rise."
+   ],
+   "answer": 3,
+   "explanation": "Each explicit bucket is cumulative: 250 milliseconds is at most 300 milliseconds and one second, but not at most 100 milliseconds. One observation increases the completion count once, regardless of how many buckets it qualifies for."
+  },
+  {
+   "q": "A later registration uses the same registry, timer name, and outcome tag as the approved timer, but supplies a different description. Assuming the same filters apply, what happens?",
+   "options": [
+    "The registry creates a second timer because each description defines a distinct local meter identity.",
+    "The registry returns the existing timer because a description does not distinguish otherwise identical identities.",
+    "The registry replaces the existing timer because the latest description defines the intended measurement.",
+    "The registry creates two local timers but merges their measurements under one exported series."
+   ],
+   "answer": 1,
+   "explanation": "Meter lookup uses the name and tags. Changing only the description does not create a second timer or reset the existing timer's measurements."
+  },
+  {
+   "q": "Authorizations in flight briefly peak at 200 and return to 10 between two scrapes. One authorization that began before the peak is still stuck at the second scrape. What can the in-flight gauge and completion timer reveal on their own?",
+   "options": [
+    "The gauge can report 10 without revealing the peak, and the timer still omits the stuck call.",
+    "The gauge can report 10, and the timer counts the stuck call without recording its duration.",
+    "The gauge preserves the peak of 200, but the timer omits the stuck call until it exits.",
+    "The gauge preserves the peak of 200, and the timer adds the stuck call's elapsed duration."
+   ],
+   "answer": 0,
+   "explanation": "The gauge reports the value at sampling time, so a peak between scrapes can go unseen. The timer records an attempt only when the gateway call exits."
+  },
+  {
+   "q": "A service starts a timer sample, completes the gateway call, and stops the sample. When and where do the payment measurements first change?",
+   "options": [
+    "They change in the local timer when the sample starts; stopping the sample updates only the outcome tag.",
+    "They change in the local registry when Actuator handles a scrape; stopping queues the individual observation.",
+    "They change in the local timer when the sample stops; a later scrape reads the aggregate state.",
+    "They change in Prometheus when the sample stops; Actuator later confirms the values it has stored."
+   ],
+   "answer": 2,
+   "explanation": "Starting a sample captures a monotonic clock reading. Stopping it records the elapsed duration in the chosen local timer, without contacting Prometheus or waiting for a scrape."
+  },
+  {
+   "q": "The three intended outcomes registered first, and the lesson's maximumAllowableTags filter is active. New code tries to register one timer tagged outcome=timeout and another tagged outcome=approved plus order.id. What does this filter do?",
+   "options": [
+    "It admits the timeout timer but denies the approved timer with the extra order ID tag.",
+    "It denies the timeout timer but can admit the approved timer with the extra order ID tag.",
+    "It denies both timers because each registration introduces a fourth distinct identity for the name.",
+    "It admits both timers because the cap applies only to measurements recorded after registration."
+   ],
+   "answer": 1,
+   "explanation": "The filter limits distinct values of the outcome tag, not the total number of meter identities. The new timeout value exceeds the cap, while the existing approved value does not. The order ID can still create a new identity."
+  },
+  {
+   "q": "A team replaces order IDs with a stable hash designed to keep nearly every order distinct. How does this change the cardinality problem?",
+   "options": [
+    "It largely preserves local meter growth but reduces the exported series to one per outcome.",
+    "It bounds local meter growth but leaves the number of exported series tied to traffic volume.",
+    "It reduces both kinds of growth because a fixed tag length determines the effective series count.",
+    "It largely preserves both kinds of growth because the number of distinct tag values barely changes."
+   ],
+   "answer": 3,
+   "explanation": "Cardinality depends on how many distinct values occur, not on their length or readability. A nearly unique hash still produces nearly one tag value per order."
+  },
+  {
+   "q": "One replica observes 900 attempts with a mean of 100 milliseconds; another observes 100 attempts with a mean of 900 milliseconds. What is the mean across all 1,000 attempts?",
+   "options": [
+    "100 milliseconds, using the mean from the replica that handled most of the attempts.",
+    "180 milliseconds, dividing the combined duration by the combined number of attempts.",
+    "500 milliseconds, giving both replica means equal weight within the same window.",
+    "260 milliseconds, adding both replicas' duration totals and dividing by the busier replica's count."
+   ],
+   "answer": 1,
+   "explanation": "The replicas contribute 90 seconds of elapsed time each. Dividing 180 seconds by 1,000 attempts gives 0.18 seconds per attempt. Averaging the replica means would give the smaller replica too much weight."
+  },
+  {
+   "q": "One replica restarts while the others keep serving traffic. Which order of operations estimates fleet completion throughput while letting Prometheus detect the restart where it occurred?",
+   "options": [
+    "Sum the raw replica counters, then calculate the rate of that combined counter.",
+    "Average the raw replica counters, then calculate the rate of that average counter.",
+    "Calculate a rate for each replica's counter series, then sum the resulting rates.",
+    "Calculate a rate for each replica's counter series, then average the resulting rates."
+   ],
+   "answer": 2,
+   "explanation": "Applying rate before summing lets Prometheus handle a reset on the individual series. Summing those rates gives fleet throughput; averaging them answers a different question."
+  }
+ ]
+}

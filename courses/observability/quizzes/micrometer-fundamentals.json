@@ -1,0 +1,115 @@
+{
+ "title": "Micrometer Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "One call to CarrierClient.quote sends two HTTP requests with a backoff between them, then throws. What does ShippingQuoteService record?",
+   "options": [
+    "Two failure durations, one for each HTTP request, with the backoff omitted from both.",
+    "One failure duration covering only the last HTTP request, whose exception determines the outcome.",
+    "One failure duration covering the entire client invocation, including both requests and the backoff.",
+    "One failure duration covering both HTTP requests but excluding time spent in the backoff."
+   ],
+   "answer": 2,
+   "explanation": "The sample wraps one invocation of the client, not each network request. The client throws, so finally stops the sample against the failure timer after all internal retries and waits."
+  },
+  {
+   "q": "The client now returns a QuoteResult containing either a price or REFUSED. The service forwards the result and still marks every normal return as SUCCESS. How can it record refusals exactly once in the failure timer without changing what callers receive?",
+   "options": [
+    "Set the outcome from the returned result before forwarding it, and still stop the sample in finally.",
+    "Keep the success outcome for normal returns, and increment a separate refusal counter before forwarding REFUSED.",
+    "Throw an exception instead of forwarding REFUSED, and let finally record the attempt in the failure timer.",
+    "Stop the failure timer when REFUSED is detected, and let finally record the same sample as a success."
+   ],
+   "answer": 0,
+   "explanation": "A normal Java return does not guarantee business success. Classifying the result before returning lets finally record the attempt once without changing the caller's result."
+  },
+  {
+   "q": "CarrierClient.quote now returns a CompletableFuture, but the timer must still measure how long it takes to get a result or failure. Where should the service stop the sample?",
+   "options": [
+    "Stop in the original finally block, using the future's state at that moment to choose the outcome.",
+    "Stop when the asynchronous work begins, and use the final result only to choose a diagnostic label.",
+    "Stop on normal completion, and use a separate failure counter rather than recording a duration on exceptional completion.",
+    "Stop in a completion callback that handles normal and exceptional results, with an explicit policy for cancellation."
+   ],
+   "answer": 3,
+   "explanation": "Returning a future is not the same as completing the quote. The completion callback sees the elapsed time and the outcome; the cancellation policy determines how to classify or exclude cancellations."
+  },
+  {
+   "q": "A timer is already registered with a 250 ms bucket. Another component registers a timer in the same registry with the same name and tags but requests an additional 500 ms bucket. What happens?",
+   "options": [
+    "The registry returns a second timer, using the requested bucket to distinguish it from the first.",
+    "The registry returns the existing timer, and both handles use its original bucket layout.",
+    "The registry returns the existing timer, but the later registration replaces its original bucket layout.",
+    "The registry returns the existing timer and adds the requested bucket to its original layout."
+   ],
+   "answer": 1,
+   "explanation": "Matching timer registrations reuse the meter identified by its name and tags. Requesting different buckets does not create a second meter or reconfigure the existing one."
+  },
+  {
+   "q": "Three primary quotes succeed in 200 ms, 250 ms, and 300 ms. A fourth fails in 175 ms. With no other recordings, what increases appear in the primary-success Prometheus series for _count, _sum, and the 250 ms bucket, respectively?",
+   "options": [
+    "+3, +0.75, +2",
+    "+3, +0.75, +1",
+    "+4, +0.925, +3",
+    "+3, +750, +2"
+   ],
+   "answer": 0,
+   "explanation": "The three successes contribute 0.75 seconds in total. The 0.25-second bucket includes both 200 ms and exactly 250 ms. The failed call updates a different timer."
+  },
+  {
+   "q": "A cache hit returns a quote without calling the carrier client. Which plan measures cache-hit volume, carrier-call duration, and currently executing carrier calls without changing the meaning of the carrier timer?",
+   "options": [
+    "Count cache hits with a counter, time every checkout, and gauge currently executing carrier calls.",
+    "Count cache hits with a counter, time carrier exits, and infer currently executing calls from recent timer counts.",
+    "Count cache hits with a counter, time carrier exits, and gauge currently executing carrier calls.",
+    "Count cache hits as zero-duration carrier successes, time carrier exits, and gauge currently executing carrier calls."
+   ],
+   "answer": 2,
+   "explanation": "Cache hits are events outside the carrier timing boundary. The timer counts and measures completed carrier calls, while the gauge samples calls that have started but not yet finished."
+  },
+  {
+   "q": "In the same five-minute window, one replica completes 900 attempts, including 800 successes of which 600 finish within 250 ms. Another completes 100 attempts, including 90 successes that all finish within 250 ms. What percentage of all completed attempts across both replicas succeed within 250 ms?",
+   "options": [
+    "77.5%",
+    "69.0%",
+    "78.3%",
+    "89.0%"
+   ],
+   "answer": 1,
+   "explanation": "There are 690 fast successes and 1,000 completions. Dividing by successful attempts would answer a different question, and averaging the two replica percentages would give unequal attempt volumes the same weight."
+  },
+  {
+   "q": "A timer's exported count is 1,200 at 10:00 and 90 at 10:05. The process restarted once, at 10:03, and there were no other scrapes in the window. What can you conclude about completions for this timer from 10:00 to 10:05?",
+   "options": [
+    "Exactly 90 attempts finished, because the count after the restart covers the full five-minute window.",
+    "Exactly 1,290 attempts finished, because counts on opposite sides of the restart should be added together.",
+    "At most 90 attempts finished, because the restart excludes earlier attempts from the five-minute window.",
+    "At least 90 attempts finished, but the number completed between the first scrape and the restart is unknown."
+   ],
+   "answer": 3,
+   "explanation": "The new process counted 90 completions after 10:03. The 10:00 sample is a lifetime total as of that scrape and cannot show what the old process recorded afterward."
+  },
+  {
+   "q": "A deployment adds postal code to every quote timer. All 10,000 postal codes occur for both carriers and both outcomes on each of three replicas. The collector distinguishes replicas and retains only the count and the 250 ms bucket. How many meter IDs exist per replica, and how many series are retained across the deployment?",
+   "options": [
+    "40,000 meter IDs per replica; 80,000 retained series across the deployment.",
+    "40,000 meter IDs per replica; 240,000 retained series across the deployment.",
+    "20,000 meter IDs per replica; 120,000 retained series across the deployment.",
+    "120,000 meter IDs per replica; 240,000 retained series across the deployment."
+   ],
+   "answer": 1,
+   "explanation": "Each replica has 10,000 × 2 × 2 meter IDs. Each ID contributes two retained series per replica, so the deployment retains 40,000 × 2 × 3 series."
+  },
+  {
+   "q": "QuoteMetricsLimits has already seen four distinct carrier values. A new producer bypasses the enum map but keeps the same timer name and tag keys. It tries to register one timer with a fifth carrier and another with a known carrier but a new outcome. What does this filter alone do?",
+   "options": [
+    "It denies both registrations because the quote timer has reached its overall meter limit.",
+    "It permits both registrations because their tag keys match those of the existing timers.",
+    "It denies the fifth carrier but permits the known carrier with a new outcome.",
+    "It permits the fifth carrier but denies the known carrier with a new outcome."
+   ],
+   "answer": 2,
+   "explanation": "The filter caps distinct values of the carrier tag for matching names. It neither caps total meter IDs nor limits the values of the outcome tag."
+  }
+ ]
+}

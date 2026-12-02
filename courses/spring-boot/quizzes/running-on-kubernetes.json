@@ -1,0 +1,115 @@
+{
+ "title": "Running on Kubernetes Quiz",
+ "questions": [
+  {
+   "q": "During a rollout, the terminating Pod refuses a new connection even though the ingress still selects it. Which ordering best explains the 502?",
+   "options": [
+    "The ingress sees the endpoint change before the kubelet starts the termination hook.",
+    "The JVM finishes draining before the Deployment counts the replacement as available.",
+    "The JVM closes its listener before the ingress applies the endpoint change.",
+    "The replacement passes readiness before the controller finishes updating its status."
+   ],
+   "answer": 2,
+   "explanation": "The JVM and the ingress learn about termination through different paths. If the JVM closes its listener while the ingress still routes to it, a new connection can be refused."
+  },
+  {
+   "q": "A shared database briefly goes offline. The team wants the Pods to remain eligible for traffic and avoid restarts because some routes can still serve useful responses. Which probe configuration supports that policy?",
+   "options": [
+    "Use Boot's readiness and liveness states without adding the database indicator.",
+    "Use process-local health for readiness and aggregate health for liveness.",
+    "Use aggregate health for both probes but give liveness a higher failure threshold.",
+    "Use aggregate health for readiness and process-local health for liveness."
+   ],
+   "answer": 0,
+   "explanation": "A database failure does not by itself change either of Boot's availability states. Excluding the database indicator prevents the outage from directly ejecting or restarting otherwise healthy Pods."
+  },
+  {
+   "q": "A request to `/admin/drain` succeeds while the JVM is healthy. Before any Pod deletion or context shutdown, what should happen?",
+   "options": [
+    "The readiness endpoint stays healthy until the endpoint update reaches the ingress.",
+    "The liveness endpoint returns 503, but the readiness endpoint stays healthy.",
+    "The readiness endpoint returns 503, and the server immediately closes its listener.",
+    "The readiness endpoint returns 503, but the server keeps listening."
+   ],
+   "answer": 3,
+   "explanation": "The controller publishes `REFUSING_TRAFFIC`. That changes the readiness health response, but it does not close the server or synchronously update cluster routing."
+  },
+  {
+   "q": "A startup probe checks liveness. The web server has started and Boot reports liveness as healthy, but a startup runner has not finished. What can the kubelet observe next?",
+   "options": [
+    "The startup probe stays blocked because readiness has not succeeded yet.",
+    "The startup probe succeeds; readiness runs but can still keep the Pod out of Service traffic.",
+    "The startup probe succeeds and immediately makes the Pod eligible for Service traffic.",
+    "The startup probe succeeds; readiness runs but stays healthy until liveness fails."
+   ],
+   "answer": 1,
+   "explanation": "Startup success enables the normal probes; it does not satisfy readiness. Boot can report a live process while startup runners still delay `ACCEPTING_TRAFFIC`."
+  },
+  {
+   "q": "Which event opens the application port in the Boot startup sequence described in the lesson?",
+   "options": [
+    "The web server lifecycle starts during `finishRefresh()`, after singleton initialization.",
+    "The servlet application context creates the embedded Tomcat instance during `onRefresh()`.",
+    "The bean factory starts pre-instantiating singletons before the context finishes refreshing.",
+    "Boot publishes `ACCEPTING_TRAFFIC` after startup runners have completed."
+   ],
+   "answer": 0,
+   "explanation": "Tomcat is created earlier, during `onRefresh()`, without opening the application port. The web server lifecycle opens the port during `finishRefresh()`; Boot can publish readiness later."
+  },
+  {
+   "q": "A Pod has a 45-second termination grace period. Its `preStop` hook takes 5 seconds, the web shutdown phase uses its full 25 seconds, and a later phase takes 17 seconds. Ignoring overhead and any extension, what happens?",
+   "options": [
+    "The shutdown fits because the 45-second grace period starts after the hook returns.",
+    "The shutdown fits because each lifecycle phase receives its own 45-second grace period.",
+    "The shutdown exceeds the budget because the hook and both phases total 47 seconds.",
+    "The shutdown exceeds the budget because the web phase must finish within the hook's 5 seconds."
+   ],
+   "answer": 2,
+   "explanation": "The Pod grace period covers both `preStop` and process shutdown. Spring's phase timeout does not reset Kubernetes' deadline, so the final phase can be cut short."
+  },
+  {
+   "q": "A team increases `preStop` from 5 seconds to 15 seconds without changing the other shutdown settings. What trade-off does that introduce?",
+   "options": [
+    "Routing has more time to converge after `SIGTERM`, but the JVM receives the same grace time.",
+    "Routing has more time to converge before `SIGTERM`, but the JVM has less grace time afterward.",
+    "Tomcat has more time to drain before `SIGTERM`, but the kubelet removes endpoints later.",
+    "Tomcat has more time to drain after `SIGTERM`, but the JVM reports readiness later."
+   ],
+   "answer": 1,
+   "explanation": "The hook delays `SIGTERM` while endpoint changes propagate. Its runtime comes out of the same Pod grace period that must also cover Spring's shutdown."
+  },
+  {
+   "q": "A lifecycle bean must stop after the web server's graceful drain. Assuming no explicit dependency changes their stop order, how should the bean's phase compare with the drain phase?",
+   "options": [
+    "Use a higher phase so the bean stops after the server stops accepting requests.",
+    "Use the same phase so the server always finishes before the bean begins stopping.",
+    "Use the same phase so the bean that started first always finishes stopping last.",
+    "Use a lower phase so the lifecycle processor reaches the bean after the server's phase."
+   ],
+   "answer": 3,
+   "explanation": "Spring stops lifecycle beans in descending phase order. A lower phase is reached after the higher phase finishes or times out; sharing a phase does not provide that sequencing."
+  },
+  {
+   "q": "A scheduled job checks `ScheduledJobGate.isJobAllowed()` only before it starts. The job is already querying the database when `ScheduledJobGate.stop()` runs. What does that method guarantee?",
+   "options": [
+    "It waits for the running job to finish before returning to the lifecycle processor.",
+    "It makes later checks return false without waiting for the running job to finish.",
+    "It interrupts the running job and waits for its database connection to close.",
+    "It lets later checks return true until the current database transaction commits."
+   ],
+   "answer": 1,
+   "explanation": "The method only clears an atomic flag. A job that already passed the check needs a separate shutdown mechanism if it must finish before the pool closes."
+  },
+  {
+   "q": "The image is replaced with one that has no shell, but the manifest still invokes `['sh', '-c', 'sleep 5']` in `preStop`. What breaks?",
+   "options": [
+    "The HTTP startup probe fails because the kubelet needs the container's shell to issue the request.",
+    "The readiness probe loses its port because the kubelet resolves the probe through the container's shell.",
+    "The hook cannot execute as written, so the intended delay before `SIGTERM` is lost.",
+    "The JVM no longer receives `SIGTERM` because the hook's shell is responsible for forwarding it."
+   ],
+   "answer": 2,
+   "explanation": "An exec hook runs its command inside the container. Without `sh`, this hook cannot perform the sleep. The kubelet's HTTP probes and termination signal do not rely on that shell."
+  }
+ ]
+}

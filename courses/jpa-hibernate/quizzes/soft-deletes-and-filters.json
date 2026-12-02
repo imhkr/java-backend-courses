@@ -1,0 +1,115 @@
+{
+ "title": "Soft Deletes and Filters Quiz",
+ "questions": [
+  {
+   "q": "Nora archives the original `welcome` reply and creates a replacement with the same slug. What happens if an integration still looks up replies by workspace and live slug?",
+   "options": [
+    "It reaches the original ID because archiving preserves the slug as a permanent alias.",
+    "It gets no match because the archived row still reserves the slug for future restore.",
+    "It reaches the replacement ID because the slug identifies the workspace's current live reply.",
+    "It gets two matches because a slug lookup includes live and archived rows by default."
+   ],
+   "answer": 2,
+   "explanation": "The slug names the current live reply, not a permanent row. An integration that needs to identify the original across archive and replacement should keep its immutable ID."
+  },
+  {
+   "q": "A migration adds the partial unique index but leaves the original unique constraint on `(workspace_id, slug)`. What happens when Nora creates a replacement for an archived reply?",
+   "options": [
+    "The insert fails because the original constraint still includes the archived row.",
+    "The insert succeeds because archiving removes the original row from both indexes.",
+    "The insert fails because the partial index enforces uniqueness across both deletion states.",
+    "The insert succeeds because PostgreSQL prefers the index with the narrower predicate."
+   ],
+   "answer": 0,
+   "explanation": "PostgreSQL enforces both rules independently. The partial index permits reuse, but the existing constraint still prohibits duplicate workspace and slug pairs regardless of deletion state."
+  },
+  {
+   "q": "A teammate enables `replyChannel` for both picker queries and removes their workspace predicates, arguing that the workspace was already authorized. What bug does this introduce?",
+   "options": [
+    "Both queries can include archived replies because soft deletion depends on the workspace predicate.",
+    "Only the count can include other workspaces because Hibernate scopes entity lists automatically.",
+    "Only the list can include other workspaces because Hibernate scopes scalar counts automatically.",
+    "Both queries can include live replies from other workspaces that share the chosen channel."
+   ],
+   "answer": 3,
+   "explanation": "Authorization checks whether the caller may access the supplied workspace; it does not add a query predicate. The channel filter and soft-delete mapping restrict channel and live status, but neither limits rows to that workspace."
+  },
+  {
+   "q": "An outer transaction has already enabled `replyChannel` for chat. What happens when it calls the lesson's `browse(workspaceId, \"email\")` method through the Spring bean?",
+   "options": [
+    "Browse runs both queries for chat because the first filter parameter takes precedence.",
+    "Browse throws before changing the filter or running either query because the filter is already enabled.",
+    "Browse runs both queries for email and restores the chat parameter in `finally`.",
+    "Browse runs both queries for email in a new transaction, leaving the chat filter untouched."
+   ],
+   "answer": 1,
+   "explanation": "The default transaction propagation lets `browse` join the caller's transaction. The guard checks the existing session filter before the method enables it or enters its cleanup block."
+  },
+  {
+   "q": "A developer removes the `finally` block from `browse`. The method returns successfully to a caller that is still in the same transaction. What can happen next?",
+   "options": [
+    "Later mapped reads can still be restricted to the channel that `browse` selected.",
+    "Later mapped reads run unfiltered because method return resets transaction-bound session settings.",
+    "Later mapped reads hide only archived rows because the count query consumes the channel setting.",
+    "Later JDBC reads inherit the channel restriction because they share the transaction's connection."
+   ],
+   "answer": 0,
+   "explanation": "The enabled filter belongs to the Hibernate session, not to the method or the JDBC connection. When the caller keeps using that session, the filter remains enabled until it is explicitly disabled or the session ends."
+  },
+  {
+   "q": "An email reply appears in the picker list. Another transaction archives it and commits before the picker issues its count. At PostgreSQL's default isolation, which outcome is possible?",
+   "options": [
+    "The count includes the reply because `readOnly = true` pins the list query's snapshot.",
+    "The count includes the reply because Hibernate counts previously loaded entities before consulting PostgreSQL.",
+    "The count excludes the reply because the two statements can read different committed snapshots.",
+    "The list drops the reply because Hibernate reconciles its results with the later count."
+   ],
+   "answer": 2,
+   "explanation": "At `READ COMMITTED`, each statement takes its own snapshot. The list and count can use identical predicates and still disagree if a matching row changes between statements."
+  },
+  {
+   "q": "A live chat reply is already managed when the session enables the email filter with `applyToLoadByKey = true`. A subsequent `find` requests that chat reply by ID. What can happen?",
+   "options": [
+    "`find` returns no reply because it always rechecks visibility against the database.",
+    "`find` returns the managed reply because enabling the filter does not evict it.",
+    "`find` reloads the reply because enabling the filter invalidates its persistence-context entry.",
+    "`find` rejects the lookup because filtered entities can only be loaded through queries."
+   ],
+   "answer": 1,
+   "explanation": "The setting applies when Hibernate must load a row by key. A lookup satisfied by the persistence context does not perform a new SQL visibility check."
+  },
+  {
+   "q": "A debugger stops immediately after `entityManager.remove(reply)` returns inside `archive`, before any flush. Which description matches the lesson's entity lifecycle?",
+   "options": [
+    "PostgreSQL has updated the marker but cannot expose the change until the transaction commits.",
+    "Hibernate has scheduled a physical delete that the database converts into a marker update.",
+    "Spring has deferred the removal request and will call Hibernate only during commit.",
+    "Hibernate has queued a delete action that will execute a marker update during flush."
+   ],
+   "answer": 3,
+   "explanation": "Hibernate processes `remove` as an entity lifecycle event and schedules the work. At flush, the soft-delete mapping turns that action into a conditional SQL update; committing the transaction is a separate step."
+  },
+  {
+   "q": "Hibernate's archive update checks `id` and `deleted = false` but does not repeat `workspace_id`. What does that SQL establish on its own?",
+   "options": [
+    "The workspace is authorized because Hibernate carries authorization from the earlier query into the update.",
+    "The row has the targeted ID and is still live, but the update does not check authorization.",
+    "The slug is available because archiving checks whether another archived reply uses the same name.",
+    "The edit is conflict-free because the deletion marker also tracks revisions to the reply body."
+   ],
+   "answer": 1,
+   "explanation": "The mutation identifies a row by primary key and guards the live-to-archived transition. The preceding query scopes the lookup to the workspace, and the entry point must separately authorize access."
+  },
+  {
+   "q": "A maintenance developer disables `replyChannel` and queries `SavedReply` by workspace and ID, expecting to retrieve an archived reply. Why does the lookup still miss it?",
+   "options": [
+    "The archived row is outside the live slug index, so PostgreSQL cannot reach it by ID.",
+    "The channel filter stays effective until the transaction ends, even after the session disables it.",
+    "The mapping's soft-delete predicate still applies independently of whether the channel filter is enabled.",
+    "The archived row can only be read in the persistence context that performed the archive."
+   ],
+   "answer": 2,
+   "explanation": "Disabling the optional filter removes only the channel predicate. Maintenance needs an explicit SQL read for archived rows, which the sample returns as unmanaged records."
+  }
+ ]
+}

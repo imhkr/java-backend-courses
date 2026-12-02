@@ -1,0 +1,115 @@
+{
+ "title": "The SpringApplication Startup Sequence Quiz",
+ "questions": [
+  {
+   "q": "The debugger suspends only the main thread inside CurrencyStartupCheck.run, before its log statement. Why can a direct GET /currency still return successfully?",
+   "options": [
+    "The first HTTP request starts Tomcat on a worker thread, independently of the paused runner.",
+    "Boot signals readiness before invoking runners, so Tomcat has already been authorized to handle requests.",
+    "Tomcat starts listening during refresh, and its request threads can use beans that are already wired.",
+    "The dispatcher runs unfinished startup callbacks on demand before calling the controller method."
+   ],
+   "answer": 2,
+   "explanation": "The server starts in finishRefresh(), before Boot invokes runners. Tomcat can serve the already wired controller on another thread while the main thread is suspended."
+  },
+  {
+   "q": "With USD in application.yml, you restart the pricing API with --pricing.currency=EUR. Which result follows from the timing of configuration and injection?",
+   "options": [
+    "Both report EUR because Boot resolves the override before Spring constructs their shared catalog.",
+    "Both report USD because registering the primary source fixes the file value before overrides apply.",
+    "Only the runner reports EUR because ApplicationArguments receives overrides after bean construction.",
+    "Only the endpoint reports EUR because HTTP handling resolves the override after the runner returns."
+   ],
+   "answer": 0,
+   "explanation": "With Boot's default configuration behavior, the command-line value takes precedence during environment preparation. The runner and controller both read from the same catalog, which was constructed with EUR."
+  },
+  {
+   "q": "An initializer registers a bean definition in the servlet application context before refresh. How does that definition become available to the factory used during refresh?",
+   "options": [
+    "Boot copies it into a replacement factory when it registers the primary source.",
+    "The configuration class reader recreates it when it processes the primary source.",
+    "The context migrates it from a temporary registry in obtainFreshBeanFactory().",
+    "The context already has a factory, and obtainFreshBeanFactory() returns that same instance."
+   ],
+   "answer": 3,
+   "explanation": "GenericApplicationContext constructs its DefaultListableBeanFactory when the context is created. Refresh uses that existing factory rather than copying definitions into a replacement."
+  },
+  {
+   "q": "You want to catch the moment CurrencyController is registered by component scanning, not the moment it is instantiated. Where should you put the breakpoint?",
+   "options": [
+    "In ConfigurationClassBeanDefinitionReader, where definitions from @Bean methods are registered.",
+    "In ClassPathBeanDefinitionScanner, where discovered component definitions are registered.",
+    "In AbstractAutowireCapableBeanFactory, where component dependencies are resolved for construction.",
+    "In CommonAnnotationBeanPostProcessor, where lifecycle annotations on component instances are processed."
+   ],
+   "answer": 1,
+   "explanation": "The scanner registers the definitions of the components it discovers. The configuration class reader handles definitions contributed by configuration classes and their @Bean methods."
+  },
+  {
+   "q": "A non-lazy singleton uses constructor injection, has a @PostConstruct method, and implements InitializingBean. In what order do its initialization steps run?",
+   "options": [
+    "Constructor injection, then @PostConstruct, then afterPropertiesSet().",
+    "@PostConstruct, then constructor injection, then afterPropertiesSet().",
+    "Constructor injection, then afterPropertiesSet(), then @PostConstruct.",
+    "afterPropertiesSet(), then constructor injection, then @PostConstruct."
+   ],
+   "answer": 0,
+   "explanation": "Spring first constructs the bean with its dependencies. CommonAnnotationBeanPostProcessor then invokes @PostConstruct before Spring calls afterPropertiesSet()."
+  },
+  {
+   "q": "During onRefresh(), a debugger shows that the embedded Tomcat object exists. Which observation should you expect before finishRefresh() starts the web server?",
+   "options": [
+    "The HTTP port accepts connections, but dispatch waits for singleton construction to finish.",
+    "The HTTP port accepts connections, but dispatch waits for the started event to be published.",
+    "The HTTP port stays closed because Boot has removed the connectors until the server starts.",
+    "The HTTP port stays closed until the last runner returns and Boot publishes the ready event."
+   ],
+   "answer": 2,
+   "explanation": "Creating Tomcat in onRefresh() is not the same as starting its connectors. WebServerStartStopLifecycle starts the server during finishRefresh(), after the remaining eager singletons are built."
+  },
+  {
+   "q": "The original example starts with --pricing.currency=INVALID. You set breakpoints at the entry to WebServerStartStopLifecycle.start and CurrencyStartupCheck.run. What happens?",
+   "options": [
+    "Only the server breakpoint is reached because the catalog is constructed after Tomcat starts listening.",
+    "Neither breakpoint is reached because the catalog constructor fails before the server starts.",
+    "Only the runner breakpoint is reached because it validates settings before the server lifecycle step.",
+    "Both breakpoints are reached because the invalid code is first used when a request arrives."
+   ],
+   "answer": 1,
+   "explanation": "CurrencyCatalog calls Currency.getInstance in its constructor. The invalid value aborts refresh before the lifecycle step that starts the server, so Boot never calls the runner."
+  },
+  {
+   "q": "In a runnable variant, LateCurrencyValidation is registered as a bean and no other code rejects the currency during refresh. What can happen when its run method receives an invalid code?",
+   "options": [
+    "The application fails before listening because creating a runner bean also invokes its callback.",
+    "The application stays up because exceptions from runners do not propagate into the startup call.",
+    "The server listens and Boot signals readiness first, because runners execute after the ready event.",
+    "The server listens before validation fails, but Boot does not signal that the instance is ready."
+   ],
+   "answer": 3,
+   "explanation": "Boot creates the runner bean during refresh but invokes its callback afterward, when Tomcat is already listening. An exception from the callback fails startup before readiness is signaled."
+  },
+  {
+   "q": "Immediately after Boot sets liveness to CORRECT, the first runner begins a slow synchronous load. What is true at that point in the pricing API?",
+   "options": [
+    "The port is listening and readiness accepts traffic, but liveness waits for the load to finish.",
+    "The port is listening and liveness is correct, but readiness has not accepted traffic.",
+    "The port is listening, but both liveness and readiness wait for the load to finish.",
+    "Liveness is correct and readiness accepts traffic, but the port opens after the load finishes."
+   ],
+   "answer": 1,
+   "explanation": "Refresh starts the server. Boot then publishes ApplicationStartedEvent and sets liveness to CORRECT before invoking runners. It changes readiness to ACCEPTING_TRAFFIC only after the runners return and the ready event is published."
+  },
+  {
+   "q": "A synchronous ApplicationReadyEvent listener checks whether Boot has already published the readiness change to ACCEPTING_TRAFFIC. What should the listener expect in the normal startup sequence?",
+   "options": [
+    "The change has already been published during refresh, when the HTTP port started listening.",
+    "The change has already been published after the runners returned, before the ready event.",
+    "The change has not been published yet; Boot publishes it after the ready event completes.",
+    "The change has not been published yet; the first readiness probe triggers its publication."
+   ],
+   "answer": 2,
+   "explanation": "The synchronous listener runs within publication of ApplicationReadyEvent. Boot publishes the readiness availability change afterward; the probe observes the state but does not set it."
+  }
+ ]
+}

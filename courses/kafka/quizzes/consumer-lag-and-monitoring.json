@@ -1,0 +1,115 @@
+{
+ "title": "Consumer Lag and Monitoring Quiz",
+ "questions": [
+  {
+   "q": "Partition 2 has a readable end of 12400, a consumer position of 12380, and a committed offset of 12300. What can you conclude from these values alone?",
+   "options": [
+    "The consumer has 20 positions of delivery lag and exactly 80 records awaiting business completion.",
+    "The group has 80 positions of committed lag, because the final 20 have not been delivered.",
+    "The group has 100 positions of committed lag, including 80 positions between checkpoint and delivery position.",
+    "The consumer has 100 positions of delivery lag, of which 20 positions are already committed."
+   ],
+   "answer": 2,
+   "explanation": "Committed lag is the readable end minus the committed offset. The 80-position span between the checkpoint and delivery position can include completed work awaiting a commit, unfinished work, and offset gaps."
+  },
+  {
+   "q": "A read_committed worker has committed offset 1200. Its partition has a last stable offset of 1250 and a high watermark of 1400. How should a dashboard present these measurements?",
+   "options": [
+    "Report 50 as readable committed lag and label the separate 200-position gap as measured to the high watermark.",
+    "Report 150 as readable committed lag and 200 as the portion currently blocked by transaction visibility.",
+    "Report 50 as readable committed lag and 200 as delivery lag, since both boundaries describe client progress.",
+    "Report 200 as readable committed lag and 50 as the portion currently blocked by transaction visibility."
+   ],
+   "answer": 0,
+   "explanation": "The last stable offset bounds what the worker can currently read. The high-watermark comparison is a different metric: it includes 150 positions beyond that readable boundary."
+  },
+  {
+   "q": "A poll returns records at offsets 810, 811, and 812 for one partition. The record listener has returned successfully for 810, its synchronous record-mode commit has succeeded, and 811 has not yet been invoked. What are the two next offsets?",
+   "options": [
+    "The delivery position is 812, and the committed offset is 811.",
+    "The delivery position is 811, and the committed offset is 813.",
+    "The delivery position is 813, and the committed offset is 810.",
+    "The delivery position is 813, and the committed offset is 811."
+   ],
+   "answer": 3,
+   "explanation": "The poll has already delivered all three records to the container, so the client position is 813. Record mode checkpoints only the handled record on this success path, saving its offset plus one."
+  },
+  {
+   "q": "The receipt service durably accepts a request, but the worker crashes before Kafka saves the record's checkpoint. What should happen when a replacement worker sees the same record?",
+   "options": [
+    "It should send a new key for the new group member so the service can distinguish the two attempts.",
+    "It should send the same topic-partition-offset key so the service can recognize the prior durable acceptance.",
+    "It should skip the HTTP request because replay indicates that the original worker already reached the service.",
+    "It should use the current end offset as the key so the service can reconcile the latest group progress."
+   ],
+   "answer": 1,
+   "explanation": "The saved checkpoint can be behind a request that already succeeded. A key tied to the record stays stable across replay, letting the service return success for work it has already durably accepted."
+  },
+  {
+   "q": "A developer replaces the synchronous listener body with executor.execute(...), leaving record acknowledgment mode unchanged. The task is accepted into memory, but the process later crashes before the task runs. What correctness problem did the change introduce?",
+   "options": [
+    "The listener can return before durable acceptance, so a successful commit can leave the lost task behind the restart point.",
+    "The poll can advance the saved offset before submission, so a rejected task is indistinguishable from completed work.",
+    "The background task can advance the client position after a crash, so even an uncommitted record cannot be fetched again.",
+    "The listener can finish before the HTTP response, but record mode still waits for the executor task before committing."
+   ],
+   "answer": 0,
+   "explanation": "The acknowledgment boundary is the listener's successful return, not the completion of a task submitted to an executor. Once the commit succeeds, Kafka can resume past work that existed only in process memory."
+  },
+  {
+   "q": "A collector builds its partition list from listConsumerGroupOffsets and publishes zero when that list is empty. A topic has four partitions, and a newly deployed group has not committed yet. What change fixes the misleading result?",
+   "options": [
+    "Keep the commit-derived inventory and mark empty results as failed scrapes until all partitions appear.",
+    "Build the inventory from topic metadata and use the earliest retained offsets as provisional checkpoints.",
+    "Build the inventory from topic metadata and report partitions without checkpoints as a distinct state.",
+    "Build the inventory from active assignments and use the readable ends for partitions without checkpoints."
+   ],
+   "answer": 2,
+   "explanation": "Topic metadata supplies the partition inventory independently of group progress. Without a committed offset, the collector cannot calculate committed lag, even when it knows both the earliest retained offset and the readable end."
+  },
+  {
+   "q": "A collector repeatedly measures a committed offset of 720, an earliest retained offset of 900, and a readable end of 1100 for the same partition. What should the operator see?",
+   "options": [
+    "A normal lag of 380 positions, because the distance from the checkpoint to the end remains well defined.",
+    "A checkpoint-out-of-range alert, because the saved restart position is older than the data Kafka still retains.",
+    "A measured lag of zero, because the absence of the checkpoint's record means no work remains for the group.",
+    "A normal lag of 200 positions, because retention implicitly moves the saved checkpoint to the earliest retained offset."
+   ],
+   "answer": 1,
+   "explanation": "The group cannot resume from the saved position. Reporting ordinary lag would hide that part of the span is no longer available, while substituting the earliest offset would invent a checkpoint."
+  },
+  {
+   "q": "The sampler observes a committed offset of 1080 and a readable end of 1040. Both requests succeeded, but the team suspects an offset reset occurred between them. How should the collector handle this sample?",
+   "options": [
+    "Publish zero for this scrape and keep the last success timestamp current because both requests completed.",
+    "Publish 40 as ordinary lag and flag the sample as provisional until the next request pair agrees.",
+    "Reuse the previous readable end and combine it with the new checkpoint to preserve dashboard continuity.",
+    "Mark the sample inconsistent and retry the measurements without publishing a normal lag value for it."
+   ],
+   "answer": 3,
+   "explanation": "The collector's separate requests do not form an atomic snapshot. A checkpoint beyond the observed end calls for resampling and investigation if it persists, not clamping, taking the absolute value, or mixing observations."
+  },
+  {
+   "q": "Partition 2 has most of the group's growing lag. Four live consumers already own one partition each, and the owner of partition 2 spends most of its time waiting for receipt-service responses. Which action best addresses the evidence?",
+   "options": [
+    "Add a fifth group member and rebalance so it can share partition 2 while the current owner waits.",
+    "Reduce receipt-service latency and verify that partition 2's checkpoint advances faster than its readable end.",
+    "Increase the owner's poll interval so its assignment stays stable and the HTTP calls complete at a higher rate.",
+    "Increase the owner's listener concurrency so another child can fetch the same partition while the current child waits."
+   ],
+   "answer": 1,
+   "explanation": "A partition has at most one owner within the group, so another consumer cannot split the existing backlog on partition 2. Faster durable acceptance can improve that owner's progress; comparing slopes shows whether it is catching up."
+  },
+  {
+   "q": "Two partitions assigned to the same child listener container stop advancing their checkpoints during one slow receipt call. The process remains alive and heartbeats continue. What best explains the observation?",
+   "options": [
+    "The coordinator waits for the receipt response before releasing fetch results for either partition assigned to the child.",
+    "Each partition has a separate listener thread, but heartbeats temporarily prevent both threads from committing offsets.",
+    "The two partitions share a consumer thread, and heartbeats do not unblock listener execution or extend the poll interval.",
+    "The client has stopped fetching because both partitions must commit together before either listener can run again."
+   ],
+   "answer": 2,
+   "explanation": "A child invokes record listeners on its consumer thread, which can serve multiple partitions. Protocol heartbeats can continue while that thread is busy, but they do not make listener progress or remove the time limit between polls."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Benchmarking with JMH Quiz",
+ "questions": [
+  {
+   "q": "A developer moves array creation and random price generation into both @Benchmark methods. What question does the revised benchmark answer?",
+   "options": [
+    "How much does totaling a prebuilt cart cost when its prices vary on each call?",
+    "How much does totaling a prebuilt cart cost when each worker has its own copy?",
+    "How much does generating, allocating, and totaling one cart cost per call?",
+    "How much does the first cart total cost after starting a fresh JVM process?"
+   ],
+   "answer": 2,
+   "explanation": "Work done inside the benchmark method is timed. Moving input preparation there changes the operation from totaling an existing array to building and totaling an array."
+  },
+  {
+   "q": "For size=1024, the single-worker average-time run reports 240 ns/op. Which interpretation is justified?",
+   "options": [
+    "Totaling one prebuilt 1,024-line cart takes 240 nanoseconds on average in this run.",
+    "Preparing and totaling one cart takes 240 nanoseconds on average in this run.",
+    "At least 99 percent of cart totals finish within 240 nanoseconds in this run.",
+    "Processing each individual line takes 240 nanoseconds on average in this run."
+   ],
+   "answer": 0,
+   "explanation": "Each measured invocation totals one prebuilt cart. Average time is neither a per-line score nor a latency percentile, and trial setup is outside the timed operation."
+  },
+  {
+   "q": "The stream is faster in every fork at size=16, while the loop is faster in every fork at size=1024. What is the strongest conclusion from these runs?",
+   "options": [
+    "The ordering is inconclusive at both sizes because a winner must hold across all parameters.",
+    "The ordering favors the loop overall because large carts account for more line operations.",
+    "The ordering favors the stream overall because small carts complete more operations per interval.",
+    "The ordering depends on cart size; use the service's cart distribution to judge relevance."
+   ],
+   "answer": 3,
+   "explanation": "A repeatable reversal is evidence that input size matters under the measured conditions. Neither the number of lines per cart nor the number of harness invocations tells you how often each cart size occurs in checkout."
+  },
+  {
+   "q": "Someone proposes replacing three forks with one fork and tripling both the warmup and measurement iterations. What does the longer trial lose even if the configured interval time stays the same?",
+   "options": [
+    "The ability to observe score drift across measurement iterations within the trial.",
+    "The ability to compare results across independent JVM compilation histories.",
+    "The ability to exercise the code before collecting scores for the trial.",
+    "The ability to compare separate results for the two configured cart sizes."
+   ],
+   "answer": 1,
+   "explanation": "More iterations provide observations within one JVM history. Separate forks let you check whether the result holds when profiling and compilation start over in fresh JVM processes."
+  },
+  {
+   "q": "The shaded JAR contains the benchmark classes and org.openjdk.jmh.Main, but listing benchmarks fails because META-INF/BenchmarkList is missing. The compiler's annotation processor configuration was removed. What should you do first?",
+   "options": [
+    "Restore the JMH annotation processor configuration and rebuild the shaded JAR from scratch.",
+    "Add `jmh-generator-annprocess` only as a runtime dependency and rebuild the shaded JAR.",
+    "Set the JAR's main class to `CartTotalsBenchmark` and rebuild the shaded JAR.",
+    "Change the benchmark filter to the generated class name and rerun the JAR."
+   ],
+   "answer": 0,
+   "explanation": "The JMH annotation processor generates the harness and discovery metadata at compile time. A runnable launcher and annotated classes do not replace that build step."
+  },
+  {
+   "q": "A reviewer sees reflection in JMH's worker code and concludes that each cart total includes reflective invocation. Which description corrects that conclusion?",
+   "options": [
+    "The worker invokes each benchmark call reflectively, but performs the lookup once per iteration.",
+    "The worker invokes the timing stub reflectively on each pass, but the stub calls the benchmark directly.",
+    "The worker enters the generated iteration method through reflection, and the timed loop calls the benchmark directly.",
+    "The worker invokes the benchmark directly because all reflective dispatch occurs in the host JVM."
+   ],
+   "answer": 2,
+   "explanation": "Reflection is used to enter the generated iteration method, not to invoke the benchmark on every measured pass. Inside the timing stub, the benchmark invocation is an ordinary Java call."
+  },
+  {
+   "q": "The coordinator sets the iteration stop flag while the worker is halfway through summing an array. What happens in the generated average-time loop?",
+   "options": [
+    "The current call finishes; the harness consumes its result but does not count it after the flag is set.",
+    "The current call finishes; the harness consumes its result and counts it before checking the flag.",
+    "The current call finishes; the harness counts it but skips result consumption after the flag is set.",
+    "The current call finishes; the harness counts it but records the stop time at the coordinator's signal."
+   ],
+   "answer": 1,
+   "explanation": "The stop flag is checked at the loop boundary. It does not interrupt the benchmark call or skip accounting for its result, and the worker reads the stop clock after exiting the loop."
+  },
+  {
+   "q": "A developer subtracts an empty benchmark's average time from the loop's average time and reports the remainder as the exact cost of summing a cart. What is the main flaw?",
+   "options": [
+    "The empty benchmark subtracts input preparation time that belongs in the cart score.",
+    "The empty benchmark subtracts one clock reading per cart instead of one per iteration.",
+    "The two bodies run in distinct forks, so their average-time scores use different units.",
+    "The two bodies can compile differently, so their measured costs need not separate by subtraction."
+   ],
+   "answer": 3,
+   "explanation": "A generated loop with an empty body can optimize differently from one that sums an array and consumes a result. The empty measurement is not necessarily a fixed overhead that can be subtracted from the real measurement."
+  },
+  {
+   "q": "A benchmark returns `1_250L + 2_899L + 499L`, and JMH consumes the return value. Why can this still fail to measure addition?",
+   "options": [
+    "The harness can cache any returned primitive once it sees the same result during warmup.",
+    "The compiler can replace the expression with one constant before the benchmark runs.",
+    "The JIT can discard the return value because a primitive cannot escape to the caller.",
+    "The annotation processor can move arithmetic into trial setup when no state is passed."
+   ],
+   "answer": 1,
+   "explanation": "The literal expression is a compile-time constant. Consuming its value makes the result observable, but it does not force the additions to execute at runtime."
+  },
+  {
+   "q": "`javap` shows that `discardedTotal` calls `sumWithLoop`, even though it ignores the return value. What does that inspection establish?",
+   "options": [
+    "The call must remain in machine code because the bytecode still invokes it.",
+    "The loop must remain in machine code because the input comes from trial state.",
+    "The call exists in bytecode, but the JIT may remove work whose result goes unused.",
+    "The harness consumes the ignored result because the bytecode still produces it."
+   ],
+   "answer": 2,
+   "explanation": "Bytecode shows what `javac` emitted, not what HotSpot eventually executes. After inlining, the JIT may eliminate summation work that has no observable effect."
+  }
+ ]
+}

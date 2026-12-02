@@ -1,0 +1,115 @@
+{
+ "title": "Your First REST Controller Quiz",
+ "questions": [
+  {
+   "q": "The catalog starts storing a supplier cost that the kiosk must not receive. Which change preserves the existing HTTP contract?",
+   "options": [
+    "Return the expanded Book record and keep the JSON media type unchanged.",
+    "Extend both records with the cost and set it to zero in every response.",
+    "Extend Book with the cost and keep mapping only ID and title to BookResponse.",
+    "Return the expanded Book record and keep the same URL and success status."
+   ],
+   "answer": 2,
+   "explanation": "BookResponse defines the public data. Mapping only ID and title keeps the supplier cost out of the JSON even when the internal Book changes."
+  },
+  {
+   "q": "The controller changes the JSON field id from 42 to \"42\" but leaves the title, URL, and status unchanged. What can break?",
+   "options": [
+    "A client that expects a numeric id can reject the successful JSON response.",
+    "A client that requests /api/books/42 will stop matching the path.",
+    "A client that parses the title will receive a different response media type.",
+    "A client that sends Accept: application/json will start receiving 406."
+   ],
+   "answer": 0,
+   "explanation": "The field's JSON type is part of the response contract. A numeric string is valid JSON, but a client expecting a number can reject it."
+  },
+  {
+   "q": "With the original controller, what happens when the kiosk sends GET /api/books/not-a-number with Accept: text/plain?",
+   "options": [
+    "MVC returns 405 because only JSON requests are supported by the GET method.",
+    "MVC returns 400 because it converts the ID before checking the requested format.",
+    "MVC returns 404 because nonnumeric path segments cannot match the original pattern.",
+    "MVC returns 406 because it checks the requested format before converting the ID."
+   ],
+   "answer": 3,
+   "explanation": "The path matches, and GET is supported, but the mapping produces JSON. The unacceptable response format prevents MVC from reaching ID conversion or catalog lookup."
+  },
+  {
+   "q": "The kiosk sends POST /api/books/99, and book 99 does not exist. What does the response tell the kiosk?",
+   "options": [
+    "A 404 tells it that MVC checked for book 99 before checking the method.",
+    "A 405 with Allow tells it the supported methods, not whether book 99 exists.",
+    "A 405 tells it that POST is unsupported only for catalog IDs that are absent.",
+    "A 404 with Allow tells it that GET is supported but book 99 is absent."
+   ],
+   "answer": 1,
+   "explanation": "The path matches, but POST is unsupported, so MVC responds with 405 and an Allow header without looking up book 99."
+  },
+  {
+   "q": "The mapping changes from /{id} to /{id:[0-9]+}. With Accept: application/json, what happens to IDs not-a-number and 99999999999999999999, respectively?",
+   "options": [
+    "The first gets 404 during matching; the second gets 400 during conversion.",
+    "The first gets 400 during conversion; the second gets 404 during lookup.",
+    "Both get 400 because both segments reach the long converter.",
+    "Both get 404 because neither segment represents a valid long."
+   ],
+   "answer": 0,
+   "explanation": "The first segment fails the digits-only pattern. The second matches the pattern but is too large for a long, so argument conversion fails."
+  },
+  {
+   "q": "With the original mapping and a JSON Accept header, GET /api/book/42 and GET /api/books/99 both return 404. Which observation distinguishes them?",
+   "options": [
+    "Only the first invokes getBook, where converting the ID fails.",
+    "Both invoke getBook, but only the second converts its ID.",
+    "Only the second invokes getBook and performs a catalog lookup.",
+    "Neither invokes getBook, because MVC checks whether the book exists first."
+   ],
+   "answer": 2,
+   "explanation": "The singular /api/book path does not match the controller. The plural path matches, and the lookup for 99 returns an empty Optional."
+  },
+  {
+   "q": "A second controller uses @GetMapping for the full path /api/books/{id} with the same produces value. Its Java method has a different name. What happens?",
+   "options": [
+    "Startup succeeds because the Java method names distinguish the request mappings.",
+    "Startup fails because both handlers register the same request-mapping conditions.",
+    "Startup succeeds because the full path takes precedence over the combined path.",
+    "Startup succeeds, but the dispatcher first reports ambiguity when a request arrives."
+   ],
+   "answer": 1,
+   "explanation": "The class-level prefix and method-level path combine into the same mapping as the full path. The registry rejects the duplicate at startup, regardless of the Java method names."
+  },
+  {
+   "q": "BookCatalog moves to package com.example.inventory and keeps @Service. CatalogApplication stays in com.example.catalog, and no scan configuration changes. What happens?",
+   "options": [
+    "Spring scans both packages because they share the com.example prefix.",
+    "Spring discovers the service by following the controller's constructor parameter.",
+    "The service is created on the first lookup because @Service marks it as lazy.",
+    "The service falls outside the default scan, leaving the controller without its dependency."
+   ],
+   "answer": 3,
+   "explanation": "Default component scanning starts in the application class's package and includes its subpackages, not sibling packages. The constructor declares a dependency; it does not register a bean."
+  },
+  {
+   "q": "A breakpoint in DispatcherServlet is hit for GET /api/books/not-a-number with Accept: application/json, but getBook is never called. Where did the request stop?",
+   "options": [
+    "The handler mapping rejected the segment because the pattern requires digits.",
+    "The handler adapter tried to convert the matched path segment to a long.",
+    "The catalog received the raw segment and reported that no book matched.",
+    "The response converter rejected the segment before writing the record."
+   ],
+   "answer": 1,
+   "explanation": "The original pattern accepts the segment as text. During argument binding, conversion to long fails before the adapter invokes getBook."
+  },
+  {
+   "q": "At a breakpoint just after getBook returns a successful ResponseEntity, what still needs to happen inside Spring MVC?",
+   "options": [
+    "The handler mapping must convert the record into the negotiated JSON body.",
+    "The controller must resolve a view that can render the returned record.",
+    "The response handler must apply the status and use a converter to write JSON.",
+    "The dispatcher must perform a second catalog lookup to obtain the public fields."
+   ],
+   "answer": 2,
+   "explanation": "The controller returns a status and a Java record, not serialized JSON. HttpEntityMethodProcessor handles the ResponseEntity and delegates body writing to a message converter."
+  }
+ ]
+}

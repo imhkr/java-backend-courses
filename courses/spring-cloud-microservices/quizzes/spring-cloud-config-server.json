@@ -1,0 +1,115 @@
+{
+ "title": "Spring Cloud Config Server Quiz",
+ "questions": [
+  {
+   "q": "In the seeded repository, what should an engineer expect from GET /shipping-service/staging/main before any client-side overrides?",
+   "options": [
+    "The baseline threshold of 7500 takes precedence over 5000, and version reports the resolved commit.",
+    "The staging threshold of 5000 takes precedence over 7500, and version reports the branch name.",
+    "The staging threshold of 5000 takes precedence over 7500, and version reports the resolved commit.",
+    "The staging threshold of 5000 replaces the baseline source entirely, and version reports the resolved commit."
+   ],
+   "answer": 2,
+   "explanation": "The server returns separate, ordered property sources. Staging wins for the threshold, the baseline can still appear, and version identifies the resolved Git commit rather than the requested label."
+  },
+  {
+   "q": "With accept-empty set to false, the client accidentally requests shipping-servcie instead of shipping-service. No local shipping policy is supplied. What can happen in this lab?",
+   "options": [
+    "The server returns the shared fee, but the client fails to start because the required threshold is absent.",
+    "The server returns the shared fee, and the client uses a threshold of zero because the threshold key is absent.",
+    "The server maps the misspelled name to shipping-service and returns its baseline threshold alongside the shared fee.",
+    "The server rejects the request because no service-specific file matches, even though the shared fee exists."
+   ],
+   "answer": 0,
+   "explanation": "The shared application.yml can produce a nonempty response for a misspelled name. The record's Integer threshold is null when missing, and its constructor rejects that policy."
+  },
+  {
+   "q": "The staging endpoint still reports a threshold of 5000. The client starts with the application argument --shipping.free-over-cents=8000. What should a quote for 6000 cents return?",
+   "options": [
+    "It returns 0 because the first remote property source outranks every local property source.",
+    "It returns 0 because command-line values can override local YAML but not a required import.",
+    "It returns 599 because overriding one shipping key makes the binder ignore the entire remote shipping policy.",
+    "It returns 599 because the command-line threshold wins while the shared remote fee remains in effect."
+   ],
+   "answer": 3,
+   "explanation": "Boot gives the application argument higher priority for the threshold. The override is per key, so the shared remote fee of 599 still applies when the subtotal is below 8000."
+  },
+  {
+   "q": "A developer adds spring.profiles.active: prod to shipping-service-staging.yml, expecting it to trigger a third lookup for prod. What is wrong with that expectation?",
+   "options": [
+    "Active profiles can be supplied by the environment or command line, but never by imported configuration.",
+    "An eligible baseline document can contribute active profiles, but a profile-specific document cannot select them.",
+    "A profile-specific document can add active profiles only when the client uses a full Git commit ID.",
+    "Remote configuration can select active profiles only after refresh, when the client has constructed its beans."
+   ],
+   "answer": 1,
+   "explanation": "Boot determines active profiles after loading the baseline. A profile-specific document cannot use spring.profiles.active to start another profile-selection round."
+  },
+  {
+   "q": "Which trace correctly places the client's initial Config Server requests relative to servlet startup?",
+   "options": [
+    "Config data loads before context refresh; Tomcat is created in onRefresh(); its connectors open during finishRefresh() after singleton creation.",
+    "Config data loads in onRefresh(); Tomcat is created after singleton creation; its connectors open during finishRefresh() before policy binding.",
+    "Config data loads before context refresh; Tomcat is created in onRefresh(); its connectors open immediately, before singleton creation.",
+    "Config data loads during singleton creation; Tomcat is created during finishRefresh(); its connectors open once the controller fetches the policy."
+   ],
+   "answer": 0,
+   "explanation": "Config data processing precedes context refresh. Boot creates embedded Tomcat during onRefresh(), but WebServerStartStopLifecycle starts the connectors during finishRefresh(), after singletons have been built."
+  },
+  {
+   "q": "A server trace reaches EnvironmentController for a Git-backed lookup. Which description assigns the next responsibilities correctly?",
+   "options": [
+    "The controller invokes JGit directly; NativeEnvironmentRepository sends its property sources straight to the client binder.",
+    "The controller delegates to EnvironmentRepository.findOne; NativeEnvironmentRepository runs git and serializes the client environment.",
+    "The controller delegates to EnvironmentRepository.findOne; the Git implementation uses JGit and relies on NativeEnvironmentRepository to read the files.",
+    "The controller delegates to ConfigServerConfigDataLoader; the loader checks out Git and returns the server response model."
+   ],
+   "answer": 2,
+   "explanation": "The MVC controller delegates to the repository abstraction. The Git implementation uses JGit to resolve the checkout and NativeEnvironmentRepository to read the selected configuration files. The config data loader runs on the client."
+  },
+  {
+   "q": "After all property sources are applied, the effective threshold is 5000 and the effective standard fee is 0. What does the unmodified staging client do for a subtotal of 4000 cents?",
+   "options": [
+    "It fails startup because the record requires both bound values to be strictly positive.",
+    "It starts and returns 0 because the subtotal is below the threshold and the configured standard fee is zero.",
+    "It starts and returns 599 because a standard fee of zero means the fee key is absent.",
+    "It starts but rejects the quote because a below-threshold subtotal requires a positive standard fee."
+   ],
+   "answer": 1,
+   "explanation": "The threshold must be positive, but the standard fee can be zero. A subtotal below the threshold takes the standard-fee branch, which returns the configured zero."
+  },
+  {
+   "q": "The team changes the import to optional:configserver: and adds a valid local threshold of 7500 and fee of 599. The server is unavailable, and no other source supplies shipping values. What is the risk?",
+   "options": [
+    "The client can start and still quotes zero because the staging profile preserves the last fetched threshold.",
+    "The client fails at import time because adding local policy values makes an optional import required.",
+    "The client can start but rejects all quotes until its first successful Config Server response.",
+    "The client can start on the local policy and charge 599 cents on a 6000-cent staging cart."
+   ],
+   "answer": 3,
+   "explanation": "An optional import can tolerate an unavailable server. The valid local values then bind successfully, but the higher local threshold changes what the customer is charged."
+  },
+  {
+   "q": "The client has config-a in the configserver: import URL and config-a plus config-b in spring.cloud.config.uri. The team wants the URI list to drive failover without making the import optional. What should it change?",
+   "options": [
+    "Keep the explicit config-a import and reverse the order of the two servers in the URI list.",
+    "Use the bare configserver: import and leave the two addresses in spring.cloud.config.uri.",
+    "Use optional:configserver: and leave the URI list unchanged so both servers remain eligible.",
+    "Use two explicit import locations and rely on multiple-uri-strategy to treat them as the URI list."
+   ],
+   "answer": 1,
+   "explanation": "An address embedded in the import takes precedence over spring.cloud.config.uri. A bare configserver: import lets the list supply the addresses without changing the import to optional."
+  },
+  {
+   "q": "A required import uses two URIs, connection-timeout-only, and fail-fast retry. The first server responds with HTTP 401. Which conclusion follows from the lesson?",
+   "options": [
+    "The 401 sends the attempt to the second URI, but the retry policy excludes it because the first server responded.",
+    "The 401 prevents both URI failover and retry because the URI strategy filters failures for both mechanisms.",
+    "The 401 is not a reason to rely on URI failover, but an exception that escapes the load can still be retried.",
+    "The 401 is retried only after the second URI also responds with 401 during the same load attempt."
+   ],
+   "answer": 2,
+   "explanation": "URI failover and retry are separate decisions. The connection-only strategy is not a way around rejected credentials, and it does not filter exceptions for the retry mechanism."
+  }
+ ]
+}

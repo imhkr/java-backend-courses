@@ -1,0 +1,115 @@
+{
+ "title": "ConfigMaps Quiz",
+ "questions": [
+  {
+   "q": "Version 2 of the Deployment is accepted by the API server, but no container in the new ReplicaSet starts. Both required environment references name quote-config-v2, which has not been created. Where should the team look first?",
+   "options": [
+    "The Deployment history, because the controller validates ConfigMap references before creating a ReplicaSet.",
+    "The container logs, because Spring reports unresolved ConfigMap keys before constructing the controller.",
+    "The new Pod events, because the kubelet resolves required ConfigMap references before container creation.",
+    "The readiness probe results, because the probe resolves ConfigMap keys before allowing Java to start."
+   ],
+   "answer": 2,
+   "explanation": "API acceptance validates the Deployment's structure, not the existence of the referenced ConfigMap. The kubelet cannot prepare the required environment, so Pod events are more useful than Java logs."
+  },
+  {
+   "q": "A Deployment gets its endpoint from a mutable ConfigMap through configMapKeyRef. An operator edits the endpoint without changing the Deployment, and later the Deployment scales up. What can happen once the new containers resolve the updated map?",
+   "options": [
+    "Existing replicas keep the old endpoint while added replicas start with the new one under the same template.",
+    "Existing replicas adopt the new endpoint while added replicas use the values recorded in the original ReplicaSet.",
+    "All replicas move to the new endpoint when the Deployment controller reconciles the updated replica count.",
+    "All replicas keep the old endpoint because the Pod template contains a copy of the original ConfigMap data."
+   ],
+   "answer": 0,
+   "explanation": "The Pod template stores the ConfigMap reference, not its resolved values. Each container gets its environment at creation, so containers using the same template can start with different values."
+  },
+  {
+   "q": "The file-based Pod started with file-v1. After a ConfigMap update, cat inside that same Pod shows file-v2, but /quote-settings still reports file-v1. Which explanation fits both observations?",
+   "options": [
+    "The readiness probe cached the original response even though Spring refreshed the controller's values.",
+    "The external file lost precedence to the packaged YAML when Kubernetes updated its projected contents.",
+    "The port-forward is serving an older Pod even though it targets this same named Pod directly.",
+    "The mounted path exposes the new bytes, but the controller still holds the values resolved at startup."
+   ],
+   "answer": 3,
+   "explanation": "The kubelet updates the mounted file independently of Spring. Boot reads the file at startup, and the controller retains the injected values in final fields."
+  },
+  {
+   "q": "A reload component keeps a file handle open on the mounted application.yml. The kubelet switches the ..data link to a new version directory. How do reads through the existing handle compare with a fresh open of the visible path?",
+   "options": [
+    "Both see the new bytes because the link switch redirects existing handles as well as future opens.",
+    "The existing handle keeps the old bytes, while a fresh open follows the link to the new bytes.",
+    "Both see the old bytes because the runtime fixes the mounted directory contents at container creation.",
+    "The existing handle becomes unreadable, while a fresh open sees new bytes only after a container restart."
+   ],
+   "answer": 1,
+   "explanation": "An open handle refers to the file it already opened. A new open resolves the visible path through the current ..data target."
+  },
+  {
+   "q": "A reload implementation opens endpoint.yml and revision.yml separately from the same normal ConfigMap volume. The kubelet switches ..data between those opens. What does AtomicWriter guarantee in this case?",
+   "options": [
+    "Each file comes from a completed payload, but the two opens can resolve to different revisions.",
+    "Both reads use one revision because the kubelet waits for readers before switching the projected directory.",
+    "Both reads use one revision because the first open pins the directory for subsequent reads by that process.",
+    "The second open fails on a revision mismatch, so the application can retry the pair of reads."
+   ],
+   "answer": 0,
+   "explanation": "The link switch exposes a prepared payload without exposing partially written files. It does not make separate opens atomic as a group; storing related settings in one file gives the reader one snapshot."
+  },
+  {
+   "q": "An engineer adds subPath: application.yml so the ConfigMap file can coexist with image files in /etc/quote-config. The application reopens the file by path on every reload, but it never sees ConfigMap edits. Which change preserves the image files and allows the app to observe updates?",
+   "options": [
+    "Keep the single-file mount and set readOnly to false, then reopen the same path after each edit.",
+    "Keep the single-file mount and use items to map the key to application.yml before reopening it.",
+    "Mount the map at a separate, dedicated directory and have the app reopen the file from that directory.",
+    "Keep the single-file mount and configure Spring to read the same file through an explicit file location."
+   ],
+   "answer": 2,
+   "explanation": "A subPath mount does not receive projected ConfigMap updates. A normal directory mount lets the reader follow the switched link, and placing it elsewhere avoids hiding the existing image files."
+  },
+  {
+   "q": "A broken release keeps config-revision unchanged but sets carrier-base-url to http://sandbox.carrier.example in the referenced ConfigMap. The image pulls successfully. What failure should the team expect?",
+   "options": [
+    "The kubelet rejects the key when building the environment because the URL does not match an HTTPS reference.",
+    "The runtime starts Java with the string, and controller construction fails because the URL is not HTTPS.",
+    "The API server rejects the ConfigMap because endpoint strings in data must specify a secure scheme.",
+    "Spring constructs the controller, and the readiness probe fails when it tries to connect to the carrier."
+   ],
+   "answer": 1,
+   "explanation": "The value is valid ConfigMap text. The Java constructor checks the scheme during startup and rejects it. The probe only calls the local settings endpoint; it does not contact the carrier."
+  },
+  {
+   "q": "An operator changes a mutable ConfigMap referenced by environment variables. Immediately afterward, rollout status reports success and a port-forward to the Deployment returns the old revision. Which conclusion is justified?",
+   "options": [
+    "Kubernetes accepted the edit but has not delivered it to Spring; waiting should update the same process.",
+    "One Pod reports the old revision, so no container in the Deployment could have loaded the new value.",
+    "The rollout succeeded for all replicas, but port-forwarding caches the response until the tunnel is restarted.",
+    "Rollout status can describe an earlier template rollout, and the HTTP response describes one selected Pod."
+   ],
+   "answer": 3,
+   "explanation": "Editing the ConfigMap does not change the Pod template or start a rollout. A Deployment port-forward selects one Pod, so its response cannot establish what every replica loaded."
+  },
+  {
+   "q": "The team rolls out quote-config-v2, deletes quote-config-v1, and then successfully restores the previous Pod template with rollout undo. What matters for replacement Pods created from that restored template?",
+   "options": [
+    "The image contains the v1 values because the restored template points to the same image as before.",
+    "The restored template references quote-config-v1, but new containers need that ConfigMap to exist.",
+    "The undo operation recreates quote-config-v1 from the Deployment revision before replacing the Pods.",
+    "The earlier ReplicaSet stores the resolved v1 values and supplies them to new containers on rollback."
+   ],
+   "answer": 1,
+   "explanation": "Deployment rollback restores a Pod template, including its references, not separate API objects. New containers cannot resolve a required reference to a deleted ConfigMap."
+  },
+  {
+   "q": "A template edit changes the carrier-base-url reference to quote-config-v2 but leaves the config-revision reference on quote-config-v1. Both immutable maps exist, and v2 holds a valid HTTPS URL. What can a new Pod do?",
+   "options": [
+    "Fail during container setup because all configMapKeyRef entries must name the same ConfigMap.",
+    "Start unready because the probe compares the reported revision with the endpoint's source object.",
+    "Become ready and report the v2 endpoint alongside v1 because the two references resolve independently.",
+    "Become ready and report both v2 values because resolving the endpoint selects its map for the container."
+   ],
+   "answer": 2,
+   "explanation": "Kubernetes resolves each key reference separately. The controller validates the URL and checks that the revision is nonblank, but it does not check that the values came from the same object."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Integration Tests with Testcontainers Quiz",
+ "questions": [
+  {
+   "q": "You need to catch an omitted database constraint while exercising the reservation service's real transaction boundary. Which setup does that without starting an HTTP server?",
+   "options": [
+    "Load a repository slice, call the repository directly, and let Hibernate generate the schema.",
+    "Load a non-web application context, call the Spring-managed service, and let Hibernate generate the schema.",
+    "Load a non-web application context, call the Spring-managed service, and run the application's Flyway migrations.",
+    "Load a repository slice, call the repository directly, and run the application's Flyway migrations."
+   ],
+   "answer": 2,
+   "explanation": "Flyway installs the schema the application actually ships, and calling the Spring-managed service exercises its transaction proxy. A repository slice can verify the constraint without exercising that service boundary."
+  },
+  {
+   "q": "On a fresh PostgreSQL database, the migration creates the same table but omits `uq_reservation_seat`. Nothing else changes. Where does the original test fail?",
+   "options": [
+    "Startup succeeds; the second write returns normally, so `assertThrows` fails.",
+    "Startup succeeds; the second write fails, but the SQLSTATE assertion fails.",
+    "Flyway succeeds; Hibernate rejects the missing constraint before either write runs.",
+    "Flyway rejects the table definition before Hibernate can validate the schema."
+   ],
+   "answer": 0,
+   "explanation": "The table definition is valid SQL and still matches the entity mapping. Without the unique constraint, PostgreSQL accepts the second insert, so the expected exception never occurs."
+  },
+  {
+   "q": "A developer adds `@Transactional` to the integration test to avoid explicit cleanup. What happens to the transaction boundary with the service's unchanged transaction settings?",
+   "options": [
+    "Both calls join the test transaction, but the first flush commits its row before the next call.",
+    "Each call commits independently, and the test transaction rolls back those commits when the test ends.",
+    "The first call joins the test transaction, but the second opens a new transaction to flush.",
+    "Both calls join the test transaction, so the first row is uncommitted when the second insert runs."
+   ],
+   "answer": 3,
+   "explanation": "With the default propagation, both service calls join the existing test transaction. A flush sends SQL without committing, so the test no longer exercises a duplicate write after an independent commit."
+  },
+  {
+   "q": "A reviewer removes the cause-type and SQLSTATE assertions but keeps `assertThrows(DataIntegrityViolationException.class, ...)` and the assertion that one row survives. What distinction does the test lose?",
+   "options": [
+    "Whether the second service call threw an exception or returned normally.",
+    "Whether the second write violated uniqueness or failed another integrity rule.",
+    "Whether the first successful write left a row for the fixture key.",
+    "Whether Spring exposed the failed write as a `DataIntegrityViolationException`."
+   ],
+   "answer": 1,
+   "explanation": "`DataIntegrityViolationException` covers more than unique violations. The surviving row count checks the resulting state, while SQLSTATE `23505` identifies the type of database failure."
+  },
+  {
+   "q": "A developer replaces `saveAndFlush` with `save` inside `reserve`. Which prediction is justified by the entity's `IDENTITY` identifier?",
+   "options": [
+    "`save` may issue the insert to obtain the generated identifier while the service transaction remains open.",
+    "`save` must commit before returning because the generated identifier is only available after the transaction ends.",
+    "`save` must flush the entire persistence context before returning whenever an entity uses an identity column.",
+    "`save` can defer the insert until commit because Hibernate assigns the identity value without executing SQL."
+   ],
+   "answer": 0,
+   "explanation": "Hibernate may need to insert the row during `save` to retrieve the database-generated identity. Issuing the insert does not commit the service transaction."
+  },
+  {
+   "q": "A second test class gets a cache hit in the same JVM. The first class committed a reservation and did not clean it up. What should the second class expect?",
+   "options": [
+    "The same context starts a fresh database, so Flyway runs and the committed row disappears.",
+    "The same context keeps the database running, but Flyway clears committed rows when the second class starts.",
+    "The same context keeps the database running, so the committed row remains and Flyway does not rerun.",
+    "The same context keeps the pool, but Spring Test rolls back the first class's commit on the cache hit."
+   ],
+   "answer": 2,
+   "explanation": "A cache hit reuses the initialized application context and its running PostgreSQL container. It does not rerun migration or undo committed fixture changes."
+  },
+  {
+   "q": "PostgreSQL passes readiness checks and Flyway completes. Startup then fails while building the `EntityManagerFactory` because a mapped column is missing. What should you investigate first?",
+   "options": [
+    "Review fixture cleanup to see whether a previous test removed the row Hibernate expects.",
+    "Compare the migrated table definition with the entity mapping that Hibernate is validating.",
+    "Trace the repository's flush path to see which insert omitted the required column.",
+    "Compare the JDBC URL with Docker's port mapping to see whether Flyway reached PostgreSQL."
+   ],
+   "answer": 1,
+   "explanation": "Successful migration means Flyway applied its SQL, not that the result matches the entity mapping. The reported failure is in Hibernate's schema validation, before any repository write in the test body."
+  },
+  {
+   "q": "Two tests use distinct seat codes in one database. After test B's first reservation commits, test A runs an unscoped `DELETE FROM reservation` and commits. With no other writes in between, what happens when B asserts that its second reservation throws?",
+   "options": [
+    "The assertion passes because the unique index keeps the old seat key after deletion.",
+    "The assertion passes because the second call still sees the first call's transaction snapshot.",
+    "The assertion fails because deleting the fixture changes the violation to a different SQLSTATE.",
+    "The assertion fails because the second call can now insert the previously deleted seat."
+   ],
+   "answer": 3,
+   "explanation": "The unscoped delete removes B's committed row even though the tests use different keys. With no conflicting row left, the second insert succeeds instead of producing a unique violation."
+  },
+  {
+   "q": "A test changes a database-wide setting for the duration of its scenario. Other tests assume the original setting, and the suite must keep running them in parallel. How should you isolate the scenario?",
+   "options": [
+    "Give the scenario its own fixture-key prefix and restore the setting during `@AfterEach`.",
+    "Give the scenario its own PostgreSQL container and point its application context at that database.",
+    "Give the scenario its own connection pool but point it at the existing shared database.",
+    "Give the scenario its own service transaction and delete its committed fixture rows afterward."
+   ],
+   "answer": 1,
+   "explanation": "Fixture keys and separate pools do not make a database-wide change private. An exclusive database prevents parallel tests from observing the changed setting."
+  },
+  {
+   "q": "Two separate Maven test JVMs on one runner load the same context configuration. They use the same Docker daemon, the PostgreSQL image is cached, and container reuse is disabled. What can they share?",
+   "options": [
+    "They can share Flyway's migration history, but each starts a separate database and connection pool.",
+    "They can share the cached image and a running database, but each builds its own connection pool.",
+    "They can share the cached image, but each starts its own database and applies migrations there.",
+    "They can share the Spring context cache, but each starts a separate container from the cached image."
+   ],
+   "answer": 2,
+   "explanation": "The Docker daemon can reuse locally cached image content, but Spring's context cache is JVM-local. Each fresh database also has its own Flyway history."
+  }
+ ]
+}

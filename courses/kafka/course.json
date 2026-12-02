@@ -1,0 +1,149 @@
+{
+ "slug": "kafka",
+ "title": "Apache Kafka and Messaging",
+ "description": "Topics, partitions, consumer groups, delivery guarantees and Spring Kafka.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "why-messaging",
+     "title": "Why Messaging",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "topics-partitions-and-offsets",
+     "title": "Topics, Partitions and Offsets",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "brokers-replication-and-kraft",
+     "title": "Brokers, Replication and KRaft",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Producers and Consumers",
+   "lessons": [
+    {
+     "slug": "producers-keys-and-batching",
+     "title": "Producers, Keys and Batching",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "consumer-groups-and-rebalancing",
+     "title": "Consumer Groups and Rebalancing",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "offset-commits",
+     "title": "Offset Commits",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "serialization-and-schema-evolution",
+     "title": "Serialization and Schema Evolution",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Reliability",
+   "lessons": [
+    {
+     "slug": "delivery-guarantees",
+     "title": "Delivery Guarantees",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "idempotent-producers-and-transactions",
+     "title": "Idempotent Producers and Transactions",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "retries-and-dead-letter-topics",
+     "title": "Retries and Dead Letter Topics",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "ordering-and-duplicates",
+     "title": "Ordering and Duplicates",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Spring Kafka",
+   "lessons": [
+    {
+     "slug": "producing-with-kafkatemplate",
+     "title": "Producing with KafkaTemplate",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "kafkalistener-in-depth",
+     "title": "KafkaListener in Depth",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "error-handling-in-spring-kafka",
+     "title": "Error Handling in Spring Kafka",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Operating Kafka",
+   "lessons": [
+    {
+     "slug": "partition-sizing-and-throughput",
+     "title": "Partition Sizing and Throughput",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "consumer-lag-and-monitoring",
+     "title": "Consumer Lag and Monitoring",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "kafka-streams-basics",
+     "title": "Kafka Streams Basics",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "rabbitmq-vs-kafka",
+     "title": "RabbitMQ vs Kafka",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "kafka-connect",
+     "title": "Kafka Connect",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "securing-kafka",
+     "title": "Securing Kafka",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

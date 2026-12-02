@@ -1,0 +1,115 @@
+{
+ "title": "Native SQL Queries Quiz",
+ "questions": [
+  {
+   "q": "A JPQL aggregate and a native PostgreSQL query return the same report columns and use equivalent PostgreSQL plans. Which conclusion best explains why either could outperform the original implementation?",
+   "options": [
+    "Both avoid database aggregation by streaming source rows directly into Java records.",
+    "Both avoid scanning shipment rows because the result contains only warehouse totals.",
+    "Both send grouped rows instead of materializing every shipment in the application.",
+    "Both gain most of their speed by replacing bound parameters with SQL literals."
+   ],
+   "answer": 2,
+   "explanation": "The improvement comes from aggregating in PostgreSQL and returning fewer rows. Native syntax is useful when it expresses the report more clearly or gives needed SQL control, not because it changes where an equivalent aggregate runs."
+  },
+  {
+   "q": "A warehouse has four deliveries and one failed attempt in the window. A developer removes both aggregate FILTER clauses and adds `and status = 'FAILED'` to the WHERE clause. What happens to the report?",
+   "options": [
+    "The attempt count falls to one, the failure count stays at one, and delivery-only warehouses disappear.",
+    "The attempt count falls to one, the failure count falls to zero, and delivery-only warehouses disappear.",
+    "The attempt count stays at five, the failure count stays at one, and delivery-only warehouses remain.",
+    "The attempt count stays at five, the failure count stays at one, and delivery-only warehouses disappear."
+   ],
+   "answer": 0,
+   "explanation": "WHERE removes delivered rows before grouping, so both counts see only the failed attempt. A warehouse with only deliveries has no rows left to form a group."
+  },
+  {
+   "q": "A warehouse-local report runs for a calendar day that includes a daylight-saving transition. How should the service construct the query bounds?",
+   "options": [
+    "Resolve both dates' starts in the database session zone and exclude the second instant.",
+    "Resolve the first date's start in the warehouse zone and add exactly 24 hours.",
+    "Resolve both dates' starts in UTC and include the second instant in this window.",
+    "Resolve both dates' starts in the warehouse zone and exclude the second instant."
+   ],
+   "answer": 3,
+   "explanation": "Compute each local day's start independently in the warehouse zone. The resulting instants may be 23 or 25 hours apart; the exclusive upper bound prevents consecutive reports from counting the same boundary row."
+  },
+  {
+   "q": "A refactor moves `last_failure_at` to the front of the SELECT list but preserves all four result labels, the expressions, and the named constructor mapping. What should happen?",
+   "options": [
+    "Hibernate passes the timestamp as the first constructor argument because SELECT order takes precedence.",
+    "Hibernate reads each value by its label and keeps the declared constructor argument order.",
+    "Hibernate resolves the timestamp by its label but shifts the remaining constructor arguments by one.",
+    "Hibernate rejects the query because the result labels must appear in the declared mapping order."
+   ],
+   "answer": 1,
+   "explanation": "`@ColumnResult` identifies each value by its result label. The order of the declarations in `@ConstructorResult`, not the order of expressions in SELECT, determines the constructor argument order."
+  },
+  {
+   "q": "A maintainer narrows `findAttempts` to `select id, status` but leaves `Shipment.class` as the result type. What is the likely problem, and what is the appropriate fix if the caller needs only those fields?",
+   "options": [
+    "Hibernate can fail to read missing mapped columns; return a projection instead.",
+    "Hibernate produces detached shipments; merge them before reading the selected values.",
+    "Hibernate leaves missing attributes lazy; initialize them before returning the selected values.",
+    "Hibernate substitutes defaults for missing attributes; refresh each shipment before returning it."
+   ],
+   "answer": 0,
+   "explanation": "The entity mapping expects the columns needed to hydrate a `Shipment`. Selecting only two mapped columns does not create a supported partial entity; a projection represents the smaller result explicitly."
+  },
+  {
+   "q": "A deployment renames `attempted_at` in PostgreSQL but leaves the handwritten report SQL unchanged. There is no schema validation or startup report execution. Why can startup still succeed while the first report call fails?",
+   "options": [
+    "Preparing the query during startup checks the table but defers column lookup until values are bound.",
+    "Registering the constructor mapping validates the report SQL against the previous schema version.",
+    "Registering result mapping metadata does not make PostgreSQL parse the dynamically created statement.",
+    "Creating the factory prepares the report SQL, but binding the range invalidates that preparation."
+   ],
+   "answer": 2,
+   "explanation": "Hibernate registers metadata describing the result labels, types, and target constructor at startup. This query is built at runtime; PostgreSQL cannot reject the stale column reference until the statement reaches the database."
+  },
+  {
+   "q": "Two request threads call the singleton report repository concurrently, each inside its own Spring-managed transaction with a different time window. Which description matches the execution model?",
+   "options": [
+    "The calls share the factory and session, but Hibernate isolates the two sets of query bindings.",
+    "The calls share the factory and proxy, but use different transaction-bound sessions and query bindings.",
+    "The calls share the proxy and query object, but PostgreSQL isolates the two sets of query bindings.",
+    "The calls use separate factories and proxies, but share one persistence context for result mapping."
+   ],
+   "answer": 1,
+   "explanation": "The injected proxy delegates to the `EntityManager` bound to each thread's transaction. The factory and mapping metadata are shared, but each call creates its own query with its own parameter values."
+  },
+  {
+   "q": "PostgreSQL changes the report from an index scan to a sequential scan after the requested window grows. Hibernate still uses the same native SQL and result mapping. Which explanation fits?",
+   "options": [
+    "Hibernate selects the scan from the timestamp bindings, while PostgreSQL selects only the aggregate operation.",
+    "The JDBC driver selects the scan from the parameter values, while Hibernate selects the aggregate operation.",
+    "The named result mapping selects the scan from the expected row count, while PostgreSQL applies that choice.",
+    "PostgreSQL selects the scan using its estimates, while Hibernate coordinates binding and result mapping."
+   ],
+   "answer": 3,
+   "explanation": "Hibernate's native query plan coordinates SQL execution and row mapping. PostgreSQL's planner chooses the scan and aggregate operations based on the statement, available indexes, and estimated costs."
+  },
+  {
+   "q": "Inside an active write transaction, a service calls `shipment.markFailed()` on a managed shipment and then runs the native report. Without relying on Hibernate's automatic flush decision, how can the service make the report include that change?",
+   "options": [
+    "Refresh the shipment before querying so Hibernate copies its pending status into the database.",
+    "Flush the entity manager before querying so the SQL sees the update in the current transaction.",
+    "Clear the entity manager before querying so Hibernate writes the managed status before detaching it.",
+    "Bind the parameters before querying so creation of the prepared statement writes the pending update."
+   ],
+   "answer": 1,
+   "explanation": "An explicit flush sends pending changes to the database within the current transaction. The following query can see those changes without committing, and the flush may send other pending changes as well."
+  },
+  {
+   "q": "A write transaction loads a delivered shipment, changes its row to FAILED with a native update, and calls `findAttempts` for its warehouse without refreshing or clearing. What should the caller expect for that shipment?",
+   "options": [
+    "A new managed instance with FAILED status, while the original instance remains managed.",
+    "A detached instance with FAILED status, while the original instance remains managed.",
+    "The same managed instance with its old status, because the query is not a refresh.",
+    "The same managed instance with FAILED status, because native entity queries rehydrate it."
+   ],
+   "answer": 2,
+   "explanation": "The native update changes the database row, not the Java object. For an already managed identifier, the entity query resolves to the existing instance rather than refreshing its fields."
+  }
+ ]
+}

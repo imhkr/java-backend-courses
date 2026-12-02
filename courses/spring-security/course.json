@@ -1,0 +1,225 @@
+{
+ "slug": "spring-security",
+ "title": "Spring Security",
+ "description": "Authentication, authorization, the filter chain, JWT, OAuth2 and the attacks they stop.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "authentication-vs-authorization",
+     "title": "Authentication vs Authorization",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "the-security-filter-chain",
+     "title": "The Security Filter Chain",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "your-first-securityfilterchain",
+     "title": "Your First SecurityFilterChain",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "securitycontext-and-the-principal",
+     "title": "SecurityContext and the Principal",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Authentication",
+   "lessons": [
+    {
+     "slug": "userdetailsservice-and-database-users",
+     "title": "UserDetailsService and Database Users",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "password-encoding",
+     "title": "Password Encoding",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "authenticationmanager-and-providers",
+     "title": "AuthenticationManager and Providers",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "form-login-and-http-basic",
+     "title": "Form Login and HTTP Basic",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "sessions-and-remember-me",
+     "title": "Sessions and Remember-Me",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "one-time-tokens-and-passkeys",
+     "title": "One-Time Tokens and Passkeys",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Authorization",
+   "lessons": [
+    {
+     "slug": "request-authorization-rules",
+     "title": "Request Authorization Rules",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "roles-and-authorities",
+     "title": "Roles and Authorities",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "method-security",
+     "title": "Method Security",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "domain-object-and-custom-permissions",
+     "title": "Domain Object and Custom Permissions",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Web Attacks and Defences",
+   "lessons": [
+    {
+     "slug": "owasp-top-10-for-java-developers",
+     "title": "OWASP Top 10 for Java Developers",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "csrf",
+     "title": "CSRF",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "cors",
+     "title": "CORS",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "session-fixation-and-security-headers",
+     "title": "Session Fixation and Security Headers",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "injection-and-xss-in-spring-apps",
+     "title": "Injection and XSS in Spring Apps",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "rate-limiting-and-brute-force",
+     "title": "Rate Limiting and Brute Force",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Tokens and OAuth2",
+   "lessons": [
+    {
+     "slug": "jwt-structure-and-pitfalls",
+     "title": "JWT Structure and Pitfalls",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "stateless-apis-with-a-resource-server",
+     "title": "Stateless APIs with a Resource Server",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "refresh-tokens-and-revocation",
+     "title": "Refresh Tokens and Revocation",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "oauth2-flows",
+     "title": "OAuth2 Flows",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "login-with-oauth2-and-openid-connect",
+     "title": "Login with OAuth2 and OpenID Connect",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "spring-authorization-server",
+     "title": "Spring Authorization Server",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "title": "Production Security",
+   "lessons": [
+    {
+     "slug": "multiple-filter-chains",
+     "title": "Multiple Filter Chains",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "custom-filters-and-exception-handling",
+     "title": "Custom Filters and Exception Handling",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "securing-microservice-calls",
+     "title": "Securing Microservice Calls",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "secrets-management",
+     "title": "Secrets Management",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "testing-secured-applications",
+     "title": "Testing Secured Applications",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "encryption-hashing-and-signing",
+     "title": "Encryption, Hashing and Signing",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "tls-and-mutual-tls",
+     "title": "TLS and Mutual TLS",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "dependency-vulnerability-scanning",
+     "title": "Dependency Vulnerability Scanning",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

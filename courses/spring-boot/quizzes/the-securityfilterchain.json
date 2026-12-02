@@ -1,0 +1,115 @@
+{
+ "title": "The SecurityFilterChain Quiz",
+ "questions": [
+  {
+   "q": "A developer removes securityMatcher(\"/api/**\") from the first chain and adds requestMatchers(\"/api/**\").authenticated() before its final deny rule. Which diagnosis explains why /office no longer reaches form login?",
+   "options": [
+    "The API chain now matches authenticated requests only; anonymous requests bypass security entirely.",
+    "The API chain remains path-scoped; the new rule makes its Basic entry point global.",
+    "The API chain now matches every request; the new rule only governs authorization inside it.",
+    "The API chain remains path-scoped; the browser chain inherits its final deny rule."
+   ],
+   "answer": 2,
+   "explanation": "Without an outer securityMatcher, the first chain matches every request. An inner requestMatchers rule cannot send requests that miss it to another chain."
+  },
+  {
+   "q": "Two routes require different roles, but both use form login, the same session behavior, and the same failure responses. Which design best fits the lesson?",
+   "options": [
+    "Use one chain with separate request authorization rules for the routes.",
+    "Use a chain per role so the proxy can match the caller's authority.",
+    "Use one permissive chain and move both route checks into MVC interceptors.",
+    "Use a chain per route so each role check can run independently."
+   ],
+   "answer": 0,
+   "explanation": "Different route permissions do not require different filter behavior. One chain can enforce both roles and is easier to audit than two otherwise identical chains."
+  },
+  {
+   "q": "In the working configuration, GET /api/stock has no Authorization header. Which sequence produces the Basic challenge?",
+   "options": [
+    "The Basic filter rejects absent credentials and directly invokes the entry point.",
+    "The Basic filter passes the request, and MVC invokes the entry point.",
+    "Authorization denies anonymous access, and the access-denied handler sends the challenge.",
+    "Authorization denies anonymous access, and exception translation invokes the entry point."
+   ],
+   "answer": 3,
+   "explanation": "The Basic filter has no credentials to verify and continues. When authorization denies the anonymous caller, ExceptionTranslationFilter invokes the Basic entry point, which returns a 401 challenge."
+  },
+  {
+   "q": "Two GET /api/stock requests use Basic authentication: one supplies the scanner username with a wrong password, and the other supplies valid operator credentials. Where do they fail?",
+   "options": [
+    "Both fail at Basic authentication, before either reaches the route's role check.",
+    "The wrong password fails at Basic authentication; the operator fails at authorization.",
+    "The wrong password fails at authorization; the operator fails at Basic authentication.",
+    "Both fail at authorization, after the Basic filter establishes an authenticated identity."
+   ],
+   "answer": 1,
+   "explanation": "The Basic filter can reject a wrong password before authorization and invoke the entry point. Valid operator credentials establish an identity, but that identity lacks ROLE_SCANNER, so the role check produces a 403."
+  },
+  {
+   "q": "An operator signs in through the browser chain, then requests GET /api/stock with the session cookie but no Basic header. What should the request receive?",
+   "options": [
+    "A 401 because the API chain does not use the session to restore identity.",
+    "A 302 because an existing login session makes the browser chain take precedence.",
+    "A 403 because the API restores the operator identity but rejects its role.",
+    "A 200 because the authenticated browser session satisfies the API permission rule."
+   ],
+   "answer": 0,
+   "explanation": "The path selects the stateless API chain regardless of the cookie. That chain does not obtain the security context from the browser session, so without Basic credentials the request is anonymous."
+  },
+  {
+   "q": "The browser chain is restricted to /office and /office/**, but its form-login URLs remain unchanged. An anonymous HTML request to /office reaches the browser chain. What's the likely next failure?",
+   "options": [
+    "The browser follows the redirect, and permitAll selects the browser chain for /login.",
+    "The browser follows the redirect, and formLogin makes /login match the API chain.",
+    "The browser follows the redirect, but no configured security chain serves /login.",
+    "The browser gets no redirect because form login verifies chain coverage before redirecting."
+   ],
+   "answer": 2,
+   "explanation": "The browser entry point can redirect to /login even though that path is outside the chain's scope. The follow-up request must select the browser chain before its login filters can serve the page."
+  },
+  {
+   "q": "A valid scanner requests GET /api/unlisted, which has no controller mapping. Why does the example return 403 rather than 404?",
+   "options": [
+    "The firewall rejects requests that have no matching controller mapping.",
+    "The API chain's final deny rule stops the request before MVC routing.",
+    "MVC detects the missing mapping and translates it into an authorization denial.",
+    "The Basic filter accepts credentials only for paths with a matching controller."
+   ],
+   "answer": 1,
+   "explanation": "The outer matcher selects the API chain. The request misses its one allow rule, so denyAll rejects the authenticated caller before MVC can look for a controller."
+  },
+  {
+   "q": "A developer moves the httpBasic configuration call below authorizeHttpRequests without changing either configuration. What happens to the order of the resulting filters?",
+   "options": [
+    "Authorization moves ahead of Basic authentication because its DSL call now comes first.",
+    "The filters run in chain bean order, so their relative order depends on @Order.",
+    "Basic authentication moves after authorization only when the request includes credentials.",
+    "Basic authentication stays ahead of authorization because the builder sorts the filters."
+   ],
+   "answer": 3,
+   "explanation": "The order of those DSL calls does not determine runtime filter order. HttpSecurity sorts filters using Spring Security's filter order; @Order positions whole chains in the proxy."
+  },
+  {
+   "q": "Which startup arrangement lets the servlet container use different Spring Security filter lists on successive requests without changing its filter registrations?",
+   "options": [
+    "The container registers each filter, and MVC chooses which registrations to invoke.",
+    "The container registers a bridge, and the Spring-managed proxy selects the filter list.",
+    "The container registers both chains, and their authentication providers choose between them.",
+    "The container registers a builder, and it assembles a new chain for each dispatch."
+   ],
+   "answer": 1,
+   "explanation": "DelegatingFilterProxy bridges the container to the Spring-managed springSecurityFilterChain bean. Its FilterChainProxy selects a prebuilt filter list for the request."
+  },
+  {
+   "q": "Why must the thread-local security context be cleared when a synchronous scanner request finishes, even with STATELESS configured?",
+   "options": [
+    "The API's disabled request cache could otherwise replay the request with the scanner's context.",
+    "A reused servlet thread could otherwise keep using the previous request's chain matcher.",
+    "A reused servlet thread could otherwise carry the scanner's context into another request.",
+    "The browser session could otherwise overwrite the scanner's context as the filters return."
+   ],
+   "answer": 2,
+   "explanation": "Stateless session management does not eliminate the security context used during a request. Cleanup prevents the next request on a reused servlet thread from seeing the previous caller's identity."
+  }
+ ]
+}

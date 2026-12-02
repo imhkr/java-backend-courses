@@ -1,0 +1,115 @@
+{
+ "title": "Resolving Ambiguity with @Qualifier and @Primary Quiz",
+ "questions": [
+  {
+   "q": "A teammate says Spring resolves constructor dependencies by name first. Which rule describes the ordinary single-bean cases in the lesson?",
+   "options": [
+    "Start with the parameter name, verify the named bean's type, then check qualifiers.",
+    "Require a compatible type, prefer a name match, then check whether another bean is primary.",
+    "Require a compatible type, apply qualifier restrictions, then prefer a unique primary over a name match.",
+    "Apply the primary preference across the context, then verify the winner's type and qualifier."
+   ],
+   "answer": 2,
+   "explanation": "Type compatibility is required even when Spring uses a name lookup as a shortcut. A qualifier restricts eligibility, and a unique eligible primary beats an ordinary parameter or field name match."
+  },
+  {
+   "q": "In the working configuration, email is primary and only SMS carries the sms qualifier. What happens if TextReceiptService renames its parameter from sender to emailReceiptSender but keeps @Qualifier(\"sms\")?",
+   "options": [
+    "It receives SMS because the qualifier leaves only the SMS bean eligible.",
+    "It fails because the qualifier and the parameter name identify different beans.",
+    "It receives email because the parameter name is checked before the qualifier.",
+    "It receives email because the parameter name matches the primary bean."
+   ],
+   "answer": 0,
+   "explanation": "The qualifier excludes email from this injection point. Neither the matching parameter name nor email's primary status makes it eligible again."
+  },
+  {
+   "q": "Email and SMS are both marked @Primary in the same context. An unqualified constructor takes ReceiptSender smsReceiptSender, and the parameter name is retained. What happens?",
+   "options": [
+    "SMS wins because its qualifier also counts for unqualified injection.",
+    "SMS wins because the parameter name breaks the primary tie.",
+    "Email wins because its bean definition was registered first.",
+    "Startup fails because both eligible beans are primary."
+   ],
+   "answer": 3,
+   "explanation": "Two eligible primary beans in the same context make primary selection ambiguous. Spring does not fall back to the parameter name to break that tie."
+  },
+  {
+   "q": "Both senders are registered, neither is primary, and there are no other tie-breakers. An unqualified constructor takes ReceiptSender smsReceiptSender. How does compiling with -parameters affect the result?",
+   "options": [
+    "SMS is injected either way because the method name is on the bean definition.",
+    "SMS is injected with -parameters; without it, the dependency is ambiguous.",
+    "SMS is injected either way because Java reflection always exposes constructor parameter names.",
+    "The dependency is ambiguous either way because constructor injection ignores parameter names."
+   ],
+   "answer": 1,
+   "explanation": "With -parameters, Spring can see that the constructor parameter name matches the SMS bean name. Without that name, nothing in this setup distinguishes the two eligible senders."
+  },
+  {
+   "q": "A deployment omits the SMS bean but still eagerly creates TextReceiptService with its required @Qualifier(\"sms\") constructor parameter. Email is still primary. What happens?",
+   "options": [
+    "Startup fails because no eligible bean satisfies the qualified dependency.",
+    "Startup succeeds because the sole type-compatible bean satisfies the dependency.",
+    "Startup fails because a qualifier makes the email bean's primary status ambiguous.",
+    "Startup succeeds, but the missing dependency surfaces on the first receipt call."
+   ],
+   "answer": 0,
+   "explanation": "Email matches the type but not the qualifier. The required dependency has no eligible candidate, so the eager service cannot be constructed during startup."
+  },
+  {
+   "q": "ReceiptRouter requests @Qualifier(\"emailReceiptSender\"). You rename the email @Bean method to outboundEmail without setting an explicit bean name. Which change preserves the router's wiring even if the method is renamed again?",
+   "options": [
+    "Keep the old qualifier on the router and ensure outboundEmail remains primary.",
+    "Remove the qualifier and name the router parameter outboundEmail instead.",
+    "Label the email bean email and request @Qualifier(\"email\") in the router.",
+    "Change the router qualifier to outboundEmail and keep the bean unqualified."
+   ],
+   "answer": 2,
+   "explanation": "The original qualifier matched the bean name by convention. An explicit email label on the bean and a matching qualifier at the injection point no longer depend on the factory method name."
+  },
+  {
+   "q": "A backup SMS sender is added with the same sms qualifier as the original. Neither SMS sender is primary, email is primary, and TextReceiptService still uses a parameter named sender. What does Spring do?",
+   "options": [
+    "It injects email because the context has exactly one primary sender.",
+    "It reports ambiguity because both SMS senders remain eligible without a winner.",
+    "It injects the original SMS sender because that bean was registered earlier.",
+    "It reports a missing dependency because the sms label is no longer unique."
+   ],
+   "answer": 1,
+   "explanation": "A qualifier can match several beans. Both SMS beans survive the restriction, but email is excluded, and nothing in this setup distinguishes the two remaining candidates."
+  },
+  {
+   "q": "A registered component requests an unqualified List<ReceiptSender>. The working configuration provides primary email and qualified SMS. What can the component rely on?",
+   "options": [
+    "Only email is included; an unqualified list excludes beans with qualifier labels.",
+    "Both senders are included; primary status guarantees that email appears first.",
+    "Only email is included; primary status also filters collection membership.",
+    "Both senders are included; primary status does not determine their order."
+   ],
+   "answer": 3,
+   "explanation": "The unqualified list receives both eligible beans. @Primary does not filter or order a collection, and labeling the SMS bean does not exclude it from unqualified injection."
+  },
+  {
+   "q": "A deployment must not initialize the SMS client because it has no SMS credentials. Which change addresses that requirement directly?",
+   "options": [
+    "Mark email primary so startup skips the unselected SMS bean.",
+    "Load a configuration that does not register the SMS bean.",
+    "Remove the SMS consumer while keeping the eager SMS bean registered.",
+    "Give the SMS bean a qualifier that no constructor requests."
+   ],
+   "answer": 1,
+   "explanation": "Registration and selection are separate. A registered eager singleton can initialize even if no injection point selects it, so removing the SMS definition from that deployment addresses the requirement."
+  },
+  {
+   "q": "Each order now carries its own delivery preference, but checkout must still use email by default. Which design keeps per-order choice separate from dependency selection?",
+   "options": [
+    "Switch which sender is primary before processing each order.",
+    "Qualify one router parameter as sms and let Spring inspect each order.",
+    "Inject both channels into a router and branch on the order's preference.",
+    "Inject the primary sender and resolve the requested channel from its bean name."
+   ],
+   "answer": 2,
+   "explanation": "Spring wires the router's inputs when it constructs the router. The router then chooses between those stored senders for each order, without changing the application's primary default."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Maven Lifecycle, Plugins, and Repositories Quiz",
+ "questions": [
+  {
+   "q": "Yesterday’s JAR is still in target/. You change OrderTotals, then run mvn compile successfully. What can you conclude about the outputs?",
+   "options": [
+    "Maven rebuilds the JAR because its compiled inputs changed, but it does not run the tests.",
+    "Maven updates the compiled classes and deletes the existing JAR because its contents are stale.",
+    "Maven updates the compiled classes, but the existing JAR still contains yesterday’s code.",
+    "Maven leaves the compiled classes unchanged until the package phase can rebuild the JAR."
+   ],
+   "answer": 2,
+   "explanation": "The compile phase produces application classes in target/classes. The JAR plugin runs later, at package, so a successful compile does not refresh an archive already on disk."
+  },
+  {
+   "q": "You run mvn clean verify with a populated local repository and an existing target/ directory. Which sequence does that command request?",
+   "options": [
+    "Delete target/, then run the default lifecycle through verify while preserving the local repository.",
+    "Delete target/ and cached libraries, then run the default lifecycle through the verify phase.",
+    "Delete target/, then invoke the verification goal directly without rebuilding the project outputs.",
+    "Run the default lifecycle through verify, then delete target/ while preserving the local repository."
+   ],
+   "answer": 0,
+   "explanation": "Maven handles the requested phases in command-line order. The clean lifecycle removes this project’s target/ directory, then the default lifecycle runs through verify. Cleaning does not purge downloaded artifacts."
+  },
+  {
+   "q": "Suppose order-totals resolves a SNAPSHOT dependency, but its unit tests pass. Starting with no target/ directory, you run mvn verify. What happens with the lesson’s POM?",
+   "options": [
+    "The JAR is created and installed locally, then Enforcer prevents it from being uploaded remotely.",
+    "Enforcer fails the build before the JAR is created because dependency checks precede packaging.",
+    "The JAR is created and verification succeeds because the SNAPSHOT dependency resolved successfully.",
+    "The JAR is created, then Enforcer fails the build before Maven reaches any publication step."
+   ],
+   "answer": 3,
+   "explanation": "The Enforcer execution is bound to verify, after package. A SNAPSHOT can resolve successfully and still violate the release dependency rule. The resulting JAR can remain in target/ even though Maven exits with a failure."
+  },
+  {
+   "q": "A teammate replaces mvn clean test with mvn clean surefire:test to save time. With the lesson’s POM, what is the result?",
+   "options": [
+    "Surefire compiles both source sets and runs the tests because its goal is named test.",
+    "Surefire finds no compiled tests and fails because the POM requires tests to be present.",
+    "Surefire restores the compiled test classes from the local repository and runs those tests.",
+    "Surefire finds no compiled tests and succeeds because a direct goal call skips the plugin configuration."
+   ],
+   "answer": 1,
+   "explanation": "Clean removes target/, and calling surefire:test directly does not run compile or test-compile. The POM sets failIfNoTests, so discovering no tests fails the build."
+  },
+  {
+   "q": "You remove the Enforcer execution from the POM but leave its plugin declaration and version. What changes when you run mvn clean verify?",
+   "options": [
+    "Surefire still runs through the JAR packaging defaults, but Enforcer is no longer scheduled.",
+    "Both goals still run because Maven schedules every plugin declared in the build section.",
+    "Surefire stops running, but Enforcer still runs because verify selects its goal automatically.",
+    "Both goals stop running because neither plugin now has an explicit execution in the POM."
+   ],
+   "answer": 0,
+   "explanation": "JAR packaging provides the default binding for Surefire’s test goal. The custom execution was what bound enforcer:enforce to verify; declaring the plugin and its version alone does not schedule the goal."
+  },
+  {
+   "q": "You run mvn package successfully and then launch the resulting JAR with java -jar. Why can the application run without JUnit or the test classes on its runtime classpath?",
+   "options": [
+    "The JAR contains application and test classes, and Java automatically ignores classes that import JUnit.",
+    "The manifest names OrderTotals and directs Java to load any needed libraries from Maven’s local repository.",
+    "The JAR contains application classes, its manifest names OrderTotals, and JUnit serves only the tests.",
+    "Surefire copies the application’s runtime dependencies into the JAR while leaving the compiled tests outside it."
+   ],
+   "answer": 2,
+   "explanation": "The JAR plugin packages the application output and writes the main class into the manifest. OrderTotals has no runtime library dependencies, and the test-scoped JUnit dependency is used only to compile and run the tests."
+  },
+  {
+   "q": "You replace Math.multiplyExact(unitPriceCents, quantity) with ordinary int multiplication and run mvn clean package. What happens?",
+   "options": [
+    "Both tests pass because Java promotes the multiplication to long before converting the result to int.",
+    "The overflow test fails because multiplication wraps instead of throwing, so Maven stops before packaging.",
+    "The application fails compilation because the compiler rejects multiplication that can overflow an int.",
+    "The overflow test fails, but Maven still packages the JAR and defers the failure to verify."
+   ],
+   "answer": 1,
+   "explanation": "Ordinary int multiplication wraps on overflow. The test expects an ArithmeticException, so Surefire fails at test and Maven does not reach package."
+  },
+  {
+   "q": "A build fails while Maven is fetching the compiler plugin, before a compiler goal starts. Which interpretation matches the lesson’s execution model?",
+   "options": [
+    "The compiler Mojo must already be running because it is responsible for downloading its own plugin.",
+    "The failure must come from the test JVM because it loads build plugins before running tests.",
+    "Planning the compiler goal means the Java sources have compiled, so only test setup remains.",
+    "Maven can fail while resolving the plugin before the compiler Mojo gets a chance to run."
+   ],
+   "answer": 3,
+   "explanation": "A MojoExecution is a plan entry, not evidence that the goal ran. Maven needs to resolve plugin artifacts before it can load and execute the compiler Mojo."
+  },
+  {
+   "q": "You ran mvn install for com.example:order-totals:1.0.0. A second project using your local repository resolves it, but a teammate’s fresh build cannot. What best explains the difference?",
+   "options": [
+    "Install stored the JAR locally but deferred the POM upload until a teammate first requested those coordinates.",
+    "Install stored the JAR and POM locally; the teammate needs those coordinates in a remote repository they can read.",
+    "Install published the release to the company group, but a fresh build cannot read it until it has run verify.",
+    "Install published the release to Central, but the teammate must remove the company mirror before it becomes visible."
+   ],
+   "answer": 1,
+   "explanation": "Install puts the artifact and POM in the builder’s local repository. It does not publish them. The teammate can resolve the release once it is published to a repository exposed through their configured read endpoint."
+  },
+  {
+   "q": "A company mirrors all Maven remote reads through a Nexus group repository. On a fresh worker, where should requests for public JUnit and a private order-totals release go?",
+   "options": [
+    "Maven requests JUnit from Central directly and sends the private release request to the Nexus group.",
+    "Maven requests both from the Nexus group, which gets JUnit from its hosted releases and order-totals from Central.",
+    "Maven requests both from the Nexus group, which can route JUnit to its Central proxy and order-totals to its hosted repository.",
+    "Maven requests both from the upload endpoint, which forwards public dependencies to the Nexus group only when needed."
+   ],
+   "answer": 2,
+   "explanation": "The wildcard mirror directs remote reads to the company group. The group can expose a proxy for public artifacts from Central and a hosted repository for private releases through the same URL."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "CDNs Quiz",
+ "questions": [
+  {
+   "q": "An image service uses width to select the response bytes and ignores utm_source. The CDN forwards both parameters but keys on the path and utm_source. Which query-parameter policy fixes both incorrect reuse and unnecessary cache entries?",
+   "options": [
+    "Key on utm_source only, and forward width but not utm_source.",
+    "Key on both parameters, and forward both parameters to the origin.",
+    "Key on the supported width, and forward width but not utm_source.",
+    "Key on neither parameter, and forward width but not utm_source."
+   ],
+   "answer": 2,
+   "explanation": "Width affects the response, so it belongs in both the key and the forwarded request. An ignored tracking parameter only splits identical responses into separate entries."
+  },
+  {
+   "q": "The team overwrites /assets/boot.webp, reduces its origin max-age from one year to one minute, and purges that URL at the CDN. A shopper's browser still has a fresh copy under the old policy. What can happen when the shopper opens a page that references the same URL?",
+   "options": [
+    "The browser can reuse the old bytes without contacting the CDN.",
+    "The browser must fetch the new bytes because the CDN entry was purged.",
+    "The browser applies the new freshness lifetime to the copy it already stored.",
+    "The browser must revalidate its copy because the origin file's timestamp changed."
+   ],
+   "answer": 0,
+   "explanation": "The browser can reuse its fresh copy without seeing the new origin header. A CDN purge does not clear browser caches."
+  },
+  {
+   "q": "A developer puts a mutable release.json in src/main/resources/static/assets/. The broad YAML cache rule has been removed, and AssetWebConfig is unchanged. What cache policy does Spring apply to a successful GET of /assets/release.json?",
+   "options": [
+    "It omits cache directives because the filename does not contain a digest.",
+    "It sets public caching for a year but omits immutable for JSON resources.",
+    "It uses the default resource policy because the custom mapping matches only images.",
+    "It sets the same public, year-long, immutable policy as for the fingerprinted images."
+   ],
+   "answer": 3,
+   "explanation": "AssetWebConfig applies its directives to the whole /assets/** mapping. It does not inspect the file type or verify a digest, so mutable manifests belong outside that route."
+  },
+  {
+   "q": "Two requests invoke ReceiptExampleController.receipt, one with order ID 42 and the other with order ID 43. What does the method return?",
+   "options": [
+    "42: 200 with sample text and no-store; 43: empty 404 without a cache directive.",
+    "42: 200 with sample text and no-store; 43: empty 404 with no-store.",
+    "42: 200 with sample text and no-cache; 43: empty 404 with no-cache.",
+    "42: 200 with sample text and no-store; 43: 404 with error text and no-store."
+   ],
+   "answer": 1,
+   "explanation": "The method sets no-store on both branches. The success branch supplies sample text, while the not-found branch builds a response without a body."
+  },
+  {
+   "q": "During a rolling deployment, one origin replica has the new image and another has only the old release. Both replicas still receive asset requests. A check through one CDN edge returns the new image. What should gate publication of the new HTML?",
+   "options": [
+    "Every eligible origin replica can serve both the old and new image URLs.",
+    "The updated replica serves both image versions when tested directly without the CDN.",
+    "The test edge can fetch the new version again after a targeted purge.",
+    "Repeated requests at the tested edge return the expected bytes for both image versions."
+   ],
+   "answer": 0,
+   "explanation": "One successful CDN request does not show that every replica can serve the new file. A later miss may reach another replica, and older pages still need the previous URL."
+  },
+  {
+   "q": "A browser with no local copy sends an ordinary GET. The edge has a stale entry and sends If-Modified-Since to the origin, which replies 304 Not Modified. If revalidation succeeds, what does the edge do?",
+   "options": [
+    "Passes the 304 through to the browser and returns no asset body.",
+    "Makes an unconditional origin request before returning a 200 with the asset body.",
+    "Updates the stored metadata and returns a 200 with the cached asset body.",
+    "Returns the stored body with a 304 so the browser can complete its request."
+   ],
+   "answer": 2,
+   "explanation": "The origin's 304 validates the edge's copy, not a browser copy. The edge can satisfy the ordinary browser GET with its stored body, saving the origin-to-edge body transfer but not the round trip."
+  },
+  {
+   "q": "Two ordinary GETs for an asset both return 200 and Age: 0. Which additional evidence establishes that the second request was a fresh hit at the receiving edge?",
+   "options": [
+    "Both responses have identical bodies and the same Cache-Control directives.",
+    "The edge log records a fresh hit, and the origin log has no corresponding request.",
+    "Both requests use the same resolved CDN address and return the same Age.",
+    "The second request takes less time and returns the same number of bytes."
+   ],
+   "answer": 1,
+   "explanation": "Correlated logs show the cache outcome and whether the application was contacted. Age estimates response age, so zero alone does not distinguish a hit from a miss."
+  },
+  {
+   "q": "A catch-all CDN rule caches successful receipt responses for at least 60 seconds even when the origin sends no-store. The application checks ownership correctly when it receives a request. Which change prevents both shared lookup and shared storage for future receipt requests?",
+   "options": [
+    "Add the session cookie to the cache key and keep the minimum lifetime.",
+    "Purge existing receipt entries and keep the current CDN and origin policies.",
+    "Replace no-store with no-cache and keep the CDN's minimum freshness lifetime.",
+    "Bypass the CDN cache for /api/ and retain no-store and ownership checks."
+   ],
+   "answer": 3,
+   "explanation": "Bypass skips lookup and storage, so requests reach the application even if old entries are still present. Changing the key or purging entries does not prevent the rule from storing future receipts."
+  },
+  {
+   "q": "A cold edge receives a burst of requests for the same image in two supported widths. Width is part of the cache key, coalescing applies to both keys, and all requests arrive before either fetch completes. How can the edge group the requests?",
+   "options": [
+    "All requests can share one fetch because both widths use the same route.",
+    "Requests for each width can share a fetch, but the two widths cannot.",
+    "Only requests for the first width to arrive can share a fetch.",
+    "Every request needs a separate fetch until a response has been stored."
+   ],
+   "answer": 1,
+   "explanation": "Coalescing shares in-flight work for a single key. Different widths produce different keys, so each width needs its own fetch."
+  },
+  {
+   "q": "A probe requests a new image before publication, and the edge caches the 404. The image is now available on every replica, but the edge still serves the fresh error. What fixes the immediate problem and reduces the chance of recurrence without disturbing unrelated hits?",
+   "options": [
+    "Purge the entire asset route, then set a shorter lifetime for cached errors.",
+    "Shorten the lifetime on successful images, then retry from a different browser.",
+    "Purge the affected URL, then shorten or disable caching for error responses.",
+    "Enable request coalescing for the asset route, then recheck each origin replica."
+   ],
+   "answer": 2,
+   "explanation": "A targeted purge removes the cached error without making unrelated assets cold. A separate error policy prevents an early 404 from inheriting the long lifetime intended for successful images."
+  }
+ ]
+}

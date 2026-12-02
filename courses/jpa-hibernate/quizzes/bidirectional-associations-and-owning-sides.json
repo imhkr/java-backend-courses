@@ -1,0 +1,115 @@
+{
+ "title": "Bidirectional Associations and Owning Sides Quiz",
+ "questions": [
+  {
+   "q": "You rename the field `OrderLine.order` to `purchaseOrder` and update its Java usages. The PostgreSQL schema must stay unchanged. Which mapping change completes the rename?",
+   "options": [
+    "Keep `mappedBy = \"order\"` and change the join column to `purchase_order`.",
+    "Set `mappedBy = \"order_id\"` and keep the join column as `order_id`.",
+    "Set `mappedBy = \"purchaseOrder\"` and keep the join column as `order_id`.",
+    "Set `mappedBy = \"purchaseOrder\"` and change the join column to `purchaseOrder`."
+   ],
+   "answer": 2,
+   "explanation": "`mappedBy` names the owning Java attribute, so it follows the field rename. `@JoinColumn` names the database column, which remains `order_id`."
+  },
+  {
+   "q": "`InverseOnlyTransfer.move` takes line `5001` out of order `1001`'s collection and adds it to order `1002`'s collection. What does the destination collection show immediately, and which order does a fresh read of the line show after flush and clear?",
+   "options": [
+    "The destination contains the line; the reloaded line points to `1001`.",
+    "The destination contains the line; the reloaded line points to `1002`.",
+    "The destination lacks the line; the reloaded line points to `1001`.",
+    "The destination lacks the line; the reloaded line points to `1002`."
+   ],
+   "answer": 0,
+   "explanation": "The collection edits are visible in memory, but `OrderLine.order` still points to `1001`. Flushing the inverse collections alone does not rewrite the foreign key."
+  },
+  {
+   "q": "A proposed transfer changes only `OrderLine.order` from `1001` to `1002`. Both orders' collections were already initialized. What can a caller observe if it reads those collections immediately and then checks the line after flush and clear?",
+   "options": [
+    "Both collections show the new membership immediately, and the reloaded line points to `1002`.",
+    "Both collections retain the old membership, and the reloaded line points to `1001`.",
+    "Only the destination collection reflects the move, and the reloaded line points to `1001`.",
+    "Both collections retain the old membership, but the reloaded line points to `1002`."
+   ],
+   "answer": 3,
+   "explanation": "Changing the owning attribute is enough to persist the foreign key change on a managed line. It does not remove or add anything in collections that are already loaded."
+  },
+  {
+   "q": "You call `moveTo(destination)` twice on the same managed line, with no intervening change. What does the second call do?",
+   "options": [
+    "It removes and re-adds the line because the destination now serves as the previous order.",
+    "It returns before touching either collection because the two order IDs match.",
+    "It reassigns the owning field but skips both collections because the order IDs match.",
+    "It appends a second reference because the bag mapping permits duplicate collection entries."
+   ],
+   "answer": 1,
+   "explanation": "The ID comparison occurs before either collection helper or the owning assignment. A repeated call for the same order is a no-op, even if the references are different objects representing the same ID."
+  },
+  {
+   "q": "A test calls `moveTo`, flushes, and immediately calls `find` for line `5001` again without clearing the context. Why might an assertion on the returned line's order ID miss a broken database write?",
+   "options": [
+    "The assertion may inspect the same managed object that `moveTo` already changed.",
+    "The assertion may read the pre-flush snapshot because `find` prefers it inside a transaction.",
+    "The assertion may inspect the SQL bind values instead of the resulting database row.",
+    "The assertion may use the destination collection to resolve the order instead of the join column."
+   ],
+   "answer": 0,
+   "explanation": "The persistence context tracks entity identity. Calling `find` again can return the same managed line, so the assertion may only confirm the in-memory assignment."
+  },
+  {
+   "q": "In the PostgreSQL test, the line points to `1002` after `flush`, `clear`, and `find`. The test transaction rolls back afterward. What has the assertion established?",
+   "options": [
+    "The update committed, but the test teardown compensates by writing the old order ID back.",
+    "The Java graph changed, but PostgreSQL does not see the update until the transaction commits.",
+    "The test transaction read back the updated foreign key without committing the change.",
+    "The update became visible to other transactions as soon as the persistence context was cleared."
+   ],
+   "answer": 2,
+   "explanation": "Flush sends the pending change to PostgreSQL, and clear prevents reuse of the modified line object. The transaction can read its own update and still roll it back."
+  },
+  {
+   "q": "You add `cascade = CascadeType.PERSIST` to `PurchaseOrder.lines`. A new line appears in that collection, but its `order` field is null. What does persisting the order change about this situation?",
+   "options": [
+    "It propagates persist to the line and derives the foreign key from collection membership.",
+    "It propagates persist to the line but leaves the required owning reference unset.",
+    "It defers persisting the line until a later flush can infer its owning reference.",
+    "It skips the line because an inverse collection cannot propagate a persist operation."
+   ],
+   "answer": 1,
+   "explanation": "Cascade controls which entities receive the persist operation. It does not assign `OrderLine.order`, so the required association is still missing."
+  },
+  {
+   "q": "A teammate sets `PurchaseOrder.lines` to eager fetching and retries an inverse-only transfer. What does that change address?",
+   "options": [
+    "It makes the collection authoritative once Hibernate loads both sides of the association.",
+    "It makes edits to the collection propagate persist to lines that are already managed.",
+    "It makes Hibernate compare collection snapshots to infer the new value of `order_id`.",
+    "It changes when the lines are loaded, but the owning attribute still controls the write."
+   ],
+   "answer": 3,
+   "explanation": "Eager fetching concerns loading, not ownership. Even with both collections initialized, the transfer must change `OrderLine.order` to write a different foreign key."
+  },
+  {
+   "q": "During `moveTo`, the SQL log shows a `SELECT` for the source order's lines but no `UPDATE`. The foreign key update appears at flush. Which explanation fits that sequence?",
+   "options": [
+    "The collection removal writes the old link immediately, while the flush restores the new link.",
+    "The collection removal can initialize the bag, while flush detects the changed owning reference.",
+    "The collection lookup audits the assignment, while the flush derives the new key from the bag.",
+    "The collection lookup queues the update, while the owning assignment only updates the Java graph."
+   ],
+   "answer": 1,
+   "explanation": "Removing a member can require loading the source collection. The owning assignment changes entity state, and Hibernate uses that state at flush to queue the line update."
+  },
+  {
+   "q": "An order endpoint returns lines in pages of 25, and no business operation needs to navigate from a `PurchaseOrder` object to its lines. Warehouse scans still need `line.getOrder()`. Which design meets those needs without a reverse collection to synchronize?",
+   "options": [
+    "Keep `PurchaseOrder.lines` and have warehouse scans find orders by testing collection membership.",
+    "Keep both mappings and take each page from the initialized `PurchaseOrder.lines` collection.",
+    "Keep `OrderLine.order` and query a page of lines by order ID for the endpoint.",
+    "Keep both mappings but update only `OrderLine.order`, leaving order navigation potentially stale."
+   ],
+   "answer": 2,
+   "explanation": "The many-to-one reference supports warehouse navigation, and the paged query supplies the reverse lookup directly. Neither use case requires a parent collection."
+  }
+ ]
+}

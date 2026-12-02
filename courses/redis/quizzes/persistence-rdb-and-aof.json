@@ -1,0 +1,115 @@
+{
+ "title": "Persistence: RDB and AOF Quiz",
+ "questions": [
+  {
+   "q": "An RDB snapshot captures 280 pages at 12:00 and finishes at 12:00:03. Redis accepts a count of 312 at 12:03:50, then the host loses power at 12:04. With AOF disabled and no newer snapshot, what does Redis recover?",
+   "options": [
+    "312 pages, with the recovery point at 12:03:50",
+    "280 pages, with the recovery point at 12:00:03",
+    "280 pages, with the recovery point at 12:00:00",
+    "312 pages, with the recovery point at 12:04:00"
+   ],
+   "answer": 2,
+   "explanation": "RDB captures the dataset when the snapshot begins. Finishing and publishing the file three seconds later does not move its recovery point or include subsequent writes."
+  },
+  {
+   "q": "Both persistence modes are enabled. The standalone RDB contains 312 pages, but replaying the valid AOF file set yields 309. With no publisher running, what should a normal startup return for the progress key?",
+   "options": [
+    "309, because startup loads the AOF file set",
+    "312, because startup picks the higher progress count",
+    "312, because startup prefers the standalone snapshot",
+    "No value, because startup requires both copies to agree"
+   ],
+   "answer": 0,
+   "explanation": "When both modes are enabled, Redis normally loads the AOF file set. It does not compare the two values, pick the newer output, or merge the files."
+  },
+  {
+   "q": "A `SET` receives `OK` under `appendfsync everysec`. The AOF bytes reached the operating system's page cache, but no sync covering them completed. Which claim is justified?",
+   "options": [
+    "The write must survive a process crash but cannot survive host power loss.",
+    "The write must survive host power loss but can disappear after a process crash.",
+    "The write is guaranteed recoverable once one second passes after the reply.",
+    "The write can survive a process crash but can disappear after host power loss."
+   ],
+   "answer": 3,
+   "explanation": "A Redis process crash can leave the operating system and its page cache intact. A host power loss does not preserve that cache, and the `everysec` policy does not guarantee a one-second loss bound."
+  },
+  {
+   "q": "A developer keeps the named volume mounted at `/data` but sets `dir /tmp` in `redis.conf`. A write succeeds and Redis is then cleanly stopped and replaced. Why can the key still be missing?",
+   "options": [
+    "The append-only files were flushed only when the new container started.",
+    "The persistence files were written outside the named volume.",
+    "The named volume was discarded when the container was replaced.",
+    "The standalone snapshot became unreadable when the container stopped."
+   ],
+   "answer": 1,
+   "explanation": "Redis writes its persistence outputs under its configured data directory. A named volume at `/data` cannot retain files written at `/tmp` in the old container."
+  },
+  {
+   "q": "After a restart, the key for import 42 is absent. For import 43, Redis holds the string `0`. How does the lesson's `find` method distinguish these cases?",
+   "options": [
+    "It returns empty for 42 and a present zero for 43.",
+    "It returns an empty result for both imports.",
+    "It returns a present zero for both imports.",
+    "It returns a present zero for 42 and empty for 43."
+   ],
+   "answer": 0,
+   "explanation": "An absent key produces `null`, which the method maps to `OptionalLong.empty()`. The string `0` parses successfully and yields a present `OptionalLong` containing zero."
+  },
+  {
+   "q": "Two publishers break the lab's single-publisher assumption. Redis accepts `SET` to 312, then accepts a delayed `SET` to 309. A restart recovers both writes in that order. What value does the dashboard read?",
+   "options": [
+    "312, because replay keeps the first value written to the key",
+    "312, because replay preserves the largest completed count",
+    "309, because the later command overwrites the earlier value",
+    "No value, because replay rejects decreasing progress counts"
+   ],
+   "answer": 2,
+   "explanation": "The publisher uses an unconditional `SET`. Redis preserves the effect of the commands it executes; it does not know that a lower count might be stale."
+  },
+  {
+   "q": "An AOF rewrite on an already enabled instance fails after Redis rotates to a new incremental file and accepts more writes. Assuming no separate disk failure, what file chain remains usable?",
+   "options": [
+    "The old base and older increments, with the new increment excluded",
+    "The old base and older increments, with the new increment included",
+    "The standalone snapshot and new increment, with the old base excluded",
+    "The unfinished new base and new increment, with older files excluded"
+   ],
+   "answer": 1,
+   "explanation": "The new incremental file records writes while the child builds the replacement base. Redis keeps it in the usable old chain until a successful rewrite publishes the replacement manifest."
+  },
+  {
+   "q": "The manifest names a binary base file after `BGREWRITEAOF`. A teammate argues that the standalone `dump.rdb` must now be redundant to the replay chain for a different reason: it is the very file the manifest references. What is the correct interpretation?",
+   "options": [
+    "The manifest points to `dump.rdb` and attaches the current increments to it.",
+    "The base stores a reference to `dump.rdb`, which startup loads first.",
+    "The base holds only writes that arrived after `dump.rdb` was published.",
+    "The base uses RDB encoding but is separate from the standalone `dump.rdb`."
+   ],
+   "answer": 3,
+   "explanation": "With `aof-use-rdb-preamble yes`, the rewritten AOF base uses the RDB format, but it is a separate file in the AOF set. The standalone `dump.rdb` is not part of that replay chain."
+  },
+  {
+   "q": "During `BGSAVE`, the workload overwrites existing keys without appreciably growing the dataset. Container memory still spikes. Which mechanism best explains the spike?",
+   "options": [
+    "Fork immediately duplicates the dataset, regardless of subsequent writes.",
+    "Parent writes make private copies of pages still shared with the child.",
+    "Each overwritten value stays in Redis until the next snapshot finishes.",
+    "The child allocates a full in-memory RDB before it can write the file."
+   ],
+   "answer": 1,
+   "explanation": "The parent and child initially share physical pages. When the parent writes to those pages, copy-on-write can increase memory usage even though the logical dataset barely grows."
+  },
+  {
+   "q": "With `appendfsync everysec`, write latency rises during a rewrite and `aof_delayed_fsync` increases. Why doesn't the background sync worker rule out storage as the cause of slow replies?",
+   "options": [
+    "The main thread waits for a completed file sync before replying to every write.",
+    "The sync worker replaces the main thread for writes while the rewrite child runs.",
+    "The main thread still writes AOF bytes, and storage contention can stall those writes.",
+    "The main thread stops appending until the rewrite publishes the new manifest."
+   ],
+   "answer": 2,
+   "explanation": "Moving syncs to a worker does not move the AOF file writes off the main thread. The rewrite child and AOF operations can compete for the same storage."
+  }
+ ]
+}

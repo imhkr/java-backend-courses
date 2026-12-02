@@ -1,0 +1,115 @@
+{
+ "title": "SecurityContext and the Principal Quiz",
+ "questions": [
+  {
+   "q": "What does the UsernamePasswordAuthenticationToken carry before the provider checks Bob’s password, and what does the successful result carry?",
+   "options": [
+    "The input carries a verified username; the result adds the authorities associated with that username.",
+    "The input carries a loaded UserDetails and password; the result replaces UserDetails with the verified username.",
+    "The input carries a username claim and password; the result carries a verified principal and granted authorities.",
+    "The input carries an anonymous principal and password; the result replaces the principal but keeps its authorities."
+   ],
+   "answer": 2,
+   "explanation": "The Basic converter builds an unauthenticated token from the presented credentials. Successful authentication supplies the verified principal and its authorities; the manager erases credentials from results that support erasure by default."
+  },
+  {
+   "q": "Bob sends valid Basic credentials to /orders?customer=alice. Which response and lookup does the registered controller produce?",
+   "options": [
+    "200 with [\"B-240\"], because the controller uses the authenticated name and does not bind the customer parameter.",
+    "403 with no order lookup, because Spring Security rejects a customer parameter that disagrees with Bob’s identity.",
+    "200 with an empty list, because the store receives both names and finds no account that matches both.",
+    "200 with [\"A-105\"], because the query parameter selects the account after Basic authentication admits Bob."
+   ],
+   "answer": 0,
+   "explanation": "OrdersController passes authentication.getName() to OrderHistory. The store receives bob; the query parameter does not participate in the lookup."
+  },
+  {
+   "q": "Assume Bob retains valid credentials but loses the orders:read authority. With the demo’s access rule unchanged, what happens on GET /orders?",
+   "options": [
+    "Bob receives an empty list because OrderHistory uses the authority list to filter his customer records.",
+    "Bob receives a 403 because the access rule requires orders:read before an authenticated caller can reach MVC.",
+    "Bob receives a 401 because the Basic provider cannot authenticate a user without the orders:read authority.",
+    "Bob receives his orders because the access rule requires authentication and the lookup uses his verified name."
+   ],
+   "answer": 3,
+   "explanation": "The configured rule is anyRequest().authenticated(), not a check for orders:read. The controller selects orders by the verified name, independently of that label."
+  },
+  {
+   "q": "How do the two parameter forms in CallerController.me obtain their values?",
+   "options": [
+    "MVC gets the unannotated Authentication from the holder directly; @AuthenticationPrincipal gets its value from the servlet principal.",
+    "MVC gets the unannotated Authentication from the wrapped servlet request; @AuthenticationPrincipal extracts the principal inside the active authentication.",
+    "MVC gets the unannotated Authentication by loading the repository; @AuthenticationPrincipal gets its value from the active authentication.",
+    "MVC gets the unannotated Authentication from the wrapped servlet request; @AuthenticationPrincipal loads the account again from UserDetailsService."
+   ],
+   "answer": 1,
+   "explanation": "The wrapped request’s getUserPrincipal() returns the Authentication. Spring Security’s annotation resolver instead reads getPrincipal() from the current Authentication."
+  },
+  {
+   "q": "A replacement authentication mechanism provides a non-null principal that is not a UserDetails. If /me still requires authentication and its signature stays unchanged, what happens?",
+   "options": [
+    "Argument resolution throws for the type mismatch before the controller method can read the principal’s username.",
+    "Argument resolution passes null for the typed principal, and the endpoint fails when it reads the username.",
+    "Argument resolution loads a UserDetails using the authentication name, and the endpoint receives the loaded account.",
+    "Argument resolution passes the Authentication itself as the typed principal, and the endpoint reads its name."
+   ],
+   "answer": 0,
+   "explanation": "Successful authentication does not guarantee a particular principal type. With errorOnInvalidType = true, the resolver throws rather than returning null for an incompatible principal."
+  },
+  {
+   "q": "What do installing and saving the context accomplish on a successful Basic request in this demo?",
+   "options": [
+    "Installing exposes the context on the current thread; saving carries the context into the caller’s next HTTP request.",
+    "Installing attaches the context to the servlet request; saving makes the context visible through the holder on the current thread.",
+    "Installing makes the context visible on the current thread; saving lets the repository recover it within the same request.",
+    "Installing stores a context for the duration of the chain; saving keeps the holder entry available after the chain exits."
+   ],
+   "answer": 2,
+   "explanation": "The holder strategy provides thread-local access. The request-attribute repository provides request-scoped storage, which does not persist identity to another HTTP request."
+  },
+  {
+   "q": "Before BasicAuthenticationFilter handles a fresh request, how does SecurityContextHolderFilter set up access to a context?",
+   "options": [
+    "It forces the repository to resolve the context immediately and installs the resolved value before continuing down the chain.",
+    "It obtains deferred context access from the repository and installs it through the holder strategy so lookup can wait until needed.",
+    "It installs an empty context immediately and uses the repository only to save whichever identity the chain establishes.",
+    "It waits for Basic authentication to finish and then installs a deferred lookup backed by the successful token."
+   ],
+   "answer": 1,
+   "explanation": "SecurityContextHolderFilter calls loadDeferredContext and installs the returned supplier. The default strategy stores the supplier in a ThreadLocal, so installing it does not require eagerly loading the context."
+  },
+  {
+   "q": "If OrdersController throws after Bob is authenticated, what does SecurityContextHolderFilter do as the chain unwinds?",
+   "options": [
+    "It clears the holder after normal completion but leaves Bob installed on the thread when the controller throws.",
+    "It clears the holder and deletes the saved request context by passing an empty context to the repository.",
+    "It saves Bob’s context again in a finally block and leaves cleanup to the next request on the thread.",
+    "It clears the thread-local holder entry in a finally block without issuing another save to the repository."
+   ],
+   "answer": 3,
+   "explanation": "The context filter clears the holder even when downstream code throws. That cleanup removes the thread-local entry; the filter does not perform another repository save."
+  },
+  {
+   "q": "The demo switches to an HTTP-session context repository, and Bob’s context is successfully saved there. What does clearing the holder at the end of the request do?",
+   "options": [
+    "It clears the session’s saved context as well as the thread-local entry, so the next request must authenticate again.",
+    "It removes the thread’s current entry without deleting the session’s saved context, which can be loaded on a later request.",
+    "It preserves the session’s saved context only if the next request is handled on the same servlet thread.",
+    "It keeps Bob installed on the servlet thread until the session expires, while removing the context from request storage."
+   ],
+   "answer": 1,
+   "explanation": "The holder and repository have separate lifetimes. Clearing the thread-local holder neither invalidates the HTTP session nor deletes its saved context."
+  },
+  {
+   "q": "A developer changes requireCallerName to reject only a null Authentication or one for which isAuthenticated() is false. What case can now slip through?",
+   "options": [
+    "An unauthenticated Basic token can pass the test because its username claim is already populated.",
+    "A context with no authentication can pass the test because the holder still returns a context object.",
+    "An anonymous token can pass the test even though it does not identify a signed-in customer.",
+    "An erased authentication can pass the test because removing its password also removes its verified principal."
+   ],
+   "answer": 2,
+   "explanation": "An AnonymousAuthenticationToken can report isAuthenticated() as true. The helper must also rule out anonymous authentication when it requires a signed-in caller."
+  }
+ ]
+}

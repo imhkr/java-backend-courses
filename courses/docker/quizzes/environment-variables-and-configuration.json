@@ -1,0 +1,115 @@
+{
+ "title": "Environment Variables and Configuration Quiz",
+ "questions": [
+  {
+   "q": "Local should use 50 invoices per page, and staging should use 100. Which setup lets you promote the exact image tested locally while keeping 50 as an application-owned default?",
+   "options": [
+    "Build with a page size of 100 and pass 50 explicitly when starting the local container.",
+    "Build both images from the same commit and bake the desired page size into each image.",
+    "Package a fallback of 50 and pass 100 when creating the staging container.",
+    "Package a fallback of 50 and set the staging value with docker exec after startup."
+   ],
+   "answer": 2,
+   "explanation": "The fallback belongs to the application, while the staging override belongs to container creation. The image contents stay identical across environments."
+  },
+  {
+   "q": "You run `INVOICE_PAGE_SIZE=100 docker run --rm invoice-api:lesson`. The image defines no page-size environment variable, and the application uses the lesson's YAML placeholder. What happens?",
+   "options": [
+    "The endpoint reports 50 because no flag forwards the CLI variable into the container.",
+    "The endpoint reports 100 because Boot resolves the placeholder against the host shell.",
+    "Startup fails because Docker sees a variable assignment without a matching environment flag.",
+    "The endpoint reports 100 because Docker copies variables from the CLI process by default."
+   ],
+   "answer": 0,
+   "explanation": "The leading assignment sets the Docker CLI process's environment. Adding `--env INVOICE_PAGE_SIZE` would forward that value to the container; without it, Boot uses the fallback."
+  },
+  {
+   "q": "The packaged YAML uses `${INVOICE_PAGE_SIZE:50}` for `invoice.page-size`. The container receives both `INVOICE_PAGE_SIZE=100` and `INVOICE_PAGESIZE=140`. With no command-line override, what does the endpoint report?",
+   "options": [
+    "No value, because Boot rejects competing environment values for the same setting.",
+    "100, because the placeholder selects `INVOICE_PAGE_SIZE` before Boot applies precedence.",
+    "50, because Boot uses the fallback when two environment spellings are present.",
+    "140, because `INVOICE_PAGESIZE` supplies the property directly from the environment."
+   ],
+   "answer": 3,
+   "explanation": "Boot's canonical environment spelling removes the hyphen, so `INVOICE_PAGESIZE` binds directly to `invoice.page-size`. That higher-priority source wins without evaluating the YAML placeholder for this property."
+  },
+  {
+   "q": "The container is created with `--env INVOICE_PAGE_SIZE=100`, and `--invoice.page-size=150` appears after the image name. What do Docker inspection and the settings endpoint show, respectively?",
+   "options": [
+    "The argument changes the recorded environment to 150, and the endpoint reports 150.",
+    "The environment remains at 100, and the endpoint reports 150 because Boot prioritizes arguments.",
+    "The environment remains at 100, and the endpoint reports 100 because Docker set it first.",
+    "The environment remains at 100, and the endpoint reports 50 because the argument bypasses Boot."
+   ],
+   "answer": 1,
+   "explanation": "The argument after the image name reaches the Java application without rewriting the container environment. Boot's command-line property source outranks the environment and packaged YAML."
+  },
+  {
+   "q": "You set a breakpoint in the `InvoiceProperties` constructor, start one application instance, and send three sequential requests after its port opens. When should that breakpoint be hit?",
+   "options": [
+    "Once during context startup, before the server opens its port, and not during the requests.",
+    "Once after the server opens its port, when the first request triggers configuration binding.",
+    "Once during context startup, then again on each request to validate the current environment.",
+    "Once during the first request on each server thread, as each thread caches its settings."
+   ],
+   "answer": 0,
+   "explanation": "Spring constructs and binds the settings bean during singleton creation, before the listening port opens. The controller holds that same bean and reads its already-bound value on every request."
+  },
+  {
+   "q": "You run `docker run --env-file staging.env` from your laptop against a remote Docker Engine. The file exists only on your laptop and contains `INVOICE_PAGE_SIZE=100`. How does the value reach the container?",
+   "options": [
+    "The Engine reads the file from its own filesystem when it starts the container.",
+    "The CLI uploads the file so the runtime can mount it before launching Java.",
+    "The CLI reads the local file and sends its entries in the container create request.",
+    "The runtime reads the laptop file over the Docker connection when Java asks for it."
+   ],
+   "answer": 2,
+   "explanation": "`--env-file` is input to the Docker CLI. The CLI sends environment entries to the Engine at creation time; the application never needs access to the file itself."
+  },
+  {
+   "q": "The shell has exported `STAGING_PAGE_SIZE=120`, but `staging.env` contains `INVOICE_PAGE_SIZE=$STAGING_PAGE_SIZE`. The container is created with `docker run --env-file staging.env`. What happens?",
+   "options": [
+    "The shell expands the file entry before Docker reads it, and the endpoint reports 120.",
+    "Docker passes the dollar-prefixed text literally, and Boot cannot convert it to an integer.",
+    "Docker omits the unresolved assignment, and Boot uses the configured fallback of 50.",
+    "Docker forwards both names, and Boot resolves the nested reference before binding 120."
+   ],
+   "answer": 1,
+   "explanation": "`docker run --env-file` does not perform shell expansion on the assignment. To expand the shell variable and reject a missing or empty value, pass `--env \"INVOICE_PAGE_SIZE=${STAGING_PAGE_SIZE:?set STAGING_PAGE_SIZE}\"` instead."
+  },
+  {
+   "q": "Staging was created from an env file with `INVOICE_PAGE_SIZE=100`. You edit the file to say 120 and restart the same container. Assuming no other override, what should you see and what should you do next?",
+   "options": [
+    "It still serves 100; run an exec process with 120 to update the application environment.",
+    "It serves 50; restarting drops the override, so rebuild the image with 120 as its default.",
+    "It serves 120; the Engine re-reads the original env file when it restarts the container.",
+    "It still serves 100; create a replacement from the same image using the edited file."
+   ],
+   "answer": 3,
+   "explanation": "Docker stores the resolved environment entries when it creates the container, not a live link to the env file. A restart reuses those entries; a replacement container reads the updated deployment input."
+  },
+  {
+   "q": "A running service reports 100. You run `docker exec --env INVOICE_PAGE_SIZE=150 invoice-staging sh -c 'printf \"%s\\n\" \"$INVOICE_PAGE_SIZE\"'`. What does the command print, and what does the endpoint report afterward?",
+   "options": [
+    "The command prints 100, and the endpoint reports 100 because the stored value takes precedence.",
+    "The command prints 150, and the endpoint reports 100 because only the extra process receives it.",
+    "The command prints 150, and the endpoint reports 150 because both processes share an environment.",
+    "The command prints 100, and the endpoint reports 150 because Boot rebinds on the next request."
+   ],
+   "answer": 1,
+   "explanation": "`docker exec --env` supplies an override to the new shell process. It changes neither the running Java process's environment nor the value already bound in the settings bean."
+  },
+  {
+   "q": "A Dockerfile declares `ARG INVOICE_PAGE_SIZE=50` and then `ENV INVOICE_PAGE_SIZE=${INVOICE_PAGE_SIZE}`. You build with `--build-arg INVOICE_PAGE_SIZE=100` and run the image with `--env INVOICE_PAGE_SIZE=120`. What values are used?",
+   "options": [
+    "The image stores 100 as its environment default, and the application uses 100 at runtime.",
+    "The image stores 50 as its environment default, and the application uses 120 at runtime.",
+    "The image stores 100 as its environment default, and the application uses 120 at runtime.",
+    "The image stores no environment default, and the application uses 120 at runtime."
+   ],
+   "answer": 2,
+   "explanation": "The build argument would not survive on its own, but `ENV` copies its build-time value into the image's environment defaults. Docker's explicit `--env` value overrides that default for the container."
+  }
+ ]
+}

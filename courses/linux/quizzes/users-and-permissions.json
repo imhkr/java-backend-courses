@@ -1,0 +1,115 @@
+{
+ "title": "Users and Permissions Quiz",
+ "questions": [
+  {
+   "q": "A service owns report.txt and also belongs to the file's owning group. The file's mode is 0040, all parent directories are searchable, and no extra access rules apply. What happens when the service opens the file for reading?",
+   "options": [
+    "The open succeeds because the owning group grants read access.",
+    "The open succeeds because Linux combines owner and group permissions.",
+    "The open fails because the owner permission set lacks read access.",
+    "The open fails because the final file lacks an execute bit."
+   ],
+   "answer": 2,
+   "explanation": "Linux selects the owner bits when the process matches the owner. It does not fall back to the group bits when the owner bits deny access."
+  },
+  {
+   "q": "In the lab, /etc/orders is owned by root:orders and has mode 0710. Its app.properties file is also owned by root:orders and has mode 0640. Assuming earlier directories are searchable, what can orders do?",
+   "options": [
+    "Read app.properties by its full path, but not list the directory.",
+    "List the directory entries, but not read app.properties by name.",
+    "Read app.properties by its full path and list the directory.",
+    "Neither list the directory nor read app.properties by name."
+   ],
+   "answer": 0,
+   "explanation": "The group search bit on the directory allows lookup of a known name, but without directory read permission the service cannot list names. The file's group read bit allows it to read the contents."
+  },
+  {
+   "q": "A deployment sets /etc/orders to mode 0770 and app.properties to mode 0640. Both are owned by root:orders, and no additional rules restrict deletion. Which capability did the deployment accidentally grant to orders?",
+   "options": [
+    "Append text to the existing file without replacing it.",
+    "Change the existing file's mode to grant itself write access.",
+    "Change the directory's owner to take control of its metadata.",
+    "Remove the existing name and create a replacement file there."
+   ],
+   "answer": 3,
+   "explanation": "The group has write and search permission on the parent directory, so it can change directory entries. The file's missing group write bit still prevents writing to the existing file's contents."
+  },
+  {
+   "q": "A developer runs `sudo -u orders true >> /etc/orders/app.properties` from an administrator shell, and it succeeds. Why does this not prove that orders can open the configuration for writing?",
+   "options": [
+    "The command true prevents the append redirection from opening the file.",
+    "The calling shell opens the file before sudo runs the command.",
+    "The append redirection checks directory search but skips file write access.",
+    "The command true opens the file for reading rather than appending."
+   ],
+   "answer": 1,
+   "explanation": "The calling shell handles a redirection written outside the command passed to sudo. Put the redirection inside a shell command that runs as orders to test the intended identity."
+  },
+  {
+   "q": "Assume an ordinary Linux filesystem with no default ACL. The Java sample requests mode 0666 when creating startup.txt. The file already exists at mode 0644, is owned by orders, and can be written by the sample. How does umask 077 affect a run now and a later run after the file is removed?",
+   "options": [
+    "The existing file stays 0644; the fresh file is created as 0600.",
+    "The existing file stays 0644; the fresh file is created as 0644.",
+    "The existing file becomes 0600; the fresh file is created as 0600.",
+    "The existing file becomes 0600; the fresh file is created as 0644."
+   ],
+   "answer": 0,
+   "explanation": "The sample truncates and writes an existing file without resetting its mode. When it creates a fresh file, umask 077 removes the group and other bits from the requested 0666."
+  },
+  {
+   "q": "An administrator adds orders to the config-readers group. A fresh `sudo -u orders id` command lists the group, but the running Java service's `/proc` status does not. What is the narrow fix?",
+   "options": [
+    "Keep the process running and reopen the file on its next request.",
+    "Keep the process running and clear Java's cached configuration path.",
+    "Restart through the normal launcher and verify the new process's groups.",
+    "Restart as root and use a fresh account test to verify membership."
+   ],
+   "answer": 2,
+   "explanation": "A fresh account test can pick up membership changes that an existing process has not inherited. Restart under the intended service identity, then inspect the new process's credentials."
+  },
+  {
+   "q": "A deploy script creates a temporary file owned by root:root with mode 0600, then renames it over the working app.properties file. The parent directory stays at root:orders and mode 0710. What change preserves service access without exposing the replacement to other accounts?",
+   "options": [
+    "Reset the old file to root:orders and 0640 immediately before the rename.",
+    "Set the replacement to root:orders and 0640 before performing the rename.",
+    "Set the replacement to root:orders and 0600 before performing the rename.",
+    "Give the group read and search permission on the parent before the rename."
+   ],
+   "answer": 1,
+   "explanation": "The rename makes the pathname refer to the replacement, which retains its own metadata. Setting that file to root:orders and 0640 before the rename makes it readable by the service as soon as it appears."
+  },
+  {
+   "q": "An orders process has already opened app.properties for reading. Before the process reads any bytes, an administrator removes the file's group read bit. Under ordinary file-mode checks, what can happen?",
+   "options": [
+    "The existing descriptor stops working, but a fresh open can succeed.",
+    "The existing descriptor and a fresh open both retain the original access.",
+    "The existing descriptor and a fresh open both fail after the mode change.",
+    "The existing descriptor can still be read, but a fresh open is denied."
+   ],
+   "answer": 3,
+   "explanation": "Removing a read bit does not ordinarily revoke a descriptor that is already open. A new open checks the file's current permissions, even when Linux has cached the name lookup."
+  },
+  {
+   "q": "The Java sample constructs both Path objects successfully, but orders cannot search /etc/orders. The configuration file itself still grants group read access. Where does the sample fail?",
+   "options": [
+    "At Properties.load, when the reader first asks for configuration bytes.",
+    "At Files.newBufferedReader, when Java tries to open the configuration.",
+    "At Files.writeString, when Java tries to create the startup state file.",
+    "At Path.of, when Java resolves the configuration's absolute path."
+   ],
+   "answer": 1,
+   "explanation": "Path.of constructs a path without opening it. Files.newBufferedReader attempts the open before Properties.load runs, so the missing directory search permission stops the sample there."
+  },
+  {
+   "q": "A trace of an open as orders shows EACCES for /etc/orders/app.properties. An administrator confirms that the file is root:orders with mode 0640. What is the most useful next step before changing any mode?",
+   "options": [
+    "Repeat the open as root to confirm that orders has sufficient access.",
+    "Look for a second trace line that names the exact denied directory.",
+    "Inspect modes and ownership along the full path with `sudo namei -l`.",
+    "Check the file's mode again because EACCES identifies the final file."
+   ],
+   "answer": 2,
+   "explanation": "The failed open identifies the requested pathname, not the component that denied access. Inspecting the full path can reveal a parent directory that the service cannot search."
+  }
+ ]
+}

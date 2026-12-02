@@ -1,0 +1,115 @@
+{
+ "title": "Containers vs Virtual Machines Quiz",
+ "questions": [
+  {
+   "q": "Your team must verify that a fix works on a patched Linux kernel without changing the kernel used by other test workloads. Which setup meets that requirement?",
+   "options": [
+    "Run the service in a container built from a newer Linux distribution image.",
+    "Run the service in a container with its own PID and mount namespaces.",
+    "Run the service in a VM that boots the patched Linux kernel.",
+    "Run the service in a VM that uses the original kernel and an updated JDK."
+   ],
+   "answer": 2,
+   "explanation": "A VM can boot the patched guest kernel independently. Changing the base image or giving a container separate namespaces does not change the kernel that runs its processes."
+  },
+  {
+   "q": "On Docker Desktop for macOS, the invoice container reports Linux from `uname -sr`. What supplies the kernel release it reports?",
+   "options": [
+    "The running Linux kernel in the VM that hosts the containers.",
+    "The macOS kernel, with its release translated by the Docker CLI.",
+    "A separate Linux kernel booted for each container by `runc`.",
+    "The Linux distribution files packaged in the Java base image."
+   ],
+   "answer": 0,
+   "explanation": "`uname -sr` reports information from the running kernel. Docker Desktop runs Linux containers in a Linux VM, whose kernel they share."
+  },
+  {
+   "q": "A process on a native Linux Docker host already listens on port `8080`. Host port `8081` is free. Why can the lesson's container still bind to `0.0.0.0:8080` with `--publish 127.0.0.1:8081:8080`?",
+   "options": [
+    "The container's PID namespace gives Java a separate range of host port numbers.",
+    "Docker changes Java's listening port to `8081` before Java creates the server socket.",
+    "Binding the published port to loopback makes both listeners share the same host socket.",
+    "The container has its own port space, and Docker publishes a different port on the host."
+   ],
+   "answer": 3,
+   "explanation": "The container's network namespace gives it a separate port space. Java binds to port `8080` there, while Docker publishes port `8081` on the host's loopback address."
+  },
+  {
+   "q": "`docker run --detach` prints an ID. An immediate `curl` to `/ready` fails, but the same request succeeds a moment later without any changes. Which explanation fits both observations?",
+   "options": [
+    "Docker waits for `/ready` before returning, but the first listener belongs to the base image.",
+    "Docker reports process startup before the Java application has necessarily bound its HTTP socket.",
+    "Docker returns after the JVM calls `server.start()`, but `curl` must first discover the container ID.",
+    "Docker prints the ID only after Java exits, and the published port then restarts the application."
+   ],
+   "answer": 1,
+   "explanation": "A detached start can return while the JVM is still initializing. The service cannot answer `/ready` until its HTTP server has started."
+  },
+  {
+   "q": "You want to compare how long a deployment takes before the first successful HTTP request. One VM is already running, while the Docker host does not yet have the image. Which measurement matches those starting conditions?",
+   "options": [
+    "Skip guest boot for the VM, include image download for Docker, and time both through HTTP readiness.",
+    "Include guest boot for the VM and image download for Docker, then stop when Java starts.",
+    "Skip guest boot for the VM and image download for Docker, then stop when each launcher returns.",
+    "Include guest boot for the VM, skip image download for Docker, and time both through HTTP readiness."
+   ],
+   "answer": 0,
+   "explanation": "The already-running VM does not need to boot again, but the uncached Docker image must be downloaded. A successful HTTP request gives both paths the same finish line."
+  },
+  {
+   "q": "The Dockerfile still starts Java directly, but you add `--init` when running the container. What is wrong with a check that expects `/proc/1/status` to identify Java?",
+   "options": [
+    "It assumes Docker preserves the image entry point, even though `--init` replaces Java entirely.",
+    "It assumes `/proc/1/status` is available, even though an init process disables the container's `/proc`.",
+    "It assumes the image entry point must be PID `1`, even when Docker inserts an init process.",
+    "It assumes the JVM is a single process, even though each Java thread becomes PID `1` in turn."
+   ],
+   "answer": 2,
+   "explanation": "The lesson's PID `1` observation depends on the default launch configuration. With `--init`, Docker places an init process at PID `1` and runs Java as its child."
+  },
+  {
+   "q": "On a native Linux Docker host, `docker inspect` reports PID `24817` for the lesson's running container, while `/proc/1/status` inside it names Java with PID `1`. What does that show?",
+   "options": [
+    "The host runs a JVM at PID `24817`, while the container boots a second JVM at PID `1`.",
+    "The same Java process has different process IDs when viewed from different PID namespaces.",
+    "Docker reports a container identifier, while Linux reports the JVM's only real process ID.",
+    "Docker reports the shim's PID, while the container reports the PID of the Java workload."
+   ],
+   "answer": 1,
+   "explanation": "Docker reports the engine-visible PID of the initial container process. Inside the container's PID namespace, the same Java process is PID `1`."
+  },
+  {
+   "q": "The budgeted container has `--memory 512m` and `-Xmx256m`. Why could Linux still kill Java even if its heap remains below `256m`?",
+   "options": [
+    "The memory limit applies only to heap allocations, but Linux measures the heap in different units.",
+    "Setting `-Xmx` reserves the other `256m` for Docker, leaving only the heap available to Java.",
+    "Setting `-Xmx` replaces the container's memory cap, so Linux enforces the smaller value on all allocations.",
+    "The container limit also covers memory outside the heap, such as thread stacks and native buffers."
+   ],
+   "answer": 3,
+   "explanation": "`-Xmx` caps the Java heap, not the workload's total memory use. Thread stacks, native buffers, and JVM overhead can push total memory usage against the container limit."
+  },
+  {
+   "q": "Under heavy traffic, Java stays alive in a container started with `--cpus 1`, but request latency rises. Which explanation is consistent with hitting the CPU limit?",
+   "options": [
+    "Docker reserves one physical core, then queues requests until all other containers release their cores.",
+    "The workload uses up its CPU quota and waits for more CPU time even though work is runnable.",
+    "The CPU limit reduces the number of network ports available to the service as traffic increases.",
+    "The kernel treats excess CPU use like a memory limit breach and stops accepting new sockets."
+   ],
+   "answer": 1,
+   "explanation": "A CPU quota caps CPU time over repeated intervals rather than reserving a dedicated core. Runnable Java threads can be throttled until more CPU time is available."
+  },
+  {
+   "q": "After a load test, the invoice container has stopped with exit code `137`. What is the most useful next step before concluding it exceeded its memory budget?",
+   "options": [
+    "Compare `-Xmx` with `--memory` and diagnose a memory kill if the two values differ.",
+    "Repeat `/ready` from the host and diagnose a memory kill if the published port refuses connections.",
+    "Check the recorded `OOMKilled` state and corroborate it with host or platform logs.",
+    "Check whether the CPU quota was reached and diagnose a memory kill if Java was throttled."
+   ],
+   "answer": 2,
+   "explanation": "An exit code alone does not explain why a process was killed. Docker's recorded out-of-memory state and host or platform logs provide evidence for the diagnosis."
+  }
+ ]
+}

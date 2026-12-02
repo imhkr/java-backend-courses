@@ -1,0 +1,115 @@
+{
+ "title": "Context Caching and Test Slices Quiz",
+ "questions": [
+  {
+   "q": "An order reference passes a Java-only validation rule, but a regression causes the endpoint to return the internal database ID in its JSON. Which test split catches each failure at the smallest useful boundary?",
+   "options": [
+    "Test the rule in an MVC slice and the response fields in a full-context test.",
+    "Test the rule in a JPA slice and the response fields in an MVC slice.",
+    "Test the rule with plain Java and the response fields in an MVC slice.",
+    "Test the rule with plain Java and the response fields in a real-server test."
+   ],
+   "answer": 2,
+   "explanation": "The rule needs no Spring infrastructure. An MVC slice exercises the actual JSON conversion without loading persistence or opening a server port."
+  },
+  {
+   "q": "In a single JVM, OrderFoundMvcTest and OrderMissingMvcTest use @OrderMvcSlice. The first stubs a successful lookup and the second stubs a missing order. Nothing evicts or dirties the context. What happens when the second class runs?",
+   "options": [
+    "It reuses the MVC infrastructure and the reset repository mock from the cached context.",
+    "It loads a separate context because its repository stub returns a different value.",
+    "It reuses the MVC infrastructure but receives a new repository mock for its class.",
+    "It loads a separate context because its constructor resolves a new repository dependency."
+   ],
+   "answer": 0,
+   "explanation": "The classes have equivalent context configuration. Spring returns the live context, and Mockito's default reset clears the shared mock's stubbing and interactions without replacing it."
+  },
+  {
+   "q": "Two otherwise identical MVC tests declare a field-level @MockitoBean for OrderRepository. The first field is named repository and the second is named orderRepository. Why can this matter even though both tests receive a working mock?",
+   "options": [
+    "The field name changes Mockito's reset scope and makes the context reusable only within one test class.",
+    "The field name becomes an inline test property and affects property source equality in the cache key.",
+    "The field name changes the controller's repository injection point and alters the discovered component set.",
+    "The field name can act as a fallback qualifier and affect the bean override metadata in the cache key."
+   ],
+   "answer": 3,
+   "explanation": "A field name can serve as a fallback qualifier for @MockitoBean. Bean override metadata contributes to context identity, so equivalent intentions can still result in different keys."
+  },
+  {
+   "q": "A developer adds an inline test property to one of two equivalent MVC test configurations. No loaded bean reads the property. Why can the change still cause a second context load?",
+   "options": [
+    "Spring adds the test class to the key whenever that class declares any property.",
+    "Spring includes the declared inline properties in the key before it creates any beans.",
+    "Spring compares the resulting bean definitions after refresh and detects the unused property.",
+    "Spring checks the property's consumers at lookup and rejects contexts that have none."
+   ],
+   "answer": 1,
+   "explanation": "The cache compares merged configuration metadata before refresh. Inline properties contribute to that comparison whether or not any bean consumes them."
+  },
+  {
+   "q": "An MVC slice starts trying to connect to PostgreSQL after a developer explicitly imports a configuration to obtain one helper bean. The configuration also declares persistence beans. Why did the slice not keep those beans out?",
+   "options": [
+    "Explicit imports can register beans beyond those admitted by the slice's component-scan filter.",
+    "Explicit imports make Boot replace the MVC bootstrapper with the full-application bootstrapper.",
+    "Explicit imports make repository mocks delegate to the original beans whenever they are present.",
+    "Explicit imports reenable general auto-configuration, which takes precedence over slice configuration."
+   ],
+   "answer": 0,
+   "explanation": "The slice filter restricts component scanning. It does not prevent explicitly imported configuration from registering its beans and widening the test boundary."
+  },
+  {
+   "q": "A duplicate-reference test first calls saveAndFlush for A-104. Inside assertThatThrownBy, it then calls plain save for a second A-104. What is the most direct fix if the assertion fails because no exception is thrown in its lambda?",
+   "options": [
+    "Flush immediately before the assertion and keep the second save inside the lambda.",
+    "Mark the test transaction for rollback before performing the second save in the lambda.",
+    "Use saveAndFlush for the second order inside the lambda so PostgreSQL checks the insert there.",
+    "Move the second save before the assertion and check the repository count inside the lambda."
+   ],
+   "answer": 2,
+   "explanation": "Plain save does not guarantee that the insert reaches PostgreSQL before the lambda returns. Flushing the duplicate inside the assertion exposes the constraint violation at the point the test expects it."
+  },
+  {
+   "q": "After the duplicate insert triggers the expected PostgreSQL constraint violation, the JPA test runs a repository query in the same transaction and gets another error. What should the test do instead?",
+   "options": [
+    "Clear the persistence context and rerun the query within the same transaction.",
+    "End the test after asserting the violation and let the framework roll back the transaction.",
+    "Flush the persistence context again and rerun the query within the same transaction.",
+    "Reset the repository before the query so its next invocation starts a fresh unit of work."
+   ],
+   "answer": 1,
+   "explanation": "After a statement error, PostgreSQL does not allow normal SQL to continue in the failed transaction. Clearing Java-side state does not repair it; the test listener rolls it back."
+  },
+  {
+   "q": "OrderPathTest saves and flushes A-205 in a test-managed transaction, then reads it through MockMvcTester. The team switches to a real HTTP server on a random port. What change makes the fixture reliably visible to the request?",
+   "options": [
+    "Flush the fixture twice before the HTTP exchange and retain the existing test rollback.",
+    "Load the fixture through the same repository bean and retain the existing test rollback.",
+    "Start the HTTP exchange after context refresh and use the same transaction annotation.",
+    "Commit the fixture before the HTTP exchange and explicitly clean up the committed row."
+   ],
+   "answer": 3,
+   "explanation": "The server handles the request on a different thread, outside the test-managed transaction. Flushing is not committing, so the fixture must be committed before the request and cleaned up separately."
+  },
+  {
+   "q": "Two test classes share one @OrderMvcSlice context and pass sequentially. In parallel, one request sometimes receives the mock's default answer even though the test stubbed a result. What best explains the failure?",
+   "options": [
+    "JUnit creates one test object per cached context, so one class overwrites the other's fields.",
+    "Both classes use the same singleton mock, so one test can reset it while another still needs it.",
+    "Spring MVC shares a response cache across tests, so a stale response bypasses the repository stub.",
+    "The context cache rebuilds an MVC context whenever two requests reach the dispatcher together."
+   ],
+   "answer": 1,
+   "explanation": "Cache reuse shares live bean instances. Resetting a Mockito bean after one test can clear stubbing that another concurrently running test still expects."
+  },
+  {
+   "q": "A read-only MVC test stubs a missing order and adds @DirtiesContext with AFTER_EACH_TEST_METHOD for isolation. It makes no other changes to application state. What is the better design?",
+   "options": [
+    "Change @DirtiesContext to run before each method so the cache keeps the last used context.",
+    "Change @DirtiesContext to run after the class so later classes always receive clean MVC beans.",
+    "Remove @DirtiesContext and rely on the default Mockito reset to clear method-specific stubbing.",
+    "Replace @DirtiesContext with @Transactional so rollback removes the stubbing after each method."
+   ],
+   "answer": 2,
+   "explanation": "The default Mockito reset handles this test's only mutable state. @DirtiesContext removes and closes an otherwise reusable context, causing a later matching test to rebuild it."
+  }
+ ]
+}

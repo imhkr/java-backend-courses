@@ -1,0 +1,115 @@
+{
+ "title": "JSON Columns Quiz",
+ "questions": [
+  {
+   "q": "A provider adds an optional diagnostic that support searches during incidents. The provider's signature also has to be verifiable later against the exact bytes received. Which design satisfies both requirements?",
+   "options": [
+    "Store the selected diagnostic in `json` and verify the signature against the stored JSON text.",
+    "Store the entire response in `jsonb` and verify the signature against its serialized form.",
+    "Store the selected diagnostic in `jsonb` and retain the original response bytes separately.",
+    "Store the diagnostic in a text column and retain a UTF-8 re-encoding of the decoded response."
+   ],
+   "answer": 2,
+   "explanation": "The structured diagnostic supports field queries. Signature verification needs the original bytes; preserving JSON text or re-encoding an application string does not guarantee byte-for-byte fidelity."
+  },
+  {
+   "q": "Assume all relational fields are valid. Which metadata value passes all three `CHECK` constraints in the lesson's table definition?",
+   "options": [
+    "`{\"provider\":{\"checks\":[]}}`",
+    "`{\"provider\":{\"reason\":null}}`",
+    "`{\"provider\":[{\"reason\":\"risk_review\"}]}`",
+    "`{\"provider\":{\"reason\":7}}`"
+   ],
+   "answer": 0,
+   "explanation": "The root and `provider` are objects, and `reason` is optional. An explicit JSON null or number is not a string, and an array is not a provider object."
+  },
+  {
+   "q": "For metadata `{}`, what does the lesson's `payment_attempt_provider_reason_string` check evaluate to, and what does PostgreSQL do with that result?",
+   "options": [
+    "It evaluates to `TRUE`, so PostgreSQL accepts the row.",
+    "It evaluates to `FALSE`, so PostgreSQL rejects the row.",
+    "It evaluates to SQL `NULL`, so PostgreSQL rejects the row.",
+    "It evaluates to SQL `NULL`, so PostgreSQL accepts the row."
+   ],
+   "answer": 3,
+   "explanation": "With no `provider`, both the key test and the nested type comparison yield SQL `NULL`. The `CHECK` rejects only `FALSE`, so the missing provider is allowed."
+  },
+  {
+   "q": "A decline has `provider.checks` equal to `[\"address\",\"velocity\"]`. An analyst wants to prove that `velocity` ran before `address`. What does testing containment against `{\"provider\":{\"checks\":[\"velocity\",\"address\"]}}` establish?",
+   "options": [
+    "It returns false because both values are present but appear in reverse order.",
+    "It returns true because both values are present, regardless of their array order.",
+    "It returns true because matching the array length is enough for containment.",
+    "It returns false because containment does not compare elements of nested arrays."
+   ],
+   "answer": 1,
+   "explanation": "JSONB array containment can test for the presence of elements, but it does not enforce their sequence. This predicate cannot establish which check ran first."
+  },
+  {
+   "q": "Two metadata objects hold a top-level `score`: one has the JSON number `7`, and the other has the JSON string `\"7\"`. What matches under `metadata #>> '{score}' = '7'` and `metadata @> '{\"score\":7}'::jsonb`, respectively?",
+   "options": [
+    "Text extraction matches both objects; containment matches only the numeric score.",
+    "Text extraction matches only the string score; containment matches only the numeric score.",
+    "Text extraction matches only the numeric score; containment matches both objects.",
+    "Text extraction matches both objects; containment matches only the string score."
+   ],
+   "answer": 0,
+   "explanation": "Text extraction renders both values as SQL text `7`. Containment compares JSON structure and types, so its numeric predicate does not match a JSON string."
+  },
+  {
+   "q": "A teammate proposes building the decline JSON by concatenating raw provider values, arguing that the resulting string is still a bound parameter. What does this change get wrong?",
+   "options": [
+    "Parameter binding quotes JSON field values, but the cast stops validating the resulting object.",
+    "Parameter binding validates JSON syntax, but the cast stops preserving provider field names.",
+    "Parameter binding keeps data out of SQL syntax, but it does not escape values inside JSON.",
+    "Parameter binding preserves JSON escapes, but the cast treats the entire object as a JSON string."
+   ],
+   "answer": 2,
+   "explanation": "Binding protects the SQL boundary, not the JSON boundary. An unescaped quote in a request ID can break hand-built JSON even when it is bound correctly. The Jackson tree serializes the value with the necessary escaping."
+  },
+  {
+   "q": "A Spring transaction is already active and has a connection bound for the repository's data source. `recordDecline` returns normally. What can the caller conclude at that point?",
+   "options": [
+    "The insert has committed because the update count arrived on the transaction's connection.",
+    "The insert statement has completed and may have reused the bound connection, but commit is separate.",
+    "The insert is queued because the transaction keeps the JDBC connection bound until commit.",
+    "The insert must have used a new pooled connection because it binds JSON as text."
+   ],
+   "answer": 1,
+   "explanation": "Spring's JDBC infrastructure can reuse the transaction-bound connection. The JDBC update runs synchronously, but its successful completion does not commit the enclosing transaction."
+  },
+  {
+   "q": "Several matching declines have the same `recorded_at`, and the row limit cuts through that group. Which clause preserves newest-first ordering and makes the selected IDs deterministic for an unchanged result set?",
+   "options": [
+    "`ORDER BY recorded_at DESC, amount_minor DESC`",
+    "`ORDER BY recorded_at DESC, currency DESC`",
+    "`ORDER BY attempt_id DESC, recorded_at DESC`",
+    "`ORDER BY recorded_at DESC, attempt_id DESC`"
+   ],
+   "answer": 3,
+   "explanation": "Recording time remains the primary sort key, and the unique attempt ID breaks every timestamp tie. Amount and currency can repeat, while sorting by ID first does not guarantee newest-first results."
+  },
+  {
+   "q": "Support runs only the recent-declines query: one exact reason, a lower time bound, and newest-first results with the ID as a tie-breaker. Which index best fits that query?",
+   "options": [
+    "A partial B-tree on recording time, attempt ID, then extracted reason for declined rows.",
+    "A partial B-tree on extracted reason, recording time, then attempt ID for declined rows.",
+    "A partial B-tree on extracted reason, recording time, then attempt ID for approved rows.",
+    "A partial GIN on metadata for declined rows, with the time bound applied after lookup."
+   ],
+   "answer": 1,
+   "explanation": "Equality on the leading extracted reason narrows the scan to one reason. The next keys support the time range and requested ordering, while the partial predicate keeps only declined rows."
+  },
+  {
+   "q": "The partial decline index exists. A refactor replaces the literal `status = 'DECLINED'` with `status = :status`, and PostgreSQL chooses a generic plan. Why might the index no longer be eligible?",
+   "options": [
+    "Binding the status turns the extracted reason into a predicate that only GIN can support.",
+    "Using a generic plan makes parameterized time bounds incompatible with B-tree indexes.",
+    "The generic plan must work for other status values and cannot prove the partial predicate.",
+    "Applying the row limit prevents the planner from proving the partial predicate before sorting."
+   ],
+   "answer": 2,
+   "explanation": "A partial index is eligible only when the planner can prove the query needs no rows outside it. A generic plan cannot assume that the status parameter is always `DECLINED`."
+  }
+ ]
+}

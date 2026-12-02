@@ -1,0 +1,115 @@
+{
+ "title": "Factory Method and Abstract Factory Quiz",
+ "questions": [
+  {
+   "q": "A third carrier needs a different quoter, but the inherited preview must still check the cap before requesting a rate and enforce it afterward. Which change uses Factory Method as shown in the lesson?",
+   "options": [
+    "Add a static method to RatePreview that takes a carrier key and returns its quoter.",
+    "Give each preview subclass its own preview method and share only the quote limit check.",
+    "Add a RatePreview subclass that overrides createQuoter and inherits the existing preview method.",
+    "Pass a ready-made quoter to RatePreview and remove the overridable creation method."
+   ],
+   "answer": 2,
+   "explanation": "The inherited preview fixes the operation's sequence. The subclass supplies only the product by overriding createQuoter."
+  },
+  {
+   "q": "A HarborPointCarrierFactory returns a HarborPointRateQuoter but accidentally returns a NorthstarLabelIssuer. What happens when ShippingWorkflow ships P-17 with a cap of 800 cents?",
+   "options": [
+    "The quote passes the cap, but the issuer throws because it expects a Northstar reference.",
+    "The compiler rejects the factory because its two return types identify different carrier families.",
+    "The workflow rejects the quote before requesting an issuer because Northstar charges 875 cents.",
+    "The workflow issues a Northstar label because the issuer uses the parcel ID as its tracking suffix."
+   ],
+   "answer": 0,
+   "explanation": "The HarborPoint quote costs 725 cents, so the workflow reaches the issuer. The Northstar issuer rejects the HP-Q- reference. Both products satisfy the factory's declared return types, so the mismatch compiles."
+  },
+  {
+   "q": "Given RatePreview preview = new NorthstarRatePreview(), which dispatch sequence occurs inside preview.preview(shipment, 1_000)?",
+   "options": [
+    "Both the preview body and the creation method are selected from the variable's declared type.",
+    "The subclass runs its own preview body, which calls the creation method on the returned quoter.",
+    "The inherited preview calls a factory object, which then dispatches quote on the creator instance.",
+    "The inherited preview calls the Northstar override on this, then calls quote on the returned quoter."
+   ],
+   "answer": 3,
+   "explanation": "The final preview method is inherited from RatePreview, but this still refers to a NorthstarRatePreview. The returned RateQuoter is the receiver of the next call."
+  },
+  {
+   "q": "A refactor caches a quoter by calling createQuoter() in the RatePreview constructor. An override uses a client assigned in the subclass constructor body. What can go wrong?",
+   "options": [
+    "The superclass constructor calls the abstract declaration rather than dispatching to the override.",
+    "The override can run before the subclass constructor body assigns the client it needs.",
+    "Java defers the creation call until the first preview, which changes when allocation occurs.",
+    "The final preview method prevents the constructor from dispatching to an overridable method."
+   ],
+   "answer": 1,
+   "explanation": "Dynamic dispatch still applies during construction. The superclass constructor runs before the subclass constructor body assigns the client, so the override can observe an uninitialized field."
+  },
+  {
+   "q": "An instrumented Northstar factory records calls to createQuoter, quote, createLabelIssuer, and issue. What trace should a shipping call with a cap of 874 cents produce?",
+   "options": [
+    "createQuoter, then quote; the price check throws before any issuer call.",
+    "createQuoter, then createLabelIssuer; the price check throws before either product runs.",
+    "createQuoter, then quote, then createLabelIssuer; the price check throws before issue.",
+    "createQuoter, then quote, then createLabelIssuer, then issue; the price check throws afterward."
+   ],
+   "answer": 0,
+   "explanation": "The Northstar quoter returns 875 cents. ShippingWorkflow checks that amount before it asks the factory for an issuer, so neither createLabelIssuer nor issue runs."
+  },
+  {
+   "q": "An HTTP request names a carrier that is not configured. The default carrier could ship the parcel within the cap. Where should the service handle the unsupported selection?",
+   "options": [
+    "In the default issuer, after the quote confirms that the request is within the cap.",
+    "In the workflow, after getting a default quote but before constructing the matching issuer.",
+    "At the request boundary, before selecting a workflow or making any carrier calls.",
+    "In the router, by substituting the default workflow and returning the selected carrier."
+   ],
+   "answer": 2,
+   "explanation": "An unsupported carrier code is an invalid selection, not a reason to fall back. Rejecting it at the boundary avoids both an unnecessary quote and an unauthorized carrier substitution."
+  },
+  {
+   "q": "A live setting can change the active carrier between pricing and labeling. Which change keeps an in-flight shipment consistent while letting later shipments see updates?",
+   "options": [
+    "Read the setting at both steps and use the newer value to resolve any disagreement.",
+    "Resolve the setting once per shipping call and use the selected workflow for both steps.",
+    "Cache the first setting in the router and use it for all subsequent shipments.",
+    "Read the setting before quoting and read it again only if the quote passes the cap."
+   ],
+   "answer": 1,
+   "explanation": "Selecting a workflow once per call fixes the family for that shipment without preventing a later call from observing a settings change."
+  },
+  {
+   "q": "A rate-only service already receives a ready-to-use RateQuoter at startup. It does not need subclasses or control over when the quoter is created. Which design best fits?",
+   "options": [
+    "Pass a carrier key to the preview and use a switch to build its quoter.",
+    "Add a preview subclass whose creation hook returns the already configured quoter.",
+    "Inject a carrier factory and have the preview request only its quoter product.",
+    "Inject the quoter into the preview constructor and call it directly during preview."
+   ],
+   "answer": 3,
+   "explanation": "The consumer needs an existing product, not a creation decision. Constructor injection supplies that product without a subclass or an extra factory interface."
+  },
+  {
+   "q": "Which observation from javap best shows that ShippingWorkflow delegates product creation to a separate collaborator rather than an overridable method on itself?",
+   "options": [
+    "The constructor stores a field, and ship invokes requireWithin on the returned quote.",
+    "The ship method reads the factory field and uses invokeinterface for both creation methods.",
+    "The ship method uses invokeinterface for quote and invokes issue after validating the cap.",
+    "The class is final, and the ship method returns the label obtained from its issuer."
+   ],
+   "answer": 1,
+   "explanation": "The field read and the two interface calls identify the stored CarrierFactory as the receiver of both creation calls. In RatePreview, the creation call instead targets this."
+  },
+  {
+   "q": "A concrete factory constructs a new HTTP transport and connection pool every time createQuoter() runs. Which change preserves the family boundary while addressing the production cost?",
+   "options": [
+    "Build one transport per shipping call and pass it to both products for that call.",
+    "Build a transport lazily during quote and close it before the label step begins.",
+    "Wire a long-lived client into the factory and share it when its thread-safety contract permits.",
+    "Cache the first product in the workflow and retain its latest quote for the issuer."
+   ],
+   "answer": 2,
+   "explanation": "A long-lived, safely shareable client allows connection reuse across requests. The carrier factory can still control product selection without constructing a new transport on each call."
+  }
+ ]
+}

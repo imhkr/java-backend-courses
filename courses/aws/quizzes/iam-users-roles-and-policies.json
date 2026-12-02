@@ -1,0 +1,115 @@
+{
+ "title": "IAM Users, Roles and Policies Quiz",
+ "questions": [
+  {
+   "q": "A deployment identity can pass a role to EC2, and the role trusts EC2. The Java process obtains credentials for that role, but there is no applicable grant for reading invoices. Which change addresses the missing authorization?",
+   "options": [
+    "Grant the deployment identity s3:GetObject on the invoice objects.",
+    "Add the invoice bucket as a principal in the role's trust policy.",
+    "Grant the application role s3:GetObject on the invoice objects.",
+    "Grant the application role iam:PassRole on its own role ARN."
+   ],
+   "answer": 2,
+   "explanation": "The process already has role credentials, so role assumption worked. The application role needs a permissions grant for s3:GetObject on the invoice objects."
+  },
+  {
+   "q": "The service knows the full key of each invoice and must read PDFs anywhere under invoices/, including invoices/2026/0042.pdf. Which action and resource pair grants exactly those reads?",
+   "options": [
+    "s3:GetObject on arn:aws:s3:::acme-course-billing-docs/invoices/*",
+    "s3:ListBucket on arn:aws:s3:::acme-course-billing-docs/invoices/*",
+    "s3:GetObject on arn:aws:s3:::acme-course-billing-docs/*",
+    "s3:GetObject on arn:aws:s3:::acme-course-billing-docs"
+   ],
+   "answer": 0,
+   "explanation": "GetObject operates on objects, and the wildcard matches the rest of the key after invoices/, including additional slashes. A bucket-wide object wildcard would also grant reads outside that prefix."
+  },
+  {
+   "q": "The role's permissions policy allows s3:GetObject under invoices/. A bucket policy explicitly denies that role's session access to invoices/0042.pdf. What happens when the service requests that object?",
+   "options": [
+    "The read is denied because allowing a prefix requires a separate grant for each object.",
+    "The read succeeds because the role's permissions policy directly grants the requested action.",
+    "The read succeeds because the role's trust policy already permitted EC2 to assume it.",
+    "The read is denied because the matching bucket-policy Deny overrides the role's Allow."
+   ],
+   "answer": 3,
+   "explanation": "A matching explicit deny takes precedence over an allow. The role's prefix grant covers the object, but it cannot override the bucket policy's deny."
+  },
+  {
+   "q": "An EC2 instance has the correct invoice role, but the Java process also receives a valid legacy access key through environment variables. S3 rejects the read because the legacy identity lacks permission. What does the default credentials chain do?",
+   "options": [
+    "It retries with instance credentials once S3 rejects the legacy identity.",
+    "It uses the environment credentials and does not fall back after the denial.",
+    "It starts with instance credentials because the process is running on EC2.",
+    "It selects between both identities by comparing their grants for GetObject."
+   ],
+   "answer": 1,
+   "explanation": "Environment credentials are checked before EC2 instance profile credentials. The chain looks for usable credentials, not an identity with permission for a particular request."
+  },
+  {
+   "q": "On the same EC2 instance, the AWS CLI reports the expected assumed role, but the Java process still gets a 403. Which setting could make the JVM use a different AWS identity without affecting the CLI?",
+   "options": [
+    "AWS credential system properties passed only to the Java process.",
+    "The Region passed to the S3Client builder from Spring configuration.",
+    "The invoice bucket name injected from the application's configuration.",
+    "The object key assembled from the four-digit invoice number."
+   ],
+   "answer": 0,
+   "explanation": "The SDK checks Java system properties before reaching instance credentials, and the CLI cannot see properties passed to the JVM. The other settings affect the request destination or resource, not the signing identity."
+  },
+  {
+   "q": "Spring starts and injects the S3Client into InvoiceReader. The first read fails with a credential-resolution exception and no HTTP response from S3. What does the successful startup establish?",
+   "options": [
+    "The client obtained role credentials, but their permissions have not been checked.",
+    "The client reached the S3 endpoint, but it has not sent a signed object request.",
+    "The client was constructed, but neither credential resolution nor S3 access was verified.",
+    "The client verified the role's trust policy, but not its object permissions."
+   ],
+   "answer": 2,
+   "explanation": "Constructing the S3Client does not test AWS access. The application can start before it discovers that the SDK cannot resolve credentials for an actual request."
+  },
+  {
+   "q": "IMDSv2 is required on the invoice service's EC2 instance. Which description correctly distinguishes the metadata session token from the AWS session token?",
+   "options": [
+    "The metadata token accompanies signed S3 requests; the AWS session token accompanies IMDS requests.",
+    "The metadata token accompanies IMDS requests; the AWS session token accompanies signed S3 requests.",
+    "The metadata token proves the S3 caller's identity; the AWS session token selects the instance profile.",
+    "The metadata token authorizes invoice reads; the AWS session token refreshes the metadata endpoint."
+   ],
+   "answer": 1,
+   "explanation": "The SDK first gets an IMDSv2 token to access the metadata endpoint. The temporary credentials returned by that endpoint contain a separate AWS session token used in requests signed with those credentials."
+  },
+  {
+   "q": "The team wants to explain how a signed GetObject request proves the caller holds the secret access key. Which account of Signature Version 4 matches the lesson?",
+   "options": [
+    "The SDK sends the secret access key over HTTPS so S3 can compute the request signature.",
+    "The SDK uses the metadata token as the signing key and sends the access key ID.",
+    "The SDK signs the object key once and reuses that signature for the role session.",
+    "The SDK uses the secret to sign request details and sends the signature without the secret."
+   ],
+   "answer": 3,
+   "explanation": "Signature Version 4 binds the signature to request details through a canonical request. The secret access key is used to compute the signature and is not sent to S3."
+  },
+  {
+   "q": "A production instance reads invoices for a while after its metadata endpoint becomes unreachable, then starts failing. No bucket or policy changed. Which explanation fits that timeline?",
+   "options": [
+    "S3 cached the role's Allow until a later policy evaluation implicitly denied it.",
+    "The SDK reused cached temporary credentials until it could no longer replace them.",
+    "Spring rebuilt the client when the original metadata session token reached its expiration.",
+    "The SDK reused each invoice's request signature until S3 stopped accepting signed requests."
+   ],
+   "answer": 1,
+   "explanation": "Cached temporary credentials can continue to work while valid. Once fresh credentials are needed, an unreachable metadata endpoint can prevent the instance profile provider from obtaining them."
+  },
+  {
+   "q": "The expected role gets a 403 for invoices/0042.pdf. The role has the example GetObject grant but no ListBucket grant, and nobody has confirmed the upload. What is the best next check before changing permissions?",
+   "options": [
+    "Add a bucket-level ListBucket grant so the SDK can resolve the known key.",
+    "Move the existing GetObject grant to the bucket ARN and retry the read.",
+    "Verify that the producer wrote the exact key the reader requests.",
+    "Increase the request timeout so S3 can finish looking up the object."
+   ],
+   "answer": 2,
+   "explanation": "S3 can return 403 for a missing object when the caller lacks s3:ListBucket. Checking the producer's output distinguishes a missing or misnamed object without widening the reader's access."
+  }
+ ]
+}

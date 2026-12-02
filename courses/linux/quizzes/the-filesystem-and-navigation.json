@@ -1,0 +1,115 @@
+{
+ "title": "The Filesystem and Navigation Quiz",
+ "questions": [
+  {
+   "q": "A service starts in /tmp and runs `java -jar /opt/orders-api/orders-api.jar`. Its code calls `Files.readString(Path.of(\"config\", \"orders.properties\"))`. Which path does this read attempt use?",
+   "options": [
+    "/opt/orders-api/config/orders.properties",
+    "/etc/orders-api/config/orders.properties",
+    "/tmp/config/orders.properties",
+    "/opt/config/orders.properties"
+   ],
+   "answer": 2,
+   "explanation": "The absolute JAR path locates the archive without changing the process's working directory. The relative configuration path starts in /tmp."
+  },
+  {
+   "q": "Bash starts in /opt/orders-api. All directory changes in `cd /tmp; bash -c 'cd /'; cd -` succeed. Where is the original Bash session now, and why?",
+   "options": [
+    "In /opt/orders-api, because `cd -` uses the original shell's previous directory.",
+    "In /, because `cd -` uses the most recent directory entered by either shell.",
+    "In /tmp, because the child shell reset the original shell's previous directory.",
+    "In /, because `cd -` moves to the parent of the original shell's current directory."
+   ],
+   "answer": 0,
+   "explanation": "The child Bash can change only its own working directory and directory history. The original shell last moved from /opt/orders-api to /tmp, so `cd -` returns it to /opt/orders-api."
+  },
+  {
+   "q": "You run `cd -- \"$lab/old-release\"; pwd -P && ls -la -- config` from the working practice release. The target of `cd` does not exist, but `pwd -P` succeeds. What happens?",
+   "options": [
+    "`pwd -P` prints the old directory, but `ls` is skipped because `cd` failed.",
+    "`pwd -P` prints the requested release, and `ls` fails to find its config.",
+    "Both diagnostics are skipped because `&&` carries the earlier `cd` failure.",
+    "`pwd -P` prints the old directory, and `ls` lists that directory's config."
+   ],
+   "answer": 3,
+   "explanation": "The semicolon allows `pwd -P` to run after the failed `cd`. Since `pwd -P` succeeds, `ls` runs from the unchanged directory and can show the wrong release's configuration."
+  },
+  {
+   "q": "A deployment stores the literal text `~/config/orders.properties` in an environment variable. Java passes that value to `Path.of`. What happens before any attempt to read the file?",
+   "options": [
+    "`Path.of` expands `~` using `HOME` and returns an absolute path.",
+    "`Path.of` preserves `~` as a name and returns a relative path.",
+    "`Path.of` substitutes the launch directory for `~` and returns an absolute path.",
+    "`Path.of` checks for an entry named `~` and rejects the path if it is missing."
+   ],
+   "answer": 1,
+   "explanation": "Tilde expansion is a shell feature, not a Java path operation. With no leading slash, the literal path is relative, and `Path.of` does not check whether its components exist."
+  },
+  {
+   "q": "The first Java example starts in the practice directory named `empty`. Its diagnostic prints an absolute path ending in `empty/config/orders.properties`. What has the program established at that point?",
+   "options": [
+    "The relative name was made absolute, but no successful lookup has been shown.",
+    "The lookup found the final entry, but it has not checked read access.",
+    "The lookup found `config`, but it has not resolved the final filename.",
+    "The absolute name was checked for symlinks, but its contents have not been read."
+   ],
+   "answer": 0,
+   "explanation": "`toAbsolutePath()` gives an absolute form for diagnostics. It does not establish that any component exists or that `Files.readString` will succeed."
+  },
+  {
+   "q": "You launch `ExplicitConfig` from a directory where `config/orders.properties` exists and pass exactly `config/orders.properties` as the argument. What happens?",
+   "options": [
+    "It converts the argument to an absolute path and reads the existing file.",
+    "It prints the relative lookup path and then tries to read the existing file.",
+    "It rejects the relative argument before printing the lookup path or reading.",
+    "It tries the relative path and rejects the argument only if the read fails."
+   ],
+   "answer": 2,
+   "explanation": "The program checks `isAbsolute()` before printing or reading. The existence of a file at the relative location does not satisfy the program's contract."
+  },
+  {
+   "q": "A service accepts an explicit configuration path, while a separate CLI defaults to `config/orders.properties` in whichever project the caller is working on. Which policy best preserves those two behaviors?",
+   "options": [
+    "Require an absolute path for both tools; let each derive its default from the archive's directory.",
+    "Require an absolute path for the service; let the CLI resolve its default from the caller's directory.",
+    "Keep the service path relative to launch; let the CLI resolve its default from the archive's directory.",
+    "Resolve both paths from the archive's directory; let callers select a project by changing directories."
+   ],
+   "answer": 1,
+   "explanation": "Deployment owns the service's configuration choice, so it should not depend on the launch directory. The CLI deliberately treats the caller's directory as input."
+  },
+  {
+   "q": "The JVM opens the JAR successfully. Later, an ordinary lookup of `config/orders.properties` fails because `config` is a regular file. Where does the configuration lookup stop?",
+   "options": [
+    "At `orders.properties`, after Linux accepts `config` as a directory to search.",
+    "At the JAR, when the launcher tries to resolve `config` inside the archive.",
+    "At `Path.of`, when Java checks that each intermediate component is a directory.",
+    "At `config`, when Linux cannot continue through it to the next component."
+   ],
+   "answer": 3,
+   "explanation": "Linux walks the path components in order. It can find the entry named `config`, but it cannot look up `orders.properties` inside a regular file."
+  },
+  {
+   "q": "A failed launch is reproduced under `strace` from the practice directory named `empty`. Which sequence most directly confirms that changing the starting directory caused the failed configuration lookup?",
+   "options": [
+    "A successful `chdir` to `empty`, followed by a successful open of the absolute JAR path.",
+    "A successful `chdir` to `empty`, followed by `ENOENT` on an open of `config/orders.properties`.",
+    "A failed `chdir` to `empty`, followed by no configuration open from the JVM.",
+    "A successful open of the JAR, followed by `ENOENT` for an unrelated JVM startup file."
+   ],
+   "answer": 1,
+   "explanation": "The successful `chdir` establishes the starting directory. The failing open names the exact relative file the application tried to read."
+  },
+  {
+   "q": "The entry `deploy/config/preview.properties` is a symlink containing `missing.properties`. You create `missing.properties` in `empty` and then, from `empty`, open the link by its absolute path. What does Linux do?",
+   "options": [
+    "It looks under `deploy` and fails if `missing.properties` is absent there.",
+    "It looks under `empty` and opens the newly created `missing.properties` file.",
+    "It looks under `deploy/config` and fails if `missing.properties` is absent there.",
+    "It looks under `/` and fails if `missing.properties` is absent there."
+   ],
+   "answer": 2,
+   "explanation": "A relative symlink target starts at the directory containing the link. Making the link's path absolute does not change where its relative target is resolved."
+  }
+ ]
+}

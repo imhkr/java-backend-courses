@@ -1,0 +1,115 @@
+{
+ "title": "MVCC Quiz",
+ "questions": [
+  {
+   "q": "At READ COMMITTED, a report reads wallet 77 before the transfer commits and wallet 42 after it commits. What total does the report calculate, and why?",
+   "options": [
+    "20,000 cents, because the first read fixes the snapshot for both queries.",
+    "20,000 cents, because the atomic transfer forces both queries to see the same state.",
+    "17,000 cents, because the report combines the old recipient with the new sender.",
+    "23,000 cents, because the report combines the new recipient with the old sender."
+   ],
+   "answer": 2,
+   "explanation": "The report reads 10,000 from the recipient before the commit and 7,000 from the sender after it. The transfer commits atomically, but the two SELECT statements take separate snapshots."
+  },
+  {
+   "q": "Session A begins a REPEATABLE READ transaction. Session B then commits the transfer before A runs its first SELECT. What does A read for wallets 42 and 77?",
+   "options": [
+    "7,000 and 13,000, because A establishes its snapshot after B commits.",
+    "10,000 and 10,000, because A establishes its snapshot when BEGIN runs.",
+    "10,000 and 13,000, because A preserves the old view only for wallet 42.",
+    "7,000 and 10,000, because wallet 77 was unread when A took its snapshot."
+   ],
+   "answer": 0,
+   "explanation": "BEGIN sets the isolation level without taking the report's snapshot. A's first SELECT establishes the snapshot after the transfer commits, so both reads see the new balances."
+  },
+  {
+   "q": "A REPEATABLE READ report first selects wallet 42 while the transfer is still uncommitted. How does the report treat the transfer's transaction ID when it reads wallet 77 after the commit?",
+   "options": [
+    "It moves the writer below snapshot xmin because the writer has now committed.",
+    "It refreshes snapshot xmax because this is the first read of wallet 77.",
+    "It removes the writer from snapshot xip once the commit is recorded in pg_xact.",
+    "It still treats the writer as in progress for visibility under the original snapshot."
+   ],
+   "answer": 3,
+   "explanation": "The snapshot records which writers were in progress when it was taken. A later commit does not change that record, even for a wallet the report has not read yet."
+  },
+  {
+   "q": "The repeatable-read lab shows the same sender balance and ctid on both reads, but the second read shows a changed tuple xmax. What explains this?",
+   "options": [
+    "The report switched to the replacement tuple, which reused the original tuple's ctid.",
+    "The update modified the old tuple's header without making it invisible to the report.",
+    "The report took a fresh snapshot, but the sender's update remained uncommitted.",
+    "The commit restored the old tuple's balance while preserving its new transaction ID."
+   ],
+   "answer": 1,
+   "explanation": "The update records on the old tuple that another transaction superseded it. The report's retained snapshot still sees that old tuple, so its balance and ctid stay the same even though its header changed."
+  },
+  {
+   "q": "Why can't a fresh reader choose a visible tuple solely by comparing its creator's transaction ID with snapshot xmin?",
+   "options": [
+    "A creator older than xmin might have aborted or created a version that was later superseded.",
+    "A creator older than xmin might still be running even though it falls below the lower bound.",
+    "A creator newer than xmin must have committed after the snapshot, regardless of snapshot xmax.",
+    "A creator newer than xmin must be visible if its transaction ID is missing from snapshot xip."
+   ],
+   "answer": 0,
+   "explanation": "Snapshot xmin is a lower bound on transactions that were still running. It does not prove that an older creator committed or that a later update or delete left its tuple visible."
+  },
+  {
+   "q": "Session B executes both transfer updates and then rolls back. Why can a fresh reader see the original balances without PostgreSQL rewriting them?",
+   "options": [
+    "ROLLBACK clears the old tuples' update metadata before any later reader can scan them.",
+    "ROLLBACK waits for vacuum to remove the new tuples before later snapshots can run.",
+    "The visibility check excludes the aborted replacements and ignores the aborted supersession.",
+    "The visibility check reuses the last reader's snapshot until another writer commits."
+   ],
+   "answer": 2,
+   "explanation": "The new tuples were created by an aborted transaction, so other transactions cannot see them. The same abort means the writer did not supersede the old tuples for visibility purposes."
+  },
+  {
+   "q": "A developer replaces the cross-join query with SELECT sum(balance_cents) FROM mvcc_wallet WHERE id IN (42, 77). If wallet 77 is missing and wallet 42 holds 10,000 cents, what changes?",
+   "options": [
+    "The sum also returns no row because one of the requested IDs is missing.",
+    "The sum returns 10,000 in one row, while the cross join returns no row.",
+    "The sum returns NULL in one row, while the cross join returns no row.",
+    "The sum and the cross join both return one row containing 10,000."
+   ],
+   "answer": 1,
+   "explanation": "SUM aggregates the rows that match the filter, so a lone sender produces a partial total. The cross join needs a matching row on both sides and therefore produces no row."
+  },
+  {
+   "q": "Another Spring bean calls repeatableTotalCents() from inside an existing READ COMMITTED transaction. The call joins that transaction. What happens if a transfer commits between the two SELECTs?",
+   "options": [
+    "The proxy upgrades the existing transaction before the first SELECT, so both reads see the old balances.",
+    "The annotation makes JdbcTemplate open a repeatable-read connection for the two SELECTs.",
+    "The connection waits for the transfer to finish before either of the report's snapshots can be taken.",
+    "The reads can return a mixed-time total because they still run at READ COMMITTED."
+   ],
+   "answer": 3,
+   "explanation": "The declared isolation level applies when the proxy starts a transaction. Joining the existing READ COMMITTED transaction does not upgrade it, so each SELECT can see a different committed state."
+  },
+  {
+   "q": "A new unannotated public method on WalletReportService calls this.repeatableTotalCents(). A client calls the new method through the Spring bean, with no existing transaction. What is the bug?",
+   "options": [
+    "The inner call inherits readOnly from the target method, but the proxy drops the requested isolation level.",
+    "The inner call bypasses Spring's transaction proxy, so its annotation does not start a shared snapshot.",
+    "The proxy starts the requested transaction, but the private balance method suspends it for each query.",
+    "The proxy applies the isolation level after the first SELECT, so only the second read uses it."
+   ],
+   "answer": 1,
+   "explanation": "Although the client reaches the outer method through the proxy, the call made with this stays inside the target object. The proxy never intercepts the annotated method to start the repeatable-read transaction."
+  },
+  {
+   "q": "Two REPEATABLE READ withdrawals each see a combined balance of 20,000 cents, verify that withdrawing 4,000 leaves at least 15,000, and debit different wallets. Why can both commit?",
+   "options": [
+    "Each withdrawal's second query refreshes its snapshot and ignores changes to the other wallet.",
+    "Each withdrawal's own debit stays invisible to its later statements until the transaction commits.",
+    "Each withdrawal checks the same old total, and changing different rows avoids a direct write conflict.",
+    "The shared minimum becomes a deferred check that REPEATABLE READ evaluates only on the updated wallet."
+   ],
+   "answer": 2,
+   "explanation": "A stable snapshot lets both transactions approve the withdrawal against the same starting balance. Since they update different rows, a direct write conflict does not prevent the combined total from falling to 12,000."
+  }
+ ]
+}

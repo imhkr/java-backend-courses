@@ -1,0 +1,115 @@
+{
+ "title": "Composite Quiz",
+ "questions": [
+  {
+   "q": "The demo's outer carton becomes the only child of a new carton with a tare of 50 g. What do DirectChildWeight.calculate(newCarton) and newCarton.weightGrams() return, respectively?",
+   "options": [
+    "800 g and 1750 g",
+    "250 g and 1700 g",
+    "250 g and 1750 g",
+    "800 g and 1700 g"
+   ],
+   "answer": 2,
+   "explanation": "The direct-child calculation adds the new carton's 50 g tare to the outer carton's 200 g tare. The Composite operation adds 50 g to the outer carton's full weight of 1700 g."
+  },
+  {
+   "q": "A warehouse screen needs to list a known carton's immediate contents. A label endpoint needs one call to weigh any selected part without knowing its type. Which API meets both needs without exposing child access on parcels?",
+   "options": [
+    "Declare weightGrams() on ShipmentPart and children() only on Carton.",
+    "Declare both methods on ShipmentPart and return an empty list for parcels.",
+    "Declare children() on Carton and let the endpoint traverse each selected part.",
+    "Declare children() on ShipmentPart and keep weightGrams() off the shared interface."
+   ],
+   "answer": 0,
+   "explanation": "Full weight means the same thing for every shipment part, so it belongs on the shared interface. Listing contents is specific to cartons and does not need to be part of the label endpoint's contract."
+  },
+  {
+   "q": "A patch renames Parcel's record component to measuredGrams, updates the constructor validation, and adds public long weightGrams() { return weightGrams(); }. What happens when a caller weighs a parcel through ShipmentPart?",
+   "options": [
+    "The code fails to compile because no record component is named weightGrams.",
+    "The code compiles and the method returns the renamed component's stored value.",
+    "The code compiles and the interface call bypasses the explicitly declared method.",
+    "The code compiles and the method calls itself until the stack is exhausted."
+   ],
+   "answer": 3,
+   "explanation": "The explicit weightGrams() method satisfies the interface, but its body calls that same method again. The generated accessor for the renamed component is measuredGrams()."
+  },
+  {
+   "q": "A root carton with 10 g tare contains a 40 g parcel and an empty carton with 20 g tare. First call BoundedWeight.calculate(root, 2, 3). Then build a version with a zero-gram parcel inside the empty carton and call calculate on that version with limits (2, 4). What happens?",
+   "options": [
+    "Both calls return 70 g because the added parcel weighs zero.",
+    "The first returns 70 g; the second rejects for excessive depth.",
+    "Both calls reject for excessive depth because a carton reaches depth two.",
+    "The first returns 70 g; the second rejects for excessive part count."
+   ],
+   "answer": 1,
+   "explanation": "An empty carton can sit at depth two because it has no children to visit. Adding a parcel creates a third level regardless of its weight. The second call allows four occurrences, so depth is the limiting factor."
+  },
+  {
+   "q": "Partner teams need to introduce new ShipmentPart implementations independently, without editing a central type list. The label endpoint must keep calling weightGrams() without knowing the concrete type. Which design meets both requirements?",
+   "options": [
+    "Open the interface and require each new implementation to provide weightGrams().",
+    "Keep the interface sealed and add each new implementation to its permits clause.",
+    "Open the interface and add a label-side branch for each new implementation.",
+    "Keep the interface sealed and register each new implementation at application startup."
+   ],
+   "answer": 0,
+   "explanation": "An ordinary interface lets partner types implement the shared operation without changing a permits clause. The receiver's implementation still determines what happens when the label endpoint calls weightGrams()."
+  },
+  {
+   "q": "A builder constructs outer from a mutable list whose only element is inner, then replaces that element in the original list. What does outer.children() contain, and what happens if a caller clears it?",
+   "options": [
+    "It holds the replacement carton, and clearing the list is rejected.",
+    "It holds a copy of inner, and clearing the list is rejected.",
+    "It holds the original inner instance, and clearing the list is rejected.",
+    "It holds the original inner instance, and clearing the list succeeds."
+   ],
+   "answer": 2,
+   "explanation": "List.copyOf snapshots the list's element references and makes the result unmodifiable. Replacing an entry in the builder's list does not affect the snapshot, and inner itself is not cloned."
+  },
+  {
+   "q": "A patch replaces the accumulation line in Carton with total = Math.addExact(total + child.weightGrams(), 0). What happens for a carton with Long.MAX_VALUE tare and a single one-gram parcel?",
+   "options": [
+    "It throws ArithmeticException when the parcel's weight is added to the tare.",
+    "It returns Long.MIN_VALUE because the unchecked addition has already wrapped.",
+    "It returns Long.MAX_VALUE because the checked addition caps the result.",
+    "It throws IllegalArgumentException because the carton constructor checks the combined weight."
+   ],
+   "answer": 1,
+   "explanation": "Java evaluates the first argument before calling Math.addExact. The plain addition wraps to Long.MIN_VALUE, and adding zero to that value fits in a long, so the checked call does not throw."
+  },
+  {
+   "q": "In the demo's recursive walk, Parcel C has just entered weightGrams(). What subtotals do the still-active outer and inner carton calls hold, respectively?",
+   "options": [
+    "1700 g and 1050 g",
+    "200 g and 450 g",
+    "650 g and 1050 g",
+    "650 g and 450 g"
+   ],
+   "answer": 3,
+   "explanation": "The outer carton has added Parcel A to its 200 g tare and is waiting on the inner carton. The inner carton has added Parcel B to its 100 g tare but has not yet received Parcel C's weight."
+  },
+  {
+   "q": "Two manifests have the same number of parts. One is two levels deep, with all parcels directly under the root. The other is a chain of cartons ending in one parcel. For completed traversals, which comparison applies to both weightGrams() and the bounded iterator walk?",
+   "options": [
+    "Both take linear time; only the wide tree needs linear auxiliary traversal space.",
+    "Both take linear time; only the chain needs linear auxiliary traversal space.",
+    "Both need constant auxiliary traversal space; only the chain takes linear time.",
+    "Both need linear auxiliary traversal space; only the wide tree takes linear time."
+   ],
+   "answer": 1,
+   "explanation": "Both walks visit each occurrence once. The recursive walk retains active calls, and the bounded walk retains iterators, but both retain state by depth rather than by width."
+  },
+  {
+   "q": "An endpoint decodes an entire client manifest before invoking BoundedWeight.calculate. Memory spikes during decoding. Which change enforces all three input limits without first allocating the full manifest?",
+   "options": [
+    "Limit bytes while reading, then check depth and part count after construction.",
+    "Check depth while decoding, then check byte and part limits before weighing.",
+    "Enforce byte, depth, and part limits while reading and validating the input.",
+    "Check depth and count while decoding, then enforce bytes after construction."
+   ],
+   "answer": 2,
+   "explanation": "A post-construction walk cannot recover the memory already spent building a rejected tree. Checking all three budgets as input is consumed lets the decoder stop before completing an oversized manifest."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Spring Data Redis Quiz",
+ "questions": [
+  {
+   "q": "Every preview read needs both the item count and subtotal from the same database snapshot. Writers always have both values. Which Redis design meets that requirement with the least coordination?",
+   "options": [
+    "Store each field under its own key and assign both keys the same TTL.",
+    "Store each field in a hash and update the fields with separate commands.",
+    "Store the complete snapshot as one JSON string and replace it in one command.",
+    "Store the complete snapshot as one JSON string and refresh each field separately."
+   ],
+   "answer": 2,
+   "explanation": "Replacing the complete string in one command lets a reader see either the old snapshot or the new one, without combining fields from separate writes."
+  },
+  {
+   "q": "At noon, a preview is written with a ten-minute TTL. A request reads it successfully at 12:08, and no write follows. Redis reports the key absent at 12:11. What should the adapter conclude?",
+   "options": [
+    "The lookup is a cache miss; the read did not extend the entry's lifetime.",
+    "The lookup is a Redis failure; the read should have renewed the entry's lifetime.",
+    "The lookup is a freshness failure; expiration proves the database cart changed.",
+    "The lookup is a storage contract failure; expiration indicates malformed JSON."
+   ],
+   "answer": 0,
+   "explanation": "A successful read does not reset the TTL. When Redis reports the key absent, the adapter returns a miss without inferring anything about the database cart."
+  },
+  {
+   "q": "Redis returns valid JSON containing cartId 43 from the key checkout:cart-summary:v1:42. The item count and subtotal are both nonnegative. What does find(42) do?",
+   "options": [
+    "Returns the decoded summary because its fields pass the record constructor's checks.",
+    "Returns an empty result because the decoded summary belongs to another cart.",
+    "Returns a summary for cart 42 after replacing the decoded cart ID.",
+    "Throws a storage contract error because the decoded ID disagrees with the key."
+   ],
+   "answer": 3,
+   "explanation": "The constructor validates the record's field values, but only the adapter can compare the decoded ID with the requested ID. A mismatch is invalid stored data, not a miss."
+  },
+  {
+   "q": "The team adds @JsonProperty to every component of StoredCartSummary. The adapter still writes CartSummary and reads CartSummary.class. Why do the new annotations not pin the names used by the adapter?",
+   "options": [
+    "The template applies its UTF-8 serializer before Jackson can inspect record components.",
+    "Jackson still maps CartSummary, so the annotations on StoredCartSummary are unused.",
+    "The shared mapper applies its naming strategy before checking explicit property names.",
+    "The annotations affect decoding, so the stored type must change only on writes."
+   ],
+   "answer": 1,
+   "explanation": "Annotating a separate type does not change the mapping of CartSummary. The adapter must use StoredCartSummary for encoding and decoding, then convert between the storage and application records."
+  },
+  {
+   "q": "A developer blames StringRedisTemplate for a JSON field-name change after a mapper configuration update. Which explanation correctly identifies the boundary between the two components?",
+   "options": [
+    "Jackson names the JSON fields; the template encodes the resulting text and key as UTF-8.",
+    "The template names the JSON fields; Jackson encodes the resulting text and key as UTF-8.",
+    "Jackson names the Java record components; the template maps those components to JSON fields.",
+    "The template encodes the key as UTF-8; the Redis server applies the JSON naming strategy."
+   ],
+   "answer": 0,
+   "explanation": "Jackson determines the JSON representation before the template receives the payload. The template turns strings into bytes without interpreting the JSON fields."
+  },
+  {
+   "q": "The application starts and injects a StringRedisTemplate, but its first preview lookup fails to connect. Which explanation is consistent with the lesson's default Lettuce setup?",
+   "options": [
+    "Template creation verifies the endpoint, but the first lookup always requires a dedicated socket.",
+    "Selecting value operations opens the native connection, but does not verify the Redis response.",
+    "The template and factory can exist before the native Redis connection is established.",
+    "Creating the factory opens a verified socket that the template releases before its first command."
+   ],
+   "answer": 2,
+   "explanation": "Boot can create the template and connection factory before Lettuce establishes its native connection. Successful bean creation is not a Redis connectivity check."
+  },
+  {
+   "q": "Many requests call find concurrently through the same configured template and the default shared Lettuce connection. Which description matches that execution model?",
+   "options": [
+    "Callers return before Redis replies because the template delivers each result on an event-loop thread.",
+    "Callers can wait independently while Lettuce handles network I/O on a shared native connection.",
+    "Callers share one Spring RedisConnection wrapper and pass it between request threads.",
+    "Callers send commands on dedicated native sockets because the factory cannot share an active socket."
+   ],
+   "answer": 1,
+   "explanation": "The template is imperative, so each caller waits for its result. Lettuce can multiplex commands on a shared native connection without requiring application threads to share a Spring RedisConnection wrapper."
+  },
+  {
+   "q": "A preview key has two minutes left. SplitExpiryWriter successfully runs its plain SET, but the process stops before EXPIRE reaches Redis. What can an operator observe immediately afterward?",
+   "options": [
+    "The new JSON with the remainder of the previous two-minute expiry.",
+    "The new JSON with a ten-minute expiry, because SET selected the writer's TTL.",
+    "The old JSON with its previous expiry, because the replacement was incomplete.",
+    "The new JSON with no expiry, because plain SET cleared the old TTL."
+   ],
+   "answer": 3,
+   "explanation": "Plain SET replaces the value and removes its existing expiry. If the separate EXPIRE command never reaches Redis, the replacement has no TTL."
+  },
+  {
+   "q": "A SET with expiry times out after Redis may already have applied it. A different writer then successfully stores a fresher snapshot for the same key. What can happen if the first writer retries its original payload successfully?",
+   "options": [
+    "The fresher snapshot stays in place because Redis orders writes by database snapshot time.",
+    "The older snapshot replaces the fresher one and receives a new ten-minute lifetime.",
+    "The fresher snapshot stays in place because Redis treats the original payload as already applied.",
+    "The older snapshot replaces the fresher one and inherits the fresher snapshot's remaining lifetime."
+   ],
+   "answer": 1,
+   "explanation": "An unconditional SET with expiry neither checks snapshot freshness nor deduplicates retries. The successful retry replaces the current value and resets its TTL."
+  },
+  {
+   "q": "An optional preview lookup times out. The checkout request has little time left, and the database is already near capacity. What response best follows the lesson's fallback policy?",
+   "options": [
+    "Record a contract failure and delete the Redis key before querying the database.",
+    "Record a normal cache miss and query the database before omitting the preview.",
+    "Record a Redis timeout and omit the preview rather than adding a database query.",
+    "Record a Redis timeout and retry the lookup before checking the remaining request budget."
+   ],
+   "answer": 2,
+   "explanation": "A timeout is an access failure, not a miss or a decoding error. Omitting an optional preview protects the remaining deadline and avoids adding traffic to a saturated database."
+  }
+ ]
+}

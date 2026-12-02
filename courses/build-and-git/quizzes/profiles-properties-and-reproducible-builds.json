@@ -1,0 +1,115 @@
+{
+ "title": "Profiles, Properties and Reproducible Builds Quiz",
+ "questions": [
+  {
+   "q": "Staging and production need different warehouse URLs, but production must receive the exact JAR tested in staging. Which release design meets both requirements?",
+   "options": [
+    "Build each environment's JAR from the same commit, filtering its URL during packaging.",
+    "Promote the staging JAR and replace its packaged URL before starting production.",
+    "Promote the staging JAR unchanged and set WAREHOUSE_URL when each deployment starts.",
+    "Rebuild with production's URL and compare the compiled classes against the staging build."
+   ],
+   "answer": 2,
+   "explanation": "The application reads WAREHOUSE_URL at launch, so the destination can change without changing any JAR bytes."
+  },
+  {
+   "q": "A developer replaces explicit profile selection with an activation rule that checks whether releaseChecks equals true. They set <releaseChecks>true</releaseChecks> in the same POM and pass neither -P nor -D. No other source supplies the property. What happens?",
+   "options": [
+    "The profile stays inactive because the POM property is not an input to that activation rule.",
+    "The profile activates because properties outside the profile are available when Maven tests activation.",
+    "The profile stays inactive for clean but activates when the default lifecycle reaches validate.",
+    "The profile activates because Maven interpolates the POM property before testing activation."
+   ],
+   "answer": 0,
+   "explanation": "Maven evaluates property-based activation before normal POM property interpolation. A user property such as -DreleaseChecks=true can satisfy this rule; a property declared in the same POM cannot."
+  },
+  {
+   "q": "A plugin goal's parameter normally defaults to ${parcel.mode}, but the POM explicitly configures that parameter with the literal standard. A developer adds -Dparcel.mode=strict. What value should the developer expect the goal to receive?",
+   "options": [
+    "standard, because Maven user properties can affect activation but not goal configuration",
+    "strict, because a user property overrides a literal in plugin configuration",
+    "strict, because the parameter's default expression still supplies its final value",
+    "standard, because the explicit literal does not read the parcel.mode property"
+   ],
+   "answer": 3,
+   "explanation": "The explicit configuration supplies a literal in place of the default expression. To make this setting overridable through parcel.mode, wire the configured parameter to ${parcel.mode} and confirm the resolved value."
+  },
+  {
+   "q": "An execution in the active release-checks profile fails during validate. An engineer suggests running mvn -B -Prelease-checks jar:jar instead. What changes when they invoke the goal directly?",
+   "options": [
+    "Maven starts at validate and runs the default lifecycle through the JAR goal.",
+    "Maven requests the JAR goal without scheduling validate or any other preceding phases.",
+    "Maven runs compilation and packaging but skips only the checks after package.",
+    "Maven runs validate from the active profile but skips compilation and testing."
+   ],
+   "answer": 1,
+   "explanation": "Selecting a profile changes the effective model; it does not schedule every goal declared by that profile. A direct jar:jar invocation does not run the earlier phases that a lifecycle command such as verify would run."
+  },
+  {
+   "q": "The parcel-api example has no test sources. Both mvn -B -Prelease-checks clean verify and an independent JAR byte comparison succeed. What do these results establish?",
+   "options": [
+    "The requested build completed and the compared JARs match; no application tests ran.",
+    "The application test suite passed and matching JARs confirm that neither build skipped it.",
+    "The configured build completed and all generated files match, including those outside the JAR.",
+    "The Enforcer checks passed and the two builds necessarily used the same exact JDK patch."
+   ],
+   "answer": 0,
+   "explanation": "A successful verify reports that the configured lifecycle completed. With no test sources, it does not demonstrate that application tests ran. The byte comparison establishes equality only for the JARs it read."
+  },
+  {
+   "q": "A parent POM has a profile that is active when Maven builds the parent model. It adds a property and a plugin setting that are both inheritable. What does a child POM inherit?",
+   "options": [
+    "The profile ID as a selectable definition, but neither contributed setting until the child selects it.",
+    "The profile definition and both contributed settings, with the definition inactive in the child.",
+    "The contributed property and plugin setting, but not the profile as a selectable child definition.",
+    "The contributed property but not the plugin setting, because profile build changes stay in the parent."
+   ],
+   "answer": 2,
+   "explanation": "Maven injects active profile contributions into the parent model before assembling inheritance. The child can inherit those contributions where allowed, but it does not inherit the profile definition itself."
+  },
+  {
+   "q": "One runner uses Maven 3.9.11 and one uses a later 3.9 patch. Both run Java 25, but from different JDK distributions. Both run the release profile and pass Enforcer. What can the team conclude?",
+   "options": [
+    "The compiler release setting makes the two toolchains identical for the purpose of comparing JARs.",
+    "Both runners meet the version ranges, but the exact Maven and JDK builds are not pinned.",
+    "Both runners use the same Maven build because the lower bound selects 3.9.11 for execution.",
+    "The fixed archive timestamp makes differences between the permitted tool builds irrelevant to reproducibility."
+   ],
+   "answer": 1,
+   "explanation": "Enforcer accepts versions in the configured ranges. It does not select the Maven executable or the exact JDK distribution and patch, and those inputs may affect the produced bytes."
+  },
+  {
+   "q": "Both builds use the same fixed project.build.outputTimestamp. The archive entry lists match, but an extracted generated build-info.txt contains a different wall-clock time in each JAR. What is the most direct fix?",
+   "options": [
+    "Use the commit timestamp for archive entries and keep the generator's wall-clock field unchanged.",
+    "Run both builds in UTC and keep the generator's wall-clock field in the packaged file.",
+    "Pin the JAR Plugin's compression settings and preserve the generator's existing time field.",
+    "Remove the generated time field or populate it from a declared, stable build input."
+   ],
+   "answer": 3,
+   "explanation": "The packager's timestamp setting controls archive metadata, not the contents of build-info.txt. The generator must stop embedding a value that changes from one build to the next."
+  },
+  {
+   "q": "A release command uses git show -s --format=%ct HEAD to set project.build.outputTimestamp. An engineer recreates the commit with identical file contents but a different committer timestamp. What does the timestamp policy imply?",
+   "options": [
+    "The timestamp input stays the same because Git derives it from the committed file contents.",
+    "The timestamp input changes because the command reads the selected commit's stored committer timestamp.",
+    "The timestamp input changes only if the recreated commit also changes the author's stored timestamp.",
+    "The timestamp input stays the same because the fixed POM property takes precedence over the command-line value."
+   ],
+   "answer": 1,
+   "explanation": "The %ct format returns the selected commit's stored committer timestamp in epoch seconds. This policy is repeatable for the same commit, not necessarily for commits that contain identical files."
+  },
+  {
+   "q": "Two release runners use the same POM and reviewed command, and every direct dependency has an explicit release version. They resolve different bytes for one internal library at the same coordinates. Which change addresses the underlying risk?",
+   "options": [
+    "Require matching local-cache contents and allow the repository to replace previously published releases.",
+    "Import a pinned BOM and keep permitting replacement of artifacts at the versions it manages.",
+    "Use a consistent repository policy that prevents replacing bytes under a published release version.",
+    "Use separate local repositories and keep permitting each runner's mirror to serve mutable releases."
+   ],
+   "answer": 2,
+   "explanation": "A version pin identifies coordinates rather than protecting the bytes served at those coordinates. Consistent repository access and an immutable release policy make the same dependency recoverable across builds."
+  }
+ ]
+}

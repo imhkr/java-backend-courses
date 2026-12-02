@@ -1,0 +1,115 @@
+{
+ "title": "Cache-Aside, Write-Through and Write-Behind Quiz",
+ "questions": [
+  {
+   "q": "An edit must commit in PostgreSQL before it succeeds. Most edited products are never opened before a Redis copy would expire. Which write path avoids populating those unused copies?",
+   "options": [
+    "Commit the row, then put the new rank in Redis with a TTL.",
+    "Delete the Redis key, then commit the row without another deletion.",
+    "Commit the row, then delete its Redis key and refill on a miss.",
+    "Publish the accepted rank in Redis, then let a worker commit the row."
+   ],
+   "answer": 2,
+   "explanation": "Cache-aside invalidates the old copy after commit. If nobody requests the product again, no new copy is created."
+  },
+  {
+   "q": "In the write-through lab, PostgreSQL confirms the update to 9, but the Redis SET times out. What can the application conclude?",
+   "options": [
+    "PostgreSQL saved 9, but whether Redis applied the SET is unknown.",
+    "PostgreSQL saved 9, and Redis must also hold the new rank.",
+    "The Redis failure caused PostgreSQL to roll back the update.",
+    "PostgreSQL saved 9, but Redis still holds the old rank."
+   ],
+   "answer": 0,
+   "explanation": "The database statement already committed. A Redis timeout does not distinguish a command that went unapplied from one whose reply was lost."
+  },
+  {
+   "q": "A developer calls setThrough inside a larger database transaction. The Redis SET succeeds, but the outer transaction later rolls back. Which change prevents that rolled-back rank from being published?",
+   "options": [
+    "Keep the Redis SET in place but reduce the TTL of the new rank.",
+    "Move the Redis SET immediately before the SQL update in the transaction.",
+    "Replace the Redis SET with a deletion immediately after the SQL update.",
+    "Schedule the Redis SET to run only after the outer transaction commits."
+   ],
+   "answer": 3,
+   "explanation": "Returning from the SQL update does not mean the enclosing transaction committed. An after-commit update publishes the rank only if that transaction succeeds."
+  },
+  {
+   "q": "A reader misses Redis and selects rank 20, then pauses. A writer commits 14 and deletes the still-absent cache key. The reader resumes and fills Redis from its earlier SELECT. What does the next cache hit return?",
+   "options": [
+    "14, because the database commit supersedes the reader's cached result.",
+    "20, because the delayed SET writes the rank the reader fetched.",
+    "14, because the deletion forces the delayed reader to query again.",
+    "20, but only if the writer's deletion returned a nonzero count."
+   ],
+   "answer": 1,
+   "explanation": "Deleting a missing key does not prevent a later fill. The delayed SET carries no version information, so Redis stores 20 with a TTL that starts at the time of that SET."
+  },
+  {
+   "q": "Two write-through edits commit in PostgreSQL in this order: 14, then 9. Their Redis SETs succeed in the opposite order: 9, then 14. What will a cache hit and a direct database read return immediately afterward?",
+   "options": [
+    "The cache returns 14; PostgreSQL returns 9.",
+    "The cache returns 9; PostgreSQL returns 9.",
+    "The cache returns 9; PostgreSQL returns 14.",
+    "The cache returns 14; PostgreSQL returns 14."
+   ],
+   "answer": 0,
+   "explanation": "PostgreSQL reflects the last database commit, while Redis reflects the last successful SET. Neither write-through nor the TTL makes those orders agree."
+  },
+  {
+   "q": "Redis becomes unreachable during a sale. The team proposes sending every failed cache read to PostgreSQL. What change addresses the risk that catalog reads will starve order traffic of database connections?",
+   "options": [
+    "Shorten cache TTLs so eventual Redis hits reflect newer database reads.",
+    "Retry each Redis lookup once before sending all remaining failures to PostgreSQL.",
+    "Cap concurrent database fallbacks and verify that PostgreSQL has spare capacity.",
+    "Increase the JDBC pool size to match the number of catalog request threads."
+   ],
+   "answer": 2,
+   "explanation": "An outage can turn nearly every catalog read into a database read. Bounding fallback concurrency limits the load sent to PostgreSQL while Redis is unavailable."
+  },
+  {
+   "q": "The acceptance script appends an edit with XADD, but the subsequent SET fails. What can happen even though the editor receives an error?",
+   "options": [
+    "The worker sees no edit because the failed SET rolls back the append.",
+    "The worker can save the appended edit while the accepted key remains unchanged.",
+    "The accepted key changes, but the stream loses the appended edit.",
+    "The edit stays hidden until a later script successfully sets the accepted key."
+   ],
+   "answer": 1,
+   "explanation": "Lua script isolation prevents interleaving, not partial effects. The successful XADD is not undone, so a worker can read and project the edit."
+  },
+  {
+   "q": "What does QueuedRankUpdates.accept returning a stream ID establish about this edit?",
+   "options": [
+    "Redis appended the edit, and a worker marked it pending before the reply.",
+    "Redis appended the edit, and PostgreSQL committed it before the reply.",
+    "Redis appended the edit and persisted it under every possible failover outcome.",
+    "Redis appended the edit and set the accepted rank; projection is independent."
+   ],
+   "answer": 3,
+   "explanation": "A successful script reply confirms the append and the accepted-rank write. It does not establish worker progress, a PostgreSQL commit, or durability beyond Redis's configuration."
+  },
+  {
+   "q": "After cutover to write-behind, the accepted key for a product is unexpectedly missing. PostgreSQL shows 9, but there may be unprojected edits. What should the application do with that database value?",
+   "options": [
+    "Copy 9 into the accepted key with no TTL and resume serving it.",
+    "Leave the accepted key unfilled and investigate or recover the accepted state.",
+    "Copy 9 into the accepted key with a short TTL while the worker catches up.",
+    "Enqueue 9 as a new edit so the worker and accepted key agree."
+   ],
+   "answer": 1,
+   "explanation": "On the write-behind path, PostgreSQL is a projection that can lag. A missing accepted key is not an ordinary cache miss, and using 9 to refill it can hide a newer accepted edit."
+  },
+  {
+   "q": "A worker delivers an edit to PostgreSQL and commits, then crashes before XACK. Another worker reclaims the record and runs the same upsert. What should happen if the row still holds that record's ID?",
+   "options": [
+    "The upsert rewrites the rank because the first delivery was never acknowledged.",
+    "The upsert fails on the primary key, so the record must remain pending.",
+    "The upsert does nothing, and the worker can acknowledge the record after it commits.",
+    "The upsert does nothing, so the worker must leave the record pending."
+   ],
+   "answer": 2,
+   "explanation": "The upsert changes the row only for a strictly newer ID. An equal ID makes replay a successful no-op, after which the worker can remove the pending marker."
+  }
+ ]
+}

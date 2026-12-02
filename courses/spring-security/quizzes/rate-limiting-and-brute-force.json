@@ -1,0 +1,115 @@
+{
+ "title": "Rate Limiting and Brute Force Quiz",
+ "questions": [
+  {
+   "q": "Monitoring shows one attempt per submitted name and two per source. No source or account counter is exhausted. Which control best limits the total password work admitted across replicas?",
+   "options": [
+    "A smaller source budget shared across replicas",
+    "A longer account window shared across replicas",
+    "A single route budget shared across replicas",
+    "A separate route budget on each replica"
+   ],
+   "answer": 2,
+   "explanation": "The shared route budget counts traffic across all sources and names. It caps aggregate demand even when every narrower budget still has room."
+  },
+  {
+   "q": "The route count is 119, the source count is 19, and the account count is 5. All three keys have time remaining. What does one matching login POST do?",
+   "options": [
+    "Returns 429; the counts become 120, 20, and 5.",
+    "Returns 429; the counts remain 119, 19, and 5.",
+    "Returns 429; the counts become 120, 20, and 6.",
+    "Returns 429; the counts become 120, 19, and 5."
+   ],
+   "answer": 0,
+   "explanation": "The script increments each budget it passes. It spends a route slot and a source slot before finding the account counter already at its limit."
+  },
+  {
+   "q": "A developer fixes the local counter by adding a one-minute TTL. Why does it still fail to enforce five attempts per account across the deployment?",
+   "options": [
+    "The expiry timer restarts whenever authentication fails.",
+    "The expiry timer starts only after five attempts.",
+    "The atomic increment stops working when expiry is added.",
+    "Each replica still maintains its own count and timer."
+   ],
+   "answer": 3,
+   "explanation": "Expiry fixes the counter's lifetime, not its scope. A request to a different replica can spend that replica's independent allowance."
+  },
+  {
+   "q": "A teammate proposes counting only wrong passwords because successful sign-ins are legitimate. Which requirement would that change undermine?",
+   "options": [
+    "Sharing failure counts across multiple replicas",
+    "Capping password comparisons before they start",
+    "Expiring a counter after a fixed interval",
+    "Grouping equivalent spellings under one key"
+   ],
+   "answer": 1,
+   "explanation": "The application must compare the password before it can tell whether the attempt failed. Counting only failures can inform monitoring but cannot enforce the same pre-verification admission cap."
+  },
+  {
+   "q": "A browser sends a POST to `/login` with a missing CSRF token. Under the sample configuration, what happens to Redis and password authentication?",
+   "options": [
+    "CSRF rejects before the gate or password authentication runs.",
+    "The gate checks Redis, then authentication handles the token.",
+    "The gate checks Redis, then CSRF rejects before authentication.",
+    "CSRF rejects after the gate and password authentication run."
+   ],
+   "answer": 0,
+   "explanation": "The default CSRF filter is earlier in the chain than the login gate. Permitting unauthenticated access to the login page does not disable CSRF protection."
+  },
+  {
+   "q": "An application moves form-login processing to `POST /session`, but the budget filter still matches only `POST /login`. A form with a valid CSRF token reaches the same security chain at the new path. What happens?",
+   "options": [
+    "The gate follows the form login filter's updated processing path.",
+    "The gate denies the request because its matcher no longer agrees.",
+    "The gate skips the request, but form login can authenticate it.",
+    "The gate applies only the route budget at the new path."
+   ],
+   "answer": 2,
+   "explanation": "The budget filter has its own matcher. Its place in the filter list does not make that matcher track changes to the form login processing URL."
+  },
+  {
+   "q": "A submission contains the username `  MAYA  ` and a password with leading and trailing spaces. What does the sample pass to the form login filter after admission?",
+   "options": [
+    "The username `MAYA` and the password as submitted",
+    "The username `maya` and the password as submitted",
+    "The username `maya` and the password with spaces stripped",
+    "The username `  MAYA  ` and the password with spaces stripped"
+   ],
+   "answer": 1,
+   "explanation": "The gate strips and lowercases the username, then wraps the request so the form login filter reads that same normalized value. It does not change the password."
+  },
+  {
+   "q": "The script returns 1,001 milliseconds for the first exhausted counter. Which response does the filter write, and what does the delay promise?",
+   "options": [
+    "429 with `Retry-After: 1`; the delay guarantees admission.",
+    "429 with `Retry-After: 1`; the delay is advisory.",
+    "429 with `Retry-After: 2`; the delay guarantees admission.",
+    "429 with `Retry-After: 2`; the delay is advisory."
+   ],
+   "answer": 3,
+   "explanation": "The filter rounds up to whole seconds. The delay reflects the first exhausted counter; it does not reserve a slot or say when another budget will be available."
+  },
+  {
+   "q": "An account key contains `5` but has no expiry. Both broader budgets have room. What happens when the script reaches the account check?",
+   "options": [
+    "It admits the attempt and attaches a one-minute expiry.",
+    "It denies the attempt without repairing the missing expiry.",
+    "It denies the attempt and attaches a one-minute expiry.",
+    "It admits the attempt without repairing the missing expiry."
+   ],
+   "answer": 1,
+   "explanation": "The account check returns the millisecond floor for a key with no TTL. It exits before the increment-and-expire logic, so the account key remains without an expiry."
+  },
+  {
+   "q": "Two application replicas check the same account at nearly the same time. Why can't one script observe a newly created counter between the other script's `INCR` and `PEXPIRE`?",
+   "options": [
+    "The Redis client serializes all login requests across application replicas.",
+    "Redis assigns expiry automatically when incrementing a missing key.",
+    "Redis prevents other commands from interleaving during script execution.",
+    "The servlet filter holds a shared lock until Redis responds."
+   ],
+   "answer": 2,
+   "explanation": "Redis runs the script without interleaving other commands, so another request cannot observe that intermediate state. This does not mean Redis rolls back earlier writes if a later script command errors."
+  }
+ ]
+}

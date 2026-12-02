@@ -1,0 +1,115 @@
+{
+ "title": "Prometheus and PromQL Quiz",
+ "questions": [
+  {
+   "q": "The first scrape of the lab's single replica succeeds before any checkout call reaches the controller. What does `checkout_duration_seconds_count{job=\"checkout\"}` return immediately after that scrape?",
+   "options": [
+    "No series, because neither outcome has recorded a duration.",
+    "One zero-valued series, because success is the default outcome.",
+    "Two zero-valued series, one for each outcome registered at startup.",
+    "Two one-valued series, one for each outcome registered at startup."
+   ],
+   "answer": 2,
+   "explanation": "The constructor registers both timers before any requests arrive. Registration makes both series available to scrape but does not count as a recorded duration."
+  },
+  {
+   "q": "A chart plots `rate(...[5m])` with a 30-second step while Prometheus scrapes every 15 seconds. You change only the chart step to five seconds. What changes?",
+   "options": [
+    "Prometheus evaluates a five-minute window every five seconds and still scrapes every 15 seconds.",
+    "Prometheus evaluates a five-minute window every 15 seconds and now scrapes every five seconds.",
+    "Prometheus evaluates a five-second window every five seconds and still scrapes every 15 seconds.",
+    "Prometheus evaluates a five-minute window every 30 seconds and interpolates results every five seconds."
+   ],
+   "answer": 0,
+   "explanation": "The step controls evaluation timestamps. Each evaluation still reads a five-minute window of samples collected on the independent 15-second scrape schedule."
+  },
+  {
+   "q": "After a successful scrape, one checkout call returns `204`. Before the next scrape starts, you read `/actuator/prometheus` and run an instant query for the stored success count. Which readings show the increment?",
+   "options": [
+    "Both the endpoint reading and the PromQL query result.",
+    "The PromQL query result, but not the endpoint reading.",
+    "Neither the endpoint reading nor the PromQL query result.",
+    "The endpoint reading, but not the PromQL query result."
+   ],
+   "answer": 3,
+   "explanation": "The controller updates the timer locally before returning. The endpoint renders the current count, but the query reads the previously scraped count until Prometheus collects the new one."
+  },
+  {
+   "q": "A call with `simulateError=false` is interrupted during the controller's sleep, which throws `InterruptedException`. What does the controller do?",
+   "options": [
+    "It returns `503`, leaves the interrupt flag cleared, and records once on the error timer.",
+    "It returns `503`, restores the interrupt flag, and records once on the error timer.",
+    "It returns `503`, restores the interrupt flag, and records once on the success timer.",
+    "It returns `503`, restores the interrupt flag, and records on neither timer."
+   ],
+   "answer": 1,
+   "explanation": "The catch block restores the interrupt flag and returns `503`. The timer selection never reaches the assignment to the success timer, so `finally` records the elapsed time once on the error timer."
+  },
+  {
+   "q": "Between scrapes, replica A's success count falls from 120 to 5 after a restart, while replica B's rises from 800 to 930. A dashboard applies `rate` to the history of their sum. Which change lets it estimate total successes per second while accounting for A's reset?",
+   "options": [
+    "Apply `rate` to each replica's counter and sum the resulting rates.",
+    "Keep the summed counter and apply `rate` with a finer subquery step.",
+    "Apply `rate` to each replica's counter and average the resulting rates.",
+    "Keep the summed counter and apply `rate` over a longer time window."
+   ],
+   "answer": 0,
+   "explanation": "B's increase makes the fleet total rise from 920 to 935, hiding A's decrease. Applying `rate` before summing preserves the individual reset and gives a total, not a rate per replica."
+  },
+  {
+   "q": "Over the same five-minute window, replica A records 4 errors out of 10 attempts and replica B records 9 errors out of 90 attempts. Which summary gives the fleet error fraction and identifies the replica with the higher error fraction?",
+   "options": [
+    "The fleet error fraction is 25%, and A has the higher replica error fraction.",
+    "The fleet error fraction is 13%, and B has the higher replica error fraction.",
+    "The fleet error fraction is 13%, and A has the higher replica error fraction.",
+    "The fleet error fraction is 25%, and B has the higher replica error fraction."
+   ],
+   "answer": 2,
+   "explanation": "The fleet fraction is 13 errors divided by 100 attempts. A fails 40% of its attempts and B fails 10%, even though B accounts for more errors."
+  },
+  {
+   "q": "Evaluate the fleet error-fraction query in three cases: (1) both grouped rates are zero; (2) the error rate has no series and the attempt rate is positive; (3) the error rate is zero and the attempt rate is positive. What are the results in order?",
+   "options": [
+    "`NaN`, zero, no sample.",
+    "`NaN`, no sample, zero.",
+    "Zero, no sample, `NaN`.",
+    "No sample, `NaN`, zero."
+   ],
+   "answer": 1,
+   "explanation": "Dividing zero by zero yields `NaN`. Without an error-rate series, vector division has no matching pair. A measured error rate of zero divided by a positive attempt rate yields zero."
+  },
+  {
+   "q": "A fleet p95 query groups classic histogram bucket rates with `sum by (job, le)` before calling `histogram_quantile`. Which grouping yields one p95 per replica across both outcomes while retaining the job label?",
+   "options": [
+    "`sum by (job, instance, outcome, le)`",
+    "`sum by (job, instance, outcome)`",
+    "`sum by (job, outcome, le)`",
+    "`sum by (job, instance, le)`"
+   ],
+   "answer": 3,
+   "explanation": "Keeping `instance` separates replicas, and keeping `le` preserves the bucket boundaries. Omitting `outcome` combines successful and failed attempts into one distribution per replica."
+  },
+  {
+   "q": "Product asks what share of successful checkout attempts finished within 250 ms. Both sides of the division use the same window and job grouping. Which rates should the query divide?",
+   "options": [
+    "All attempts' 250 ms bucket rate by successful attempts' count rate.",
+    "Successful attempts' 250 ms bucket rate by successful attempts' count rate.",
+    "Successful attempts' 250 ms bucket rate by all attempts' count rate.",
+    "All attempts' 250 ms bucket rate by all attempts' count rate."
+   ],
+   "answer": 1,
+   "explanation": "The denominator defines the population as successful attempts. The numerator must count the subset of that same population whose recorded duration was at most 250 ms."
+  },
+  {
+   "q": "The lab timer records exactly one duration of 250 ms. With no other observations or resets, which `_bucket` values increase for that outcome?",
+   "options": [
+    "The buckets at 50 ms, 100 ms, and 250 ms.",
+    "The buckets at 500 ms, 1 s, and `+Inf`, excluding 250 ms.",
+    "The buckets at 250 ms, 500 ms, 1 s, and `+Inf`.",
+    "The buckets at 250 ms and `+Inf`, excluding the bounds between them."
+   ],
+   "answer": 2,
+   "explanation": "The `le` label denotes an inclusive upper bound. Classic buckets are cumulative, so the observation increments every bucket whose bound is at least 250 ms."
+  }
+ ]
+}

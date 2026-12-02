@@ -1,0 +1,115 @@
+{
+ "title": "Spring Batch Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "A statement job fails in buildStatements and is eligible for restart. The next launch keeps the job name and statementDate but changes a parameter explicitly marked non-identifying. Which records should that restart create?",
+   "options": [
+    "A new job instance, a new job execution, and a new step execution.",
+    "The existing job instance, the original job execution, and a new step execution.",
+    "The existing job instance, a new job execution, and a new step execution.",
+    "The existing job instance, a new job execution, and the original step execution."
+   ],
+   "answer": 2,
+   "explanation": "The job name and identifying parameters select the existing instance. The restart records a new attempt at the job and at the failed step without overwriting the earlier executions."
+  },
+  {
+   "q": "A bulk import needs one checkpoint for the entire source, and that checkpoint must advance only when the corresponding target rows commit. Which design meets that requirement and leaves time to reconcile before release?",
+   "options": [
+    "Read, map, and write in one chunk step; reconcile the target after that step completes.",
+    "Commit mapped records in one step and target rows in another; reconcile after both steps complete.",
+    "Checkpoint reading in one step and writing independently in another; reconcile after both steps complete.",
+    "Give each source page its own job instance and checkpoint; reconcile once all page jobs complete."
+   ],
+   "answer": 0,
+   "explanation": "With the target writes and repository updates in the same transaction, one chunk step advances source progress only when the target rows commit. Reconciliation can then check the completed result before publication."
+  },
+  {
+   "q": "In the statement step, the processor returns null for 10 of the first 100 accounts. With a chunk size of 100 and no failures, what happens by the first commit?",
+   "options": [
+    "The reader supplies 100 items, and the writer receives 100 items.",
+    "The reader supplies 90 items, and the writer receives 90 items.",
+    "The reader supplies 110 items, and the writer receives 100 items.",
+    "The reader supplies 100 items, and the writer receives 90 items."
+   ],
+   "answer": 3,
+   "explanation": "The chunk size counts input items. A null processor result filters an output; it does not remove the input from the chunk count or cause the step to read a replacement."
+  },
+  {
+   "q": "A developer changes the step-scoped statementReader bean's declared return type from JdbcPagingItemReader to ItemReader. The step still obtains the bean and can call read(). What does the change put at risk?",
+   "options": [
+    "Binding the current statementDate when the scoped reader target is created.",
+    "Exposing the reader's open, update, and close methods to the step.",
+    "Using the configured JDBC transaction manager to commit each processed chunk.",
+    "Matching a launch to an instance by job name and identifying parameters."
+   ],
+   "answer": 1,
+   "explanation": "ItemReader declares read() but not the stream lifecycle. Returning the concrete reader type lets the step-scoped proxy expose the methods the step needs to restore and save the reader's position."
+  },
+  {
+   "q": "The statement reader's page size changes to 50, but the chunk size stays at 100. There are 205 input rows and no filtering or failures. How are the first 100 rows handled?",
+   "options": [
+    "Two page queries, one chunk commit, and one durable reader checkpoint.",
+    "One page query, one chunk commit, and one durable reader checkpoint.",
+    "Two page queries, two chunk commits, and two durable reader checkpoints.",
+    "One page query, two chunk commits, and two durable reader checkpoints."
+   ],
+   "answer": 0,
+   "explanation": "Each query supplies up to 50 rows. The step consumes two pages to fill its 100-item chunk and makes the resulting reader position durable at that chunk's commit."
+  },
+  {
+   "q": "A proposed reader pages by opening_cents, which can repeat within a statement date. Which change uses the input table's primary key to guarantee an unambiguous continuation point?",
+   "options": [
+    "Use opening_cents and statement_date together as the paging key.",
+    "Use opening_cents and activity_cents together as the paging key.",
+    "Use account_id as the paging key within the statement-date filter.",
+    "Keep opening_cents as the paging key and save the read count."
+   ],
+   "answer": 2,
+   "explanation": "The primary key makes account_id unique within a fixed statement date. Neither balance column is part of that uniqueness guarantee, and a read count does not make tied sort values unambiguous."
+  },
+  {
+   "q": "The statement writer and JDBC job repository now use separate PostgreSQL databases and separate local transactions. Both calls still run on one thread. What changes?",
+   "options": [
+    "The two updates still commit atomically because the calls share one thread.",
+    "The two updates can commit independently, so target rows and checkpoints can diverge.",
+    "The two updates still commit atomically if the repository call follows the writer.",
+    "The two updates can diverge only when page size differs from chunk size."
+   ],
+   "answer": 1,
+   "explanation": "A shared thread and a fixed call order do not make two local transactions atomic. The original design puts the statement writes and the repository's checkpoint update in one JDBC transaction."
+  },
+  {
+   "q": "For December 1, the first chunk commits and PostgreSQL rejects account 150 during the second chunk's write. Before any restart, what is durable for that date?",
+   "options": [
+    "149 statement rows and a checkpoint after account 149.",
+    "149 statement rows and a checkpoint after account 100.",
+    "100 statement rows and a checkpoint after account 200.",
+    "100 statement rows and a checkpoint after account 100."
+   ],
+   "answer": 3,
+   "explanation": "The second chunk rolls back as a unit, including any writes attempted before the rejection. Only the first chunk's output and checkpoint are durable."
+  },
+  {
+   "q": "A worker loses its connection during a chunk commit and stops responding. The latest recorded execution status is STARTED. What should the operator do before attempting recovery?",
+   "options": [
+    "Treat the missing commit response as rollback and relaunch immediately with the original statement date.",
+    "Inspect durable rows and metadata, confirm the worker is gone, and resolve the recorded execution state.",
+    "Treat the last logged account as committed and launch a new instance starting after that account.",
+    "Delete the statements for that date and relaunch immediately with the original identifying job parameters."
+   ],
+   "answer": 1,
+   "explanation": "A lost commit response does not tell the worker whether PostgreSQL committed. Inspect durable state, verify no worker is still active, and follow the recovery procedure for the recorded execution before relaunching."
+  },
+  {
+   "q": "A stored closing balance may be too high or too low. The incoming row contains the correct full balance. Which conflict action corrects the stored value and leaves it unchanged on replay?",
+   "options": [
+    "Keep the stored balance when the date and account already exist.",
+    "Add the incoming full balance to the balance already stored.",
+    "Replace the stored balance with the incoming full balance.",
+    "Keep whichever of the stored and incoming balances is higher."
+   ],
+   "answer": 2,
+   "explanation": "Replacement corrects a stale value in either direction. Replaying the same frozen input then assigns the same balance rather than accumulating it."
+  }
+ ]
+}

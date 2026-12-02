@@ -1,0 +1,115 @@
+{
+ "title": "Logging Configuration Quiz",
+ "questions": [
+  {
+   "q": "Checkout rejects an empty cart with HTTP 400, skips delivery estimates when an optional provider is unavailable, and fails unexpectedly when order creation breaks. Which levels best fit those three events, in that order?",
+   "options": [
+    "WARN for the rejection, INFO for the fallback, and ERROR for the failure.",
+    "INFO for the rejection, ERROR for the fallback, and WARN for the failure.",
+    "INFO for the rejection, WARN for the fallback, and ERROR for the failure.",
+    "DEBUG for the rejection, WARN for the fallback, and INFO for the failure."
+   ],
+   "answer": 2,
+   "explanation": "The expected rejection is a useful operational outcome, the fallback is abnormal but recoverable, and the unexpected failure prevents order creation. The HTTP status alone does not determine the log level."
+  },
+  {
+   "q": "The root level is INFO, com.example.checkout is DEBUG, and the exact CheckoutService logger is OFF. A sibling class in the same package has no explicit level. What happens when both classes call debug and info?",
+   "options": [
+    "CheckoutService accepts neither call; the sibling accepts both calls.",
+    "CheckoutService accepts only info; the sibling accepts both calls.",
+    "CheckoutService accepts neither call; the sibling accepts only info.",
+    "CheckoutService accepts both calls; the sibling accepts only info."
+   ],
+   "answer": 0,
+   "explanation": "The exact logger's OFF setting disables its events without changing the package setting. The sibling inherits DEBUG, which also accepts INFO."
+  },
+  {
+   "q": "In the default Boot setup, CheckoutService stores the result of LoggerFactory.getLogger(CheckoutService.class) in a static field. Which description of that field is accurate?",
+   "options": [
+    "Logback declares the API type, and SLF4J supplies the named backend logger.",
+    "Boot declares the API type, and Logback supplies a logger for each request.",
+    "SLF4J declares the API type, and Boot supplies a separate logger per request.",
+    "SLF4J declares the API type, and Logback supplies the named backend logger."
+   ],
+   "answer": 3,
+   "explanation": "SLF4J is the facade used by application code. Logback supplies the provider and concrete logger, and the static field keeps that logger reference across requests."
+  },
+  {
+   "q": "CheckoutService inherits DEBUG from its package. The root is INFO and owns the default console appender. With no custom filters, why does a checkout DEBUG event appear on the console?",
+   "options": [
+    "The console appender temporarily adopts the package level when it receives the event.",
+    "The child accepts the event, and propagation reaches the appender without rechecking root INFO.",
+    "The root accepts the event because the package override changes the root's effective level.",
+    "The console appender receives the call before the child checks its effective level."
+   ],
+   "answer": 1,
+   "explanation": "The child logger makes the level decision. Additivity routes the accepted event to the root's appender without applying the root logger's level a second time. An appender filter would be a separate check."
+  },
+  {
+   "q": "A developer proposes setting log levels in a normal application bean so the settings will also govern startup messages emitted before that bean exists. Why won't this work?",
+   "options": [
+    "Boot applies logging settings through early startup events, before ordinary application beans are created.",
+    "SLF4J fixes all logger levels at provider discovery, so Boot cannot apply later configuration.",
+    "Boot initializes Logback during startup, but configures logger levels only after the first request.",
+    "Boot delays loading application.yml until all ordinary application beans have finished initializing."
+   ],
+   "answer": 0,
+   "explanation": "LoggingApplicationListener prepares logging on ApplicationStartingEvent, then initializes it and applies configured levels when the environment is prepared. A later bean cannot retroactively change which earlier messages were emitted."
+  },
+  {
+   "q": "You remove the checkout DEBUG override, restart with root INFO, and send a zero-item request. Assuming no custom filters, what happens when you debug the service and Logback?",
+   "options": [
+    "The debug line executes; both events reach callAppenders; the response stays 400.",
+    "The debug line is skipped; only the INFO rejection reaches callAppenders; the response stays 400.",
+    "The debug line executes; only the INFO rejection reaches callAppenders; the response stays 400.",
+    "The debug line executes; neither event reaches callAppenders; the response stays 400."
+   ],
+   "answer": 2,
+   "explanation": "Java still invokes logger.debug, but Logback rejects the call before creating an event. The INFO rejection still reaches the appenders, and logger configuration does not change the checkout decision."
+  },
+  {
+   "q": "Code calls logger.debug(\"checkout_categories counts={}\", summarize(categoryCounts)) while DEBUG is disabled. The summary sorts and joins category counts. What work still happens?",
+   "options": [
+    "Neither the summary nor the event is built, but the message is formatted.",
+    "The summary is built, but Logback neither creates an event nor formats the message.",
+    "The summary and message are built, but Logback discards them before creating an event.",
+    "The summary is skipped, but Logback creates an event and discards it before output."
+   ],
+   "answer": 1,
+   "explanation": "Java evaluates summarize(categoryCounts) before calling debug. Placeholders defer message formatting, not argument evaluation. An isDebugEnabled check before the summary avoids that work when DEBUG is disabled."
+  },
+  {
+   "q": "Several checkout requests run concurrently. You have the attempt ID from one HTTP 400 response, and that request's evaluation and rejection lines are interleaved with other requests. How should you find its two lines?",
+   "options": [
+    "Find the rejection with the nearest timestamp, then take the immediately preceding evaluation.",
+    "Match the response status to a WARN event, then take the closest DEBUG message.",
+    "Find the first EMPTY_CART rejection, then take the evaluation from the same logger.",
+    "Match the response's attempt ID in both the evaluation and rejection event messages."
+   ],
+   "answer": 3,
+   "explanation": "The controller returns the same opaque attempt ID that the service includes in both events. Timestamps, logger names, and adjacency do not reliably distinguish concurrent requests."
+  },
+  {
+   "q": "You need DEBUG from com.example.checkout.CheckoutService but not from sibling classes. The root must stay at INFO. Which startup change achieves that?",
+   "options": [
+    "Set LOGGING_LEVEL_COM_EXAMPLE_CHECKOUT_CHECKOUTSERVICE=DEBUG in the application's launch environment.",
+    "Pass --logging.level.com.example.checkout.CheckoutService=DEBUG as an application argument.",
+    "Print the evaluation with System.out.println and leave logger levels unchanged.",
+    "Set the com.example.checkout package logger to DEBUG in application.yml."
+   ],
+   "answer": 1,
+   "explanation": "The application argument preserves the exact mixed-case class logger name. The environment-variable mapping lowercases the name, while a package override also affects sibling loggers that inherit it."
+  },
+  {
+   "q": "The checkout process is already running at its INFO baseline. You run LOGGING_LEVEL_COM_EXAMPLE_CHECKOUT=DEBUG mvn spring-boot:run in a second terminal. What does that override target?",
+   "options": [
+    "It targets the already-running process and leaves any newly started process unchanged.",
+    "It targets both processes because they use the same application configuration files.",
+    "It targets the newly launched process and leaves the already-running process unchanged.",
+    "It targets neither process because environment variables cannot configure package loggers."
+   ],
+   "answer": 2,
+   "explanation": "The environment variable applies to the new launch. It is not a live update to an existing process, so the original instance must be stopped or the new one must listen on a different port for both to run."
+  }
+ ]
+}

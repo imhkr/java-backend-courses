@@ -1,0 +1,115 @@
+{
+ "title": "Delivery Guarantees Quiz",
+ "questions": [
+  {
+   "q": "The commit-first handler records offset 18 after reading offset 17. The invoice update then fails, and the worker restarts with the same group. What happens during normal consumption?",
+   "options": [
+    "The worker resumes at 17 because the SQL update failed.",
+    "The worker resumes at 18, with the capture already applied.",
+    "The worker resumes at 18, leaving the capture unapplied.",
+    "The worker resumes at 17 because no receipt was written."
+   ],
+   "answer": 2,
+   "explanation": "The group's committed offset is a resume position, not proof that the database changed. The restart skips offset 17 even though its invoice update failed."
+  },
+  {
+   "q": "A publisher retries the same immutable capture, and the two copies land at offsets 17 and 23. Which receipt key lets PostgreSQL recognize the retry without suppressing later captures for that invoice?",
+   "options": [
+    "The capture event ID preserved across both publication attempts.",
+    "The invoice ID shared by records for the same invoice.",
+    "The producer session ID shared by sends from one producer.",
+    "The topic, partition, and offset of each stored record."
+   ],
+   "answer": 0,
+   "explanation": "The capture event ID identifies the business event across records. Offsets identify individual records, and invoice or session IDs can be shared by distinct events."
+  },
+  {
+   "q": "A refactor commits each new receipt in its own transaction, then updates the invoice separately. The worker crashes between those writes. What happens when the capture is replayed?",
+   "options": [
+    "The worker loses the receipt and skips the missing invoice update.",
+    "The worker finds the receipt and reruns the missing invoice update.",
+    "The worker loses the receipt and reruns the missing invoice update.",
+    "The worker finds the receipt and skips the missing invoice update."
+   ],
+   "answer": 3,
+   "explanation": "The receipt survived the crash, so replay treats the capture as already applied. The receipt is trustworthy only when it commits in the same transaction as the invoice update."
+  },
+  {
+   "q": "At PostgreSQL's `READ COMMITTED` isolation level, worker A inserts a receipt but has not committed. Worker B tries to insert the same event ID with `ON CONFLICT DO NOTHING`. A then rolls back. What can B do?",
+   "options": [
+    "Return zero immediately and leave the invoice unchanged.",
+    "Wait for A, then insert the receipt and update the invoice.",
+    "Wait for A, then return zero and leave the invoice unchanged.",
+    "Wait for A, then retry in a new transaction to insert the receipt."
+   ],
+   "answer": 1,
+   "explanation": "The unique index can make B wait for A's transaction. Once A rolls back, its insert no longer blocks B from claiming the event in B's current transaction."
+  },
+  {
+   "q": "PostgreSQL commits the receipt and invoice update, but the JDBC connection drops before `Connection.commit()` returns. The worker stops without committing a Kafka offset. What should replay do?",
+   "options": [
+    "Find the receipt, skip the increment, and commit the next Kafka offset.",
+    "Find no receipt and apply the increment because JDBC reported a failure.",
+    "Find no receipt and skip the increment because the database acknowledged the write.",
+    "Find the receipt and apply the increment again because the offset did not advance."
+   ],
+   "answer": 0,
+   "explanation": "A lost response does not undo a database commit. Replay finds the durable receipt, leaves the paid total alone, and can safely record Kafka progress."
+  },
+  {
+   "q": "A parallel worker finishes offsets 17 and 19 in one partition, but offset 18 failed. What is the highest resume offset it can commit while keeping the failed record eligible for replay?",
+   "options": [
+    "19, because it is the highest successfully processed offset.",
+    "17, because any failed record invalidates progress for the poll.",
+    "18, because it is the first unresolved offset in the partition.",
+    "20, because it immediately follows the highest completed offset."
+   ],
+   "answer": 2,
+   "explanation": "An offset commit stores the next position to read. Committing 18 acknowledges 17 without skipping the unresolved record, even though work at 19 already finished."
+  },
+  {
+   "q": "A rebalance moves a partition while the old worker is still finishing JDBC work. The old worker commits to PostgreSQL, but Kafka rejects its offset commit. What protects the paid total when the new owner replays the record?",
+   "options": [
+    "The rejected offset commit rolls back the old worker's database change.",
+    "The same database receipt key prevents a second invoice increment.",
+    "The new owner inherits the old worker's in-memory consumer position.",
+    "The group's coordinator detects the earlier increment and filters the record."
+   ],
+   "answer": 1,
+   "explanation": "Kafka group ownership does not control PostgreSQL commits. Both attempts use the same database receipt key, so only one can apply the increment."
+  },
+  {
+   "q": "The audit producer has appended its output and `sendOffsetsToTransaction` has returned, but the transaction is still open. What is true at that point?",
+   "options": [
+    "A committed reader can receive the output, but group progress remains pending.",
+    "A committed reader can receive the output, and group progress takes effect.",
+    "The output is withheld from committed readers, but group progress takes effect.",
+    "The output is withheld from committed readers, and group progress remains pending."
+   ],
+   "answer": 3,
+   "explanation": "Appending transactional output and staging offsets are not final commits. The transaction must complete successfully before the output is eligible for committed reads and the staged progress takes effect."
+  },
+  {
+   "q": "A restarted audit worker initializes a producer with the same `transactional.id` as a previous instance that is still trying to send. What does the new producer epoch protect against?",
+   "options": [
+    "Two input records containing the same business event ID.",
+    "A previous producer continuing under the superseded identity.",
+    "Two consumer groups reading the same committed audit records.",
+    "An aborted batch remaining physically present in the output log."
+   ],
+   "answer": 1,
+   "explanation": "The epoch lets Kafka fence a superseded producer. It does not deduplicate separate input records, restrict independent groups, or remove aborted batches from the log."
+  },
+  {
+   "q": "A producer appends transactional records to an audit partition and leaves its transaction open. A different producer appends a nontransactional record later in that partition. Why might a committed reader not receive the later record yet?",
+   "options": [
+    "The earlier producer's epoch temporarily fences the later producer.",
+    "The group coordinator waits for the later producer's input offset.",
+    "The last stable offset keeps the reader behind the unresolved transaction.",
+    "The reader holds later records until the application acknowledges the earlier ones."
+   ],
+   "answer": 2,
+   "explanation": "The last stable offset limits how far a committed reader can advance in a partition. An earlier unresolved transaction can delay later records even when they are not part of it."
+  }
+ ]
+}

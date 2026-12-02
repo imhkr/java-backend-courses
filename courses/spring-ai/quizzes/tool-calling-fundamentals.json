@@ -1,0 +1,115 @@
+{
+ "title": "Tool Calling Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "The model receives the definition for `lookup_order_status` but has not requested it. What has crossed the application boundary?",
+   "options": [
+    "A callback reference that the provider can invoke once it supplies an order ID.",
+    "A Java method signature and a target object, with execution deferred until a call.",
+    "An operation name, a description, and a schema describing the expected input.",
+    "An operation name, a description, and a snapshot of the orders it can read."
+   ],
+   "answer": 2,
+   "explanation": "The definition advertises the operation and its inputs. The callback, reflected Java method, target object, and order data stay in the application."
+  },
+  {
+   "q": "A model response asks for `lookup_order_status` twice with different order IDs. What should the application use to associate each result with the request it answers?",
+   "options": [
+    "The identifier attached to each individual tool call.",
+    "The order ID supplied in each call's arguments.",
+    "The tool name attached to each result message.",
+    "The position of each result in the callback list."
+   ],
+   "answer": 0,
+   "explanation": "The tool name identifies what operation to run. The call identifier ties each result to a particular invocation, even if multiple invocations have identical arguments."
+  },
+  {
+   "q": "The demo bean is still injected into `SupportAssistant`, but a developer removes `.tools(orderStatusTools)` and registers no default tools. What changes?",
+   "options": [
+    "The tool is still advertised, but its callback is no longer available for execution.",
+    "The tool moves from request-specific registration to application-wide registration.",
+    "The tool is advertised only if the customer supplies a four-digit order ID.",
+    "The model still receives the prompt, but this tool is no longer advertised."
+   ],
+   "answer": 3,
+   "explanation": "The bean and annotation make the method available to Java, but neither exposes it to the model. The demo attaches the tool explicitly when building the request."
+  },
+  {
+   "q": "The model requests `lookup_order_status` with `{\"orderId\":\"18x2\"}`. Assuming the argument binds to the Java parameter, what happens next?",
+   "options": [
+    "The method returns `NOT_FOUND` because the bound string does not match the demo record.",
+    "The method returns `INVALID_ORDER_ID` without checking whether the record exists.",
+    "The callback rejects the call because the generated schema includes the four-digit pattern.",
+    "The callback rejects the call because parameter binding turns the string into a number."
+   ],
+   "answer": 1,
+   "explanation": "The schema describes `orderId` as a string. After binding, the method checks the four-digit pattern before comparing the ID with the demo record."
+  },
+  {
+   "q": "A response contains a recognized tool name but malformed argument JSON. A breakpoint on the first line of `lookupOrderStatus` is never reached. Which explanation fits?",
+   "options": [
+    "The local callback can fail while parsing or binding arguments before invoking the method.",
+    "The provider invokes the Java method remotely, so the local debugger misses the call.",
+    "The method checks the ID before reaching the breakpoint and returns `INVALID_ORDER_ID`.",
+    "The manager treats malformed arguments as an unknown order and returns `NOT_FOUND`."
+   ],
+   "answer": 0,
+   "explanation": "The method callback parses the arguments and binds them to Java parameters before invoking the method. The method's validation can only run after those steps succeed."
+  },
+  {
+   "q": "A developer steps through the `SupportAssistant` constructor, then continues to the startup runner. When does the demo turn the annotated method into a tool callback?",
+   "options": [
+    "When `SupportAssistant` calls `ChatClient.Builder.build()` in its constructor.",
+    "When Spring scans `@Component` and registers the order lookup bean.",
+    "When the runner invokes `answer` and `.tools(...)` assembles the request.",
+    "When the first model response arrives and asks for the lookup by name."
+   ],
+   "answer": 2,
+   "explanation": "The constructor builds the client. The runner later calls `answer`, which uses `.tools(...)` to prepare callbacks for that request before the first provider exchange."
+  },
+  {
+   "q": "The first provider response asks for a lookup, and the Java callback returns `FOUND` and `SHIPPED`. What does the adapter send in the next model exchange?",
+   "options": [
+    "The original question with the shipment status inserted into the system instructions.",
+    "The updated conversation, including the assistant's tool call and its matching result.",
+    "The tool result and definition, with the assistant's tool call removed from history.",
+    "The original question and tool definition, so the model can reconstruct the lookup."
+   ],
+   "answer": 1,
+   "explanation": "The follow-up includes both the request for the operation and the correlated tool response. This lets the provider associate the status with the lookup it requested."
+  },
+  {
+   "q": "The lookup now calls a slow order service. Why can the synchronous `answer` method remain blocked after the order service has already returned `SHIPPED`?",
+   "options": [
+    "The callback must wait for a worker thread to invoke the same lookup again.",
+    "The order service must keep its connection open until the model confirms receipt.",
+    "The chat client holds the result until the startup runner finishes executing.",
+    "The model still needs a follow-up exchange to turn the result into a reply."
+   ],
+   "answer": 3,
+   "explanation": "The lookup result is not the final answer. The adapter sends it to the model and waits for a response, so lookup latency is only part of the end-to-end request time."
+  },
+  {
+   "q": "`UnsafeOrderStatusTools` is exposed to a customer signed in to `acct-17`. The model supplies `accountId = \"acct-99\"` and `orderId = \"7710\"`. What happens with the sample map?",
+   "options": [
+    "The tool returns `NOT_FOUND` because the callback scopes the lookup to the signed-in account.",
+    "The tool returns `PROCESSING` because it uses both model-supplied values as the map key.",
+    "The tool rejects the call because the schema compares the account ID with the customer's identity.",
+    "The tool returns `SHIPPED` because the signed-in account's record takes precedence over the inputs."
+   ],
+   "answer": 1,
+   "explanation": "The unsafe method reads `acct-99:7710` directly. Neither the schema nor the callback supplies the missing authorization check."
+  },
+  {
+   "q": "A team adopts `AccountOrderStatusTools` but leaves `DemoOrderStatusTools` as the only object passed to `.tools(...)`. What is the security bug?",
+   "options": [
+    "The client sends both tool definitions automatically because the methods share a name.",
+    "The client uses the account-scoped method but drops its constructor state during binding.",
+    "The request still exposes the demo lookup, which has no authenticated account scope.",
+    "The demo callback inherits the scoped lookup's account ID from the surrounding request."
+   ],
+   "answer": 2,
+   "explanation": "Constructing the account-scoped tool does not replace the object attached to the request. The demo tool still returns its sample status based on the order ID alone."
+  }
+ ]
+}

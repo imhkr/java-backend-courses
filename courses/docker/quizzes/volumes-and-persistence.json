@@ -1,0 +1,115 @@
+{
+ "title": "Volumes and Persistence Quiz",
+ "questions": [
+  {
+   "q": "A PostgreSQL container started without an explicit mount. Order 1042 survives `docker stop` followed by `docker start`. What can you conclude about the original write?",
+   "options": [
+    "It reached the writable layer because the run command declared no mount.",
+    "It reached a named volume because the database reopened the same files.",
+    "It reached storage that survived the restart, but the storage type still needs checking.",
+    "It reached an anonymous volume because restarting discarded the writable layer."
+   ],
+   "answer": 2,
+   "explanation": "Restarting the same container preserves its writable layer and reuses its mount configuration. An image can also declare a volume, so the run command alone does not reveal where PostgreSQL wrote."
+  },
+  {
+   "q": "You remove `orders-db` and run `postgres:18` again with the same container name, password, and `POSTGRES_DB`, but without `--mount`. The server accepts connections, but the `orders` table is missing. What best explains this?",
+   "options": [
+    "The image started against fresh storage instead of reusing the named volume.",
+    "The stop and remove commands deleted the detached named volume.",
+    "Docker hid the table because the named volume was mounted read-only.",
+    "`POSTGRES_DB` recreated the existing database on the named volume."
+   ],
+   "answer": 0,
+   "explanation": "Docker does not infer volume reuse from a container name or environment variables. Without the explicit mapping, the official image can use a new anonymous volume."
+  },
+  {
+   "q": "`docker inspect` shows `orders-pgdata` mounted at `/mnt/orders`, but `SHOW data_directory` returns `/var/lib/postgresql/18/docker`. What should you investigate first?",
+   "options": [
+    "Whether the volume driver reports enough free inodes for PostgreSQL.",
+    "Whether Docker copied any image files into the volume during creation.",
+    "Whether the Java service uses the same published port as the old container.",
+    "Whether the intended volume actually covers the path PostgreSQL uses."
+   ],
+   "answer": 3,
+   "explanation": "The named volume is attached, but its destination does not cover PostgreSQL's active data directory. Verify the target for the image before recreating the schema or writing new data."
+  },
+  {
+   "q": "An image ships `/seed/default.conf`. On separate first runs, you mount an empty named volume at `/seed`, then an empty host directory there as a bind mount. Neither run starts a process that writes to `/seed`. What do you expect?",
+   "options": [
+    "Both mounts hide `default.conf` without copying it into their backing storage.",
+    "The named volume receives `default.conf`, while the bind source stays empty.",
+    "The bind source receives `default.conf`, while the named volume stays empty.",
+    "Both mounts receive `default.conf` before the container process starts."
+   ],
+   "answer": 1,
+   "explanation": "Docker normally copies existing target contents into an empty volume unless `volume-nocopy` is set. A bind mount hides the image's contents at the target without copying them."
+  },
+  {
+   "q": "The Java service moves from the Docker host into a container, but its JDBC URL still uses `127.0.0.1`. PostgreSQL remains in a separate container with its port published on the host's loopback. What does the unchanged URL target?",
+   "options": [
+    "The Java container's loopback, where no PostgreSQL server is listening.",
+    "The database container's loopback, because PostgreSQL uses port `5432`.",
+    "The host's loopback, where Docker published the database port.",
+    "The Docker daemon's loopback, because both containers use the same daemon."
+   ],
+   "answer": 0,
+   "explanation": "Loopback is relative to the process making the connection. Moving Java into its own container changes what `127.0.0.1` means; the host's published port does not change that."
+  },
+  {
+   "q": "Your CLI uses a remote Docker daemon. `/srv/orders/application.yml` exists on the daemon's host but not on your laptop. What does a bind mount with that source use?",
+   "options": [
+    "A file on the client machine, resolved before the request is sent.",
+    "A file inside the image, resolved when the container process starts.",
+    "A file on the daemon's host, resolved where Docker sets up the mount.",
+    "A file in Docker's local volume directory, resolved by the volume driver."
+   ],
+   "answer": 2,
+   "explanation": "A bind mount uses a path visible to the daemon, not to the machine running the CLI. Docker does not upload a local file when you pass a bind source."
+  },
+  {
+   "q": "A fresh `docker run` reattaches `orders-pgdata` at the image's data mount target. Why does PostgreSQL's entrypoint see the existing database files on its first access?",
+   "options": [
+    "The daemon restores the original database process and its open files.",
+    "The runtime installs the mount before starting the image process.",
+    "The volume driver copies the database into the replacement's writable layer.",
+    "The entrypoint attaches the volume before checking the data directory."
+   ],
+   "answer": 1,
+   "explanation": "The runtime sets up mounts before the entrypoint runs. The replacement starts new processes that open the existing files through the mount."
+  },
+  {
+   "q": "You need a recoverable off-host backup of `orders` while it continues accepting writes. Which procedure provides both a consistent logical backup and evidence that you can use it?",
+   "options": [
+    "Copy the live data directory off-host, then check that the copied files match the source file count.",
+    "Dump the database into the live volume, then confirm the archive exists after restarting PostgreSQL.",
+    "Stream the live volume to off-host storage, then inspect the archive for a WAL directory.",
+    "Complete a `pg_dump`, store it off-host, then restore a retrieved copy and query a known order."
+   ],
+   "answer": 3,
+   "explanation": "`pg_dump` reads a consistent view of the database. Restoring a retrieved copy and querying known data tests recovery from storage that is independent of the live volume."
+  },
+  {
+   "q": "`pg_isready` reports that PostgreSQL accepts connections, CPU stays steady, and free space is available. During a write spike, commit latency and the Java connection pool's wait time both climb. Which explanation fits all these observations?",
+   "options": [
+    "Accepting connections means commits are healthy, so the Java service must be reconnecting.",
+    "Slow storage flushes can extend commits and keep connections checked out longer.",
+    "Free disk space rules out storage pressure, so pool waiting explains the slower commits.",
+    "Steady CPU means named-volume writes are bypassing PostgreSQL's commit processing."
+   ],
+   "answer": 1,
+   "explanation": "Neither readiness nor free capacity measures write latency. Slow flushes can delay commits, leaving connections busy and causing later Java requests to wait."
+  },
+  {
+   "q": "A PostgreSQL container fails to initialize after a named volume is replaced with a writable bind mount. The host login can create files in the source directory, but PostgreSQL reports permission denied. What is the most appropriate first correction?",
+   "options": [
+    "Restart Docker so the bind mount inherits the host login's permissions.",
+    "Publish the PostgreSQL port on all interfaces so the entrypoint can initialize.",
+    "Check the mapped database UID and GID, then grant that identity the required access.",
+    "Enable `volume-nocopy` so the runtime stops applying the image's permissions."
+   ],
+   "answer": 2,
+   "explanation": "The database process accesses mounted files under its own numeric identity, which may be mapped on the host. Adjust ownership or permissions for that identity rather than granting universal write access."
+  }
+ ]
+}

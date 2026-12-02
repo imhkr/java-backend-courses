@@ -1,0 +1,115 @@
+{
+ "title": "AuthenticationManager and Providers Quiz",
+ "questions": [
+  {
+   "q": "A staff account and a scanner both use the name shipper-17. Each has a different secret. With the lesson's two-chain configuration, what happens when the scanner sends its valid device secret to /staff/login?",
+   "options": [
+    "The device provider verifies the secret, then the staff authority rule returns 403.",
+    "The staff provider rejects the secret, then the device provider checks it as a fallback.",
+    "The staff provider rejects the secret, and the staff chain returns a Basic challenge.",
+    "The staff chain detects the duplicate name, so neither provider checks the secret."
+   ],
+   "answer": 2,
+   "explanation": "The path selects the staff chain before any credential check. Its manager has only the staff provider and no parent, so a device secret that does not match the staff password yields 401."
+  },
+  {
+   "q": "Both providers return true from supports for UsernamePasswordAuthenticationToken. What can ProviderManager conclude before calling authenticate?",
+   "options": [
+    "Both providers can handle the input class; neither has checked the claim.",
+    "Both providers recognize the submitted name; neither has checked the secret.",
+    "Both providers can grant the required authority; neither has verified the identity.",
+    "Both providers match the request path; neither has been selected by the manager."
+   ],
+   "answer": 0,
+   "explanation": "The supports method receives a Java class, not an authentication instance. It says nothing about the submitted name, secret, request path, or required authority."
+  },
+  {
+   "q": "A team installs the staff provider first and the device provider second in one manager used by the staff chain. The staff provider reports BadCredentialsException, but the device provider accepts the same input. The device result carries only MANIFEST_READ. What happens?",
+   "options": [
+    "The manager keeps the staff failure and returns 401 before authorization.",
+    "The manager returns the device identity and the controller serves the request.",
+    "The manager rejects the device result and sends the staff Basic challenge.",
+    "The manager returns the device identity and the authority rule denies access."
+   ],
+   "answer": 3,
+   "explanation": "An ordinary BadCredentialsException does not stop provider search, so the later device success wins. The caller is authenticated but lacks STAFF_LOGIN, so authorization returns 403."
+  },
+  {
+   "q": "The only local provider throws an authentication exception, and the manager has a parent that could verify the same input. Which pair contains two failures that each prevent the parent from being called?",
+   "options": [
+    "BadCredentialsException and InternalAuthenticationServiceException",
+    "AccountStatusException and InternalAuthenticationServiceException",
+    "BadCredentialsException and ProviderNotFoundException",
+    "AccountStatusException and ProviderNotFoundException"
+   ],
+   "answer": 1,
+   "explanation": "ProviderManager immediately rethrows AccountStatusException and InternalAuthenticationServiceException from a local provider. Ordinary authentication exceptions can be retained while the search continues."
+  },
+  {
+   "q": "A manager has no parent. Its first provider does not support the input class, and its second supports the class but returns null. Neither throws an exception. What does the manager do?",
+   "options": [
+    "It throws ProviderNotFoundException because no provider made a decision.",
+    "It throws BadCredentialsException because the compatible provider declined.",
+    "It returns null because the only compatible provider made no decision.",
+    "It returns the original input because no provider rejected the credentials."
+   ],
+   "answer": 0,
+   "explanation": "An unsupported type skips a provider, and a null result continues the search. With no successful result, parent, or retained authentication failure, the manager throws ProviderNotFoundException."
+  },
+  {
+   "q": "A refactor changes the device provider's rejection check to storedHash == null || !encoder.matches(suppliedSecret, hashToCheck). What changes for an unknown ID submitted with a String secret?",
+   "options": [
+    "It is still rejected after the same dummy hash comparison takes place.",
+    "It is accepted if the supplied secret happens to match the dummy hash.",
+    "It is still rejected, but now bypasses the dummy hash comparison.",
+    "It reaches the encoder with a null hash instead of the dummy hash."
+   ],
+   "answer": 2,
+   "explanation": "For an unknown ID, storedHash == null is true. The reordered OR short-circuits before encoder.matches runs. The attempt still fails, but the unknown-ID path no longer pays the hash verification cost."
+  },
+  {
+   "q": "Staff accounts move to a database. The app still loads accounts by username and verifies submitted passwords against stored encodings. Which change best preserves the existing authentication design?",
+   "options": [
+    "Replace the staff manager with a database-aware manager and retain its provider.",
+    "Replace the staff user service with a database-backed one and retain the DAO provider.",
+    "Keep the in-memory user service and compare the password in the authority rule.",
+    "Keep the in-memory user service and look up the account in the controller."
+   ],
+   "answer": 1,
+   "explanation": "UserDetailsService is the account-loading boundary. DaoAuthenticationProvider can keep using the same password encoder and account checks while the service changes where it loads staff records."
+  },
+  {
+   "q": "A staff provider caches a mutable principal that implements CredentialsContainer and returns that same instance in a successful token. Why might the next password check fail even though the stored password has not changed?",
+   "options": [
+    "Clearing the security context at request exit can evict the cached account record.",
+    "Copying request details to the result can replace the cached principal's encoded password.",
+    "Loading the principal from cache can cause ProviderManager to skip password verification.",
+    "Erasing credentials on the successful result can also clear the cached principal's hash."
+   ],
+   "answer": 3,
+   "explanation": "Credential erasure can reach a principal that implements CredentialsContainer. If the result and cache share that instance, erasing its credentials can remove the password hash a later check needs."
+  },
+  {
+   "q": "The device registry becomes a remote service. A lookup times out, and you want to preserve the cause for diagnostics and prevent provider fallback. How should the provider report the failure?",
+   "options": [
+    "Return null and let the manager classify the timeout after trying its providers.",
+    "Throw InternalAuthenticationServiceException with the timeout as its cause and handle HTTP separately.",
+    "Throw BadCredentialsException with the timeout as its cause and let the manager continue.",
+    "Throw ProviderNotFoundException with the timeout as its cause and let the challenge report it."
+   ],
+   "answer": 1,
+   "explanation": "A timeout is a failure of the authentication service, not evidence that a secret is wrong. InternalAuthenticationServiceException stops provider search and preserves the cause without choosing a public HTTP status by itself."
+  },
+  {
+   "q": "Which request-level assertion most directly catches a regression where the staff chain authenticates a valid device secret but still blocks access because the result lacks STAFF_LOGIN?",
+   "options": [
+    "Send invalid device credentials to /staff/login and require a Basic challenge.",
+    "Send valid device credentials to /staff/login and require any 4xx response.",
+    "Send valid device credentials to /staff/login and require 401 instead of 403.",
+    "Send valid device credentials to /devices/manifest and require the expected principal."
+   ],
+   "answer": 2,
+   "explanation": "At the staff boundary, those credentials should fail authentication with 401. An authenticated device identity denied for missing STAFF_LOGIN yields 403, so accepting any 4xx would miss the regression."
+  }
+ ]
+}

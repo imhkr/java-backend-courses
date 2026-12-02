@@ -1,0 +1,115 @@
+{
+ "title": "Files and NIO Quiz",
+ "questions": [
+  {
+   "q": "A service calls `base.resolve(child).normalize()`. The result starts with `base`, but an intermediate directory is a symbolic link to a location outside `base`. What can happen when the service opens the result?",
+   "options": [
+    "The open fails because normalization rejects symbolic links that cross the base directory.",
+    "The open stays under the base because `resolve` binds the child to that directory.",
+    "The open can reach the external location because normalization does not follow symbolic links.",
+    "The open stays under the base because the prefix check constrains later path lookup."
+   ],
+   "answer": 2,
+   "explanation": "`normalize` rewrites path components without consulting the file system. A matching path prefix does not prevent the provider from following a symbolic link outside the base."
+  },
+  {
+   "q": "A job calls `toRealPath()` on a manifest and saves the result. Before the job opens that result, the producer replaces the file at that name. What does the saved path guarantee?",
+   "options": [
+    "It describes where lookup landed earlier, but the later open looks up the saved name again.",
+    "It retains the original file identity, so the later open reads the previous contents.",
+    "It records the previous file identity, so the later open rejects any replacement file.",
+    "It retains a snapshot of the original contents until the job opens the saved path."
+   ],
+   "answer": 0,
+   "explanation": "`toRealPath()` inspects an existing entry but does not open or reserve it. The later open can reach the replacement now named by that path."
+  },
+  {
+   "q": "A valid UTF-8 file contains `A`, two consecutive LF bytes, and `B`, with no final terminator. What do `StreamingManifestCounter.count` and `ManifestByteCounter.countLineFeedBytes` return, respectively?",
+   "options": [
+    "They return 2 and 2: each method counts only records followed by LF.",
+    "They return 2 and 3: the text counter skips the empty line, but the byte counter does not.",
+    "They return 3 and 3: each method counts the unterminated final line.",
+    "They return 3 and 2: the text counter includes the final line, but the byte counter needs an LF."
+   ],
+   "answer": 3,
+   "explanation": "`readLine()` returns `A`, an empty string, and `B` before returning `null`. The channel-based counter increments only for the two LF bytes."
+  },
+  {
+   "q": "Untrusted manifests must be rejected as soon as a line exceeds the configured length limit. Which change prevents the reader from building an oversized line before rejecting it?",
+   "options": [
+    "Reduce the `BufferedReader` buffer size to match the maximum allowed line length.",
+    "Read bounded character chunks and check the running line length before accumulating more text.",
+    "Keep using `readLine()` and check each returned string against the length limit.",
+    "Switch to `Files.lines()` and reject oversized strings as the stream consumes them."
+   ],
+   "answer": 1,
+   "explanation": "`readLine()` can assemble a string across many buffer refills, and `Files.lines()` also yields complete lines. Enforcing the limit during chunk processing stops the application before it builds the oversized string."
+  },
+  {
+   "q": "A method returns `Files.lines(input, UTF_8)` to its caller. A malformed UTF-8 sequence lies near the end of the file. What should the caller expect?",
+   "options": [
+    "The stream can open successfully, fail during consumption, and still require explicit closing.",
+    "The open validates the entire file, so successful creation rules out later decoding failures.",
+    "The stream can fail during consumption, but the terminal operation closes it automatically.",
+    "The decoder replaces malformed bytes, so the caller only needs to handle failures during opening."
+   ],
+   "answer": 0,
+   "explanation": "`Files.lines()` reads lazily, so decoding can fail after the method returns the stream. The caller should use try-with-resources to close it even if consumption fails."
+  },
+  {
+   "q": "On the OpenJDK Linux implementation described in the lesson, a trace shows a native `read` for one `readLine()` call but none for the next. What explains the difference?",
+   "options": [
+    "The first call reads from disk; the second reads from the kernel page cache without a system call.",
+    "The first call opens the file lazily; the second reuses the descriptor to bypass the kernel.",
+    "The first call refills the Java buffers; the second finds its line in already buffered characters.",
+    "The first call changes the channel to nonblocking mode; the second returns bytes without a system call."
+   ],
+   "answer": 2,
+   "explanation": "A refill can supply characters for several lines, so a later `readLine()` can finish in Java. The native read itself may have been served by the kernel page cache rather than storage."
+  },
+  {
+   "q": "In the byte counter, a channel read puts 12 bytes into a cleared buffer with capacity 8192. A refactor removes `flip()` but leaves the `hasRemaining()` loop unchanged. What does that loop inspect?",
+   "options": [
+    "It scans the 12 new bytes because the channel read sets the limit to the byte count.",
+    "It scans from position 12 to the capacity limit, skipping all 12 newly written bytes.",
+    "It scans the whole buffer because `hasRemaining()` resets the position before iteration.",
+    "It scans no bytes because the channel read sets both the position and the limit to 12."
+   ],
+   "answer": 1,
+   "explanation": "The read advances the position to 12 but leaves the limit at 8192. `flip()` would instead set the limit to 12 and reset the position to zero."
+  },
+  {
+   "q": "A server must stay responsive while it scans several multi-gigabyte files. A developer proposes registering each `FileChannel` with the server's network `Selector`. What should the team do instead?",
+   "options": [
+    "Use a larger `ByteBuffer` and scan on the network thread to avoid waiting for readiness.",
+    "Keep using the selector, but register each file channel only after its first successful read.",
+    "Give every submitted scan its own thread so storage waits no longer affect other jobs.",
+    "Run scans on a bounded job runner so synchronous reads stay off the network thread."
+   ],
+   "answer": 3,
+   "explanation": "`FileChannel` is not selectable, and its reads can wait for storage. A bounded runner keeps scans off the network thread and limits competition for storage and descriptors."
+  },
+  {
+   "q": "A job should return `OptionalLong.empty()` only when opening the input reports `NoSuchFileException`. An empty manifest must return a present zero, and failures during reading or closing must propagate. Which implementation meets that contract?",
+   "options": [
+    "Check `Files.exists`, return empty on `false`, and otherwise run the streaming counter.",
+    "Catch `NoSuchFileException` around reader creation, then read and close outside that catch block.",
+    "Wrap the entire streaming count in a catch block that translates `NoSuchFileException` to empty.",
+    "Open the reader normally, but translate `NoSuchFileException` during the counting loop to empty."
+   ],
+   "answer": 1,
+   "explanation": "Catching only the open failure keeps a missing input distinct from an empty file and from later I/O failures. An existence check can be inconclusive, and the entry can change before the open."
+  },
+  {
+   "q": "The first `ATOMIC_MOVE` to `latest.txt` succeeds on a new deployment volume. A teammate adds `REPLACE_EXISTING` to guarantee that the next publication succeeds too. What is the correct assessment?",
+   "options": [
+    "Atomic creation and replacement have the same contract when both paths share a directory.",
+    "Both options apply together, so the provider must replace the target in an atomic operation.",
+    "Other move options are ignored, so atomic replacement still needs testing on that volume.",
+    "Replacement takes precedence, so Java can move nonatomically when the target already exists."
+   ],
+   "answer": 2,
+   "explanation": "With `ATOMIC_MOVE`, the provider may replace an existing target or fail, regardless of `REPLACE_EXISTING`. Successful publication to an absent target does not verify replacement."
+  }
+ ]
+}

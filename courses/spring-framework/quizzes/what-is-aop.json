@@ -1,0 +1,115 @@
+{
+ "title": "What is AOP? Quiz",
+ "questions": [
+  {
+   "q": "A team needs to time checkout calls from both HTTP and a batch job, deny unauthorized cancellations, and retain evidence of committed cancellations. Which design separates those responsibilities?",
+   "options": [
+    "Time HTTP requests, authorize at service entry, and report cancellation evidence when the target returns.",
+    "Time service calls, authorize after stock release, and write cancellation evidence in the business transaction.",
+    "Time service calls, authorize before cancellation, and persist cancellation evidence in the business transaction.",
+    "Time database calls, authorize at service entry, and persist evidence independently before cancellation begins."
+   ],
+   "answer": 2,
+   "explanation": "Service timing covers both callers if they use the managed bean. Authorization decides whether cancellation may proceed, while an audit row written in the business transaction commits or rolls back with the cancellation."
+  },
+  {
+   "q": "With INFO enabled, a caller invokes `status()`, then `placeOrder(\"order-42\", 2)`, then `placeOrder(\"order-43\", 0)` on the managed bean. It catches the validation exception. What does the aspect log?",
+   "options": [
+    "Two timing entries, one for each order attempt; the invalid call still throws to the caller.",
+    "Two timing entries, one for each order attempt; the invalid call returns normally after logging.",
+    "Two timing entries, one for each normal return; the invalid call still throws to the caller.",
+    "Three timing entries, one for each proxy call; the invalid call still throws to the caller."
+   ],
+   "answer": 0,
+   "explanation": "Only `placeOrder` matches the pointcut. Its timing advice logs from `finally` on both success and failure without catching the validation exception."
+  },
+  {
+   "q": "An unannotated public `reorder()` method is added to `CheckoutService`. It returns `this.placeOrder(\"order-42\", 2)`. With INFO enabled, what happens when a client calls `reorder()` on the managed bean?",
+   "options": [
+    "The order is accepted and timed because the client entered through the proxy before the nested call.",
+    "The order is accepted and timed because Spring checks the marker when the target enters `placeOrder()`.",
+    "The order is accepted and timed under `reorder()` because that method delegates to a marked operation.",
+    "The order is accepted but not timed because `reorder()` does not match and the inner call bypasses the proxy."
+   ],
+   "answer": 3,
+   "explanation": "The outer call reaches the proxy but does not match the pointcut. Inside the target, `this.placeOrder(...)` invokes the target directly, so that call never enters the timing chain."
+  },
+  {
+   "q": "In the demo, a developer removes the `timingAspect()` bean declaration but keeps `@Aspect` on `TimingAspect`, `@EnableAspectJAutoProxy`, and the service bean. There is no scanning or other advice. What changes?",
+   "options": [
+    "The service is still proxied, but timing disappears because the proxy has no aspect instance to invoke.",
+    "The service is no longer proxied, and timing disappears because no timing aspect bean is registered.",
+    "The service is still proxied and timed because enabling proxy support registers classes marked `@Aspect`.",
+    "The context fails to start because the service marker requires an aspect bean that handles it."
+   ],
+   "answer": 1,
+   "explanation": "`@Aspect` describes an aspect but does not register it as a bean in this context. With no timing advisor or other applicable advice, the auto-proxy creator leaves the service unwrapped."
+  },
+  {
+   "q": "Two threads call the same advised method on the shared checkout proxy. Spring reuses the cached interceptor chain. What allows either call to advance without changing where the other call is in that chain?",
+   "options": [
+    "Each call has its own invocation state recording its arguments and current position in the shared chain.",
+    "Each thread receives a private copy of the cached chain that stores its arguments and current position.",
+    "Each interceptor stores the current position separately for every thread that enters the shared chain.",
+    "Each call gets a separate target instance that tracks its arguments and current position in the chain."
+   ],
+   "answer": 0,
+   "explanation": "The cached chain describes which interceptors can run. Each method invocation carries its own arguments and progress through that chain, even when both calls use the same singleton target."
+  },
+  {
+   "q": "The timing advice calls `proceed()` inside its `try` block. Transaction advice is immediately next in the chain, and no other advice follows it. Where does that call to `proceed()` go?",
+   "options": [
+    "It invokes the target directly and runs transaction advice only after the target returns normally.",
+    "It invokes the target directly because around advice has already started wrapping the method execution.",
+    "It enters transaction advice, which can continue to the target and finish its work before returning.",
+    "It restarts the proxy call, which skips timing and then reevaluates whether transaction advice applies."
+   ],
+   "answer": 2,
+   "explanation": "`proceed()` advances from the current position in the interceptor chain. Transaction advice can therefore wrap the target invocation before control returns to the timing advice."
+  },
+  {
+   "q": "A timing log must include the work of committing a transaction that the checkout interceptor starts and owns, even when the commit attempt throws. Which nesting meets that requirement?",
+   "options": [
+    "Transaction wraps timing; timing wraps checkout and logs when the target returns or throws.",
+    "Timing wraps transaction; transaction wraps checkout, and timing logs after the interceptor finishes or throws.",
+    "Transaction wraps timing; timing wraps checkout and labels a normal return as a completed commit.",
+    "Timing and transaction wrap checkout independently; timing logs as soon as the target returns or throws."
+   ],
+   "answer": 1,
+   "explanation": "When timing is outside transaction advice, its `proceed()` does not finish until the transaction interceptor returns or throws. The timing `finally` block therefore runs after the commit attempt."
+  },
+  {
+   "q": "Support needs a durable record of denied cancellations. Authorization can deny a call before `CheckoutService.cancelOrder()` runs. Where should the denial be recorded?",
+   "options": [
+    "Inside the cancellation target, with the audit write committed separately from any order change.",
+    "In timing advice inside authorization, with the audit write committed separately from any order change.",
+    "In advice around authorization, with the audit write enlisted in a transaction that will roll back.",
+    "In a path that observes the denial, with an audit write that does not depend on cancellation committing."
+   ],
+   "answer": 3,
+   "explanation": "The audit code must observe the denial even when the target never runs. Its write must survive independently of the cancellation, which may never start or may roll back."
+  },
+  {
+   "q": "A test already confirms `AopUtils.isAopProxy(checkout)` is true. Which additional check best verifies the timing policy rather than just the service's business behavior?",
+   "options": [
+    "Call both order paths and `status()` on the managed bean; assert their return values and exception behavior.",
+    "Call both order paths and `status()` on the managed bean; capture INFO logs and verify only the order attempts are timed.",
+    "Call both order paths and `status()` on a raw service; capture logs and compare their operation names.",
+    "Call both order paths and `status()` on the managed bean; confirm the same proxy reference serves each invocation."
+   ],
+   "answer": 1,
+   "explanation": "Capturing enabled timing logs checks the observable effect on a successful match, a failing match, and a nonmatching method. A proxy assertion alone does not establish which methods are advised."
+  },
+  {
+   "q": "In one run, an otherwise eligible checkout bean has a public `final` method marked `@TimedOperation`. In another run, the service class is `final` and its method is marked. What happens with the lesson's class-based proxy configuration?",
+   "options": [
+    "The final method and final class both prevent Spring from creating an eligible bean at startup.",
+    "The final method prevents proxy creation; the final class is exposed without advice or a startup failure.",
+    "The final method is not advised; the final class prevents Spring from creating the required proxy.",
+    "The final method and final class both leave the bean callable without applying the timing advice."
+   ],
+   "answer": 2,
+   "explanation": "A subclass proxy cannot override a final method, so that method is not advised. A final class cannot be subclassed at all, so creating the required proxy fails."
+  }
+ ]
+}

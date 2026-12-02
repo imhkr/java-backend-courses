@@ -1,0 +1,115 @@
+{
+ "title": "Your First ChatClient Application Quiz",
+ "questions": [
+  {
+   "q": "The model returns text that looks like a JSON object with `draft` and `send` fields. What does the sample endpoint do with that reply?",
+   "options": [
+    "It parses both fields and returns them in the response object.",
+    "It extracts the model's `draft` field and discards the `send` field.",
+    "It serializes the entire reply as the value of its own `draft` field.",
+    "It rejects the reply because the model returned an object-shaped string."
+   ],
+   "answer": 2,
+   "explanation": "The controller wraps any non-blank reply in `DraftResponse` without parsing it. Jackson serializes the reply as a string value, so text resembling JSON cannot add fields to the HTTP response."
+  },
+  {
+   "q": "A refactor saves `chatClient.prompt().user(note).call()` in a local variable and returns a fixed string without reading the variable. What happens?",
+   "options": [
+    "The provider receives no request because the code never calls `.content()`.",
+    "The provider receives the note as soon as `.call()` returns.",
+    "The provider receives the note when MVC serializes the fixed string.",
+    "The provider receives the note as soon as `.user(note)` runs."
+   ],
+   "answer": 0,
+   "explanation": "In this chain, `.call()` selects the synchronous path. The terminal `.content()` operation triggers the model invocation; returning an unrelated string does not."
+  },
+  {
+   "q": "A valid note reaches the service. How does the sample distinguish a completed call that returns whitespace from a provider call that throws an exception?",
+   "options": [
+    "Whitespace triggers `400`; the exception becomes an empty successful response.",
+    "Whitespace and the exception both trigger the same explicit `502` check.",
+    "Whitespace becomes a successful draft; the exception triggers the explicit `502`.",
+    "Whitespace triggers the explicit `502`; the exception bypasses that check."
+   ],
+   "answer": 3,
+   "explanation": "The controller checks for blank text only after `drafts.draft(note)` returns. If that call throws, execution never reaches the check, and the sample does not explicitly map the exception to `502`."
+  },
+  {
+   "q": "A JSON request contains a note made of 1,001 copies of the emoji `😀` and nothing else. What does the sample's Java length check do?",
+   "options": [
+    "It accepts the note because it contains only 1,001 visible symbols.",
+    "It rejects the note because the decoded string occupies 2,002 UTF-16 code units.",
+    "It accepts the note because each decoded emoji occupies one Java index.",
+    "It rejects the note because the controller applies the limit to HTTP body bytes."
+   ],
+   "answer": 1,
+   "explanation": "Each `😀` occupies two UTF-16 code units. The controller checks `String.length()` on the decoded note, not the visible symbol count or the size of the HTTP body."
+  },
+  {
+   "q": "A developer imports `spring-ai-bom` but removes `spring-ai-starter-model-openai` from the project's dependencies. Why does the BOM alone not provide the same setup?",
+   "options": [
+    "The BOM manages versions but does not put the OpenAI starter on the classpath.",
+    "The BOM adds the starter, but only when the model ID has a default value.",
+    "The BOM includes the starter for tests, but excludes it from runtime dependencies.",
+    "The BOM installs the adapter only when the Maven plugin invokes `spring-boot:run`."
+   ],
+   "answer": 0,
+   "explanation": "Importing the BOM lets Maven select managed versions for dependencies you declare. The application still needs the starter dependency to bring in the OpenAI integration."
+  },
+  {
+   "q": "Tomcat has been created during `onRefresh()`, but Spring is still building ordinary non-lazy singleton beans. Can the sample endpoint receive an HTTP request at that point?",
+   "options": [
+    "Yes, Tomcat can accept and queue requests as soon as the server object exists.",
+    "Yes, registering the controller bean definition is enough to open the port.",
+    "No, the port opens when `WebServerStartStopLifecycle` starts during `finishRefresh()`.",
+    "No, the port stays closed until the application completes a model call."
+   ],
+   "answer": 2,
+   "explanation": "Boot creates Tomcat during `onRefresh()` but removes its connectors at that stage. The server lifecycle starts later, after Spring has built the ordinary non-lazy singleton beans."
+  },
+  {
+   "q": "The app starts and returns `400` for a blank note. The first valid note reaches the provider, which rejects it. What did the first two observations establish?",
+   "options": [
+    "The provider accepted the API key at startup, but not the model ID.",
+    "The app assembled locally and validated input; provider access was still untested.",
+    "The outbound connection worked, but the provider rejected the wording instructions.",
+    "The provider validated the configured model, but did not generate any text."
+   ],
+   "answer": 1,
+   "explanation": "Building the client does not authenticate against the provider, and the controller rejects a blank note before invoking the model. Neither observation establishes that the provider accepts the credentials or model ID."
+  },
+  {
+   "q": "A developer stores the current note in a field on the singleton service, then later reads that field to build the user message. What new bug can occur?",
+   "options": [
+    "A later request can automatically inherit the first request's full conversation.",
+    "The second request must wait for a new service instance before sending its note.",
+    "The model adapter can replace the system message with the previous reply.",
+    "One request can overwrite the field before another request reads its note."
+   ],
+   "answer": 3,
+   "explanation": "Concurrent requests share the singleton service instance. Keeping the note in a method argument avoids sharing request data while still letting the service reuse one `ChatClient`."
+  },
+  {
+   "q": "Draft requests arrive at the same rate as before, but the provider takes much longer to respond. Why might unrelated endpoints become slower?",
+   "options": [
+    "The shared `ChatClient` holds all MVC routes until the oldest draft completes.",
+    "More drafts stay in flight and occupy servlet threads while awaiting replies.",
+    "Slower replies automatically increase the number of new requests arriving per second.",
+    "Tomcat keeps draft requests paused until it can rebuild the singleton controller."
+   ],
+   "answer": 1,
+   "explanation": "The model call is blocking, so each in-flight draft keeps a servlet thread occupied. With the same arrival rate and longer calls, more threads can be tied up, leaving fewer available for other endpoints."
+  },
+  {
+   "q": "You add a connection timeout and a read timeout, and the integration may retry. What else is needed to bound the total time the application waits for a draft?",
+   "options": [
+    "A shorter connection timeout that resets the read timer when a connection opens.",
+    "A fresh timeout budget for each attempt, excluding waits between attempts.",
+    "One operation deadline that covers the initial attempt, retries, and retry delays.",
+    "An inbound request timeout, with no separate limit for the outgoing work."
+   ],
+   "answer": 2,
+   "explanation": "Connection and read timeouts bound individual waits, not the full operation. A deadline needs to cover all attempts and delays; even then, ending the application's wait does not prove the provider stopped processing."
+  }
+ ]
+}

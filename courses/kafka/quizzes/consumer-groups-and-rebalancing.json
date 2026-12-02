@@ -1,0 +1,115 @@
+{
+ "title": "Consumer Groups and Rebalancing Quiz",
+ "questions": [
+  {
+   "q": "Six billing replicas already own one invoices partition each. The team adds a seventh replica with the same group.id and a unique client.id. What can the seventh replica contribute once the group settles?",
+   "options": [
+    "It can share a busy partition with its owner if the two replicas process different invoice keys.",
+    "It can read records beyond the committed offset while the assigned owner finishes earlier records.",
+    "It can take over a partition from another member, but it cannot increase the number of active owners.",
+    "It can take over commits for a busy partition while its existing owner keeps processing records."
+   ],
+   "answer": 2,
+   "explanation": "A subscribing group assigns each partition to at most one member. With six partitions, a seventh replica can change who owns a partition but cannot increase the number of replicas processing them."
+  },
+  {
+   "q": "The billing group has committed offset 42 for partition 2. Its departing member has processed records through offset 44 but made no newer commit. The audit group has committed offset 60. From which position does billing's replacement normally begin?",
+   "options": [
+    "Offset 42, the saved next position for billing on partition 2.",
+    "Offset 43, the position immediately after billing's saved offset.",
+    "Offset 45, the position immediately after billing's completed work.",
+    "Offset 60, the newest saved position recorded for partition 2."
+   ],
+   "answer": 0,
+   "explanation": "A committed offset is already the next read position, and it is scoped to the group and partition. Uncommitted progress and the audit group's offset do not change billing's restart position."
+  },
+  {
+   "q": "An autoscaling script gives each new billing replica a unique client.id and a fresh group.id. The topic retains invoices the original group already processed, and the reset policy is earliest. What should the team expect?",
+   "options": [
+    "The coordinator will merge the new replicas into billing because their topic subscriptions match.",
+    "Each new replica will inherit billing's committed offsets because they subscribe to the same topic.",
+    "Each new group will start at the log end because the original billing group already processed the backlog.",
+    "Each new group can reread retained invoices independently without taking work from the original billing group."
+   ],
+   "answer": 3,
+   "explanation": "A fresh group ID creates an independent reader with its own offsets. With no committed position, earliest lets that group read from the earliest retained offset, regardless of the original group's progress."
+  },
+  {
+   "q": "With group.protocol=consumer, the application constructs a KafkaConsumer and calls subscribe(), but another operation delays the first poll(). Which assumption in a readiness check is wrong?",
+   "options": [
+    "The configured topic expresses what the new consumer intends to read.",
+    "A successful subscribe() means the new consumer already owns partitions.",
+    "The KafkaConsumer object can exist before the group grants an assignment.",
+    "Application-side assignment callbacks need the polling thread to run."
+   ],
+   "answer": 1,
+   "explanation": "A subscription declares interest in a topic. It does not confirm that the coordinator has assigned partitions or that the application has applied the assignment."
+  },
+  {
+   "q": "After B joins, the coordinator's target assignment gives partition 2 to B, but A still owns it in the current assignment. Both members are healthy. What must happen before B can take over?",
+   "options": [
+    "A must apply the revocation and report that it has released partition 2.",
+    "A must release every assigned partition before B can receive any of them.",
+    "B must fetch partition 2 so its leader can notify A to release the assignment.",
+    "B must commit partition 2's starting offset so A can stop reading it."
+   ],
+   "answer": 0,
+   "explanation": "The target describes where the partition should end up; the current assignment tracks what members have applied. Once A reports the release, the coordinator can grant that partition to B without moving unrelated partitions."
+  },
+  {
+   "q": "In a multi-broker deployment, one broker leads the __consumer_offsets partition for billing-workers, and another leads invoices-2. Where does the client send group heartbeats and record fetches for invoices-2?",
+   "options": [
+    "It sends both requests to the offsets-partition leader because that broker coordinates billing-workers.",
+    "It sends heartbeats to the invoices-2 leader and fetches to the offsets-partition leader.",
+    "It sends heartbeats to the offsets-partition leader and fetches to the invoices-2 leader.",
+    "It sends both requests to the invoices-2 leader because that broker owns the requested records."
+   ],
+   "answer": 2,
+   "explanation": "The leader of the relevant __consumer_offsets partition coordinates group membership. The broker leading invoices-2 serves fetches for that partition."
+  },
+  {
+   "q": "A's application thread is busy in a handler. Before the poll interval expires, a network trace shows Kafka delivering a revocation instruction to A, but A has not logged the callback. What explains both observations?",
+   "options": [
+    "The broker runs the callback after it receives A's next successful offset commit.",
+    "The network thread can receive the instruction, but the application thread runs the callback while polling.",
+    "The partition leader holds the callback until A finishes all outstanding fetch requests.",
+    "The network thread receives the instruction, but callbacks can run only after the poll interval expires."
+   ],
+   "answer": 1,
+   "explanation": "The network thread handles protocol traffic even while the handler is busy. The application thread must return to polling to run the queued rebalance callback."
+  },
+  {
+   "q": "With a 30-second max.poll.interval.ms, a dynamic member spends 45 seconds processing one record. Heartbeats are healthy when processing begins. What can happen before the handler returns?",
+   "options": [
+    "The fetch wait expires and interrupts the handler, while the member keeps its assignment.",
+    "The member keeps its assignment because the coordinator is still receiving heartbeats.",
+    "The coordinator waits for the next commit attempt before it can move the member's partitions.",
+    "The client can try to leave the group, and the handler can still finish after its partition moves."
+   ],
+   "answer": 3,
+   "explanation": "The poll deadline is separate from the heartbeat session deadline. Missing the poll deadline can cause a dynamic member to leave without interrupting the handler, and a subsequent commit may fail."
+  },
+  {
+   "q": "With a 30-second poll interval, a batch of ten records can take two seconds per record, including retries. A commit can take five seconds, and callbacks and scheduling together can add seven seconds per cycle. Without increasing the poll interval, which change brings the stated worst case below the limit?",
+   "options": [
+    "Cap each batch at nine records while keeping the existing operation deadlines.",
+    "Cap each batch at eight records while keeping the existing operation deadlines.",
+    "Keep batches at ten records and reduce the commit deadline to three seconds.",
+    "Keep batches at ten records and reduce the overhead bound to five seconds."
+   ],
+   "answer": 1,
+   "explanation": "Eight records take at most 16 seconds. Adding five for the commit and seven for overhead gives 28 seconds. Each other change leaves a 30-second worst case with no margin."
+  },
+  {
+   "q": "A developer moves commitSync() to immediately after a nonempty poll(), before processing the batch. The commit succeeds, and the process crashes before handling the first record. What is the main correctness risk?",
+   "options": [
+    "The successor can replay the entire batch because closing the process reverses the commit.",
+    "The successor can resume at the first record because commits advance only after the handler runs.",
+    "The successor can resume after the batch and skip records whose business work never happened.",
+    "The successor can resume at the earliest offset because the crash clears the group's saved position."
+   ],
+   "answer": 2,
+   "explanation": "The commit saves the next positions for the returned batch even though its business work has not run. A replacement can start after the batch and never perform that work."
+  }
+ ]
+}

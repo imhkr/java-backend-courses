@@ -1,0 +1,115 @@
+{
+ "title": "Requests, Limits and JVM Sizing Quiz",
+ "questions": [
+  {
+   "q": "A node has 1000m CPU and 1280Mi memory left in its request accounting. A new Pod requests 750m and 768Mi, with limits of 1500m and 1Gi. An injected proxy requests another 300m and 128Mi. Why does the Pod not fit?",
+   "options": [
+    "The Java container's CPU limit exceeds the node's remaining CPU.",
+    "The containers' combined memory requests exceed the node's remaining memory.",
+    "The containers' combined CPU requests exceed the node's remaining CPU.",
+    "The Java container's CPU request must fit on one dedicated core."
+   ],
+   "answer": 2,
+   "explanation": "The scheduler accounts for both containers. Their requests total 1050m CPU and 896Mi memory, so only CPU fails the fit check. The 1500m limit is not the placement requirement."
+  },
+  {
+   "q": "A container manifest sets a memory limit of 1Gi but omits the memory request. No admission mechanism supplies a request. A candidate node has 900Mi left in its request accounting and more than 1Gi currently free. What happens?",
+   "options": [
+    "The Pod does not fit because the memory request defaults to 1Gi.",
+    "The Pod fits because the omitted memory request counts as zero.",
+    "The Pod does not fit because the kubelet reserves the limit before scheduling.",
+    "The Pod fits because the scheduler can use the node's currently free memory."
+   ],
+   "answer": 0,
+   "explanation": "When no admission mechanism supplies a matching request, Kubernetes copies the limit into the request. The scheduler compares that 1Gi request with the 900Mi remaining in its accounting, not with live free memory."
+  },
+  {
+   "q": "A manifest sets the memory request to 400m and the memory limit to 512Mi. What is the unit bug?",
+   "options": [
+    "The request expresses 0.4 mebibytes, not the intended 400 mebibytes.",
+    "The request expresses 400 bytes, not the intended 400 mebibytes.",
+    "The request expresses 400 megabytes, not the intended 400 mebibytes.",
+    "The request expresses 0.4 bytes, not the intended 400 mebibytes."
+   ],
+   "answer": 3,
+   "explanation": "The lowercase m suffix means one-thousandth of the base unit. For memory the base unit is bytes, so 400m means 0.4 bytes. Use 400Mi to express 400 mebibytes."
+  },
+  {
+   "q": "The CPU quota period is 100 ms and the limit is 1500m. At the start of a period, three threads in the container run continuously on three available logical CPUs. When can they collectively use up a full period's allowance?",
+   "options": [
+    "After about 33 ms, from splitting 100 ms of CPU time three ways.",
+    "After about 50 ms, from consuming 150 ms of CPU time in parallel.",
+    "After about 100 ms, from running until the end of the quota period.",
+    "After about 150 ms, from consuming the CPU allowance at wall-clock speed."
+   ],
+   "answer": 1,
+   "explanation": "A 1500m limit supplies 150 ms of CPU time per 100 ms period. Three concurrently executing threads consume about 3 ms of CPU time per millisecond of wall time, so they can exhaust the quota halfway through the period."
+  },
+  {
+   "q": "A replica runs with -Xms256m -Xmx512m under a 512Mi container limit. It starts successfully but is later OOMKilled while the live heap is below its maximum. Which explanation fits both observations?",
+   "options": [
+    "Startup succeeds without all heap pages resident; later, heap and other charges can exhaust the limit.",
+    "Startup succeeds because Kubernetes enforces memory limits only after the Pod becomes ready.",
+    "The kernel kills Java once the heap reaches its initial size, even below its maximum.",
+    "HotSpot reserves the full container allowance at startup but charges only live Java objects."
+   ],
+   "answer": 0,
+   "explanation": "Setting a heap maximum does not make that much heap resident at startup. Later, charged heap pages, native allocations, and charged file cache can together exhaust the container limit even while live objects occupy less than 512 MiB."
+  },
+  {
+   "q": "One deployment template uses -XX:MaxRAMPercentage=50.0 instead of -Xmx. An environment removes the effective container memory limit but keeps the 768Mi request. What assumption should the team revisit?",
+   "options": [
+    "That changing the CPU request will adjust the percentage used for memory sizing.",
+    "That removing the memory limit will disable HotSpot's automatic heap sizing.",
+    "That HotSpot will use the 768Mi memory request as the percentage's base.",
+    "That the percentage sets a ceiling on every allocation made by the JVM."
+   ],
+   "answer": 2,
+   "explanation": "HotSpot uses detected memory for percentage-based heap sizing, not the scheduler's memory request. Without an effective container limit, it may size the heap against a much larger memory boundary."
+  },
+  {
+   "q": "The invoice preview endpoint rejects values outside 1–10,000, then returns the list built by IntStream.rangeClosed(...).mapToObj(...).toList(). Why can many valid 10,000-line requests still drive heap pressure?",
+   "options": [
+    "Each request leaves its stream open, keeping all previously generated responses reachable.",
+    "Each request builds its own list, and multiple lists can stay reachable during response serialization.",
+    "Each request increases the accepted line limit for the next request handled by that controller.",
+    "Each request needs heap only until the method returns, so overlap matters only during validation."
+   ],
+   "answer": 1,
+   "explanation": "The check bounds the size of one response, not the number of responses in flight. The terminal toList() operation builds a separate list for each request, and Spring MVC still needs that list while writing the response."
+  },
+  {
+   "q": "Which sequence correctly assigns responsibility from a Deployment to a running Java process?",
+   "options": [
+    "The scheduler places the Deployment, the API creates a Pod on that node, and HotSpot sets the quota.",
+    "The runtime creates a Pod to measure demand, the scheduler binds it, and the kubelet sets JVM sizing.",
+    "A ReplicaSet binds the Pod, the scheduler sets the cgroup limits, and the kubelet starts Java.",
+    "A ReplicaSet creates the Pod, the scheduler binds it, and the runtime starts Java inside the configured cgroup."
+   ],
+   "answer": 3,
+   "explanation": "The Deployment leads to a ReplicaSet that creates Pods. The scheduler binds a Pod to a node; the kubelet then asks the runtime to start the container with its resource controls in place."
+  },
+  {
+   "q": "A replica restarted during a burst. The previous container's exit code is 137, and memory.events in the replacement container shows oom_kill 0. What is the best next step?",
+   "options": [
+    "Confirm a container OOM kill from exit code 137 and lower the heap maximum immediately.",
+    "Check the previous termination reason and any historical container or node memory evidence.",
+    "Diagnose a Java heap allocation failure from the combination of the exit code and counter.",
+    "Rule out an OOM kill from the replacement counter and investigate application shutdown hooks."
+   ],
+   "answer": 1,
+   "explanation": "Exit code 137 is consistent with SIGKILL but does not establish why the signal was sent. The replacement container's counters cannot reconstruct its predecessor's failure, so check the recorded termination reason and evidence from the restart window."
+  },
+  {
+   "q": "After garbage collection, live heap falls by 150 MiB while memory.current barely changes. What is the most defensible conclusion?",
+   "options": [
+    "Native allocations must have grown by roughly 150 MiB during the collection.",
+    "The memory limit prevents Linux from reclaiming heap pages until the next collection.",
+    "Freed object space can remain on charged heap pages, so the gap does not measure native growth.",
+    "The collector must have moved roughly 150 MiB into the container's charged file cache."
+   ],
+   "answer": 2,
+   "explanation": "Garbage collection can make space reusable within the heap without returning the underlying pages to Linux. Container charges also include memory outside the heap, so subtracting live heap from memory.current does not isolate native memory."
+  }
+ ]
+}

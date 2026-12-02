@@ -1,0 +1,115 @@
+{
+ "title": "Circuit Breakers with Resilience4j Quiz",
+ "questions": [
+  {
+   "q": "The closed breaker has recorded four fast failures and five fast successes. The tenth call returns a valid quote after 400 ms. What happens when the tenth call finishes?",
+   "options": [
+    "It returns the quote and opens the breaker because five of the ten outcomes are abnormal.",
+    "It returns 503 and opens the breaker because the tenth call completes the minimum sample.",
+    "It returns the quote and stays closed because failure and slow-call rates are evaluated separately.",
+    "It returns the quote and stays closed because the full twenty-call window is not yet populated."
+   ],
+   "answer": 2,
+   "explanation": "The minimum sample is met, but the failure rate is 40% and the slow-call rate is 10%. The breaker does not combine the two rates, and it can evaluate them before the window fills."
+  },
+  {
+   "q": "A full closed-state window contains nine slow successes and eleven fast successes. Its oldest outcome is fast. The next call succeeds after 400 ms. What does checkout do?",
+   "options": [
+    "It returns 200 and opens because replacing the oldest outcome brings the slow-call rate to 50%.",
+    "It returns 200 and stays closed because reaching exactly 50% does not cross the threshold.",
+    "It returns 503 and opens because replacing the oldest outcome brings the slow-call rate to 50%.",
+    "It returns 200 and stays closed because ten slow calls out of twenty-one fall below the threshold."
+   ],
+   "answer": 0,
+   "explanation": "The new slow success evicts the oldest fast success, giving ten slow outcomes in a twenty-call window. Reaching the threshold opens the breaker for new attempts without changing the successful response from the admitted call."
+  },
+  {
+   "q": "The breaker opens, and no checkout request arrives for 30 seconds. What happens when the next valid request asks for permission?",
+   "options": [
+    "It gets admitted as a closed-state call because the elapsed wait cleared the incident sample.",
+    "It finds the breaker already half-open because the elapsed wait triggered the transition on its own.",
+    "It gets rejected while its permission check moves the breaker half-open for the following request.",
+    "It triggers the transition to half-open and can spend a permit on a real carrier call."
+   ],
+   "answer": 3,
+   "explanation": "Automatic transition is disabled. The wait makes a transition possible, but an arriving permission request triggers it and can itself become a probe."
+  },
+  {
+   "q": "Four half-open probes have started on one replica, but none has finished. What happens to a fifth valid checkout request on that replica?",
+   "options": [
+    "It waits for a probe to finish, then competes for the permit that probe releases.",
+    "It receives 503 without contacting the carrier because all probe permits are taken.",
+    "It starts another probe because the limit applies only to outcomes already recorded.",
+    "It receives 503 because using the last probe permit has moved the breaker back to open."
+   ],
+   "answer": 1,
+   "explanation": "Half-open permits limit how many probes can start. An extra caller is rejected rather than queued, and using the last permit does not itself determine the next state."
+  },
+  {
+   "q": "A half-open sample contains one fast failure, one slow failure, and two fast successes. What does the breaker do after all four probes finish?",
+   "options": [
+    "It reopens because failures reach 50%, even though slow calls account for only 25%.",
+    "It remains half-open because two failures out of four do not exceed the failure threshold.",
+    "It closes because the slow-call rate is below threshold and both rates must reach threshold.",
+    "It reopens because counting the slow failure in both rates yields three failed probes out of four."
+   ],
+   "answer": 0,
+   "explanation": "The slow failure counts once in each rate. The failure rate reaches 50% on its own, which is enough to reopen the breaker even though the slow-call rate stays below its threshold."
+  },
+  {
+   "q": "A valid postal code reaches the carrier, which returns its contract-defined 404 after 400 ms. How does the current code handle that result?",
+   "options": [
+    "Checkout returns 503; the breaker records a slow failure because no quote was obtained.",
+    "Checkout returns 404; the breaker records a slow failure from the carrier's HTTP status.",
+    "Checkout returns 404; the breaker records a slow success from the normal empty return.",
+    "Checkout returns 404; the breaker excludes the outcome because there was no quote body."
+   ],
+   "answer": 2,
+   "explanation": "The client converts the contract-defined 404 to `Optional.empty()` before returning to the breaker. That is a successful outcome for failure-rate purposes, but 400 ms still exceeds the slow-call threshold."
+  },
+  {
+   "q": "A refactor stores `carrier.quote(postalCode)` in a local variable, then passes `() -> result` to `executeSupplier`. What changes?",
+   "options": [
+    "The carrier call still waits for permission, but the breaker measures only the local variable lookup.",
+    "The carrier call runs first, so rejection cannot prevent it and an exception bypasses the breaker.",
+    "The carrier call runs first only in half-open, where permission is checked when the result is read.",
+    "The carrier call runs first, but any exception from it is still recorded by the decorated supplier."
+   ],
+   "answer": 1,
+   "explanation": "The local variable is initialized before `executeSupplier` is entered. The supplier defers only returning an already-computed value, not making the carrier request."
+  },
+  {
+   "q": "A developer catches `ShippingProviderUnavailable` inside the guarded supplier and returns `Optional.empty()`. A fast connection failure now produces which pair of outcomes?",
+   "options": [
+    "The breaker records a failure, and checkout returns 404 because the supplier substitutes an empty result.",
+    "The breaker records a failure, and checkout returns 503 because the original exception is preserved.",
+    "The breaker records a success, and checkout returns 503 because the client originally threw an exception.",
+    "The breaker records a success, and checkout returns 404 because the supplier returns an empty result."
+   ],
+   "answer": 3,
+   "explanation": "The breaker observes the supplier's normal return, not the exception caught inside it. The controller maps the empty result to 404, masking the outage as a coverage miss."
+  },
+  {
+   "q": "The YAML declares `shippingQuotes`, but the gateway constructor still looks for `shippingQuote`. With the lesson's code, what happens?",
+   "options": [
+    "Startup creates a default `shippingQuote` breaker and leaves the configured breaker unused.",
+    "Startup fails when the gateway constructor cannot find the exact configured breaker name.",
+    "Startup succeeds, but the first valid quote request triggers the missing-breaker exception.",
+    "Startup succeeds because a registry lookup normalizes singular and plural instance names."
+   ],
+   "answer": 1,
+   "explanation": "The gateway resolves the breaker in its constructor. `find` does not create a missing instance, so the empty lookup triggers the constructor's exception during startup."
+  },
+  {
+   "q": "A slow failure opens the breaker while several other carrier attempts are already in flight. What does that transition change immediately?",
+   "options": [
+    "It interrupts the triggering attempt but lets other admitted calls keep their own outcomes.",
+    "It holds new callers until an in-flight attempt frees a slot in the sliding window.",
+    "It rejects new permission requests during the open wait but does not cancel admitted work.",
+    "It lets new requests start until every attempt admitted in the closed state has completed."
+   ],
+   "answer": 2,
+   "explanation": "Opening affects new permission decisions. The triggering attempt still propagates its own failure, and other attempts that already have permission are not recalled."
+  }
+ ]
+}

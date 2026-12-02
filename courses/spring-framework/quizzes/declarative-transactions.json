@@ -1,0 +1,115 @@
+{
+ "title": "Declarative Transactions Quiz",
+ "questions": [
+  {
+   "q": "Starting from the lesson's fixture, the debit succeeds and the credit fails. The transaction rolls back, and no other transaction changes either account. Which result demonstrates atomicity?",
+   "options": [
+    "Account 10 holds 8,500 cents and account 20 holds 2,500 cents.",
+    "Account 10 holds 10,000 cents and account 20 holds 4,000 cents.",
+    "Account 10 holds 10,000 cents and account 20 holds 2,500 cents.",
+    "Account 10 holds 8,500 cents and account 20 holds 4,000 cents."
+   ],
+   "answer": 2,
+   "explanation": "The debit and credit share one transaction. Rolling it back discards the successful debit as well, leaving both balances at their original values."
+  },
+  {
+   "q": "A proxied transfer debits account 10, then an exception escapes while the database transaction can still commit. Under plain @Transactional and the default policy, what completion does Spring request?",
+   "options": [
+    "Rollback for IllegalStateException; commit for TransferRejectedException.",
+    "Commit for IllegalStateException; rollback for TransferRejectedException.",
+    "Rollback for IllegalStateException; rollback for TransferRejectedException.",
+    "Commit for IllegalStateException; commit for TransferRejectedException."
+   ],
+   "answer": 0,
+   "explanation": "IllegalStateException is a runtime exception, so it triggers rollback by default. TransferRejectedException is checked, so under the default policy it needs a matching rollback rule, such as rollbackFor = TransferRejectedException.class."
+  },
+  {
+   "q": "You want only the transfer boundary to roll back on TransferRejectedException and its subclasses. Other methods must retain the default policy. Which change meets that requirement?",
+   "options": [
+    "Declare throws TransferRejectedException on the transfer method and leave its transaction annotation unchanged.",
+    "Set rollbackOn to ALL_EXCEPTIONS on @EnableTransactionManagement and leave the transfer annotation unchanged.",
+    "Set noRollbackFor to TransferRejectedException.class on the transfer method's existing transaction annotation.",
+    "Set rollbackFor to TransferRejectedException.class on the transfer method's existing transaction annotation."
+   ],
+   "answer": 3,
+   "explanation": "A local rollbackFor rule matches the named exception class and its subclasses without changing the application-wide policy. A throws declaration does not affect Spring's rollback decision."
+  },
+  {
+   "q": "TransferService.transfer has the correct rollbackFor rule, but it catches the checked rejection from a zero-row credit, logs it, and returns normally. No rollback-only marker exists. Starting from the fixture, what happens?",
+   "options": [
+    "The call returns normally, and account 10 remains at 10,000 cents after rollback.",
+    "The call returns normally, and account 10 drops to 8,500 cents after commit.",
+    "The call throws the checked rejection, and account 10 drops to 8,500 cents after commit.",
+    "The call throws the checked rejection, and account 10 remains at 10,000 cents after rollback."
+   ],
+   "answer": 1,
+   "explanation": "The interceptor sees a normal return because the target caught the exception. A zero-row update does not invalidate the database transaction, so the commit preserves the debit."
+  },
+  {
+   "q": "An outer transaction calls a separate bean's REQUIRED transfer method through its proxy. The inner call throws a matching rollback exception. The outer method catches it and returns normally. What does the outer caller observe?",
+   "options": [
+    "The call throws UnexpectedRollbackException because the shared transaction cannot commit after being marked rollback-only.",
+    "The call returns normally because REQUIRED rolls back only the inner method's database work.",
+    "The call returns normally because catching the exception clears the shared rollback-only marker.",
+    "The call throws TransferRejectedException because Spring rethrows the caught exception at the outer boundary."
+   ],
+   "answer": 0,
+   "explanation": "REQUIRED joins the outer transaction. The inner interceptor marks that shared transaction rollback-only, and catching the exception does not clear the marker. The outer commit attempt therefore rolls back and reports UnexpectedRollbackException."
+  },
+  {
+   "q": "A Spring-managed importer needs a nontransactional importOne method that delegates to the annotated transfer boundary. With no existing transaction, which call applies the transfer method's advice?",
+   "options": [
+    "Call this.transfer on the importer after moving the annotated method into the importer class.",
+    "Construct TransferService with the injected ledger and call transfer on the resulting instance.",
+    "Inject the Spring-managed TransferService and call transfer on that injected instance.",
+    "Keep transfer in the importer and call it through a private helper on the same object."
+   ],
+   "answer": 2,
+   "explanation": "The injected TransferService reference points to the Spring proxy, which can apply the advice. Calls on the target itself and calls on a manually created instance do not pass through that proxy."
+  },
+  {
+   "q": "Consider two separate edits to the lesson's class-proxied TransferService: making only transfer final, or making only the service class final. What happens?",
+   "options": [
+    "The final method prevents proxy creation at startup; the final class runs without transaction advice.",
+    "The final method runs without transaction advice; the final class prevents proxy creation at startup.",
+    "The final method and the final class both run without transaction advice after startup.",
+    "The final method and the final class both prevent proxy creation during application startup."
+   ],
+   "answer": 1,
+   "explanation": "A class-based proxy cannot override a final method, so that method is not advised. A final class cannot be subclassed at all, so creating its required class-based proxy fails."
+  },
+  {
+   "q": "A second DataSource is configured with the same PostgreSQL URL and credentials. The manager still uses the original DataSource, but the ledger's JdbcClient now uses the second. For this JDBC setup, why might rollback leave a debit behind?",
+   "options": [
+    "The proxy selects the manager by JDBC URL, so duplicate URLs make it skip rollback.",
+    "The template binds the connection by service bean, so moving SQL to the ledger breaks participation.",
+    "The manager binds the connection by SQL operation, so the debit and credit get separate bindings.",
+    "The manager binds the connection by DataSource, so the ledger can use an independent connection."
+   ],
+   "answer": 3,
+   "explanation": "DataSourceUtils looks up a thread-bound connection using the DataSource as the resource key. Two independent DataSource instances do not share that binding merely because they connect to the same database."
+  },
+  {
+   "q": "The application has just started, and the first caller is about to invoke transfer with no existing transaction. Which sequence describes the lesson's JDBC setup?",
+   "options": [
+    "Startup prepares the proxy and binds a connection; the first call begins using it when the debit runs.",
+    "Startup prepares the proxy and manager; the first call causes the manager to acquire and bind a connection before invoking the target.",
+    "Startup prepares the manager only; the first call builds the proxy after the ledger acquires a connection.",
+    "Startup prepares the proxy and manager; the first call lets JdbcTemplate acquire a connection before the interceptor takes ownership at commit."
+   ],
+   "answer": 1,
+   "explanation": "Startup creates the transaction infrastructure, not a transaction for a future transfer. On an intercepted call with no existing transaction, the manager acquires and binds the connection before the target executes."
+  },
+  {
+   "q": "Two requests each try to debit 7,000 cents from an account holding 10,000 cents. Both use the lesson's conditional UPDATE under PostgreSQL READ COMMITTED. The first commits before the second can update the row. What happens to the second debit?",
+   "options": [
+    "It is rejected as a SQL error because the row changed after the transfer started.",
+    "It affects one row because its funds check uses the balance from before the wait.",
+    "It affects zero rows because PostgreSQL rechecks the funds condition against the committed balance.",
+    "It affects one row because the write lock serializes updates without rechecking the funds condition."
+   ],
+   "answer": 2,
+   "explanation": "After waiting for the first updater, PostgreSQL rechecks the UPDATE condition against the new row version. The remaining 3,000 cents does not satisfy the predicate, so the statement updates zero rows."
+  }
+ ]
+}

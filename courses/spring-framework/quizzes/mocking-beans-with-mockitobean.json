@@ -1,0 +1,115 @@
+{
+ "title": "Mocking Beans with @MockitoBean Quiz",
+ "questions": [
+  {
+   "q": "A checkout test keeps the Boot context and the injected controller, but calls `checkout()` directly with a constructed request object. It still asserts `409` and verifies the exact charge. What does it stop testing?",
+   "options": [
+    "Whether the real service forwards the supplied amount to the gateway.",
+    "Whether the controller maps a decline to a conflict response.",
+    "Whether Spring MVC routes the POST and binds its JSON body.",
+    "Whether Spring supplies the mocked gateway to the real service."
+   ],
+   "answer": 2,
+   "explanation": "Calling the controller directly bypasses MVC request mapping and JSON binding. The real controller and service still run, and the verification still checks the call to the installed mock."
+  },
+  {
+   "q": "A full application test declares a named gateway override with `enforceOverride = true`. An MVC slice declares a mock for a service it deliberately does not load, using the default settings. Neither target bean is present. What happens?",
+   "options": [
+    "The full test fails to load its context; the slice adds a mock.",
+    "The full test adds a mock; the slice fails to load its context.",
+    "Both tests add mocks because neither context contains the target bean.",
+    "Both contexts fail to load because neither contains the target bean."
+   ],
+   "answer": 0,
+   "explanation": "`enforceOverride = true` requires an existing bean. The default behavior can add a mock when the target is absent, which lets the MVC slice supply a dependency outside the slice."
+  },
+  {
+   "q": "`cardGateway` and `bankGateway` are equally eligible `PaymentGateway` beans. An unnamed `@MockitoBean` field with no explicit qualifier is renamed from `cardGateway` to `gateway`. What changes in override selection?",
+   "options": [
+    "The override still selects `cardGateway` because the field type has not changed.",
+    "The override now registers a third gateway because no bean is named `gateway`.",
+    "The override now selects `bankGateway` because `cardGateway` no longer matches the field name.",
+    "The override loses its matching fallback qualifier and can no longer choose between the beans."
+   ],
+   "answer": 3,
+   "explanation": "Without an explicit qualifier, the field name can break a tie. The name `cardGateway` matched one candidate; `gateway` matches neither and leaves two candidates of the same type."
+  },
+  {
+   "q": "In `CheckoutHttpTest`, you replace `@MockitoBean` with Mockito's `@Mock` and enable `MockitoExtension`. The field is initialized and stubbed correctly. What happens when the checkout request reaches the service?",
+   "options": [
+    "The service calls the stubbed mock because Mockito initializes it before the request.",
+    "The service calls the original gateway, whose placeholder implementation throws.",
+    "The service calls a separate Spring-created mock whose charge method returns `null`.",
+    "The service has no gateway because removing the override also removes the bean."
+   ],
+   "answer": 1,
+   "explanation": "`@Mock` initializes a field on the test instance; it does not change Spring's bean factory. Spring still injects the original `cardGateway`, which throws when asked to charge."
+  },
+  {
+   "q": "On a context cache miss, what happens to the ordinary `cardGateway` bean before Spring constructs `CheckoutService`?",
+   "options": [
+    "Spring registers the mock under the bean name without invoking the original `@Bean` method.",
+    "Spring constructs the service with the original gateway, then replaces its dependency during test preparation.",
+    "Spring invokes the original `@Bean` method, then swaps its result for the mock.",
+    "Spring fills the test field first, then reads that field to supply the service constructor."
+   ],
+   "answer": 0,
+   "explanation": "The bean factory post-processor installs the mock singleton before ordinary application singletons are constructed. The service receives that mock, and the test field receives the same object later."
+  },
+  {
+   "q": "Three classes have identical Boot and MVC settings. `Approvals` and `Declines` use the same named, strict override but stub opposite decisions. `Lenient` targets the same bean with the default override strategy and also stubs approval. Which classes can share a context in one JVM, assuming no eviction?",
+   "options": [
+    "All three can share because the target bean name and type are identical.",
+    "None can share because the cache treats each test class as a separate context.",
+    "Only `Approvals` and `Declines` can share because their override declarations match.",
+    "Only `Approvals` and `Lenient` can share because they stub the same decision."
+   ],
+   "answer": 2,
+   "explanation": "The override strategy is part of the metadata used for the cache key. Stubs are set inside test methods after context loading, so different decisions do not require different contexts."
+  },
+  {
+   "q": "One test method stubs the gateway, makes a charge call, and mutates another application singleton. A second method runs sequentially in the same cached context. Under the default reset behavior, what does it inherit?",
+   "options": [
+    "A fresh gateway with cleared Mockito state, and the other singleton still mutated.",
+    "The same gateway with cleared Mockito state, and the other singleton still mutated.",
+    "The same gateway with its stubs intact, and the other singleton still mutated.",
+    "The same gateway with cleared Mockito state, and the other singleton restored."
+   ],
+   "answer": 1,
+   "explanation": "`MockReset.AFTER` clears stubs and recorded interactions on the existing mock. It neither replaces that singleton nor rolls back changes to any other object."
+  },
+  {
+   "q": "A regression makes the service pass `25L` to the gateway for a request of `2599` cents. Before considering verification, how do the broad approval stub `charge(anyLong())` and the exact approval stub `charge(2599L)` behave?",
+   "options": [
+    "Both return approval because request binding supplied the expected amount before the service changed it.",
+    "Both reject the call because Mockito detects that the amount differs from the request body.",
+    "The broad stub returns approval; the exact stub misses and the switch receives `DECLINED`.",
+    "The broad stub returns approval; the exact stub misses and the switch receives `null`."
+   ],
+   "answer": 3,
+   "explanation": "`anyLong()` matches the wrong amount. The exact stub does not match it, so Mockito returns `null` by default for this enum return type. The controller's switch does not handle `null`."
+  },
+  {
+   "q": "The application calls `charge(0L)` and ignores its result, then calls `charge(2599L)` and uses its stubbed approval. The response is `201`. What does `verify(gateway).charge(2599L)` establish?",
+   "options": [
+    "It fails because it counts both calls as invocations of the same method.",
+    "It passes and proves one matching call occurred; a separate check must rule out other calls.",
+    "It passes and proves there was only one charge attempt, because only one call was stubbed.",
+    "It fails because the first recorded invocation does not match the expected argument."
+   ],
+   "answer": 1,
+   "explanation": "The verification counts invocations matching `2599L`, not all invocations of `charge`. To protect an exactly-one-attempt requirement, also check that the gateway had no other interactions."
+  },
+  {
+   "q": "Two parallel test classes share a cached context. One class finishes and resets the gateway mock while the other is still using it. Which change prevents this race while preserving context reuse?",
+   "options": [
+    "Give each method its own exact stub and keep both classes running in parallel.",
+    "Use a fresh JUnit test instance for every method in both classes.",
+    "Prevent methods that share this mock from overlapping across the two classes.",
+    "Move the shared stub configuration from test methods into each class's setup."
+   ],
+   "answer": 2,
+   "explanation": "The gateway belongs to the cached Spring context, not to a JUnit test instance. Serializing the tests that share it prevents one test's reset from clearing another test's stubs or calls."
+  }
+ ]
+}

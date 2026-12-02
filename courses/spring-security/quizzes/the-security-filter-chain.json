@@ -1,0 +1,115 @@
+{
+ "title": "The Security Filter Chain Quiz",
+ "questions": [
+  {
+   "q": "In the original ShippingSecurity configuration, a probe gets 200 from GET /status without a header but 401 when it sends an incorrect Basic password. Which explanation fits both results?",
+   "options": [
+    "The status authorization rule allows anonymous callers but denies authenticated callers without the OPERATOR role.",
+    "The status path matches the security chain only when the request includes an Authorization header.",
+    "The Basic filter continues when credentials are absent but rejects a bad password before authorization.",
+    "The status controller checks passwords only when the request includes an Authorization header."
+   ],
+   "answer": 2,
+   "explanation": "Without a Basic header, the request can reach permitAll(). With a bad password, BasicAuthenticationFilter starts the authentication response before the public rule is evaluated."
+  },
+  {
+   "q": "A developer adds securityMatcher(\"/status\") to the only SecurityFilterChain and leaves anyRequest().authenticated() inside it. What happens to an anonymous GET /shipments/S-1042 in the sample app?",
+   "options": [
+    "It reaches the shipment controller because no security chain matches the shipment path.",
+    "It receives a Basic challenge because anyRequest() extends the chain to the shipment path.",
+    "It receives Forbidden because the chain matcher denies every path outside its scope.",
+    "It receives Not Found because the chain matcher changes which routes MVC registers."
+   ],
+   "answer": 0,
+   "explanation": "The chain matcher determines whether the chain runs at all. The authorization rules inside that chain cannot protect a request that never enters it."
+  },
+  {
+   "q": "In a catch-all chain, the rules appear in this order: permitAll() for /**, authenticated() for /shipments/**, then denyAll() for anyRequest(). Which rule decides an anonymous GET /shipments/S-1042?",
+   "options": [
+    "The shipment rule decides because the narrower path takes precedence.",
+    "The final rule decides because an anonymous request has no identity.",
+    "Both path rules decide together, and the authentication requirement wins.",
+    "The broad public rule decides because it is the first match."
+   ],
+   "answer": 3,
+   "explanation": "The authorization manager checks rules in declaration order and uses the first match. Neither the narrower shipment rule nor the final denial can override the earlier public match."
+  },
+  {
+   "q": "Two security chains are tested in a known order. The first matches every request and permits all requests; the second matches /shipments/** and requires authentication. An anonymous request arrives for the existing shipment route. What happens?",
+   "options": [
+    "The proxy selects the shipment chain because its matcher is more specific.",
+    "The proxy selects only the first chain, so the shipment request proceeds.",
+    "The proxy runs both chains, so the shipment chain rejects the request.",
+    "The proxy denies the request because its path matches two different chains."
+   ],
+   "answer": 1,
+   "explanation": "FilterChainProxy uses only the first matching chain. It does not prefer a more specific later matcher or combine filters from multiple chains."
+  },
+  {
+   "q": "The only chain is a catch-all with HTTP Basic enabled. Its rules permit /status, require authentication for /shipments/S-1042, and deny all other requests. A developer adds GET /shipments/search without changing security. What does a caller with valid Basic credentials receive on that new route?",
+   "options": [
+    "403, because the caller authenticates but the fallback rule denies access.",
+    "401, because the fallback rule requests credentials for unlisted routes.",
+    "200, because valid credentials grant access to newly registered routes.",
+    "404, because routes without explicit security rules are not registered."
+   ],
+   "answer": 0,
+   "explanation": "Valid credentials establish the caller's identity, but the new path still matches denyAll(). The authenticated caller is denied before MVC invokes the new handler."
+  },
+  {
+   "q": "In the original sample, an anonymous client with no Authorization header requests /missing, a path with no MVC handler. Why can it receive 401 rather than 404?",
+   "options": [
+    "MVC selects no handler, then asks the security chain to turn its 404 into a challenge.",
+    "The firewall checks for a registered MVC handler and challenges requests with no match.",
+    "The catch-all authorization rule requires authentication before MVC looks for a handler.",
+    "The Basic filter challenges every request without a credential header before checking its path."
+   ],
+   "answer": 2,
+   "explanation": "The security filters run before MVC resolves a handler. An anonymous request that fails the catch-all rule can be challenged without MVC ever checking whether the path exists."
+  },
+  {
+   "q": "A developer replaces the sample user's OPERATOR role with VIEWER but keeps the username and password unchanged. What happens when the caller sends those valid credentials to GET /shipments/S-1042 under the original rules?",
+   "options": [
+    "The request is denied because the shipment rule requires the original OPERATOR role.",
+    "The request succeeds because the shipment rule checks authentication, not the caller's role.",
+    "The request is challenged because Basic authentication validates the role along with the password.",
+    "The request is denied because MVC uses the account role to select the shipment handler."
+   ],
+   "answer": 1,
+   "explanation": "The shipment request reaches authenticated(), which does not check for OPERATOR or any other role. Changing the role does not prevent valid credentials from satisfying that rule."
+  },
+  {
+   "q": "In the sample app, a shipment request without credentials and one with a wrong Basic password both return 401. Which pair identifies the components that start the authentication response in those two cases, respectively?",
+   "options": [
+    "BasicAuthenticationFilter without credentials; ExceptionTranslationFilter with the wrong password.",
+    "AuthorizationFilter without credentials; DaoAuthenticationProvider with the wrong password.",
+    "AnonymousAuthenticationFilter without credentials; AuthorizationFilter with the wrong password.",
+    "ExceptionTranslationFilter without credentials; BasicAuthenticationFilter with the wrong password."
+   ],
+   "answer": 3,
+   "explanation": "The missing header lets processing reach authorization, whose denial is caught by ExceptionTranslationFilter. A wrong password causes BasicAuthenticationFilter to invoke the authentication entry point before authorization runs."
+  },
+  {
+   "q": "During an anonymous shipment request, the debugger shows an Authentication object representing the anonymous caller. Why does the authenticated() rule still fail?",
+   "options": [
+    "The rule accepts only authentication objects that include the OPERATOR role.",
+    "The object represents an anonymous caller, not a successfully authenticated identity.",
+    "The object must first be saved across requests before authorization accepts it.",
+    "The rule reads the credential header instead of inspecting the available authentication object."
+   ],
+   "answer": 1,
+   "explanation": "AnonymousAuthenticationFilter can supply a token so downstream code has a representation of the caller. The presence of that token does not make the caller signed in."
+  },
+  {
+   "q": "The security context holder is cleared as request processing unwinds. What does that cleanup guarantee for the default thread-local holder?",
+   "options": [
+    "The authenticated account is removed from the user directory after the request.",
+    "Any persisted login state is deleted before the same caller can send another request.",
+    "A later request on the reused thread cannot inherit the previous caller from that holder.",
+    "The request thread is retired so no later request can run on it."
+   ],
+   "answer": 2,
+   "explanation": "The cleanup removes the context from the current thread so it does not leak to another request. It does not imply that a context repository deleted any persisted login state."
+  }
+ ]
+}

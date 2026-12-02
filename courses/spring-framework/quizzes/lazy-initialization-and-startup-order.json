@@ -1,0 +1,115 @@
+{
+ "title": "Lazy Initialization and Startup Order Quiz",
+ "questions": [
+  {
+   "q": "With Boot's broad lazy setting off, the catalog factory method is marked @Lazy and DirectPriceEndpoint takes a PriceCatalog. Why does a missing file still prevent startup?",
+   "options": [
+    "Spring removes the lazy flag from every bean referenced by an eager singleton.",
+    "Spring invokes the catalog factory method while registering its bean definition.",
+    "Spring resolves the endpoint's constructor argument before invoking the constructor.",
+    "Spring resolves controller dependencies while opening the Tomcat listening port."
+   ],
+   "answer": 2,
+   "explanation": "Definition-level @Lazy skips the catalog's own eager lookup. The eager endpoint still needs the catalog as a constructor argument, so resolving that argument triggers creation during refresh."
+  },
+  {
+   "q": "You keep ObjectProvider<PriceCatalog> in DeferredPriceEndpoint's constructor signature but call getObject() there and store its result. What happens if the file is missing and broad lazy initialization is off?",
+   "options": [
+    "Refresh fails because constructing the eager endpoint now triggers catalog creation.",
+    "Refresh succeeds because the provider queues catalog creation until refresh completes.",
+    "Refresh succeeds because the provider returns a proxy until the first catalog method call.",
+    "Refresh fails because an eager bean cannot receive a provider for a lazy dependency."
+   ],
+   "answer": 0,
+   "explanation": "Injecting the provider does not load the catalog, but calling getObject() does. Moving that call into the eager endpoint's constructor moves the file read back into refresh."
+  },
+  {
+   "q": "With proxy-catalog active and broad lazy initialization off, you remove @Lazy from the catalog factory method but leave it on the endpoint's constructor parameter. Why can the file still be read during refresh?",
+   "options": [
+    "Creating the injection-point proxy requires Spring to construct a catalog as its template.",
+    "Resolving the annotated parameter requires Spring to initialize its target before injection.",
+    "Registering the price route requires Spring to invoke the proxied catalog lookup method.",
+    "Pre-instantiating eager singletons reaches the catalog definition independently of the proxy."
+   ],
+   "answer": 3,
+   "explanation": "Injection-point @Lazy defers resolution through the endpoint's proxy. It does not make the catalog definition lazy, so the eager singleton pass can still create the target on its own."
+  },
+  {
+   "q": "PriceCatalog must become a final class, and the preview must still defer file access until a price request. Which change keeps both requirements without introducing another catalog type?",
+   "options": [
+    "Keep the lazy definition and inject PriceCatalog directly into the eager endpoint.",
+    "Keep the lazy definition and resolve ObjectProvider<PriceCatalog> inside the request handler.",
+    "Keep the lazy definition and retain @Lazy on the concrete constructor parameter.",
+    "Make the definition eager and resolve ObjectProvider<PriceCatalog> inside the request handler."
+   ],
+   "answer": 1,
+   "explanation": "The provider can return a final concrete type because it does not need to subclass it. Keeping the definition lazy also prevents the eager startup pass from loading it independently."
+  },
+  {
+   "q": "In default mode, /shop succeeds and the first price request fails because the supplier file is missing. An operator then puts a valid file at the configured path without restarting. What can the next price request do?",
+   "options": [
+    "Attempt creation again and share the resulting snapshot if the load succeeds.",
+    "Reuse the empty catalog installed when the factory method threw its exception.",
+    "Reuse the cached creation failure until the application context is refreshed.",
+    "Retry only after a different endpoint obtains a new provider from the factory."
+   ],
+   "answer": 0,
+   "explanation": "A failed factory invocation leaves no completed singleton to reuse. A later lookup can retry creation, and a successful load publishes the singleton for subsequent requests."
+  },
+  {
+   "q": "Two price requests arrive together in default mode before any catalog exists. The first load succeeds, and both requests look up known product codes. What behavior should you expect?",
+   "options": [
+    "Both requests load the file independently, but only one snapshot remains cached.",
+    "One request loads the file, while the other receives a temporary empty snapshot.",
+    "One request loads the file, while the other can wait and reuse the shared snapshot.",
+    "A dedicated initialization worker loads the file while both request threads wait."
+   ],
+   "answer": 2,
+   "explanation": "The ordinary singleton registry coordinates creation. The request that triggers creation does the work synchronously, and an overlapping lookup can wait for the completed instance."
+  },
+  {
+   "q": "GET /prices/MUG-1 returns 1299 in default mode. You replace the file with a valid one containing MUG-1=1499. With the same application context, what does the next request do?",
+   "options": [
+    "It returns 1499 because each provider lookup reruns the catalog's factory method.",
+    "It returns 1299 because each lookup reuses the already initialized singleton snapshot.",
+    "It returns 1499 because a lazy singleton reloads when its source file changes.",
+    "It returns 1299 but rereads the file to check whether the snapshot is stale."
+   ],
+   "answer": 1,
+   "explanation": "getObject() performs a bean lookup, not a file read. After a successful load, the lookup returns the immutable singleton snapshot; reloading would require a separate mechanism."
+  },
+  {
+   "q": "Which sequence applies to the bean factory in the lesson's Boot servlet application context?",
+   "options": [
+    "Refresh creates the factory, the scanner registers @Bean methods, then eager creation begins.",
+    "Configuration processing creates the factory, the definition reader instantiates scanned controllers, then refresh reuses it.",
+    "Context construction creates a temporary factory, refresh replaces it, then the definition reader loads the catalog.",
+    "Context construction creates the factory, refresh reuses it, then configuration processing registers @Bean definitions."
+   ],
+   "answer": 3,
+   "explanation": "GenericApplicationContext constructs its factory before refresh. obtainFreshBeanFactory() obtains that existing factory, and configuration processing registers the catalog recipe without invoking the factory method."
+  },
+  {
+   "q": "With direct-catalog active, a breakpoint hits CatalogConfiguration.priceCatalog() just before it tries to open a missing file. What has happened to embedded Tomcat at that point?",
+   "options": [
+    "Tomcat has not been created because server construction follows eager singleton initialization.",
+    "Tomcat has been created, but its server-start lifecycle has not opened the port.",
+    "Tomcat has started its lifecycle, but Boot's readiness state keeps the socket closed.",
+    "Tomcat is already listening because its connectors start before eager singleton initialization."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates Tomcat in onRefresh() with its connectors deferred. The eager catalog lookup occurs afterward, before finishRefresh() can start the web server lifecycle and open the port."
+  },
+  {
+   "q": "Suppose PriceCatalog gains an injected field and a @PostConstruct method. In default mode, when does the callback run on the first successful price lookup?",
+   "options": [
+    "During definition processing, after metadata is registered but before any instance exists.",
+    "During refresh, after the endpoint receives the provider but before Tomcat starts.",
+    "During catalog creation, after injection and before the provider returns the singleton.",
+    "During request handling, after the provider returns and the endpoint calls priceInCents()."
+   ],
+   "answer": 2,
+   "explanation": "CommonAnnotationBeanPostProcessor invokes @PostConstruct after injection as part of bean initialization. The first successful lookup completes that initialization before returning the catalog to the handler."
+  }
+ ]
+}

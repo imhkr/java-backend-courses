@@ -1,0 +1,115 @@
+{
+ "title": "Gradle Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "A teammate clones the unchanged repository into a directory called shipping-quotes-review and runs ./gradlew installDist. Where does the generated Unix launch script appear?",
+   "options": [
+    "At build/install/shipping-quotes-review/bin/shipping-quotes-review, using the checkout name for both parts.",
+    "At build/install/shipping-quotes/bin/ShippingQuotes, using the project name and main class.",
+    "At build/install/shipping-quotes/bin/shipping-quotes, using the explicitly configured project name.",
+    "At build/install/shipping-quotes-review/bin/shipping-quotes, using the checkout and project names."
+   ],
+   "answer": 2,
+   "explanation": "The settings script fixes the root project name as shipping-quotes. The application plugin uses it for both the installed directory and the launch script, regardless of the checkout name."
+  },
+  {
+   "q": "A fresh runner has a JDK 25 and the committed Wrapper files, but no global Gradle installation or cached Gradle distribution. What does ./gradlew --version need to do?",
+   "options": [
+    "Use the committed scripts and Wrapper JAR to download and start the configured Gradle distribution.",
+    "Use the committed scripts and build script to generate and start a local Gradle distribution.",
+    "Use a globally installed Gradle executable to download and start the version specified by the Wrapper.",
+    "Use the committed Wrapper JAR as the full Gradle distribution and start it without a download."
+   ],
+   "answer": 0,
+   "explanation": "A global Gradle executable was needed to generate the Wrapper in the lesson, not to use it. The committed Wrapper JAR bootstraps the distribution named in the properties file; it does not contain that distribution."
+  },
+  {
+   "q": "A runner successfully executes ./gradlew --version on a supported JVM but has no detected JDK 25 and no toolchain provisioning configured. What should you expect when it tries to compile the project?",
+   "options": [
+    "Compilation succeeds by targeting Java 25 with the compiler from the launcher JVM.",
+    "Compilation succeeds because the Wrapper downloads a JDK alongside the Gradle distribution.",
+    "Compilation succeeds because the toolchain request is only a hint when Gradle can launch.",
+    "Compilation fails because the requested Java 25 toolchain is unavailable despite Gradle launching."
+   ],
+   "answer": 3,
+   "explanation": "Launching Gradle and finding the requested compiler are separate checks. The toolchain declaration requires Java 25 for compilation but does not install it by itself."
+  },
+  {
+   "q": "A developer changes only ShippingQuotesTest.java so that one assertion would fail. Why can ./gradlew run --args='6' still print 0 and succeed?",
+   "options": [
+    "The run task selects test compilation but excludes test execution from its prerequisites.",
+    "The run task uses production classes and does not select the project's test tasks.",
+    "The run task executes tests only when it also needs to recompile production classes.",
+    "The run task executes the tests but uses only the application's result to determine success."
+   ],
+   "answer": 1,
+   "explanation": "The application run task requests the production work needed to launch the main class. It does not compile or run the tests, so a broken assertion does not affect this invocation."
+  },
+  {
+   "q": "A maintainer argues that ./gradlew build guarantees all tests finish before any assembly work starts. What does the lesson's task graph establish instead?",
+   "options": [
+    "Build requires verification and assembly, but that alone imposes no order between those branches.",
+    "Assembly must finish before verification because test consumes the packaged application JAR.",
+    "Verification must finish before assembly because build declares check as a prerequisite first.",
+    "Build orders verification and assembly according to where their tasks are registered in the script."
+   ],
+   "answer": 0,
+   "explanation": "Both check and assemble are prerequisites of build. Sharing a dependent task does not make either branch a prerequisite of the other."
+  },
+  {
+   "q": "Why does the build declare junit-platform-launcher with testRuntimeOnly rather than treating the JUnit BOM as its replacement?",
+   "options": [
+    "The BOM supplies the test engine at runtime, while the launcher dependency supplies assertion APIs for compilation.",
+    "The BOM supplies the launcher to all classpaths, while testRuntimeOnly restricts its version to tests.",
+    "The BOM supplies compatible versions, while the launcher dependency supplies code used during test execution.",
+    "The BOM configures Gradle's test discovery, while the launcher dependency installs the Java toolchain for tests."
+   ],
+   "answer": 2,
+   "explanation": "The BOM contributes version constraints, not executable classes. The separate runtime dependency puts the JUnit Platform launcher on the test runtime classpath without adding it to the test compilation classpath."
+  },
+  {
+   "q": "Yesterday's HTML test report shows all tests passing. Today's ./gradlew test stops at compileTestJava with a compiler error. What can you conclude?",
+   "options": [
+    "Today's tests passed from existing class files, even though recompiling the test sources failed.",
+    "Today's tests did not run, and the passing report may still be from yesterday's invocation.",
+    "Today's test JVM ran and recorded the compiler error before it discovered any tests.",
+    "Gradle deleted yesterday's report, so any passing report must come from another task."
+   ],
+   "answer": 1,
+   "explanation": "Test compilation is a prerequisite of test execution. A compilation failure prevents a new test run, and an existing HTML report can remain on disk."
+  },
+  {
+   "q": "A packaging task is lazily registered and has no dependency or ordering relationship with test. What does lazy registration allow during an invocation that requests only test?",
+   "options": [
+    "Gradle can realize the packaging task but defer its configuration until the test JVM exits.",
+    "Gradle can add the packaging task to the plan and mark it UP-TO-DATE without inspecting inputs.",
+    "Gradle can postpone evaluating the entire build script until after the test tasks have been selected.",
+    "Gradle can leave the packaging task unrealized because selecting test does not require that task."
+   ],
+   "answer": 3,
+   "explanation": "Registration exposes the task without necessarily creating and configuring its object. If nothing else in the invocation needs the packaging task, it can remain unrealized rather than entering the test plan."
+  },
+  {
+   "q": "You run ./gradlew test --rerun-tasks --info, then immediately run ./gradlew test --info without changing tracked inputs or outputs. What does UP-TO-DATE mean for a task in the second invocation?",
+   "options": [
+    "The task is removed from the plan, so its prerequisites are ignored for the entire invocation.",
+    "The task remains selected, but Gradle skips its actions because its existing outputs are current.",
+    "The task executes again, but Gradle suppresses the worker's output because its inputs are unchanged.",
+    "The task runs only its output-writing actions, reusing the result of its other actions."
+   ],
+   "answer": 1,
+   "explanation": "An up-to-date check affects execution, not selection. The task can still be in the plan even though Gradle has no reason to execute its actions again."
+  },
+  {
+   "q": "You put the lesson's eagerNoteFile snippet at the top level of build.gradle.kts and run ./gradlew help --no-configuration-cache. When does the note get written?",
+   "options": [
+    "After the help task finishes, because Gradle applies build-script changes during its shutdown phase.",
+    "During help execution, because help automatically runs any top-level file writes as task actions.",
+    "During project configuration, because evaluating the build script executes the top-level write.",
+    "It isn't written, because the task graph does not contain either of the shipping-note tasks."
+   ],
+   "answer": 2,
+   "explanation": "The write is an ordinary statement in the build script, not a task action. It runs when Gradle evaluates the script, regardless of whether the selected task needs the note."
+  }
+ ]
+}

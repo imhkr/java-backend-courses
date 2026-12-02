@@ -1,0 +1,115 @@
+{
+ "title": "Scheduling, Affinity and Disruption Budgets Quiz",
+ "questions": [
+  {
+   "q": "All six invoice Pods run on approved workers. An operator removes the `workload-pool=apps` label from one worker without changing the Deployment. What does the required node affinity rule do?",
+   "options": [
+    "It evicts the existing Pods and rejects future invoice Pods on that worker.",
+    "It leaves the existing Pods alone and allows replacements on that worker until a rollout.",
+    "It leaves the existing Pods alone and rejects future invoice Pods on that worker.",
+    "It restarts the existing containers in place and rejects future invoice Pods on that worker."
+   ],
+   "answer": 2,
+   "explanation": "`requiredDuringSchedulingIgnoredDuringExecution` checks the label when placing a new Pod. Removing the label does not evict existing Pods or trigger a Deployment rollout."
+  },
+  {
+   "q": "An eligible worker already hosts an invoice Pod but sits in the least populated zone. Another eligible worker has no invoice Pod but sits in the most populated zone. How does the example Deployment resolve the conflict?",
+   "options": [
+    "The scheduler combines both preferences with other enabled scores and may choose either worker.",
+    "The scheduler excludes the second worker because zone skew applies before hostname scoring.",
+    "The scheduler chooses the first worker because a zone preference outranks a hostname preference.",
+    "The scheduler excludes the first worker because hostname separation applies before zone scoring."
+   ],
+   "answer": 0,
+   "explanation": "Preferred Pod anti-affinity and `ScheduleAnyway` topology spread both contribute scores. Neither rejects a candidate or guarantees which Node wins."
+  },
+  {
+   "q": "A replacement requests `750m` CPU and `768Mi` memory. Every eligible worker has enough unallocated memory, but none has `750m` of allocatable CPU left after existing requests. Live CPU usage is low. Why does the replacement stay unassigned?",
+   "options": [
+    "Resource fit adds up spare CPU across eligible Nodes, then checks zone balance.",
+    "Resource fit compares the new request with the CPU usage reported by running containers.",
+    "Resource fit checks whether the budget can release CPU reserved for the evicted Pod.",
+    "Resource fit compares the new request with allocatable CPU already committed through requests."
+   ],
+   "answer": 3,
+   "explanation": "The scheduler checks whether the new Pod's requests fit alongside existing requests on a single Node. Low live usage does not free capacity for that calculation."
+  },
+  {
+   "q": "A replacement gets a Node assignment, but its image pull fails. What explains why the disruption allowance has not returned?",
+   "options": [
+    "The ReplicaSet creates the replacement only after the image pull succeeds.",
+    "The binding records placement, but the budget needs the replacement to become Ready.",
+    "The scheduler completes the binding only after the first readiness probe succeeds.",
+    "The kubelet reports the pull failure, but the budget treats bound Pods as healthy."
+   ],
+   "answer": 1,
+   "explanation": "Binding assigns the Pod to a Node. A failed image pull prevents startup and readiness, so the replacement does not restore healthy capacity for the PDB."
+  },
+  {
+   "q": "Six invoice Pods are Ready and `minAvailable` is five. Two operators request eviction of different healthy Pods before either Pod visibly starts terminating. What keeps both requests from spending the same allowance?",
+   "options": [
+    "The Eviction API records the accepted disruption in PDB status before proceeding with deletion.",
+    "The scheduler reserves a replacement slot before the API server accepts each eviction.",
+    "The ReplicaSet reduces its desired count before either eviction can proceed to deletion.",
+    "The API server waits for the kubelet to report the first Pod as unready before accepting it."
+   ],
+   "answer": 0,
+   "explanation": "Eviction handling updates PDB status before proceeding with deletion. That update accounts for the accepted disruption even before the controller observes the Pod terminating."
+  },
+  {
+   "q": "The team replaces its soft zone rule with `DoNotSchedule`, `maxSkew: 1`, and `minDomains: 3`. All Nodes in one zone are gone. Each of the two remaining eligible zones has two matching Pods and room for another. What happens to the next replica?",
+   "options": [
+    "It can use either zone because their current counts match and the new skew would be one.",
+    "It can use either zone because `minDomains` falls to the number of surviving zones.",
+    "It stays unassigned because adding it makes the target zone's count three against a minimum of zero.",
+    "It must use a surviving zone with an empty hostname so zone skew stays within one."
+   ],
+   "answer": 2,
+   "explanation": "When fewer than three eligible domains exist, `minDomains: 3` makes the global minimum zero. Placing the Pod would make the candidate zone's skew three, exceeding `maxSkew: 1`."
+  },
+  {
+   "q": "The Deployment scales down and settles at five desired, Ready replicas. How do `minAvailable: 5` and `maxUnavailable: 1` compare when used as alternative budgets?",
+   "options": [
+    "`minAvailable: 5` permits one healthy eviction; `maxUnavailable: 1` permits none.",
+    "`minAvailable: 5` permits no healthy evictions; `maxUnavailable: 1` permits one.",
+    "Both budgets permit one healthy eviction because all five desired replicas are Ready.",
+    "Neither budget permits a healthy eviction because both retain a floor of five."
+   ],
+   "answer": 1,
+   "explanation": "The absolute floor stays at five under `minAvailable: 5`. With `maxUnavailable: 1` and a desired count of five, the budget can admit one healthy eviction and leave four healthy replicas."
+  },
+  {
+   "q": "The budget has `minAvailable: 5`. Four invoice Pods are Ready, and the other two are Running but unready. What changes if the team switches from `IfHealthyBudget` to `AlwaysAllow`?",
+   "options": [
+    "It can evict a running, unready Pod only after the scheduler binds a replacement elsewhere.",
+    "It must defer eviction of a running, unready Pod until a fifth Pod becomes Ready.",
+    "It can evict a Ready Pod while below target if a running, unready Pod stays in place.",
+    "It can evict a running, unready Pod while below target, but gains no allowance to evict a Ready Pod."
+   ],
+   "answer": 3,
+   "explanation": "`AlwaysAllow` lets the Eviction API remove running, unready Pods even below the healthy target. It does not relax the budget for Ready Pods."
+  },
+  {
+   "q": "A drain times out after one eviction. The replacement still has no Node assignment, the target worker remains unschedulable, and the budget has no allowance. What should the operator do first?",
+   "options": [
+    "Retry with `--disable-eviction` so the drain can finish while the replacement is pending.",
+    "Check `FailedScheduling` and eligible capacity before deciding whether to resume or uncordon.",
+    "Change the readiness probe and retry so the replacement can finish becoming Ready.",
+    "Lower `minAvailable` and retry so the scheduler can fit the replacement on another worker."
+   ],
+   "answer": 1,
+   "explanation": "A Pod without a Node needs placement diagnostics, not probe changes. A timeout does not undo the cordon or completed evictions, and `--disable-eviction` would bypass the budget."
+  },
+  {
+   "q": "A Deployment rollout leaves five invoice Pods Ready just as an operator tries to evict another healthy invoice Pod. With `minAvailable: 5`, which outcome is consistent with the lesson?",
+   "options": [
+    "The budget governs rollout removals as well as drain evictions, so both must wait.",
+    "The rollout follows its own strategy, so rollout-related readiness losses do not affect drain allowance.",
+    "The rollout follows its own strategy, but the budget can refuse the drain's eviction.",
+    "The budget governs rollout removals, but the drain uses the Deployment's rollout strategy."
+   ],
+   "answer": 2,
+   "explanation": "The Deployment controller follows its rollout strategy without requesting PDB permission. The PDB still sees the reduced healthy count and can deny an eviction from a concurrent drain."
+  }
+ ]
+}

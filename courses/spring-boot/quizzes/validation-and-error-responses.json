@@ -1,0 +1,115 @@
+{
+ "title": "Validation and Error Responses Quiz",
+ "questions": [
+  {
+   "q": "What happens when the original endpoint receives {\"name\":\"\",\"memberLimit\":\"many\"} as application/json?",
+   "options": [
+    "It returns 400 validation_failed with a blank error for name.",
+    "It returns 400 validation_failed with errors for both fields.",
+    "It returns 400 invalid_body with an empty fields array.",
+    "It returns 400 invalid_body with a field error for memberLimit."
+   ],
+   "answer": 2,
+   "explanation": "Jackson cannot decode \"many\" as an Integer, so MVC never validates the blank name. The unreadable-body handler returns an empty fields array."
+  },
+  {
+   "q": "What does the original endpoint return for {\"name\":\"Atlas\"}, even if Atlas is already in the map?",
+   "options": [
+    "400 validation_failed with required for memberLimit.",
+    "400 validation_failed with out_of_range for memberLimit.",
+    "409 project_name_taken with already_taken for name.",
+    "400 invalid_body with an empty list of field errors."
+   ],
+   "answer": 0,
+   "explanation": "The missing Integer component is null. @NotNull rejects it before the service can check whether Atlas is taken; @Min and @Max do not reject null."
+  },
+  {
+   "q": "A form currently identifies a blank name by matching the message \"Enter a project name.\" Which change preserves the API contract without making the form depend on English wording?",
+   "options": [
+    "Match the top-level message, then find the first entry with code blank.",
+    "Match HTTP 400, then highlight name whenever fields is nonempty.",
+    "Match validation_failed, then treat the first fields entry as name.",
+    "Match validation_failed, then find the name entry with code blank."
+   ],
+   "answer": 3,
+   "explanation": "The top-level code identifies the failure category, and the field name and field code identify the specific issue. Message wording can change, and other fields may appear first."
+  },
+  {
+   "q": "A developer removes @Valid from create but leaves @RequestBody and all record constraints in place. On a fresh process, what happens with {\"name\":\"\",\"memberLimit\":0}?",
+   "options": [
+    "MVC rejects the empty name with 400 validation_failed before decoding the limit.",
+    "The controller passes the record to the service, which stores it and returns 201.",
+    "MVC rejects the zero limit with 400 invalid_body before calling the controller.",
+    "The binder reports both violations, and the advice returns 400 validation_failed."
+   ],
+   "answer": 1,
+   "explanation": "Both values can be decoded. Without @Valid, MVC does not run the record constraints for this argument, and the service does not independently reject either value."
+  },
+  {
+   "q": "A developer adds BindingResult immediately after the @Valid @RequestBody parameter but leaves the controller body unchanged. What happens on a fresh process with {\"name\":\"Atlas\",\"memberLimit\":101}?",
+   "options": [
+    "The controller runs with a recorded violation but creates the project anyway.",
+    "The resolver throws MethodArgumentNotValidException before the controller can run.",
+    "The resolver passes the invalid record with an empty BindingResult to the controller.",
+    "The controller runs, but MVC converts its 201 response into 400 during serialization."
+   ],
+   "answer": 0,
+   "explanation": "The adjacent BindingResult lets the controller handle validation errors itself. Because the method ignores those errors, it still calls the service and returns 201."
+  },
+  {
+   "q": "For the original request {\"name\":\"\",\"memberLimit\":0}, how are the entries in fields ordered, and why?",
+   "options": [
+    "name/blank, then memberLimit/out_of_range, because record component order is preserved.",
+    "name/blank, then memberLimit/out_of_range, because field code is the primary sort key.",
+    "memberLimit/out_of_range, then name/blank, because field name is the primary sort key.",
+    "memberLimit/out_of_range, then name/blank, because numeric violations are added first."
+   ],
+   "answer": 2,
+   "explanation": "The advice sorts by field name first and uses the field code only to break ties. The order does not depend on record declaration order or validator output order."
+  },
+  {
+   "q": "Suppose decoding accepts \"5\" as the Integer value 5. The team wants to reject that JSON string while still accepting the JSON number 5. Where should it enforce the distinction?",
+   "options": [
+    "In a constraint on memberLimit, where the validator receives the Integer value.",
+    "In decoding, while the converter can still distinguish the two JSON tokens.",
+    "In the controller, after @Valid has checked the decoded request record.",
+    "In the validation advice, when it translates a memberLimit FieldError."
+   ],
+   "answer": 1,
+   "explanation": "After conversion, both representations produce the same Integer. A Java field constraint cannot recover the original token type; the rule belongs at the decoding boundary."
+  },
+  {
+   "q": "The JSON property memberLimit is renamed to member_limit, but the Java record component keeps its old name. The API requires validation errors to identify the public JSON property. What should change?",
+   "options": [
+    "Keep memberLimit in fields because validation runs on the record, not the JSON.",
+    "Move member_limit into the message while keeping memberLimit in fields.",
+    "Add a second field error for member_limit alongside the memberLimit entry.",
+    "Map the internal memberLimit validation path to member_limit in the response."
+   ],
+   "answer": 3,
+   "explanation": "The field identifier is part of the public contract. Translating the internal path lets clients associate the violation with the property they actually send."
+  },
+  {
+   "q": "A cross-field constraint reports a violation on the ProjectRequest record itself, not on a component. If it is the only violation, what does the existing advice return?",
+   "options": [
+    "201 Created, because MVC checks only field errors before calling the controller.",
+    "400 validation_failed with an empty fields array, because the advice reads only field errors.",
+    "400 invalid_body with an empty fields array, because the violation has no field path.",
+    "400 validation_failed with a synthetic field error named after the request record."
+   ],
+   "answer": 1,
+   "explanation": "The object-level violation still makes the binding result contain errors, so MVC rejects the argument. The advice reads only getFieldErrors(), leaving the public fields array empty."
+  },
+  {
+   "q": "Two application instances each keep their own ProjectService map. Two valid Atlas requests reach different instances at the same time. What does putIfAbsent guarantee?",
+   "options": [
+    "Only one request can succeed because both instances compute the same map key.",
+    "Both requests can initially succeed, but the duplicate is detected when MVC writes the responses.",
+    "Both requests can succeed because each atomic insertion applies only to its own map.",
+    "Only one request can succeed because the service is a Spring singleton in each instance."
+   ],
+   "answer": 2,
+   "explanation": "The atomic check and insert protects one map. Separate instances do not share that state, so cross-instance uniqueness requires a shared write boundary."
+  }
+ ]
+}

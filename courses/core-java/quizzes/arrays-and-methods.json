@@ -1,0 +1,93 @@
+{
+ "title": "Arrays and Methods Quiz",
+ "questions": [
+  {
+   "q": "A reader creates `new int[3]` and fills positions starting at index zero. A real line can cost zero cents. What should the reader pass with the array so the next method can distinguish real lines from unused positions?",
+   "options": [
+    "The sum of the prices written so far.",
+    "The length of the array allocated for prices.",
+    "The number of line prices actually written.",
+    "The index of the last nonzero price."
+   ],
+   "answer": 2,
+   "explanation": "An unwritten `int` position already contains zero, so its value cannot distinguish it from a real zero-cent line. Because the reader fills positions in order, the number written identifies exactly which positions contain real lines."
+  },
+  {
+   "q": "The caller starts with `int[] prices = {1299, 250, 499};`, calls `revise(prices)`, and then calls `OrderTotals.totalCents(prices)`. What total does it get?\n\n```java\nstatic void revise(int[] lines) {\n    lines[0] = 999;\n    lines = new int[] {250, 499};\n    lines[1] = 0;\n}\n```",
+   "options": [
+    "1748 cents",
+    "250 cents",
+    "1498 cents",
+    "2048 cents"
+   ],
+   "answer": 0,
+   "explanation": "The first write changes the caller's array because `lines` initially refers to it. Reassigning `lines` changes only the parameter, so the last write goes to the new array and the caller still has `{999, 250, 499}`."
+  },
+  {
+   "q": "A caller runs `capWithWrongBound(prices, 300)` on `{1299, 250, 499}`, catches the `ArrayIndexOutOfBoundsException`, and inspects the same array. What does it contain?",
+   "options": [
+    "[1299, 250, 499]",
+    "[300, 250, 499]",
+    "[300, 300, 300]",
+    "[300, 250, 300]"
+   ],
+   "answer": 3,
+   "explanation": "The loop processes all three valid positions before it attempts index `3`. The exception does not undo the earlier writes."
+  },
+  {
+   "q": "A `Line` has a writable `cents` field, and its constructor sets that field. What prices do `original[0]` and `original[1]` report after this code runs?\n\n```java\nLine[] original = {new Line(1299), new Line(250)};\nLine[] copy = original.clone();\ncopy[0].cents = 999;\ncopy[1] = new Line(499);\n```",
+   "options": [
+    "1299 and 250 cents",
+    "999 and 250 cents",
+    "1299 and 499 cents",
+    "999 and 499 cents"
+   ],
+   "answer": 1,
+   "explanation": "Cloning creates separate array positions but copies the references stored in them. The first write edits a shared `Line`; the second replaces a reference only in the clone."
+  },
+  {
+   "q": "What values do `cappedTotal` and `OrderTotals.totalCents(prices)` have after this loop?\n\n```java\nint[] prices = {1299, 250, 499};\nlong cappedTotal = 0;\nfor (int price : prices) {\n    price = Math.min(price, 300);\n    cappedTotal += price;\n}\n```",
+   "options": [
+    "`cappedTotal` is `850`; `totalCents(prices)` returns `2048`.",
+    "`cappedTotal` is `850`; `totalCents(prices)` returns `850`.",
+    "`cappedTotal` is `2048`; `totalCents(prices)` returns `850`.",
+    "`cappedTotal` is `2048`; `totalCents(prices)` returns `2048`."
+   ],
+   "answer": 0,
+   "explanation": "The loop adds the capped local values, `300`, `250`, and `300`. Assigning to `price` never writes to the array, so a later sum still reads the original prices."
+  },
+  {
+   "q": "A checkout test needs to distinguish a valid order with no lines from missing order data. What happens when it calls `totalCents(new int[0])` and `totalCents(null)`?",
+   "options": [
+    "Both calls return zero because neither supplies a price.",
+    "The empty array throws; the null reference returns zero.",
+    "The empty array returns zero; the null reference throws.",
+    "Both calls throw because neither has an index zero."
+   ],
+   "answer": 2,
+   "explanation": "A zero-length array has a readable length, so the loop skips its body and returns zero. Reading the length through a null reference throws `NullPointerException`."
+  },
+  {
+   "q": "A test catches the exceptions from `replaceFirstPriceInPlace(null, -1)` and then `replaceFirstPriceInPlace(prices, -1)`, where `prices` starts as `{1299}`. What does it observe?",
+   "options": [
+    "`IllegalArgumentException`, then `IllegalArgumentException`; the price stays `1299`.",
+    "`NullPointerException`, then `IllegalArgumentException`; the price stays `1299`.",
+    "`NullPointerException`, then `IllegalArgumentException`; the price becomes `-1`.",
+    "`IllegalArgumentException`, then `NullPointerException`; the price stays `1299`."
+   ],
+   "answer": 1,
+   "explanation": "The helper checks for null before checking the replacement price. Both calls fail validation before reaching the array assignment."
+  },
+  {
+   "q": "A class stores prices in a `private final int[]`. Each caller needs an editable `int[]`, but its edits must not affect the stored prices or another caller's result. What should the accessor do?",
+   "options": [
+    "Assign the stored reference to a local variable and return it.",
+    "Keep the stored field `final` and return its array reference directly.",
+    "Clone the stored array once and return that clone to every caller.",
+    "Clone the stored array separately on each call and return that clone."
+   ],
+   "answer": 3,
+   "explanation": "A fresh `int[]` clone gives each caller independent positions. Returning the original reference exposes the stored array, and reusing one clone makes callers share their edits."
+  }
+ ]
+}

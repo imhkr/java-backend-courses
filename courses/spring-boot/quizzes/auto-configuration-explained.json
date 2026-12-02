@@ -2,114 +2,114 @@
  "title": "Auto-Configuration Explained Quiz",
  "questions": [
   {
-   "q": "What does @ConditionalOnMissingBean check?",
+   "q": "A breakpoint in AutoConfigurationImportSelector.getCandidateConfigurations shows the JDBC template auto-configuration among the candidate names. What can you conclude at that point?",
    "options": [
-    "Whether a class is available on the classpath",
-    "Whether a property has a specific value in the environment",
-    "Whether a suitable bean definition has already been registered",
-    "Whether a bean instance has been created and is ready for use"
+    "It passed its class-level checks, but its missing-bean condition has not yet been evaluated.",
+    "Its default template definition was registered, but the corresponding bean has not yet been created.",
+    "Its name was discovered as a candidate, but it may still be filtered out or fail a later condition.",
+    "It passed import filtering, but its default template factory has not yet been called."
    ],
    "answer": 2,
-   "explanation": "@ConditionalOnMissingBean looks for a suitable bean definition that is already registered. If one exists, the conditional default is skipped."
+   "explanation": "Candidate discovery reads class names from imports resources. Exclusions, import filters, and conditions can still affect what gets imported and which definitions are registered."
   },
   {
-   "q": "When Boot's conditions for a bean method match, what happens, and when are the bean instances typically created?",
+   "q": "Which account correctly distinguishes how the scanned OrderLookup definition and the shipmentLookup @Bean definition enter the factory?",
    "options": [
-    "Bean definitions are registered, and instances are generally created later during context refresh",
-    "Only the imports file is updated, and no bean definitions are registered until a request arrives",
-    "Instances are created immediately during condition evaluation, before any bean definitions exist",
-    "The condition evaluator creates instances and stores them as files on the classpath for later loading"
+    "The scanner registers OrderLookup during parsing; the configuration class reader registers the runner definition from the @Bean method.",
+    "The scanner collects OrderLookup without registering it; the configuration class reader later registers both definitions from the parsed model.",
+    "The configuration class reader registers OrderLookup during parsing; the scanner later registers the runner definition from the @Bean method.",
+    "The scanner registers OrderLookup during parsing; the runner definition is registered only when Boot invokes the callback after refresh."
    ],
    "answer": 0,
-   "explanation": "Boot first decides which bean definitions to register. The corresponding bean instances are generally created later as the application context is refreshed."
+   "explanation": "ClassPathBeanDefinitionScanner registers the discovered service itself. ConfigurationClassBeanDefinitionReader registers the definition for the runner's @Bean factory method before the callback is invoked."
   },
   {
-   "q": "Given the lesson's example with AppConfig present, what does GET /greet return when no name parameter is sent?",
+   "q": "Why can an application-defined template make Boot's default back off even if the application template has not yet been instantiated?",
    "options": [
-    "Hello, null because the name parameter has no value",
-    "Hello, world",
-    "Startup fails because two CustomMessageService beans are defined",
-    "Welcome, world"
+    "The import selector calls application factories first and discards the returned objects after checking their types.",
+    "The condition sees the service constructor's JdbcOperations parameter and treats that dependency as an existing bean.",
+    "The singleton cache holds provisional instances of application beans while Boot evaluates the default factory's condition.",
+    "The missing-bean condition can see the application factory's registered definition and its declared return type."
    ],
    "answer": 3,
-   "explanation": "The application's own CustomMessageService bean exists, so the default bean's @ConditionalOnMissingBean condition does not match. The controller's default parameter value is world, and the application's lambda produces Welcome, world."
+   "explanation": "The application's @Bean method declares a JdbcTemplate return type. Spring can tell from that definition that it provides JdbcOperations without invoking the factory method."
   },
   {
-   "q": "A feature is guarded by @ConditionalOnProperty, and its property is absent from application.yml. What determines whether the feature is active?",
+   "q": "During refresh of this command-line application, what happens to the DefaultListableBeanFactory that was created with the context?",
    "options": [
-    "The feature is always active, because omitting a property always enables it in Boot",
-    "Whether the condition's matchIfMissing setting treats an absent property as a match",
-    "The feature is always inactive, because an absent property always fails the condition",
-    "Whether the property is defined only as a Java system property rather than in configuration files"
+    "Refresh replaces it with a new factory and copies over the definitions registered before refresh.",
+    "Refresh uses that same factory for the additional definitions and subsequent creation of shared bean instances.",
+    "Refresh keeps it for application definitions but creates a separate factory for Boot's infrastructure definitions.",
+    "Refresh uses it for condition evaluation, then replaces it with a separate factory before creating singletons."
    ],
    "answer": 1,
-   "explanation": "An absent property does not have a fixed outcome. Its result depends on the condition's configuration, especially matchIfMissing, so you should check both the property name and that setting."
+   "explanation": "AnnotationConfigApplicationContext uses the DefaultListableBeanFactory created with the context. Refresh obtains that existing factory rather than creating a second one."
   },
   {
-   "q": "A service needs different greeting behavior from Boot's default. Which approach is the intended way to change it?",
+   "q": "An application defines two eligible DataSource beans, marks exactly one @Primary, and provides no JdbcOperations bean. Assuming the other JDBC conditions match, what can Boot do?",
    "options": [
-    "Define your own CustomMessageService bean so Boot's conditional default backs off",
-    "Add a second @Bean method with the same name in a new configuration class and rely on the last one",
-    "Copy the auto-configuration class into the application package and remove its annotations",
-    "Turn off all auto-configuration with one flag and write every infrastructure bean by hand"
+    "Register one default template using the primary DataSource because it can identify a single candidate.",
+    "Register one default template per DataSource and make the template for the primary source primary.",
+    "Skip the default template because having more than one DataSource always prevents candidate selection.",
+    "Register one default template using whichever DataSource definition was registered first, regardless of primary status."
    ],
    "answer": 0,
-   "explanation": "Defining an application bean of the same contract causes @ConditionalOnMissingBean to skip the default bean definition. The application does not need to edit or remove Boot's configuration."
+   "explanation": "A single candidate does not require exactly one DataSource bean. A unique primary gives Boot a source for its default template without creating a template for every source."
   },
   {
-   "q": "A team wants to stop one unwanted auto-configuration. Which approach is the narrowest, preferred fix?",
+   "q": "The application replaces its main configuration with OrdersWithoutDataSourceApplication, keeps the JDBC dependencies and database properties, and defines no DataSource. Where does it fail?",
    "options": [
-    "Exclude the whole auto-configuration package with one blanket exclusion in the main class",
-    "Delete the spring-boot-autoconfigure jar from the build so every default disappears",
-    "Use a property or your own bean when that resolves the issue, rather than excluding a broad set",
-    "Exclude every class from each starter at once so no unexpected defaults can be applied"
+    "During runner execution, because the default template cannot borrow a connection from the pool.",
+    "During candidate discovery, because excluding the DataSource configuration also removes the JDBC libraries.",
+    "During bean creation, because no JdbcOperations bean can satisfy the OrderLookup constructor.",
+    "During query execution, because the PostgreSQL driver cannot resolve the configured database URL."
    ],
    "answer": 2,
-   "explanation": "Exclusions can remove more than the troublesome bean. A property or an application-provided bean is often a narrower fix that changes only the behavior that needs to change."
+   "explanation": "With no DataSource candidate, Boot does not register its default JdbcTemplate. Spring cannot construct OrderLookup, so the application fails before the sample query runs."
   },
   {
-   "q": "After upgrading a dependency, a feature starts activating with no application code change. What is the most likely cause, and what should you check?",
+   "q": "After adding OrdersJdbcConfiguration, a developer changes spring.jdbc.template.query-timeout to 5s but leaves template.setQueryTimeout(2) in the custom factory. What timeout does that factory's template use for the lesson's lookup?",
    "options": [
-    "The component scan now includes an extra package, so delete all @Component classes and rebuild",
-    "A transitive dependency now satisfies a @ConditionalOnClass check, so review the Conditions Evaluation Report",
-    "Boot ignores dependency changes after startup, so the feature must be cached from a previous run",
-    "The @Bean methods were renamed, so Boot selects the first method alphabetically from each class"
+    "Five seconds, because Boot applies the property to every JdbcTemplate after its factory returns.",
+    "Two seconds, because the custom factory sets the timeout and Boot's default template factory backs off.",
+    "Two seconds initially, then five seconds after Boot refreshes the context and invokes the runner.",
+    "Five seconds, because the Boot-provided DataSource passes the property to each template that uses it."
    ],
    "answer": 1,
-   "explanation": "Classpath changes can change configuration, including through transitive dependencies. The Conditions Evaluation Report shows which class-based conditions now match."
+   "explanation": "The property configures the template that Boot's own factory builds. The custom factory owns the settings for its instance, even though it still uses Boot's DataSource."
   },
   {
-   "q": "Which problem does auto-configuration mainly address in a Spring application?",
+   "q": "The condition report says JdbcTemplateAutoConfiguration matched, but the application uses its own ordersJdbcTemplate bean. Which explanation fits both observations?",
    "options": [
-    "Unsafe database queries that must be rewritten manually for every new service",
-    "Missing source code for third-party libraries that must be decompiled at build time",
-    "Slow compilation of Java classes caused by large numbers of annotations in the code",
-    "Repeated infrastructure setup that is copied between projects and can drift over time"
+    "The class-level match means Boot registered its default, and constructor injection chose the application template by name.",
+    "The class-level match describes the application factory because it also returns an instance of JdbcTemplate.",
+    "The application template replaced a Boot bean with the same name after the report recorded the class-level match.",
+    "The class-level conditions matched, but the default factory's missing-bean condition found the application's JdbcOperations definition."
    ],
    "answer": 3,
-   "explanation": "Boot packages common infrastructure setup as conditional auto-configuration, which reduces repeated configuration and the drift that copied setup can cause across services."
+   "explanation": "A match for an auto-configuration class does not imply a match for every factory method it contributes. The condition on the default template factory can fail independently."
   },
   {
-   "q": "What does @SpringBootApplication include that enables auto-configuration?",
+   "q": "A refactor moves OrderLookup to com.example.shipping while OrdersApplication stays in com.example.orders. Scanning is unchanged and the runner still declares an OrderLookup parameter. What failure should you investigate first?",
    "options": [
-    "@ComponentScan alone, which registers every class in a library package automatically",
-    "@EnableAutoConfiguration, which lets Boot find and evaluate auto-configuration candidates",
-    "@Configuration on the main class, which makes all beans in the project singletons",
-    "@RestController, which exposes every bean in the application as an HTTP endpoint"
+    "The JDBC candidate import is missing because the template configuration follows the service's new package.",
+    "The runner's dependency is missing because the unchanged component scan does not register the relocated service.",
+    "The PostgreSQL driver is missing because the service moved outside the main application's package.",
+    "The DataSource candidate is ambiguous because the old and new packages each supply JDBC infrastructure."
    ],
    "answer": 1,
-   "explanation": "The main application annotation includes the auto-configuration enabler. That is what starts candidate discovery and condition evaluation during startup."
+   "explanation": "The default scan starts at com.example.orders and does not include the sibling package com.example.shipping. JDBC auto-configuration discovers candidates independently and can still match."
   },
   {
-   "q": "Which condition checks whether specified classes are available on the classpath?",
+   "q": "A fresh startup uses the same configuration, and PostgreSQL accepts the connection, but the fixture row for order 42 was deleted. What happens when the runner performs the lookup?",
    "options": [
-    "@ConditionalOnMissingBean",
-    "@ConditionalOnBean",
-    "@ConditionalOnClass",
-    "@ConditionalOnProperty"
+    "The template's condition fails because the fixture is absent, so the service cannot receive its constructor dependency.",
+    "The lookup returns null because the SQL returned no rows, so the runner prints a null shipment status.",
+    "The lookup raises a result-size error when queryForObject receives no rows, so the status line is not printed.",
+    "The runner completes normally without printing the status because JdbcTemplate suppresses an empty result."
    ],
    "answer": 2,
-   "explanation": "@ConditionalOnClass checks class availability. The other conditions check for bean registration or property values, not classpath contents."
+   "explanation": "queryForObject expects exactly one row. No matching row raises an exception during the lookup, before the runner can pass the completed message to println."
   }
  ]
 }

@@ -1,0 +1,115 @@
+{
+ "title": "Spring Boot Actuator Quiz",
+ "questions": [
+  {
+   "q": "You rename the `queue` method to `describeQueue`, keeping its `@ReadOperation`, its `@Selector String name`, and the endpoint ID `jobqueue`. Which route still invokes it?",
+   "options": [
+    "GET /actuator/jobqueue/describeQueue/report",
+    "GET /actuator/describeQueue/report",
+    "GET /actuator/jobqueue/report",
+    "GET /actuator/jobqueue?name=report"
+   ],
+   "answer": 2,
+   "explanation": "The endpoint ID supplies `jobqueue` and the selector supplies `report`. The Java method name contributes nothing to the URL."
+  },
+  {
+   "q": "Assume the pause operation is published and the caller is authorized. Which request binds `name` to `report` and `paused` to `true`?",
+   "options": [
+    "POST /actuator/jobqueue/report with JSON {\"paused\":true}",
+    "POST /actuator/jobqueue/true with JSON {\"name\":\"report\"}",
+    "POST /actuator/jobqueue/pause with JSON {\"name\":\"report\",\"paused\":true}",
+    "POST /actuator/jobqueue with JSON {\"name\":\"report\",\"paused\":true}"
+   ],
+   "answer": 0,
+   "explanation": "The selector binds `name` from the path. The write operation binds the non-selector parameter `paused` from the JSON body."
+  },
+  {
+   "q": "You add `@ReadOperation public long pending(String name)` alongside the existing `queues()` and `queue(@Selector String name)` methods. What mistake does this introduce?",
+   "options": [
+    "It creates a new GET at `/pending` because the method is named `pending`.",
+    "It duplicates the detail GET because both methods accept a string.",
+    "It replaces the collection GET because its return type is primitive.",
+    "It duplicates the collection GET because `name` is not a selector."
+   ],
+   "answer": 3,
+   "explanation": "Without `@Selector`, the new operation has the same GET path as `queues()`. A plain argument does not distinguish the two mappings, so Boot rejects the duplicate during startup."
+  },
+  {
+   "q": "A queue summary is expensive to compute. The endpoint offers both `queues()` and `queue(@Selector String name)`. Which operation can benefit from `management.endpoint.jobqueue.cache.time-to-live=5s` without changing its signature?",
+   "options": [
+    "Only `queue(name)`, because the selector supplies the cache key.",
+    "Only `queues()`, because the read operation takes no arguments.",
+    "Both reads, because the setting applies to the entire endpoint.",
+    "Neither read, because custom operations must implement their own cache."
+   ],
+   "answer": 1,
+   "explanation": "Actuator's operation cache applies to read operations that take no parameters. The endpoint-wide TTL does not turn selector values into cache keys."
+  },
+  {
+   "q": "A queue lookup returns backlog data successfully, but the owning replica should stop receiving traffic until the backlog falls. Restarting it would not help. Where should the threshold check go?",
+   "options": [
+    "In readiness only, so traffic stops without triggering a restart.",
+    "In liveness only, so the replica restarts when the threshold is crossed.",
+    "In both groups, so removal from traffic and restart happen together.",
+    "In neither group, so only a diagnostic read reports the backlog."
+   ],
+   "answer": 0,
+   "explanation": "Readiness controls whether the replica receives Service traffic. Liveness is for failures a restart may remedy, so it should not depend on the backlog threshold."
+  },
+  {
+   "q": "For the readiness group in the YAML, `readinessState` reports `UP` and `jobBacklog` reports `DOWN`. With the default HTTP status mapping, what does the probe receive?",
+   "options": [
+    "HTTP 200 with `UP`, because the availability state takes precedence.",
+    "HTTP 200 with `DOWN`, because aggregation affects only the response body.",
+    "HTTP 503 with `DOWN`, because the most severe member sets the status.",
+    "HTTP 503 with `OUT_OF_SERVICE`, because the contributors disagree."
+   ],
+   "answer": 2,
+   "explanation": "`DOWN` outranks `UP` in the default severity order, and the default HTTP mapping translates an aggregate `DOWN` to 503."
+  },
+  {
+   "q": "You rename `@Component(\"jobBacklog\")` to `@Component(\"queuePressureHealthIndicator\")`. Which readiness include list keeps both the availability check and the renamed contributor?",
+   "options": [
+    "readinessState,jobBacklog",
+    "readinessState,queuePressure",
+    "livenessState,queuePressure",
+    "readinessState,queuePressureHealthIndicator"
+   ],
+   "answer": 1,
+   "explanation": "The contributor ID comes from the bean name with the `HealthIndicator` suffix removed. `readinessState` remains a separate member of the group."
+  },
+  {
+   "q": "A developer adds `jobqueue` to web exposure, but leaves `management.endpoints.access.default=none` and `max-permitted=read-only` as shown. What startup setting makes the queue GET operations available without publishing POST or DELETE?",
+   "options": [
+    "Set `management.endpoint.jobqueue.cache.time-to-live` to `0s`.",
+    "Set `management.endpoints.access.max-permitted` to `read-write`.",
+    "Set `management.endpoints.web.exposure.include` to `'*'`.",
+    "Set `management.endpoint.jobqueue.access` to `read-only`."
+   ],
+   "answer": 3,
+   "explanation": "Exposure does not grant access. The endpoint needs an explicit access level above `none`, and `read-only` permits its GET operations without publishing the mutations."
+  },
+  {
+   "q": "You explicitly grant `jobqueue` `read-write` access, include it in web exposure, and keep the global `max-permitted` at `read-only`. Which queue operations are registered over HTTP?",
+   "options": [
+    "None, because the endpoint access exceeds the global ceiling.",
+    "Both GET operations, because the ceiling removes the mutations.",
+    "GET and POST, because only DELETE exceeds read-only access.",
+    "GET, POST, and DELETE, because the endpoint setting overrides the ceiling."
+   ],
+   "answer": 1,
+   "explanation": "`max-permitted` is a ceiling, not a fallback. It limits the endpoint to read operations even when the endpoint itself requests `read-write`."
+  },
+  {
+   "q": "An authenticated caller with `ROLE_OPS` requests `GET /actuator/jobqueue/report`. The endpoint has read access but is explicitly excluded from web exposure, and no other route matches. Where does the request fail?",
+   "options": [
+    "Authentication returns 401 because the excluded endpoint cannot accept credentials.",
+    "Authorization returns 403 because exclusion overrides the caller's role.",
+    "Handler lookup returns 404 because no operation mapping was registered.",
+    "Operation dispatch returns 503 because the management endpoint is unavailable."
+   ],
+   "answer": 2,
+   "explanation": "The path-based security chain admits the caller. Exclusion prevented HTTP mapping registration at startup, so there is no handler for the request."
+  }
+ ]
+}

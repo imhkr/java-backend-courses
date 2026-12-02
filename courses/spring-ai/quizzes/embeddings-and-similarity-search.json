@@ -1,0 +1,115 @@
+{
+ "title": "Embeddings and Similarity Search Quiz",
+ "questions": [
+  {
+   "q": "The query is [1, 0], passage P is [3, 1], and passage Q is [1, 1]. Which passage ranks first under each measure when the vectors are not normalized?",
+   "options": [
+    "P under cosine, Q under inner product, and Q under Euclidean distance.",
+    "Q under cosine, P under inner product, and P under Euclidean distance.",
+    "P under cosine, P under inner product, and Q under Euclidean distance.",
+    "Q under cosine, Q under inner product, and P under Euclidean distance."
+   ],
+   "answer": 2,
+   "explanation": "P has the higher cosine similarity (3/√10 versus 1/√2) and dot product (3 versus 1). Q has the smaller Euclidean distance (1 versus √5). Without normalization, the measures need not agree."
+  },
+  {
+   "q": "A team normalizes all nonzero query and passage vectors to unit length, then changes its exact search from descending cosine similarity to ascending Euclidean distance. What should it expect, ignoring ties and rounding?",
+   "options": [
+    "The full order stays fixed because squared distance decreases as cosine similarity increases.",
+    "The order reverses because the sort direction changes from descending to ascending.",
+    "Only the first result stays fixed because Euclidean distance compresses gaps between scores.",
+    "The order can change because Euclidean distance still responds to the original vector lengths."
+   ],
+   "answer": 0,
+   "explanation": "For unit vectors, squared Euclidean distance is 2 − 2 × cosine similarity. Minimizing distance therefore ranks passages in the same order as maximizing cosine similarity."
+  },
+  {
+   "q": "What does `CosineScores.similarity(new float[] {1.0f, -1.0f}, new float[] {2.0f, 2.0f})` do?",
+   "options": [
+    "It throws an exception because the coordinates of the query sum to zero.",
+    "It throws an exception because the zero dot product triggers the nonzero-vector check.",
+    "It returns −1.0 because a pair of coordinates with opposite signs determines the result.",
+    "It returns 0.0 because the dot product is zero while both vector lengths are positive."
+   ],
+   "answer": 3,
+   "explanation": "The coordinate products cancel, but the sums of squared coordinates are 2 and 8. The implementation rejects a zero vector length, not a zero dot product or a zero sum of coordinates."
+  },
+  {
+   "q": "An embedding model prescribes different prefixes for questions and passages. Existing passages were embedded with the document prefix, but the application sends questions with that same prefix. All vectors have the expected dimension. What is the best fix?",
+   "options": [
+    "Remove the prefix on both sides and rebuild so the input text is formatted consistently.",
+    "Restore the query prefix for questions and retain passages embedded with the matching document prefix.",
+    "Keep the document prefix on both sides and normalize the resulting vectors before scoring.",
+    "Switch to the query prefix on both sides and rebuild so all vectors use the search format."
+   ],
+   "answer": 1,
+   "explanation": "Compatibility means using the query and document configurations the model was designed to pair. Matching dimensions or using identical prefixes does not establish that compatibility."
+  },
+  {
+   "q": "A test starts the application with `initialize-schema: true`, but does not call `loadMaskingPassage()`. Assuming an empty development database, successful startup, and a successful embedding request, what happens when the test searches?",
+   "options": [
+    "Startup wires the store and initializes its schema; the search embeds the question but finds no rows.",
+    "Startup loads and embeds the sample passage, so the first search can retrieve it.",
+    "Startup creates the table; the first search calls the loader and embeds both texts on demand.",
+    "Startup leaves the schema untouched; the first search creates it and then returns no rows."
+   ],
+   "answer": 0,
+   "explanation": "Schema initialization prepares database objects, not corpus content. The loader must be called explicitly to insert the passage. A search embeds its question and queries the rows that already exist."
+  },
+  {
+   "q": "A diagnostic query changes `ORDER BY embedding <=> :probe ASC` to `ORDER BY 1 - (embedding <=> :probe) DESC`, keeping the same limit. What is the consequence?",
+   "options": [
+    "The rewrite reverses the exact ranking but preserves the ordering expression used by the index.",
+    "The rewrite preserves both the exact ranking and the indexable ordering because the expressions are equivalent.",
+    "The rewrite preserves the exact ranking but no longer presents the same indexable ordering expression.",
+    "The rewrite reverses the ranking and changes the ordering expression available to the index."
+   ],
+   "answer": 2,
+   "explanation": "Largest similarity and smallest distance are equivalent rankings. For the vector index, however, the direct distance operator in ascending order is different from an arithmetic expression ordered descending."
+  },
+  {
+   "q": "Which trace is consistent with one successful `PassageSearch.find` call against an already populated store?",
+   "options": [
+    "The store reads candidate text from PostgreSQL, embeds the candidates with the question, and ranks them in Java.",
+    "The store embeds the question remotely, queries PostgreSQL with its vector, and maps returned rows to documents.",
+    "The store sends question text through JDBC, and PostgreSQL calls the embedding provider before ranking the rows.",
+    "The store embeds the question remotely, fetches the stored vectors over JDBC, and ranks them in Java."
+   ],
+   "answer": 1,
+   "explanation": "The embedding model produces the question vector. PostgreSQL performs the distance search, and the store maps the results to documents without re-embedding the corpus or calling a chat model."
+  },
+  {
+   "q": "After an index change, database search time drops sharply, but the request is still slow. Tracing shows most of the remaining time is spent awaiting the embedding provider. What should the team conclude?",
+   "options": [
+    "A smaller `topK` should reduce provider latency because the provider embeds fewer results.",
+    "Moving PostgreSQL to a separate host should make the Java call asynchronous and hide the provider wait.",
+    "Increasing HNSW exploration should shorten the provider wait by making the candidate ranking more stable.",
+    "Further index tuning cannot remove the provider wait; track the provider and database times separately."
+   ],
+   "answer": 3,
+   "explanation": "The synchronous call waits for a remote question embedding and then for the database query. A faster index improves the database part, but it does not eliminate or overlap the provider round trip."
+  },
+  {
+   "q": "With `topK(5)` and no stricter score cutoff, a product-version-filtered HNSW search returns two hits. Exact search with the same vector and filter returns five. Which diagnosis best fits?",
+   "options": [
+    "The version filter admitted only two rows in the table, but exact search filled the remaining slots with other versions.",
+    "The index visited too few candidates that survived the filter; exploring more can improve recall at a latency cost.",
+    "The embedding model produced only two usable coordinates for the filtered query, limiting the number of matches.",
+    "The ranked results lost three rows because `topK` trims ties only when PostgreSQL uses an index."
+   ],
+   "answer": 1,
+   "explanation": "In a typical filtered HNSW scan, rows found by the index can be rejected by the filter. Limited exploration may leave fewer than five surviving candidates even when at least five eligible rows exist."
+  },
+  {
+   "q": "For one query and filter, exact search returns [A, B, C, D, E] and HNSW returns [B, X, A, Y, Z]. The only human-labeled acceptable source is X. What does this test show?",
+   "options": [
+    "Recall at 5 is 1/5, and both searches succeed on the labeled question.",
+    "Recall at 5 is 2/5, and only exact search succeeds on the labeled question.",
+    "Recall at 5 is 2/5, and only HNSW succeeds on the labeled question.",
+    "Recall at 5 is 3/5, and neither search succeeds on the labeled question."
+   ],
+   "answer": 2,
+   "explanation": "A and B are the two exact neighbors also returned by HNSW, giving 2/5 recall against exact search. X appears only in the HNSW results, so only that search finds the labeled source."
+  }
+ ]
+}

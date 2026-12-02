@@ -1,0 +1,115 @@
+{
+ "title": "Numbers, Math and BigDecimal Quiz",
+ "questions": [
+  {
+   "q": "Given `int cents = 10, count = 4;`, what values do `double late = (double) (cents / count);`, `double early = cents / (double) count;`, and `int remainder = cents % count;` produce, in that order?",
+   "options": [
+    "`2.5`, `2.5`, `2`",
+    "`2.0`, `2.5`, `0`",
+    "`2.0`, `2.5`, `2`",
+    "`2.0`, `2.0`, `2`"
+   ],
+   "answer": 2,
+   "explanation": "Casting the integer quotient converts `2` to `2.0` after the fraction is lost. Casting an operand before division gives `2.5`. The integer remainder is `2`."
+  },
+  {
+   "q": "`unitCents` and `quantity` are `int`, and `surcharge` is `long`. Their product always fits in a `long`, but adding the surcharge might not. Which expression computes the exact total when it fits and throws when it does not?",
+   "options": [
+    "`Math.addExact((long) unitCents * quantity, surcharge)`",
+    "`Math.addExact((long) (unitCents * quantity), surcharge)`",
+    "`Math.multiplyExact((long) unitCents, quantity) + surcharge`",
+    "`Math.addExact(Math.multiplyExact(unitCents, quantity), surcharge)`"
+   ],
+   "answer": 0,
+   "explanation": "Casting before multiplication makes the product a `long`. `Math.addExact` then checks the addition. Checking the product as an `int` would reject some valid totals, while casting after multiplication would leave any prior overflow undetected."
+  },
+  {
+   "q": "Let `text = new BigDecimal(\"0.10\")`, `viaValueOf = BigDecimal.valueOf(0.10)`, and `viaConstructor = new BigDecimal(0.10)`. What are the results of `viaValueOf.compareTo(text) == 0`, `viaValueOf.equals(text)`, and `viaConstructor.compareTo(text) == 0`, in that order?",
+   "options": [
+    "`true`, `true`, `false`",
+    "`false`, `false`, `true`",
+    "`true`, `false`, `true`",
+    "`true`, `false`, `false`"
+   ],
+   "answer": 3,
+   "explanation": "`valueOf` uses the text `0.1`, which has the same numerical value as `0.10` but a different scale. The constructor that takes a `double` captures the exact binary floating-point value, which is not numerically equal to decimal `0.10`."
+  },
+  {
+   "q": "Round `987.656` with `HALF_UP` in two separate calculations: first to scale `2`, then to a `MathContext` precision of `2`. What are the resulting `(unscaled value, scale)` pairs, in that order?",
+   "options": [
+    "`(98766, 2)` and `(990, 0)`",
+    "`(98766, 2)` and `(99, -1)`",
+    "`(98765, 2)` and `(99, -1)`",
+    "`(98766, 2)` and `(99, 1)`"
+   ],
+   "answer": 1,
+   "explanation": "Scale `2` rounds to hundredths, giving `987.66`. Precision `2` retains two significant digits, giving `990` as `99 × 10¹`, with scale `-1`."
+  },
+  {
+   "q": "A cart contains three items priced `0.20` each, with a discount rate of `0.075`. What are the total discounts when you round the subtotal discount with `HALF_UP`, round it with `HALF_EVEN`, and round each item's discount with `HALF_UP` before adding? All rounding is to scale `2`.",
+   "options": [
+    "`0.05`, `0.04`, `0.06`",
+    "`0.05`, `0.05`, `0.06`",
+    "`0.04`, `0.05`, `0.06`",
+    "`0.05`, `0.04`, `0.03`"
+   ],
+   "answer": 0,
+   "explanation": "The exact subtotal discount is `0.045`. `HALF_UP` posts `0.05`, while `HALF_EVEN` posts `0.04` because `4` is even. Each exact item discount of `0.015` posts as `0.02` under `HALF_UP`, so three posted item discounts total `0.06`."
+  },
+  {
+   "q": "Four methods perform, respectively, multiplication of two `int` parameters, multiplication of two `long` parameters, addition of two `double` parameters, and `subtotal.multiply(rate)` on two `BigDecimal` parameters. Which bytecode instructions perform the arithmetic or call the arithmetic method, in order?",
+   "options": [
+    "`lmul`, `lmul`, `dadd`, `invokevirtual`",
+    "`imul`, `lmul`, `dmul`, `invokevirtual`",
+    "`imul`, `lmul`, `dadd`, `invokevirtual`",
+    "`imul`, `lmul`, `dadd`, `invokestatic`"
+   ],
+   "answer": 2,
+   "explanation": "Primitive arithmetic uses instructions specific to the operand type and operation. `BigDecimal.multiply` is an instance method called with `invokevirtual`, not a dedicated decimal multiplication instruction."
+  },
+  {
+   "q": "A program adds the `BigDecimal` values `2.4` and `0.05`, then multiplies that sum by `2.0`. It uses exact overloads and prints the sum and product with `toPlainString()`. What does it print?",
+   "options": [
+    "`2.45` then `4.90`",
+    "`2.45` then `4.900`",
+    "`2.450` then `4.900`",
+    "`2.45` then `4.9000`"
+   ],
+   "answer": 1,
+   "explanation": "Exact addition uses the larger input scale, so the sum has scale `2`. Exact multiplication adds the scales, so multiplying by `2.0` yields a product at scale `3`."
+  },
+  {
+   "q": "Each pair below represents exact `BigDecimal` operands. Which calculation succeeds with the one-argument `divide` overload, without a rounding rule?",
+   "options": [
+    "`6 / 21`",
+    "`6 / 14`",
+    "`6 / 18`",
+    "`6 / 15`"
+   ],
+   "answer": 3,
+   "explanation": "`6 / 15` reduces to `2 / 5`, which terminates as `0.4`. The other reduced denominators contain a factor of `3` or `7`, so exact decimal division throws `ArithmeticException`."
+  },
+  {
+   "q": "The maximum `long` is `9_223_372_036_854_775_807`. Which input does the lesson's `CentsBoundary.parseCents` accept?",
+   "options": [
+    "`\"92233720368547758.08\"`",
+    "`\"92233720368547758.070\"`",
+    "`\"92233720368547758.071\"`",
+    "`\"9.223372036854775807E16\"`"
+   ],
+   "answer": 1,
+   "explanation": "Removing the trailing zero loses no value, and the resulting cent amount is exactly the maximum `long`. The amount ending in `.08` exceeds that limit, the one ending in `.071` has a fraction of a cent, and the exponent form violates the input syntax."
+  },
+  {
+   "q": "An API requires bounded plain-decimal text with exactly two written digits after the decimal point. The amount must also fit in `long` cents. Which validation strategy enforces both requirements?",
+   "options": [
+    "Check bounded plain syntax, parse the amount, normalize to scale `2` without rounding, then convert to cents exactly.",
+    "Check bounded plain syntax, parse the amount, require precision `2`, then convert to cents exactly.",
+    "Check bounded plain syntax with exactly two fractional digits, parse the amount, then convert to cents exactly.",
+    "Check bounded plain syntax, parse the amount, strip trailing zeros and require scale `2`, then convert to cents exactly."
+   ],
+   "answer": 2,
+   "explanation": "The syntax check enforces what the caller wrote. Normalizing scale without rounding would accept `12.300`, while stripping trailing zeros would change the scale of valid `12.30`. The exact cents conversion checks the `long` range."
+  }
+ ]
+}

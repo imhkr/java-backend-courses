@@ -1,0 +1,115 @@
+{
+ "title": "Testing the Persistence Layer Quiz",
+ "questions": [
+  {
+   "q": "In `misleadingLookup`, what can happen before the assertion passes even though PostgreSQL has not inserted or selected a reservation row?",
+   "options": [
+    "Hibernate inserts the reservation, then serves the lookup from the persistence context.",
+    "Hibernate selects the reservation, then postpones assigning the ID until commit.",
+    "Hibernate gets a sequence value, then serves the lookup from the persistence context.",
+    "Hibernate assigns the ID locally, then selects the reservation through the repository."
+   ],
+   "answer": 2,
+   "explanation": "The sequence can supply an ID while the insert is still queued. The ID lookup can then return the managed instance without selecting a reservation row."
+  },
+  {
+   "q": "A mapping test flushes a new reservation and then calls `findById` without clearing. What gap remains even if every field assertion passes?",
+   "options": [
+    "The test has not shown that Hibernate can reconstruct those fields from the stored row.",
+    "The test has not shown that the queued insert reached the database before the lookup.",
+    "The test has not shown that the repository can resolve the assigned ID in this transaction.",
+    "The test has not shown that Hibernate obtained an ID from the configured sequence."
+   ],
+   "answer": 0,
+   "explanation": "Flush sends the insert, but the entity remains managed. An ID lookup can return that same Java object, so its field values are not evidence of reconstruction."
+  },
+  {
+   "q": "The writer flushes and clears, then a second transaction reads the same request key under read committed before the writer commits. What should the second transaction observe?",
+   "options": [
+    "No result yet, because the lookup must wait for the writer.",
+    "The reservation, because flush made the inserted row visible.",
+    "The reservation, because clear detached it from the writer.",
+    "No reservation, because the writer's changes have not committed."
+   ],
+   "answer": 3,
+   "explanation": "The writer can read its own uncommitted insert. A plain lookup in a separate read-committed transaction does not see that insert before commit."
+  },
+  {
+   "q": "A migration accidentally removes `stock_reservation_request_key_uk` but leaves the mapped columns intact. Which result is consistent with the lesson?",
+   "options": [
+    "Hibernate validation fails because a derived finder implies a unique database key.",
+    "Validation and the round trip pass, but the duplicate-insert assertion fails.",
+    "The round trip fails because a request-key lookup requires a unique database index.",
+    "Validation and the duplicate check pass because JPA enforces request-key uniqueness."
+   ],
+   "answer": 1,
+   "explanation": "A schema can match the entity and allow a single row to round-trip while still accepting duplicate keys. The duplicate test detects the missing rule by requiring the database to reject the second insert."
+  },
+  {
+   "q": "The team adds a native `jsonb` query and a partial unique index in Flyway. Which setup tests both changes against the schema the team ships?",
+   "options": [
+    "Run PostgreSQL on the production major, apply Flyway, and let Hibernate validate.",
+    "Run PostgreSQL with Flyway disabled and let Hibernate generate the test schema.",
+    "Run H2 for the query and inspect the index migration without executing it.",
+    "Run an H2 slice in PostgreSQL mode and let Hibernate generate the test schema."
+   ],
+   "answer": 0,
+   "explanation": "The query and index depend on PostgreSQL behavior. Applying Flyway on the production major also tests the shipped migration rather than a Hibernate-generated substitute."
+  },
+  {
+   "q": "A developer removes all JUnit container annotations from `PostgresTestConfiguration`, leaving the shown `@Bean` and `@ServiceConnection` declarations. Who starts and stops PostgreSQL?",
+   "options": [
+    "Flyway starts the server before migration and stops it after schema validation.",
+    "The JUnit engine discovers the container from its return type and manages it per method.",
+    "The Spring context manages the container bean and supplies its connection details to Boot.",
+    "Hikari launches the server on its first borrow and stops it when the pool closes."
+   ],
+   "answer": 2,
+   "explanation": "The container is a Spring-managed bean. Boot obtains connection details through `@ServiceConnection`, so this setup does not depend on the JUnit Testcontainers extension."
+  },
+  {
+   "q": "Why does the sample POM give `postgresql` compile scope but allow `flyway-database-postgresql` to remain runtime-scoped?",
+   "options": [
+    "Service connections load the JDBC driver at compile time; the Flyway module loads after tests start.",
+    "Application code imports `PSQLException`; no Java source imports the Flyway PostgreSQL module.",
+    "JPA repositories compile against the JDBC driver; Flyway migrations are compiled from SQL at startup.",
+    "Hibernate validates with the JDBC driver; Flyway validates with the module only in production."
+   ],
+   "answer": 1,
+   "explanation": "`ReservationErrors` imports a PostgreSQL driver type in application source. The Flyway database module is needed when migrations run, not to compile those Java imports."
+  },
+  {
+   "q": "A `saveAndFlush` call fails with SQLSTATE `23505`, but PostgreSQL reports the primary-key constraint. How should `CheckoutService` respond?",
+   "options": [
+    "Read by request key in a new transaction and return the row if the units match.",
+    "Retry the insert in a new transaction because the failure came from the sequence.",
+    "Report a request-key conflict because PostgreSQL rejected a unique value.",
+    "Propagate the integrity failure without attempting the duplicate-key recovery."
+   ],
+   "answer": 3,
+   "explanation": "SQLSTATE `23505` identifies a uniqueness violation, not the rule that failed. Recovery applies only when PostgreSQL also names `stock_reservation_request_key_uk`."
+  },
+  {
+   "q": "Suppose the request-key constraint is changed to defer its uniqueness check until commit. How should the duplicate test change to keep exercising that rule?",
+   "options": [
+    "Add an explicit flush after the second save and assert that the flush rejects it.",
+    "Attempt to commit a transaction containing the duplicate and assert the constraint failure.",
+    "Run a count after the second save to trigger an automatic flush and assert that it fails.",
+    "Clear the persistence context after the second save and assert that clear rejects it."
+   ],
+   "answer": 1,
+   "explanation": "Flushing executes the SQL but does not commit. If the check is deferred to commit, the test must reach that boundary and inspect the resulting failure."
+  },
+  {
+   "q": "The first writer inserts a request key and holds its transaction open. A second writer attempts the same key. If the first writer rolls back before the wait limits expire, what can happen?",
+   "options": [
+    "The second insert fails because PostgreSQL reserves the key until the second transaction ends.",
+    "The second insert fails after waiting because rollback is reported as a uniqueness violation.",
+    "The second insert succeeds because the first transaction did not commit a conflicting row.",
+    "The second insert restarts automatically because PostgreSQL assigns it the rolled-back row's ID."
+   ],
+   "answer": 2,
+   "explanation": "PostgreSQL can wait for the first transaction before deciding whether the key conflicts. A rollback leaves no committed duplicate, so the waiting insert can proceed."
+  }
+ ]
+}

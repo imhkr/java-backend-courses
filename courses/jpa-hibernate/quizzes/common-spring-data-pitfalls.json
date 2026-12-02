@@ -1,0 +1,115 @@
+{
+ "title": "Common Spring Data Pitfalls Quiz",
+ "questions": [
+  {
+   "q": "A dashboard query changes from Page<PurchaseOrder> to Slice<PurchaseOrder> but keeps its collection fetch join and Pageable parameter. What problem remains?",
+   "options": [
+    "Spring Data must count matching orders to determine whether another slice exists.",
+    "PostgreSQL must sort orders by the number of lines before selecting the slice.",
+    "Hibernate may still read the joined result before applying the root limit in memory.",
+    "Hibernate now has to issue a separate query for every selected order’s lines."
+   ],
+   "answer": 2,
+   "explanation": "A Slice avoids the exact count, but it does not change the unit of pagination. The fetch join yields rows for order lines, while the requested limit is on orders."
+  },
+  {
+   "q": "Two open orders have the same createdAt value. The service pages their IDs, then fetches their lines with an IN predicate. Which change makes the final order deterministic for a fixed database snapshot?",
+   "options": [
+    "Sort the ID query by createdAt and ID, then map the results in ID-page order.",
+    "Sort the ID query by createdAt and ID, then return the fetch query’s list directly.",
+    "Keep createdAt as the only ID sort key and map the results in ID-page order.",
+    "Keep createdAt as the only ID sort key and sort the fetched orders by ID."
+   ],
+   "answer": 0,
+   "explanation": "The unique ID breaks timestamp ties before the database chooses the page. Mapping in ID-page order is a separate step because the IN predicate does not preserve the order of its inputs."
+  },
+  {
+   "q": "A caller requests page 4 at size 25. The ID query returns no IDs, but its Page reports 63 total matches. What should openOrders return?",
+   "options": [
+    "An empty page with the requested pagination and total 63, after querying lines.",
+    "An empty page with the requested pagination and total zero, without fetching lines.",
+    "The last nonempty page with total 63, after fetching lines for that page.",
+    "An empty page with the requested pagination and total 63, without fetching lines."
+   ],
+   "answer": 3,
+   "explanation": "An empty page past the end does not mean there are no matches. Mapping the existing Page preserves its metadata without calling the mapper or running the line fetch."
+  },
+  {
+   "q": "In openOrders, the ID query selects an OPEN order. Before findWithLines runs, another transaction commits a change to SHIPPED. Under PostgreSQL READ COMMITTED, what can the service return if the order still exists?",
+   "options": [
+    "An exception, because the missing-ID check treats a status change as a missing order.",
+    "A SHIPPED view, because the fetch filters by ID and can see the newer commit.",
+    "An OPEN view, because the ID projection already registered the order as a managed entity.",
+    "A shorter page, because the fetch inherits the OPEN predicate from the ID query."
+   ],
+   "answer": 1,
+   "explanation": "At READ COMMITTED, the fetch can see a commit the ID query did not see. The fetch filters only by ID, and a read-only transaction does not make both statements share one snapshot."
+  },
+  {
+   "q": "A service loads an OPEN order, calls closeRowWithoutSync, gets an update count of one, and returns order.status(). Nothing else changes the order, and the transaction commits. What does the caller receive, and what does a fresh transaction read?",
+   "options": [
+    "The caller receives OPEN, and the fresh transaction reads CLOSED.",
+    "The caller receives CLOSED, and the fresh transaction reads OPEN.",
+    "The caller receives CLOSED, and the fresh transaction reads CLOSED.",
+    "The caller receives OPEN, and the fresh transaction reads OPEN."
+   ],
+   "answer": 0,
+   "explanation": "The JPQL update changes the row without changing the managed object. The return value comes from that stale object; the fresh transaction reads the committed row."
+  },
+  {
+   "q": "A writable service transaction has pending changes to a managed customer when it calls closeRowsBefore. What do flushAutomatically and clearAutomatically cause around the bulk update?",
+   "options": [
+    "They run the update before flushing pending changes, then detach all managed entities.",
+    "They flush pending changes before the update, then detach only matching orders.",
+    "They flush pending changes before the update, then detach all managed entities.",
+    "They run the update before flushing pending changes, then detach only matching orders."
+   ],
+   "answer": 2,
+   "explanation": "The explicit flush synchronizes pending changes across the persistence context before the update. The subsequent clear detaches everything in that context, including the customer. Neither step commits the transaction."
+  },
+  {
+   "q": "Transaction A loads an order at version 7. Transaction B closes it with closeRowsBefore and commits. Transaction A then flushes a change to its still-managed order. What does the explicit version increment in the bulk query accomplish?",
+   "options": [
+    "It refreshes transaction A’s object to version 8 before its pending update runs.",
+    "It makes transaction A’s version-7 update fail because the row is now at version 8.",
+    "It lets transaction A overwrite the row as long as it changes a different property.",
+    "It makes transaction B verify each order’s previously loaded version before updating it."
+   ],
+   "answer": 1,
+   "explanation": "A normal versioned entity update matches the old version as well as the ID. The bulk statement advances the row’s version, but it does not perform a per-entity version check or refresh another persistence context."
+  },
+  {
+   "q": "With open-in-view disabled and no outer transaction, a job calls SelfInvokingCloser.closeFromJob through the Spring bean. Why can close() change the object without changing the row?",
+   "options": [
+    "The internal call starts a transaction, but Hibernate tracks only changes made by repository methods.",
+    "The internal call starts a transaction, but findById replaces it with a read-only transaction.",
+    "The internal call bypasses advice, so findById runs but cannot return a managed entity.",
+    "The internal call bypasses advice, so the repository’s read transaction ends before close() runs."
+   ],
+   "answer": 3,
+   "explanation": "Entering the bean through an unannotated method does not cause a later direct call on the same object to cross the proxy. The repository can run its own read transaction, but that transaction does not cover the subsequent mutation."
+  },
+  {
+   "q": "A proxied writable service starts its own transaction and changes a managed order. It then lets a checked business exception escape. No custom rollback rule applies, the transaction is not marked rollback-only, and the database accepts the update. What happens by default?",
+   "options": [
+    "Spring rolls back the change and propagates the checked exception to the caller.",
+    "Spring commits the change and propagates the checked exception to the caller.",
+    "Spring rolls back the change and replaces the checked exception with an unchecked one.",
+    "Spring commits the change and returns normally instead of propagating the checked exception."
+   ],
+   "answer": 1,
+   "explanation": "By default, Spring rolls back for RuntimeException and Error, not for a checked exception. The exception can reach the caller even though the transaction commits."
+  },
+  {
+   "q": "A read-only service calls an injected write service through its proxy. The write method uses default transaction propagation. What should the team expect?",
+   "options": [
+    "The write method starts a writable transaction because it crosses a second service proxy.",
+    "The write method upgrades the existing transaction until its own method returns.",
+    "The write method joins the existing transaction without overriding its read-only setting.",
+    "The write method joins the existing transaction, and @Modifying makes that transaction writable."
+   ],
+   "answer": 2,
+   "explanation": "Default propagation joins the existing transaction rather than upgrading it. @Modifying selects update execution, not transaction settings, and PostgreSQL can reject a write in a read-only transaction."
+  }
+ ]
+}

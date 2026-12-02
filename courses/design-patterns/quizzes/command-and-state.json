@@ -1,0 +1,115 @@
+{
+ "title": "Command and State Quiz",
+ "questions": [
+  {
+   "q": "Support and a background worker both use CancelOrder. A new rule forbids cancellation from SUBMITTED but still allows it from DRAFT. Which change preserves the lesson's separation of responsibilities?",
+   "options": [
+    "Have each adapter check the stage before constructing the cancellation command.",
+    "Have the handler reject cancellation from SUBMITTED before calling the entity.",
+    "Remove the cancel override from SUBMITTED and leave both callers unchanged.",
+    "Include the observed stage in CancelOrder and let the handler validate it."
+   ],
+   "answer": 2,
+   "explanation": "Without the override, SUBMITTED inherits the default rejection. DRAFT keeps its own override, and both adapters continue to express the same intent without knowing the transition rules."
+  },
+  {
+   "q": "A new PurchaseOrder(42) receives ship(), then cancel(), then submit(). The caller catches each TransitionRejected and continues. Which operations return normally?",
+   "options": [
+    "Only cancel returns normally; the final stage is CANCELLED.",
+    "Only submit returns normally; the final stage is SUBMITTED.",
+    "Both ship and cancel return normally; the final stage is CANCELLED.",
+    "Both cancel and submit return normally; the final stage is SUBMITTED."
+   ],
+   "answer": 0,
+   "explanation": "Shipping from DRAFT throws before the stage assignment. Cancellation then moves the order from DRAFT to CANCELLED, which rejects submission and leaves the stage unchanged."
+  },
+  {
+   "q": "A developer adds a valid HoldOrder record to the sealed command hierarchy and adds ON_HOLD as a plain enum constant with no overrides. The handler is unchanged. What happens at compile time?",
+   "options": [
+    "Compilation fails because ON_HOLD must override the operations declared by Stage.",
+    "Compilation succeeds because the default State methods handle any new command type.",
+    "Compilation succeeds because a switch statement may omit any permitted command type.",
+    "Compilation fails because the pattern switch no longer covers every permitted command type."
+   ],
+   "answer": 3,
+   "explanation": "The handler's pattern switch must cover HoldOrder once it becomes a permitted type. ON_HOLD does not require overrides because Stage already supplies implementations that reject unlisted actions."
+  },
+  {
+   "q": "A top-level call through the Spring-managed handler loads a SUBMITTED order, calls ship(), and returns SHIPPED from the method body without calling save(). How can the change reach PostgreSQL?",
+   "options": [
+    "The repository writes the new stage when its findById call returns.",
+    "Hibernate flushes the managed entity's changed stage during the commit path.",
+    "The enum mapping writes the new stage when the entity assigns SHIPPED.",
+    "Hibernate writes the new stage when a later transaction reloads the order."
+   ],
+   "answer": 1,
+   "explanation": "The order remains managed in the persistence context that loaded it. Hibernate detects the stage change at flush and can issue a versioned update without a separate save call."
+  },
+  {
+   "q": "WarehouseActions receives a Spring-managed OrderRepository but calls new OrderCommandHandler(orders).handle(command) with no existing transaction. What happens to the intended transaction boundary?",
+   "options": [
+    "The call bypasses handler advice, so no handler transaction surrounds the load and mutation.",
+    "The injected repository causes the manually created handler to receive transaction advice on invocation.",
+    "The repository opens a transaction that stays active until the manually created handler returns.",
+    "The handler opens its usual transaction, but Hibernate flushes only if save is called."
+   ],
+   "answer": 0,
+   "explanation": "The manually created handler is not the Spring proxy, so its @Transactional annotation does not wrap the call. The repository remains Spring-managed, but that does not extend its own transaction boundary to the handler."
+  },
+  {
+   "q": "A transactional coordinator calls the injected handler, which returns SHIPPED. The coordinator explicitly flushes, then lets an unchecked exception escape. The coordinator owns the transaction and uses the default rollback rules. What happens to the shipping update?",
+   "options": [
+    "It remains committed because the handler returned before the coordinator threw.",
+    "It remains committed because the explicit flush finished before the coordinator threw.",
+    "It rolls back with the coordinator's transaction, even though the update was flushed.",
+    "It commits separately while the coordinator rolls back its own database changes."
+   ],
+   "answer": 2,
+   "explanation": "The handler joins the coordinator's transaction. A flush sends SQL to the database but does not commit it, so the coordinator's rollback also undoes the shipping update."
+  },
+  {
+   "q": "A shipping transaction loads a SUBMITTED order at version 4. Before it flushes, direct SQL cancels the order and commits without changing version 4. What does the version predicate shown in the lesson detect?",
+   "options": [
+    "It detects the cancellation because the predicate also matches the originally loaded stage.",
+    "It misses the cancellation because the row still matches the originally loaded version.",
+    "It detects the cancellation because PostgreSQL advances the version on any stage update.",
+    "It misses the cancellation because Hibernate checks the version only when loading the row."
+   ],
+   "answer": 1,
+   "explanation": "The update predicate matches the ID and version, not the previous stage. Because the direct SQL leaves version 4 intact, the predicate cannot detect the intervening change."
+  },
+  {
+   "q": "Submission and cancellation both load a DRAFT order at version 0. Submission commits first, and cancellation fails its optimistic-lock check. The application retries cancellation once in a fresh transaction, with no other writers. What happens?",
+   "options": [
+    "It reads DRAFT, cancels, and commits CANCELLED at version 1.",
+    "It reads SUBMITTED, rejects cancellation, and leaves the row at version 1.",
+    "It reads SUBMITTED, cancels, and commits CANCELLED at version 1.",
+    "It reads SUBMITTED, cancels, and commits CANCELLED at version 2."
+   ],
+   "answer": 3,
+   "explanation": "Submission commits SUBMITTED at version 1. The new transaction reads that revision, and SUBMITTED allows cancellation, so the successful update advances the version again."
+  },
+  {
+   "q": "The server can stop after a shipment commits but before the client gets a response. A repeat with the same idempotency key must return the original outcome, while reuse of that key for a different request must be rejected. Which design meets both requirements?",
+   "options": [
+    "Save the key and outcome with the order update, then replay by key alone.",
+    "Save a unique key, request identity, and outcome with the order update; verify identity on replay.",
+    "Save the key, request identity, and outcome in a separate transaction after the order commits.",
+    "Save the key with the order update, then return a conflict for every repeat request."
+   ],
+   "answer": 1,
+   "explanation": "Recording the outcome in the order transaction closes the gap between committing the change and recording its result. Uniqueness prevents competing claims on the key, and checking request identity prevents replaying a result for a different action."
+  },
+  {
+   "q": "An adapter replaces its synchronous handler call with a durable enqueue of ShipOrder(42). It acknowledges the request before any worker runs. What does that acknowledgement establish on its own?",
+   "options": [
+    "The order has shipped because the queue durably accepted the command.",
+    "The requested transition is legal because the queue accepted the command.",
+    "The request is recorded, but the worker has not yet committed a shipment.",
+    "The worker can ship without rechecking the stage because acceptance fixed the outcome."
+   ],
+   "answer": 2,
+   "explanation": "Enqueueing records intent, not a completed transition. The worker still has to evaluate the command against the order's current stage and commit the change if it succeeds."
+  }
+ ]
+}

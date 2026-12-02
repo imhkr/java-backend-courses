@@ -1,0 +1,115 @@
+{
+ "title": "Lambdas and Functional Interfaces Quiz",
+ "questions": [
+  {
+   "q": "Which declaration can be added to ShippingRule without a body while preserving its use as a lambda target?",
+   "options": [
+    "boolean qualifies(Order order, int minimumCents);",
+    "boolean appliesTo(Order order);",
+    "boolean equals(Object other);",
+    "boolean equals(ShippingRule other);"
+   ],
+   "answer": 2,
+   "explanation": "The declaration equals(Object) matches a public Object method and does not count as another abstract operation. Changing its parameter to ShippingRule creates a distinct overload that does count."
+  },
+  {
+   "q": "RuleOverloads has evaluate(Order, Predicate<Order>) and evaluate(Order, ShippingRule). Which replacement for an ambiguous inline lambda compiles?",
+   "options": [
+    "Predicate<Order> rule = item -> !item.blocked(); return evaluate(order, rule);",
+    "Object rule = item -> !item.blocked(); return evaluate(order, rule);",
+    "var rule = item -> !item.blocked(); return evaluate(order, rule);",
+    "return evaluate(order, item -> { return !item.blocked(); });"
+   ],
+   "answer": 0,
+   "explanation": "The Predicate<Order> declaration gives the lambda a target and gives the overload resolver a definite argument type. A block body still fits both overloads, var supplies no target, and Object is not a functional interface."
+  },
+  {
+   "q": "Suppose each predicate appends its name before returning: allowed returns true, domestic returns false, and large returns true. What does allowed.and(domestic).or(large).test(order) produce?",
+   "options": [
+    "It appends allowed, large and returns true.",
+    "It appends allowed, domestic, large and returns false.",
+    "It appends allowed, domestic and returns false.",
+    "It appends allowed, domestic, large and returns true."
+   ],
+   "answer": 3,
+   "explanation": "The left side of or is the combined allowed.and(domestic) predicate. It checks both operands and returns false, so or then calls large, which returns true."
+  },
+  {
+   "q": "Function<Order, Integer> boxed and ToIntFunction<Order> primitive are both initialized with Order::subtotalCents. Which statement correctly distinguishes the two?",
+   "options": [
+    "Both bind an Order during initialization; only boxed reads its subtotal when called.",
+    "Both receive an Order when called; only boxed converts its result to an Integer.",
+    "Both receive an Order when called; only primitive converts its result to an Integer.",
+    "Neither binds an Order during initialization; both contracts return an Integer."
+   ],
+   "answer": 1,
+   "explanation": "Order::subtotalCents is an unbound instance method reference. The argument becomes the receiver when apply or applyAsInt runs. Function requires a boxed result; ToIntFunction returns an int."
+  },
+  {
+   "q": "In ShippingRules.atLeast, javac emits an invokedynamic instruction with descriptor (I)Ljava/util/function/Predicate;. What does that descriptor describe?",
+   "options": [
+    "The lambda factory takes the captured int and returns a Predicate before any Order is supplied.",
+    "The generated comparison takes an int and returns a Predicate, which accepts an Order.",
+    "The bootstrap method takes the threshold and returns a Predicate specialized for that value.",
+    "The erased test method takes an int and returns a Predicate that stores the result."
+   ],
+   "answer": 0,
+   "explanation": "The descriptor is for the linked factory call that evaluates the lambda expression. The bootstrap metadata describes how to link that factory; the running method supplies the actual int, and a later test call supplies the Order."
+  },
+  {
+   "q": "A request calls atLeast(5_000) and does not test the result. A later request calls atLeast(7_500) and tests a 6_000-cent order. Which trace matches the bytecode model in the lesson?",
+   "options": [
+    "A second call site is linked for 7_500; its test returns false.",
+    "One call site is linked; its first threshold is retained, and test returns true.",
+    "One call site is linked; the second factory call supplies 7_500, and test returns false.",
+    "Linkage waits for the first test call, which supplies the threshold and returns false."
+   ],
+   "answer": 2,
+   "explanation": "Linkage belongs to the invokedynamic instruction, not to a threshold or a test call. Each factory invocation supplies its own captured value, so the later predicate compares 6_000 with 7_500."
+  },
+  {
+   "q": "In ShippingBytecodeDemo, why does javap show the interface call as Predicate.test(Object) even though rule is declared as Predicate<Order>?",
+   "options": [
+    "Target typing ends after assignment, so the JVM chooses an overload using the argument's runtime class.",
+    "Type erasure determines the interface descriptor, and the lambda implementation adapts the argument to Order.",
+    "The generated body takes Object, so the adapter forwards the order without a type adaptation.",
+    "The compiler defers parameter checking until invocation, so Predicate.test accepts any Object in source."
+   ],
+   "answer": 1,
+   "explanation": "The compiler checks calls against Predicate<Order> in source. In bytecode, the erased interface method takes Object, and the lambda implementation adapts that argument before calling the generated comparison body."
+  },
+  {
+   "q": "A method creates AtomicInteger minimum = new AtomicInteger(5_000) and captures minimum in a predicate that calls minimum.get(). It then executes minimum = new AtomicInteger(7_500). What happens?",
+   "options": [
+    "It compiles; the predicate keeps the original object and reads 5_000.",
+    "It fails to compile; capturing AtomicInteger requires an explicitly final declaration.",
+    "It compiles; the predicate follows the reassigned local and reads 7_500.",
+    "It fails to compile; reassigning the captured local makes it non-effectively-final."
+   ],
+   "answer": 3,
+   "explanation": "A captured local must be final or effectively final. Reassigning minimum violates that rule, but calling minimum.set(7_500) changes the referenced object without reassigning the local."
+  },
+  {
+   "q": "A worker must use the promotion policy in effect when a batch was queued. The threshold and eligible country can change together. Which design preserves the required policy version?",
+   "options": [
+    "Capture the shared settings holder when queuing the batch and read both values for each order.",
+    "Read one immutable policy object when queuing the batch and capture it in the rule.",
+    "Capture two atomic settings when queuing the batch and read each value for each order.",
+    "Read one immutable policy object when processing starts and reuse it for the batch."
+   ],
+   "answer": 1,
+   "explanation": "An immutable policy object read at enqueue time pins both settings to one version at the required moment. Reading at worker startup pins a later version, and reading live settings per order does not pin a version at all."
+  },
+  {
+   "q": "A decorator returns eligible.and(order -> { audit.accept(order); return true; }). The same eligible order is tested twice, then a blocked order is tested once. All calls complete normally. What does audit receive?",
+   "options": [
+    "One call for the eligible order and one call for the blocked order.",
+    "One call for the eligible order and no calls for the blocked order.",
+    "Two calls for the eligible order and no calls for the blocked order.",
+    "Two calls for the eligible order and one call for the blocked order."
+   ],
+   "answer": 2,
+   "explanation": "Each successful eligibility test reaches audit independently; there is no deduplication. The false result for the blocked order short-circuits and, so the audit predicate does not run."
+  }
+ ]
+}

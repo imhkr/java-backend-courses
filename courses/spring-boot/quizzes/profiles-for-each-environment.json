@@ -1,0 +1,115 @@
+{
+ "title": "Profiles for Each Environment Quiz",
+ "questions": [
+  {
+   "q": "With no external overrides and exactly one active profile at a time, which summary follows from the five packaged YAML files?",
+   "options": [
+    "Dev and test inherit the base sender; staging and prod each override both the sender and the gateway URL.",
+    "Dev and test each override the sender without defining a gateway URL; staging and prod each define a URL and lose the base sender.",
+    "Dev and test each override the sender without defining a gateway URL; staging and prod each define a URL and inherit the base sender.",
+    "Dev and test each override the sender and inherit a default gateway URL; staging and prod each replace that URL and inherit the base sender."
+   ],
+   "answer": 2,
+   "explanation": "The dev and test files override only the sender address. The staging and prod files supply different gateway URLs and leave the shared sender address intact."
+  },
+  {
+   "q": "Which row gives three independent launch commands that activate dev through an application argument, staging through an environment variable, and prod through a JVM system property, respectively?",
+   "options": [
+    "`java -jar target/billing.jar --spring.profiles.active=dev`; `SPRING_PROFILES_ACTIVE=staging java -jar target/billing.jar`; `java -Dspring.profiles.active=prod -jar target/billing.jar`",
+    "`java -jar target/billing.jar --spring.profiles.active=dev`; `SPRING_PROFILES_ACTIVE=staging java -jar target/billing.jar`; `java -jar target/billing.jar -Dspring.profiles.active=prod`",
+    "`java -jar target/billing.jar --spring.profile.active=dev`; `SPRING_PROFILES_ACTIVE=staging java -jar target/billing.jar`; `java -Dspring.profiles.active=prod -jar target/billing.jar`",
+    "`java -jar target/billing.jar --spring.profiles.active=dev`; `SPRING_PROFILE_ACTIVE=staging java -jar target/billing.jar`; `java -Dspring.profiles.active=prod -jar target/billing.jar`"
+   ],
+   "answer": 0,
+   "explanation": "The app argument uses `--spring.profiles.active` after the JAR, the environment variable is `SPRING_PROFILES_ACTIVE`, and the JVM option uses `-Dspring.profiles.active` before `-jar`."
+  },
+  {
+   "q": "What does the unmodified app do when launched with `SPRING_PROFILES_ACTIVE=staging java -Dspring.profiles.active=prod -jar target/billing.jar --spring.profiles.active=dev --preview`?",
+   "options": [
+    "It activates dev, staging, and prod together and fails startup because two mailers match the dependency.",
+    "It activates only prod, uses the shared sender address, and submits the preview to the live gateway.",
+    "It activates only staging, uses the shared sender address, and submits the preview to the sandbox gateway.",
+    "It activates only dev, logs the preview with the development sender address, and makes no HTTP call."
+   ],
+   "answer": 3,
+   "explanation": "The application argument outranks the JVM property and the environment variable. Its value replaces the lower-priority profile lists, so only the logging mailer is registered and called."
+  },
+  {
+   "q": "What changes if the team packages `spring.profiles.active: dev` in the base YAML instead of leaving it neutral?",
+   "options": [
+    "Only jars built on a developer's machine activate dev; a release build ignores the packaged setting.",
+    "A launch that omits its profile can start with the logging mailer instead of exposing the missing setting.",
+    "The setting is rejected during startup because Boot accepts profile activation only from outside the JAR.",
+    "A launch that explicitly selects prod activates dev as well, because packaged active-profile lists are appended."
+   ],
+   "answer": 1,
+   "explanation": "Boot accepts the setting in a non-profile-specific base document. Although a deployment can override it, a deployment that forgets to do so may start successfully without delivering mail."
+  },
+  {
+   "q": "A teammate adds `spring.profiles.active: prod` to `application-prod.yml` to make the file activate itself. Why is that fix invalid?",
+   "options": [
+    "Boot restricts the key to non-profile-specific documents; a file selected by prod cannot itself activate prod.",
+    "The file can activate prod only if the application uses a single YAML file with profile-specific documents.",
+    "Boot treats the key in that file as an ordinary override and evaluates it only after creating the mailer.",
+    "The file can activate prod only if the base YAML also defines an active profile for it to override."
+   ],
+   "answer": 0,
+   "explanation": "Boot needs to establish the applicable profiles before loading profile-specific config data. The same restriction applies to documents selected by `spring.config.activate.on-profile`."
+  },
+  {
+   "q": "The `dev` launch succeeds even though no property source defines `billing.mail.gateway-url`. Which explanation matches the code?",
+   "options": [
+    "Spring registers the gateway bean but resolves values only for factory methods with string parameters.",
+    "Spring registers the gateway bean and defers resolving its URL until the first preview reaches that bean.",
+    "Spring skips the gateway bean definition, so it never resolves the URL argument on that factory method.",
+    "Spring creates the gateway bean with an empty URL and excludes it later when resolving the service dependency."
+   ],
+   "answer": 2,
+   "explanation": "`@Profile` excludes the gateway recipe before bean creation in dev. In staging, the recipe is registered, so a missing required URL prevents startup even without `--preview`."
+  },
+  {
+   "q": "With only the packaged mail settings, what happens when the app starts with `SPRING_PROFILES_ACTIVE=dev,prod` and no `--preview` flag?",
+   "options": [
+    "Only the gateway recipe survives, and it uses the live URL with the sender address inherited from the base file.",
+    "The dev sender address remains effective, but startup fails because both mailer recipes match the service dependency.",
+    "Both mailer recipes survive, but Spring injects the gateway mailer because prod is last in the profile list.",
+    "The dev sender address is erased, and startup fails because the gateway factory cannot resolve its sender argument."
+   ],
+   "answer": 1,
+   "explanation": "Prod does not override the sender key, so the dev value remains. Both profiles are active and register different mailers; ordering does not resolve the ambiguous `InvoiceMailer` dependency."
+  },
+  {
+   "q": "With only the packaged mail settings, what happens when the app starts with `SPRING_PROFILES_ACTIVE=staging,prod` and no `--preview` flag?",
+   "options": [
+    "Startup fails because the staging and prod matches register two gateway beans under different names.",
+    "Startup succeeds with one gateway mailer configured for the live URL and sends a preview during initialization.",
+    "Startup succeeds with one gateway mailer configured for the sandbox URL, but no preview request is sent.",
+    "Startup succeeds with one gateway mailer configured for the live URL, but no preview request is sent."
+   ],
+   "answer": 3,
+   "explanation": "Both names satisfy the same `@Bean` method, so only one gateway definition is registered. Prod is last and supplies the overlapping URL. Without `--preview`, startup does not submit a preview."
+  },
+  {
+   "q": "With the packaged base YAML unchanged and no profile selected anywhere, where does the application fail?",
+   "options": [
+    "It fails during profile selection because Boot requires an explicit profile whenever profile-specific files are present.",
+    "It fails during service creation because the default profile matches none of the three mailer recipes.",
+    "It fails during runner execution because the default mailer is wired but cannot send without an explicit profile.",
+    "It fails during mailer creation because Spring selects the HTTP recipe but finds no packaged gateway URL."
+   ],
+   "answer": 1,
+   "explanation": "Spring normally uses `default` when no active profile is set. The base YAML still loads, but no mailer matches `default`, leaving the service constructor without an `InvoiceMailer` candidate."
+  },
+  {
+   "q": "Which order describes the staging startup path before any preview is requested?",
+   "options": [
+    "Boot loads config data; Spring creates the gateway singleton; Spring evaluates profile conditions; the service receives the gateway.",
+    "Spring evaluates profile conditions; Boot loads config data; Spring registers the gateway recipe; the service receives the gateway.",
+    "Boot loads config data; Spring evaluates profile conditions and registers admitted recipes; Spring creates and wires the singletons.",
+    "Boot loads config data; Spring wires the service to a placeholder; the runner selects a profile and creates the gateway singleton."
+   ],
+   "answer": 2,
+   "explanation": "Boot prepares the environment before context refresh. Configuration processing evaluates conditions and registers definitions before eager singleton creation resolves the service's constructor dependency."
+  }
+ ]
+}

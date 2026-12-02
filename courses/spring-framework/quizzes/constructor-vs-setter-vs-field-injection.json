@@ -1,0 +1,115 @@
+{
+ "title": "Constructor vs Setter vs Field Injection Quiz",
+ "questions": [
+  {
+   "q": "You register QuoteService directly in an AnnotationConfigApplicationContext with one ShippingRates bean. The service has one constructor taking ShippingRates, with no @Autowired. What happens on refresh()?",
+   "options": [
+    "Spring waits to construct the service until its first lookup.",
+    "Spring rejects the constructor because it lacks an injection annotation.",
+    "Spring invokes the sole constructor with the registered rates.",
+    "Spring constructs the service first, then injects the registered rates."
+   ],
+   "answer": 2,
+   "explanation": "Spring can select a bean's sole constructor without @Autowired. In this eager setup, it resolves the rates and invokes the constructor during refresh."
+  },
+  {
+   "q": "A developer removes the default initializer from the quoteLabeler field in SetterConfiguredQuoteService but leaves the optional setter and its null check unchanged. Rates are registered, but no labeler is. What happens?",
+   "options": [
+    "Refresh succeeds and the first label request dereferences a null field.",
+    "Refresh fails because the setter rejects a null argument.",
+    "Refresh succeeds and the first label request uses the plain-text default.",
+    "Refresh fails because Spring cannot resolve the setter argument."
+   ],
+   "answer": 0,
+   "explanation": "Spring skips the optional setter rather than calling it with null. Without the field initializer, the field stays null, and quoteLabel() fails when it tries to call label() on it."
+  },
+  {
+   "q": "You need a unit test proving that QuoteService uses a supplied rate and a context test proving that eager Spring wiring rejects missing rates. Which pair verifies both?",
+   "options": [
+    "Assert the quote from a constructor-supplied fake; register rates and assert that refresh succeeds.",
+    "Assert a quote after calling the rates setter directly; register rates and assert that refresh succeeds.",
+    "Assert a quote after using new on the field-injected service; omit rates and assert that refresh fails.",
+    "Assert the quote from a constructor-supplied fake; omit rates and assert that refresh fails."
+   ],
+   "answer": 3,
+   "explanation": "The fake isolates rate usage from Spring. The context test registers the service without its required rates bean so that refresh exercises the missing-dependency case."
+  },
+  {
+   "q": "QuoteService holds a mutable rates fake in a final field. After the first quote, the test changes the same fake to return 625 instead of 499. What does the existing service do on the next quote?",
+   "options": [
+    "It returns 499 because the final field freezes the fake's state.",
+    "It returns 625 because it calls the same rates instance again.",
+    "It returns 625 only after Spring reinjects the updated rates dependency.",
+    "It returns 499 because the singleton keeps the first price it computed."
+   ],
+   "answer": 1,
+   "explanation": "Final prevents reassignment of the field, not changes inside the referenced object. Each quote calls standardCents() again on that same object."
+  },
+  {
+   "q": "A Spring-managed service tries to read its field-injected ShippingRates in its constructor and fails, even though a rates bean exists. Where can it move the read without changing the injection style?",
+   "options": [
+    "Into a @PostConstruct method, as long as CommonAnnotationBeanPostProcessor is registered.",
+    "Into the no-arg constructor, as long as that constructor is marked with @Autowired.",
+    "Into a field initializer, as long as the rates bean was registered before refresh.",
+    "Into a constructor helper, as long as the rates singleton was created first."
+   ],
+   "answer": 0,
+   "explanation": "The existence of a rates bean does not mean the field has been populated. Spring injects the field after construction, and the registered processor invokes @PostConstruct after injection."
+  },
+  {
+   "q": "Rates resolve, but two QuoteLabeler beans match and Spring has no basis for choosing one. What happens when Spring eagerly creates ImmutableQuoteLabelService?",
+   "options": [
+    "Spring passes an empty Optional and the constructor chooses the default labeler.",
+    "Spring passes the first registered labeler and the constructor keeps that choice.",
+    "Spring reports a dependency resolution failure before invoking the service constructor.",
+    "Spring constructs the service and defers labeler selection until the first quote."
+   ],
+   "answer": 2,
+   "explanation": "Optional permits absence, not ambiguity. Spring must resolve the constructor arguments before it can invoke the constructor, so the fallback is never reached."
+  },
+  {
+   "q": "An eager Spring context registers SetterInjectedQuoteService but no ShippingRates bean. A plain Java caller separately constructs the same class with new, skips the setter, and requests a quote. When do the two paths fail?",
+   "options": [
+    "The context fails during refresh; the plain Java caller fails during construction.",
+    "The context fails during refresh; the plain Java caller fails on the quote.",
+    "The context fails on the quote; the plain Java caller fails during construction.",
+    "The context fails on the quote; the plain Java caller also fails on the quote."
+   ],
+   "answer": 1,
+   "explanation": "Spring treats the annotated setter as required and cannot satisfy it during eager creation. Plain Java runs no setter injection, so construction succeeds and the quote fails when it reads the unset rates field."
+  },
+  {
+   "q": "ImmutableQuoteLabelService is registered as lazy, no ShippingRates bean exists, and nothing requests the service during refresh. When is the missing dependency discovered?",
+   "options": [
+    "During registration, when Spring records the service's bean definition.",
+    "During the first quoteLabel() call after getBean() returns the service.",
+    "During refresh, when Spring creates the other eager singleton beans.",
+    "During the first getBean() lookup that triggers construction of the service."
+   ],
+   "answer": 3,
+   "explanation": "Lazy creation postpones dependency resolution until something needs the bean. The lookup triggers construction, so it fails before returning a service on which to call quoteLabel()."
+  },
+  {
+   "q": "OverloadedQuoteService must keep its int constructor for plain Java callers. Spring should use the ShippingRates constructor. Which configuration explicitly tells Spring to take that path?",
+   "options": [
+    "Annotate only the int constructor and register a ShippingRates bean.",
+    "Annotate only the ShippingRates constructor and register a ShippingRates bean.",
+    "Annotate both constructors as required and register a ShippingRates bean.",
+    "Leave both constructors unannotated and register a ShippingRates bean."
+   ],
+   "answer": 1,
+   "explanation": "Annotating the rates constructor identifies the intended Spring injection point. The int overload remains available to ordinary Java callers without asking Spring to resolve an int."
+  },
+  {
+   "q": "An admin endpoint calls setQuoteLabeler on a singleton while request threads call quoteLabel(). Both labeler implementations are thread-safe. What problem remains in the lesson's setter example?",
+   "options": [
+    "The final rates field prevents requests from seeing changes to the labeler.",
+    "The singleton cache keeps the original labeler even after the setter returns.",
+    "The replacement write and the request reads have no synchronization between them.",
+    "The optional injection annotation blocks calls to the setter after startup."
+   ],
+   "answer": 2,
+   "explanation": "Thread safety inside each labeler does not make replacement of the shared reference safe. Runtime replacement needs a defined concurrency policy so request threads can reliably observe the update."
+  }
+ ]
+}

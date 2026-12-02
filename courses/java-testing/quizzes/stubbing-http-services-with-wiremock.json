@@ -1,0 +1,115 @@
+{
+ "title": "Stubbing HTTP Services with WireMock Quiz",
+ "questions": [
+  {
+   "q": "Checkout must distinguish zero available units from an absent stock record. Which test also catches a client regression that renames the warehouse query parameter to location?",
+   "options": [
+    "Stub InventoryClient with both domain results and assert the corresponding checkout decisions.",
+    "Run checkout's HTTP listener with a stubbed InventoryClient and assert both response bodies.",
+    "Point the real InventoryClient at WireMock and assert the decoded result and received query parameter.",
+    "Mock RestClient's terminal body call and assert the resulting Stock and Optional values."
+   ],
+   "answer": 2,
+   "explanation": "The real client builds and sends the request, so WireMock observes the actual parameter name. Asserting the decoded result also checks that zero stock is not treated as an absent record."
+  },
+  {
+   "q": "The only mapping requires warehouse=BLR and returns 404. The client sends warehouse=PNQ, returns empty, and passes a path-only verification expecting one request. What explains both passes?",
+   "options": [
+    "The default 404 becomes empty, and path-only verification counts the unmatched request.",
+    "The configured 404 becomes empty after WireMock falls back to comparing only the path.",
+    "The warehouse mismatch prevents journal recording, so verification counts the registered mapping instead.",
+    "The mapping serves its 404, but WireMock removes the query string before recording the request."
+   ],
+   "answer": 0,
+   "explanation": "WireMock returns its default 404 when no mapping matches. The journal still records the request, and a verification pattern that checks only the path can count it."
+  },
+  {
+   "q": "A missing-stock test has one mapping: the exact expected GET returns 404. Which evidence shows that the client both handled the absence correctly and reached that mapping?",
+   "options": [
+    "Check for an empty result, verify one GET on the path, and confirm the mapping is registered.",
+    "Check for an empty result, inspect the mapping's configured status, and confirm the journal contains one entry.",
+    "Check for an empty result, verify that the journal contains one GET, and confirm the listener is running.",
+    "Check for an empty result, verify one GET with the expected path, query, and header, and reject unmatched requests."
+   ],
+   "answer": 3,
+   "explanation": "An empty result is consistent with either a scripted or a default 404. The full verification pattern checks what arrived, and the unmatched-request check confirms that the sole mapping served it."
+  },
+  {
+   "q": "A stub matches GET with urlPathEqualTo(\"/v1/stock/MUG-42\") and withQueryParam(\"warehouse\", equalTo(\"BLR\")). It has no other constraints. Which request matches?",
+   "options": [
+    "GET /v1/stock/MUG-42/?warehouse=BLR",
+    "GET /v1/stock/MUG-42?region=IN&warehouse=BLR",
+    "GET /v1/stock/MUG-42?region=IN&location=BLR",
+    "POST /v1/stock/MUG-42?region=IN&warehouse=BLR"
+   ],
+   "answer": 1,
+   "explanation": "The path matcher ignores the query string, and the query matcher requires the named value without rejecting additional parameters. The HTTP method still has to match."
+  },
+  {
+   "q": "The provider requires clients to accept JSON but allows other media types in the same Accept header. A client update sends `application/json, text/plain`, and the exact header matcher now fails. What change best preserves the contract check?",
+   "options": [
+    "Replace the exact match with one that checks whether the request's Accept header permits JSON.",
+    "Extend the exact match to accept the two observed strings while keeping their media type order fixed.",
+    "Drop the Accept check and rely on successful decoding of the stub's JSON response.",
+    "Replace the value check with a presence check so any supplied Accept header can match."
+   ],
+   "answer": 0,
+   "explanation": "The provider cares whether the request accepts JSON, not whether the client sends one particular spelling. Successfully decoding the stub response does not establish what the request advertised."
+  },
+  {
+   "q": "Two tests run in parallel and each needs its own mappings and request counts. Which setup addresses both port allocation and fixture isolation?",
+   "options": [
+    "Choose a free loopback port before startup and use a process-wide WireMock destination for each test.",
+    "Share a listener on a dynamic port and reset its mappings and journal before each test starts.",
+    "Start a server on a dynamic port per test and register and verify through that server instance.",
+    "Start a server on a dynamic port per test and direct a global WireMock client to the latest port."
+   ],
+   "answer": 2,
+   "explanation": "Binding to a dynamic port lets the operating system allocate the port at bind time. Instance-scoped registration and verification keep parallel tests from targeting one another's mappings and journals."
+  },
+  {
+   "q": "The fixture uses the production client factory, a JDK HttpClient, and a fresh RestClient.builder(), but it never starts Spring. What remains unverified?",
+   "options": [
+    "Whether the configured request factory opens a real connection and sends the expected headers.",
+    "Whether Spring resolves the configured base URL and applies any Boot-only builder customizers.",
+    "Whether the client factory uses the supplied base URL and constructs the expected URI.",
+    "Whether the client distinguishes an HTTP error response from a successful JSON response."
+   ],
+   "answer": 1,
+   "explanation": "The test passes the URL directly and creates its own builder. It exercises the shared factory, but not Spring's property resolution or customizations applied only to the builder supplied by Boot."
+  },
+  {
+   "q": "In the in-process fixture, the test registers a mapping, builds a RestClient request through retrieve(), calls body(Stock.class), and then verifies the count. When does the stock request go over the socket?",
+   "options": [
+    "During stubFor; the embedded server sends a probe while installing the mapping.",
+    "During retrieve; body only decodes the response fetched by retrieve.",
+    "During verify; verification replays the request to check its count.",
+    "During body; retrieve prepares response handling without executing the request."
+   ],
+   "answer": 3,
+   "explanation": "The terminal body call triggers the exchange. Mapping registration changes server state, and verification reads recorded traffic; neither sends the stock request."
+  },
+  {
+   "q": "WireMock returns 503 with a valid JSON body shaped exactly like a Stock record. With the InventoryClient shown, what does the caller observe?",
+   "options": [
+    "A populated Optional, because the JSON body can be decoded into a valid Stock.",
+    "A RestClientResponseException subcategory carrying 503, because status handling precedes decoding.",
+    "An empty Optional, because the client maps failed inventory lookups to missing stock.",
+    "A ResourceAccessException, because the client could not obtain a successful stock response."
+   ],
+   "answer": 1,
+   "explanation": "RestClient handles the 503 as an HTTP error before it attempts to decode a Stock. The client catches only the exception for 404, so the 503 propagates."
+  },
+  {
+   "q": "A client times out on a delayed response. The journal contains a matching ServeEvent. What can you conclude from that entry alone?",
+   "options": [
+    "The client received the status and headers, so only the response body could have timed out.",
+    "WireMock completed writing the response before the deadline, so the timeout occurred during decoding.",
+    "WireMock received and matched the request, but the entry does not show that the client read the response.",
+    "The transport opened a new TCP connection for this request because the journal contains a new entry."
+   ],
+   "answer": 2,
+   "explanation": "A ServeEvent is evidence of server-side handling. It does not acknowledge receipt or decoding on the client side, and it does not establish whether the connection was new or reused."
+  }
+ ]
+}

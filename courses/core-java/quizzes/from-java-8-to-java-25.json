@@ -1,0 +1,115 @@
+{
+ "title": "From Java 8 to Java 25 Quiz",
+ "questions": [
+  {
+   "q": "Which comparison best isolates whether the runtime upgrade changed how the legacy calculator handles the misspelled code \"proirity\"?",
+   "options": [
+    "Run the original Java 8 build on Java 8 and the modern Java 25 build on Java 25.",
+    "Recompile the legacy source separately on each JDK and compare the resulting program output.",
+    "Run the original Java 8 build unchanged on both runtimes and compare the same inputs.",
+    "Compile the legacy source for Java 8 and Java 25 and run both builds on Java 25."
+   ],
+   "answer": 2,
+   "explanation": "Running the same compiled artifact on both JVMs holds the application bytes constant. If both runs return zero for the typo, the runtime upgrade preserved the existing defect."
+  },
+  {
+   "q": "A shared shipping client compiles with `javac --release 8` on JDK 25. Which Java 8 compatibility risk still needs to be tested?",
+   "options": [
+    "A dependency the client loads might contain class files that a Java 8 JVM cannot read.",
+    "The client's source might use record patterns because the compiler recognizes Java 25 syntax.",
+    "The client's source might call `List.of` because the compiler runs on a newer Java platform.",
+    "The client's class files might use the default major version of the JDK running the compiler."
+   ],
+   "answer": 0,
+   "explanation": "`--release 8` constrains the client's source, emitted class files, and platform API references. It does not change third-party binaries, so test with the actual dependencies on Java 8."
+  },
+  {
+   "q": "The `List.of` probe is compiled on JDK 25 with `-source 8 -target 8`. What happens when a caller invokes `supportedCodes()` on Java 8?",
+   "options": [
+    "The class can load, and the call succeeds because targeting Java 8 rewrites `List.of` to an older factory.",
+    "The class fails to load with `UnsupportedClassVersionError` because calling `List.of` raises its class file version.",
+    "The class can load, but the call fails with `ClassNotFoundException` because `java.util.List` was added after Java 8.",
+    "The class can load, but the call fails with `NoSuchMethodError` when the JVM cannot resolve `List.of`."
+   ],
+   "answer": 3,
+   "explanation": "`-target 8` controls the class file version, not the platform methods available at compilation. Java 8 can read the file and find `List`, but it cannot resolve `List.of`."
+  },
+  {
+   "q": "Ignoring the separate `QuoteChecks` launcher, what is the earliest Java release on which the modern quote model and calculator use only permanent language features?",
+   "options": [
+    "Java 16, when records became permanent and exposed their components through accessors.",
+    "Java 21, when record patterns and pattern matching for `switch` both became permanent.",
+    "Java 17, when sealed interfaces became permanent and could declare their permitted subtypes.",
+    "Java 25, when the launcher began accepting non-private instance `main` methods."
+   ],
+   "answer": 1,
+   "explanation": "`QuoteCalculator.cents` uses record patterns in a switch. Both features became permanent in Java 21; the Java 25 launch convention is only needed for `QuoteChecks`."
+  },
+  {
+   "q": "Consider two independent attempts to create a request: `QuoteCalculator.parse(\"pickup\", 101)` and `new QuoteRequest.Priority(101)`. What happens?",
+   "options": [
+    "Parsing returns a pickup request, while direct construction throws for the priority count.",
+    "Parsing throws for the pickup count, while direct construction stores the priority count.",
+    "Parsing throws for the pickup count, and direct construction throws for the priority count.",
+    "Parsing returns a pickup request, and direct construction stores the priority count."
+   ],
+   "answer": 0,
+   "explanation": "The pickup branch ignores the parcel argument because `Pickup` has no parcel component. The `Priority` constructor enforces the limit even when the caller bypasses `parse`."
+  },
+  {
+   "q": "In `QuoteDemo`, `var request = QuoteCalculator.parse(\"priority\", 1);` compiles. What happens if the next line is `System.out.println(request.parcels());`?",
+   "options": [
+    "It compiles and prints `1` because sealing exposes record accessors through `QuoteRequest`.",
+    "It compiles and prints `1` because `var` infers `Priority` from the literal shipping code.",
+    "It fails to compile because the inferred `QuoteRequest` type does not declare `parcels()`.",
+    "It fails to compile because `var` cannot infer a local type from a method returning an interface."
+   ],
+   "answer": 2,
+   "explanation": "`var` uses the initializer's compile-time type, which comes from the declared return type of `parse`. The runtime object is a `Priority`, but the local variable has type `QuoteRequest`."
+  },
+  {
+   "q": "A refactor moves parcel validation from both record constructors into the ground and priority branches of `parse`, leaving all other code unchanged. Which regression can now occur?",
+   "options": [
+    "A misspelled code can reach the pricing switch and return the pickup price.",
+    "A directly constructed ground request with zero parcels can receive a zero-cent quote.",
+    "A pickup request parsed with zero parcels can fail the relocated validation.",
+    "A priority request parsed with zero parcels can bypass the relocated validation."
+   ],
+   "answer": 1,
+   "explanation": "Validation inside `parse` protects only callers that use `parse`. Without the constructor check, a caller can construct `Ground(0)` and get zero cents from `cents`."
+  },
+  {
+   "q": "A teammate adds `default -> 0` to `cents`. Later, the team adds a permitted `SameDay` record, updates `parse` to create it, and rebuilds without adding a pricing case. What happens to a valid same-day request?",
+   "options": [
+    "The build fails because the sealed interface requires an explicit price for every permitted record.",
+    "The build succeeds, but dispatch throws `MatchException` because no pattern names `SameDay`.",
+    "The build succeeds, but the parser rejects the request because pricing lacks a `SameDay` case.",
+    "The build succeeds, and the default branch returns zero cents for the same-day request."
+   ],
+   "answer": 3,
+   "explanation": "The `default` branch covers new subtypes as well as any other unmatched selector. It allows the build to succeed without forcing an explicit same-day price."
+  },
+  {
+   "q": "A deployment loads an updated `QuoteRequest` that permits `SameDay`, but keeps the previously compiled `QuoteCalculator.cents` with no `default`. What can happen when a valid `SameDay` object reaches `cents`?",
+   "options": [
+    "The old switch can return zero because the previously exhaustive form implies a pickup fallback.",
+    "The old switch can throw `MatchException` because it has no branch for the new subtype.",
+    "The JVM can reject `SameDay` because the old calculator still carries the former permits list.",
+    "The switch can gain a new branch at linkage because the updated interface now permits `SameDay`."
+   ],
+   "answer": 1,
+   "explanation": "Exhaustiveness was checked against the model visible when the calculator was compiled. Updating the model can make the new object legal without adding a branch to the old calculator."
+  },
+  {
+   "q": "A teammate claims that sealing exists only in source code. Which inspection result and runtime behavior together refute that claim?",
+   "options": [
+    "`QuoteRequest.class` has a `Record` attribute that the JVM checks when constructing a request.",
+    "`QuoteRequest.class` has a `BootstrapMethods` attribute that the JVM checks before parsing a shipping code.",
+    "`QuoteRequest.class` has a `PermittedSubclasses` attribute that the JVM checks when loading a direct subtype.",
+    "`QuoteRequest.class` has a major version that the JVM checks to determine which subtypes are permitted."
+   ],
+   "answer": 2,
+   "explanation": "`javac` records the allowed direct subtypes in `PermittedSubclasses`. The JVM enforces that restriction, so bypassing the Java compiler does not bypass sealing."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Transactions and the Persistence Context Quiz",
+ "questions": [
+  {
+   "q": "A writable checkout loads book 42 with stock 1 and calls takeCopy(). Before flushing, it calls find(Book.class, 42) again and reads stock 0. What does the second read establish?",
+   "options": [
+    "Hibernate ran a fresh SELECT and found the transaction's uncommitted UPDATE.",
+    "The shared EntityManager opened a temporary context and loaded the changed row.",
+    "The context returned the same managed instance, whose field had already changed.",
+    "PostgreSQL exposed the changed row to other transactions before checkout returned."
+   ],
+   "answer": 2,
+   "explanation": "The persistence context keeps one managed instance per entity identity. A second find can return that instance without executing SQL, so the read does not prove that an UPDATE ran."
+  },
+  {
+   "q": "Stock starts at 1. A writable transaction changes a managed Book to stock 0, successfully calls flush(), and then rolls back. A caller retains a reference to the Book. With no concurrent writers, what should the caller expect?",
+   "options": [
+    "A fresh database read finds 1, while the retained object still says 0.",
+    "A fresh database read finds 0, while the retained object still says 0.",
+    "A fresh database read finds 1, while the retained object is reset to 1.",
+    "A fresh database read finds 0, while the retained object is reset to 1."
+   ],
+   "answer": 0,
+   "explanation": "Flush executes SQL inside the transaction. Rollback undoes the database update but does not restore the fields of the retained Java object."
+  },
+  {
+   "q": "Open EntityManager in View is disabled. A nontransactional caller uses the inherited findById method, modifies the returned Book, and triggers no further persistence calls. Why does stock remain unchanged in PostgreSQL?",
+   "options": [
+    "The repository retains a read-only context until the next call, so the setter is ignored.",
+    "The repository retains a writable context, but its next query must trigger the flush.",
+    "The repository queues an update at the setter, but only save can execute that SQL.",
+    "The repository's transaction and context have ended, so the setter changes a detached object."
+   ],
+   "answer": 3,
+   "explanation": "Without an outer transaction or request-bound context, the inherited repository read completes its transaction before returning. The returned Book is detached, so its later mutation is not tracked."
+  },
+  {
+   "q": "An external caller invokes CheckoutService.checkout with no existing transaction and Open EntityManager in View disabled. Which division of responsibility explains how the target's find call reaches Hibernate?",
+   "options": [
+    "The shared EntityManager applies checkout's transaction rules; the service proxy locates the session.",
+    "The service proxy applies checkout's transaction rules; the shared EntityManager locates the bound delegate.",
+    "The service proxy applies checkout's transaction rules; the shared EntityManager opens a context per find.",
+    "The shared EntityManager applies checkout's transaction rules; Hibernate binds the delegate when find returns."
+   ],
+   "answer": 1,
+   "explanation": "Transaction advice on the service proxy asks the transaction manager to begin the transaction and bind the EntityManager. The injected shared EntityManager routes the target's JPA call to that bound delegate."
+  },
+  {
+   "q": "In a writable transaction, Hibernate operates in AUTO flush mode. A service changes Book.stock and then runs a JPQL query that counts books with positive stock. There is no explicit flush. Which ordering is possible?",
+   "options": [
+    "Hibernate flushes the pending UPDATE before sending the count query, without committing the transaction.",
+    "Hibernate commits the pending UPDATE before sending the count query, then starts another transaction.",
+    "Hibernate sends the count query first and must defer the pending UPDATE until transaction completion.",
+    "Hibernate skips the database count and computes the result from all managed Book instances."
+   ],
+   "answer": 0,
+   "explanation": "The query overlaps the pending Book update. AUTO flush can synchronize that update before the query so it sees the new stock within the same transaction."
+  },
+  {
+   "q": "A proxied REQUIRED checkout declares an ordinary writable transaction but is called inside an existing read-only transaction. Can checkout's local declaration restore normal automatic flushing for that transaction?",
+   "options": [
+    "Yes; a writable declaration temporarily replaces the outer flush mode until checkout returns.",
+    "Yes; joining shares the connection but gives checkout a separate writable persistence context.",
+    "No; checkout joins the existing transaction and does not replace its read-only settings.",
+    "No; a read-only declaration always prohibits write SQL, even without database enforcement."
+   ],
+   "answer": 2,
+   "explanation": "REQUIRED joins an existing transaction rather than starting a new one with different settings. Hibernate's read-only behavior can suppress automatic flushing and dirty checking; it is not by itself a universal ban on write SQL."
+  },
+  {
+   "q": "An outer writable service starts a transaction and calls CheckoutService.checkout through its proxy. Checkout returns 0 to the outer service without an exception. What can the outer service conclude at that point?",
+   "options": [
+    "Checkout committed the stock change, though the outer service can still roll back its other writes.",
+    "Checkout calculated the remaining stock, but the change still depends on the outer transaction's outcome.",
+    "Checkout flushed the stock change and detached the Book, though the database transaction remains open.",
+    "Checkout left the write pending, and only an explicit outer flush can make it reach PostgreSQL."
+   ],
+   "answer": 1,
+   "explanation": "Checkout joins the outer transaction under REQUIRED. Its normal return does not force a flush, close the shared context, or commit; the outer transaction still owns completion."
+  },
+  {
+   "q": "A caller outside any transaction invokes ReceiptCheckout.defaultRule. Checkout successfully changes managed stock, receipt.write throws a checked IOException, and the transaction is not rollback-only. With Spring's default rollback rules, what can happen?",
+   "options": [
+    "The receipt method rolls back stock because any exception leaving an advised method triggers rollback.",
+    "Checkout commits stock before receipt.write because a different service bean owns checkout's transaction.",
+    "The receipt method suppresses the IOException because the configured rollback rules do not match it.",
+    "The receipt method commits stock as its transaction completes, then propagates the IOException."
+   ],
+   "answer": 3,
+   "explanation": "Checkout joins the receipt method's transaction. A checked IOException does not trigger rollback by default, so Spring can commit the stock change before rethrowing it."
+  },
+  {
+   "q": "An optional step on another bean joins checkout's transaction with REQUIRED. An IllegalStateException leaves that method through its proxy. Checkout catches it and returns normally. Under default participation behavior, what happens at the outer boundary?",
+   "options": [
+    "Checkout commits because the transaction owner caught the exception before returning to its own proxy.",
+    "Checkout rolls back and the caller receives UnexpectedRollbackException despite checkout's normal return.",
+    "Checkout commits because only the participating step rolls back its own pending changes.",
+    "Checkout rolls back and the caller receives the original IllegalStateException despite the catch."
+   ],
+   "answer": 1,
+   "explanation": "The inner proxy marks the shared transaction rollback-only. Catching the exception does not clear the marker, so the outer commit attempt rolls back and reports UnexpectedRollbackException."
+  },
+  {
+   "q": "Checkout flushes a stock UPDATE, then calls another bean with REQUIRES_NEW. That inner method tries to update the same book row. Why can the same request stall until a timeout?",
+   "options": [
+    "The inner transaction shares the outer connection, and JDBC queues its statement behind the outer commit.",
+    "The suspended outer transaction releases its row lock, and the inner transaction waits for its context.",
+    "The suspended outer transaction keeps its row lock, and the inner transaction waits for it.",
+    "The inner transaction sees the outer uncommitted row, and Hibernate waits for both contexts to agree."
+   ],
+   "answer": 2,
+   "explanation": "Suspension does not end the outer database transaction or release its locks. The independent inner transaction can wait for a lock the outer transaction cannot release until the inner call finishes."
+  }
+ ]
+}

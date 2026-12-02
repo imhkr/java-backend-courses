@@ -1,0 +1,115 @@
+{
+ "title": "Connecting to a Database Quiz",
+ "questions": [
+  {
+   "q": "An app moves from a laptop into a Compose container. PostgreSQL runs in a sibling container reachable as `db` on port 5432. The database and credentials have not changed. What should the deployment change?",
+   "options": [
+    "Use `jdbc:postgresql://localhost:5432/warehouse` and keep the current username and password.",
+    "Use `jdbc:postgresql://db:5432/inventory_item` and keep the current username and password.",
+    "Use `jdbc:postgresql://db:5432/warehouse` and keep the current username and password.",
+    "Use `jdbc:postgresql://warehouse:5432/db` and keep the current username and password."
+   ],
+   "answer": 2,
+   "explanation": "The host must be reachable from the app container, so use `db` rather than `localhost`. The final URL segment names the database `warehouse`, not the table `inventory_item`."
+  },
+  {
+   "q": "The startup query succeeds on one app copy. After a password rotation, a restarted copy still receives the old password and fails before executing SQL. What is the most targeted fix and verification?",
+   "options": [
+    "Update `DB_PASSWORD`, restart the affected copy, and verify that its startup inventory query succeeds.",
+    "Update `DB_PASSWORD`, then verify the inventory row with an administrator login from the affected copy.",
+    "Update `DB_PASSWORD`, then verify the application login by running `select 1` from the affected copy.",
+    "Update `DB_PASSWORD`, then verify the endpoint by opening a TCP connection from the affected copy."
+   ],
+   "answer": 0,
+   "explanation": "The restarted process must receive the corrected credential. Its startup query verifies not only reachability and authentication but also that the app's account can read the required row."
+  },
+  {
+   "q": "The PostgreSQL example has no earlier connection borrower. A debugger shows that Spring has refreshed the context and is about to invoke `ApplicationRunner.run(...)`. What can you conclude?",
+   "options": [
+    "Boot has authenticated the account, but the runner has not yet checked table access.",
+    "Boot has created the template, but the runner must still construct the data source.",
+    "Boot has contacted PostgreSQL, but authentication is deferred until the statement executes.",
+    "Boot has wired the data source and template, but the first borrow still has to succeed."
+   ],
+   "answer": 3,
+   "explanation": "The data source and template already exist when the runner starts. With no earlier borrower, the first `getConnection()` initializes the pool and attempts to obtain a database connection."
+  },
+  {
+   "q": "The app account can log in to `warehouse` and run `select 1` from the app container, but the startup inventory query fails. Which next check most directly narrows the failure?",
+   "options": [
+    "Repeat `select 1` as the app role with a longer pool timeout, then compare connection times.",
+    "Run the inventory query as the app role with the same schema settings, then inspect the error.",
+    "Run the inventory query from the app container as the schema owner, then inspect the seed row.",
+    "Run the inventory query against the H2 practice database, then compare the returned stock count."
+   ],
+   "answer": 1,
+   "explanation": "Running the actual query with the same role and schema settings can reveal a missing table, insufficient privileges, or an absent seed row. A literal query or a different role does not verify that access."
+  },
+  {
+   "q": "The `USB-C-1M` row is deleted. The table and its grants are unchanged. What happens when the unchanged startup runner executes?",
+   "options": [
+    "The query executes, but `queryForObject` throws because the result contains no rows.",
+    "The query executes, and `queryForObject` returns `null` because the result contains no rows.",
+    "The query executes, and `queryForObject` returns `0` because the selected column is an integer.",
+    "The query executes, and `queryForObject` returns `OptionalInt.empty()` because the SKU is absent."
+   ],
+   "answer": 0,
+   "explanation": "`queryForObject` expects exactly one row. A primary key prevents duplicate matches but does not guarantee a match. An empty result is an error for this call, not a null column value."
+  },
+  {
+   "q": "A developer refactors the runner to accept any SKU and tests with `O'RING`. Which change preserves the role of the original `?` marker?",
+   "options": [
+    "Put quotes around the marker and pass the raw SKU to the same `queryForObject` overload.",
+    "Replace the marker with a quoted placeholder and interpolate the raw SKU before calling the template.",
+    "Keep the marker unquoted and pass the raw SKU as a separate argument to `queryForObject`.",
+    "Keep the marker unquoted and pass a SKU value that already includes SQL quotes."
+   ],
+   "answer": 2,
+   "explanation": "The unquoted `?` is a parameter marker. The driver binds `O'RING` as a value, so the apostrophe remains part of the SKU rather than becoming part of the SQL syntax."
+  },
+  {
+   "q": "In the nontransactional runner, PostgreSQL returns a row, but converting its value to the requested Java type fails. What normally happens to the borrowed connection if it remains healthy?",
+   "options": [
+    "The statement closes, but the runner must close the connection after catching the conversion error.",
+    "The template cleans up and releases the handle, returning the physical connection to the pool.",
+    "The template releases the handle, but a conversion error requires the pool to close the physical session.",
+    "The result set closes, but `DataSourceUtils` retains the handle on the startup thread until shutdown."
+   ],
+   "answer": 1,
+   "explanation": "`JdbcTemplate` cleans up JDBC resources even when result conversion fails. Without a transaction holding the connection, `DataSourceUtils` closes the pooled handle, which normally returns a healthy physical connection to the pool."
+  },
+  {
+   "q": "For a raw JDBC read outside a Spring-managed transaction, a developer wants to avoid the leak in `PinnedInventoryConnection`. Which ownership model is appropriate?",
+   "options": [
+    "Borrow a connection in each service constructor, then close it when that service is destroyed.",
+    "Borrow a connection per operation, but close only the statement because the data source manages pooling.",
+    "Share one connection across operations, but create and close a separate statement for each query.",
+    "Share the data source, but borrow a connection per operation and close it with try-with-resources."
+   ],
+   "answer": 3,
+   "explanation": "The data source is the shared object. Each operation owns its borrowed connection handle and closes it when done. Closing only the statement does not release the connection borrow."
+  },
+  {
+   "q": "One request has held a database connection for ten seconds while waiting on a lock. Another request fails after two seconds without issuing SQL. What does HikariCP's `connection-timeout: 2000` explain?",
+   "options": [
+    "It should cancel the first request's SQL two seconds after PostgreSQL begins waiting for the lock.",
+    "It can end the second request's wait for a borrow without interrupting the first request's SQL.",
+    "It should cap both requests' total database time at two seconds, including borrowing and execution.",
+    "It should limit the second request's socket setup, not its wait for an available pool entry."
+   ],
+   "answer": 1,
+   "explanation": "`connection-timeout` limits how long a caller waits to obtain a connection from the pool. It does not limit lock waits or SQL execution once a caller holds a connection."
+  },
+  {
+   "q": "Eight app copies each have a pool limit of ten connections. A rolling deployment can briefly raise the total to ten live copies. What app-session ceiling should the database capacity review account for during that overlap?",
+   "options": [
+    "Up to 20 sessions, counting the new copies but not the copies scheduled for removal.",
+    "Up to 80 sessions, counting the steady-state copies and assuming no extra deployment sessions.",
+    "Up to 100 sessions, counting all live copies before adding schema jobs and operator sessions.",
+    "Up to 120 sessions, counting all live copies and a separate connection per new copy for startup."
+   ],
+   "answer": 2,
+   "explanation": "Ten live copies can each open up to ten pooled sessions. The startup query borrows through the same pool, while schema jobs and operator sessions need separate headroom."
+  }
+ ]
+}

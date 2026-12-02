@@ -1,0 +1,115 @@
+{
+ "title": "Replication, Sentinel and Cluster Quiz",
+ "questions": [
+  {
+   "q": "The catalog and its peak write load fit on one Redis host. The service needs automatic failover, and some commands operate on arbitrary pairs of keys. Which design meets both requirements without imposing a same-slot rule?",
+   "options": [
+    "Configure replication alone and give Lettuce the addresses of the primary and its replica.",
+    "Configure Redis Cluster and distribute the existing keys across several writable primaries.",
+    "Configure Sentinel with a replica and let Lettuce discover the named primary.",
+    "Route reads to a replica and keep writes pinned to the original primary."
+   ],
+   "answer": 2,
+   "explanation": "Sentinel coordinates promotion and lets Lettuce discover the replacement. The entire keyspace still lives on one writable primary, so existing multi-key commands do not acquire a slot constraint."
+  },
+  {
+   "q": "After a Cluster failover, Lettuce can still reach every configured seed, and Redis reports the cluster is healthy. A request to the newly promoted node's advertised address works from a Redis host but times out from the Java service. What should you check first?",
+   "options": [
+    "Whether the advertised data address is reachable from the Java service's network.",
+    "Whether the seed's command timeout allows enough time to forward the request.",
+    "Whether Lettuce can connect to the promoted node's cluster bus port.",
+    "Whether the seed list includes the old primary that owned the slot."
+   ],
+   "answer": 0,
+   "explanation": "Seeds let Lettuce discover the topology, but Lettuce sends commands directly to slot owners. Healthy node-to-node communication does not prove that Java can reach a newly advertised data endpoint."
+  },
+  {
+   "q": "Tenant 7's product 42 needs a single server-side `DEL` for its card and price. Which key pair guarantees colocation for that product without putting every product in tenant 7 into one slot?",
+   "options": [
+    "`catalog:{7}:{42}:card` and `catalog:{7}:{42}:price`",
+    "`catalog:{7:42:card}` and `catalog:{7:42:price}`",
+    "`catalog:7:42:card` and `catalog:7:42:price`",
+    "`catalog:{7:42}:card` and `catalog:{7:42}:price`"
+   ],
+   "answer": 3,
+   "explanation": "The first brace pair contains the same tenant-and-product identifier in both keys. A tenant-only first tag would group every product in the tenant; a common prefix alone would not guarantee colocation."
+  },
+  {
+   "q": "During a rolling deployment, both the old-format card key and the new tagged card key for product 42 hold the old card. An old instance updates PostgreSQL and successfully deletes only its old-format keys. Before expiry or another cache write, what does `findCard` on a new instance return?",
+   "options": [
+    "A cache miss, because the invalidation removes every card key with the same product ID.",
+    "The old card, because the invalidation did not delete the tagged key the new instance reads.",
+    "The updated card, because the PostgreSQL commit refreshes both key formats at once.",
+    "A `CROSSSLOT` error, because the two deployed versions use different keys for the card."
+   ],
+   "answer": 1,
+   "explanation": "Redis treats the old and tagged names as distinct keys. The PostgreSQL commit does not update either cached entry, and deleting the old key leaves the tagged copy untouched."
+  },
+  {
+   "q": "Three replicas reconnect and send `PSYNC`. East has a compatible history and all its missing bytes are retained. West has a compatible history, but some missing bytes have been trimmed. North's numeric offset falls inside the backlog, but its history is incompatible. What happens?",
+   "options": [
+    "East resumes with a partial sync; West and North require full syncs.",
+    "West resumes with a partial sync; East and North require full syncs.",
+    "East and North resume with partial syncs; West requires a full sync.",
+    "East and West resume with partial syncs; North requires a full sync."
+   ],
+   "answer": 0,
+   "explanation": "Partial resynchronization needs both a compatible replication history and all missing bytes. A numeric offset inside the backlog does not help if it belongs to a different history."
+  },
+  {
+   "q": "A replica needs a full resynchronization. The primary's memory use rises while a background child generates the snapshot, even though the number of keys stays constant. Which mechanism explains the increase?",
+   "options": [
+    "The replica loads its snapshot into a second copy of the dataset inside the primary process.",
+    "The backlog expands to retain every byte from before the replica's original connection.",
+    "The operating system copies pages modified by writes so the child can still read the original pages.",
+    "The primary keeps a separate copy of each written key until the replica reports its offset."
+   ],
+   "answer": 2,
+   "explanation": "The snapshot child initially shares memory pages with the primary. Overwriting existing data can trigger copy-on-write, so peak memory can rise without adding keys."
+  },
+  {
+   "q": "A deployment has five known Sentinels and a quorum of two. Only two Sentinels can communicate with each other, and both consider the primary down. From their side of the partition, what can happen?",
+   "options": [
+    "They must wait for a third down opinion before either can mark the primary objectively down.",
+    "They can mark the primary objectively down, but neither can get enough votes to lead failover.",
+    "They can mark the primary objectively down and use those same two opinions to authorize failover.",
+    "They can mark the primary objectively down and proceed if an eligible replica supplies the deciding vote."
+   ],
+   "answer": 1,
+   "explanation": "Two down opinions satisfy the configured quorum. Authorizing a failover leader still requires a majority of the five known Sentinels, and a Redis replica cannot supply that vote."
+  },
+  {
+   "q": "During a slot migration, the owner in Lettuce's cached map returns `ASK` for a catalog `GET`. What should Lettuce do with this request and its cached slot map?",
+   "options": [
+    "Send `GET` to the importing node without `ASKING`, and leave the cached slot owner unchanged.",
+    "Send `ASKING` and `GET` on one connection to the importer, then replace the cached slot owner.",
+    "Send `ASKING` and `GET` on separate connections to the importer, and leave the cached slot owner unchanged.",
+    "Send `ASKING` and `GET` on one connection to the importer, and leave the cached slot owner unchanged."
+   ],
+   "answer": 3,
+   "explanation": "`ASKING` permits the next command on that connection. An `ASK` redirect is temporary; a `MOVED` redirect, by contrast, is a reason to correct or refresh the slot map."
+  },
+  {
+   "q": "A Cluster primary fails with no eligible replica. A majority of the cluster's slot-owning primaries can still communicate. While the failed shard has no healthy owner, what can the application expect?",
+   "options": [
+    "The voting majority can restore the missing keys by assigning the slots to a surviving primary.",
+    "The failed shard's slots are unavailable, and other slots may remain serviceable depending on coverage policy.",
+    "Other primaries can serve the missing slots from their own replicas until a replacement is ready.",
+    "All other slots must stop serving requests, regardless of how the cluster's coverage policy is configured."
+   ],
+   "answer": 1,
+   "explanation": "A voting majority cannot reconstruct a shard's data. Whether requests to healthy shards still succeed depends in part on whether the cluster requires full slot coverage."
+  },
+  {
+   "q": "After committing a price update to PostgreSQL, the Java service receives a successful reply to its Redis `DEL`. The primary fails, and the promoted replica serves the old, unexpired price without any intervening cache fill. What explains the old value?",
+   "options": [
+    "The replica applied the deletion before promotion, but promotion restored keys whose expiry had not passed.",
+    "The replica received the deletion, but Redis deferred removing the key until its original expiry.",
+    "The primary replied before the deletion reached the replica that was later promoted.",
+    "The primary waited for the replica to apply the deletion, but the client read under the old slot owner."
+   ],
+   "answer": 2,
+   "explanation": "A successful `DEL` reply from the primary does not establish that a replica received the command. If the promoted replica missed the delete, its old entry can survive until expiry or repair."
+  }
+ ]
+}

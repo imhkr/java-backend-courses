@@ -1,0 +1,115 @@
+{
+ "title": "Pass-by-Value and References Quiz",
+ "questions": [
+  {
+   "q": "In `int remaining = 10; subtractLocally(remaining, 2); remaining = subtract(remaining, 2);`, `subtractLocally` subtracts from its first parameter and prints it, while `subtract` returns the difference. What do the helper and the caller, printing after the final assignment, print respectively?",
+   "options": [
+    "The helper prints 8; the caller prints 6.",
+    "The helper prints 10; the caller prints 8.",
+    "The helper prints 8; the caller prints 8.",
+    "The helper prints 10; the caller prints 6."
+   ],
+   "answer": 2,
+   "explanation": "`subtractLocally` prints its own updated parameter. The caller still holds 10 when it calls `subtract`, then stores the returned difference of 8."
+  },
+  {
+   "q": "Initially, `stock` and `original` refer to the same `Stock` holding 10. The caller runs `reserve(stock, 2); resetLocally(stock); stock = reset();` using the lesson's helpers. What are `stock.remaining`, `original.remaining`, and `stock == original`?",
+   "options": [
+    "10, 8, and false",
+    "10, 10, and true",
+    "10, 10, and false",
+    "8, 8, and true"
+   ],
+   "answer": 0,
+   "explanation": "`reserve` updates the shared object to 8. `resetLocally` changes only its parameter. The caller's assignment to `stock` selects a fresh object holding 10 without changing `original`."
+  },
+  {
+   "q": "Two caller variables, `left` and `right`, refer to distinct `Stock` objects holding 10 and 20. A helper called as `swap(left, right)` uses a temporary to swap its two parameters without writing any fields. What is true after the call?",
+   "options": [
+    "The caller's references identify each other's original objects, now holding 10 and 20.",
+    "The caller's references identify each other's original objects, holding 20 and 10.",
+    "The caller's references still identify their original objects, now holding 20 and 10.",
+    "The caller's references still identify their original objects, holding 10 and 20."
+   ],
+   "answer": 3,
+   "explanation": "The helper swaps reference values in its own parameter variables. It reaches neither the caller's variables as assignment targets nor the objects' fields as write targets."
+  },
+  {
+   "q": "Suppose `record(int first, int second)` is a method that prints its two parameters. Starting with `int remaining = 10;`, the caller runs `record(remaining, remaining = 8);`. What happens?",
+   "options": [
+    "It prints 8 then 8, and the caller keeps 8.",
+    "It prints 10 then 8, and the caller keeps 8.",
+    "It prints 10 then 8, and the caller keeps 10.",
+    "It prints 8 then 10, and the caller keeps 8."
+   ],
+   "answer": 1,
+   "explanation": "Arguments are evaluated left to right, so the first argument produces 10 before the second expression updates the caller's variable and produces 8. That update occurs at the call site, not inside `record`."
+  },
+  {
+   "q": "The caller runs `int[] quantities = {2, 5}; int[] original = quantities; quantities = withFirst(quantities, 4); clearFirst(original);` using the lesson's helpers. What are `quantities[0]` and `original[0]` at the end?",
+   "options": [
+    "4 and 0, because the last write targets the original array.",
+    "0 and 0, because the last write targets both array aliases.",
+    "4 and 2, because the last write stays in the helper.",
+    "0 and 2, because the last write targets the replacement array."
+   ],
+   "answer": 0,
+   "explanation": "`withFirst` returns a clone whose first element is 4. `original` still identifies the initial array, so `clearFirst(original)` writes 0 only to that array."
+  },
+  {
+   "q": "A helper needs to update `quantities[0]` through its `int[]` parameter but must not be able to reassign that parameter. Which change enforces exactly that restriction?",
+   "options": [
+    "Make the caller's array variable `final` and leave the parameter unchanged.",
+    "Copy the parameter into a `final` local and leave the parameter unchanged.",
+    "Declare the parameter `final` and keep the element assignment as written.",
+    "Clone the array into a `final` local and update that local's element."
+   ],
+   "answer": 2,
+   "explanation": "`final` prevents assignment to the parameter itself. The element assignment still writes to the array that the parameter identifies."
+  },
+  {
+   "q": "In the lesson's `reserve` bytecode, why does `dup` copy the `Stock` reference on the operand stack before `getfield`?",
+   "options": [
+    "`getfield` needs one reference to read the field and another to load the quantity.",
+    "`getfield` consumes one reference and leaves another available for the later `putfield`.",
+    "`isub` consumes one reference and leaves another available for the later `putfield`.",
+    "`putfield` needs two references to write the new count and preserve the old count."
+   ],
+   "answer": 1,
+   "explanation": "`getfield` consumes one reference and produces the old count. After subtraction, `putfield` uses the other reference and the new count to write the field."
+  },
+  {
+   "q": "A student sees `astore_0` in `resetLocally` and concludes it changes local slot 0 in `main`. What is the best correction?",
+   "options": [
+    "Slot 0 belongs to `main`, but the JVM restores its previous value on return.",
+    "Slot 0 belongs to the original `Stock`, but the assignment stores only a reference.",
+    "Slot 0 belongs to both methods, but a `void` return discards changes to it.",
+    "Slot 0 belongs to `resetLocally`; slot numbers are interpreted in the current frame."
+   ],
+   "answer": 3,
+   "explanation": "`astore_0` writes a reference into slot 0 of the current invocation's frame. The caller's slots are separate, even if one has the same number."
+  },
+  {
+   "q": "A JIT compiler inlines `resetLocally(stock)` into `main`. What must remain true about the observable behavior?",
+   "options": [
+    "The caller must get the fresh reference because both methods share machine code.",
+    "The caller must keep its reference even if no separate machine-level call occurs.",
+    "The optimized code must still create a separate machine-level call for the assignment.",
+    "The caller must regain its reference after the inlined code temporarily replaces it."
+   ],
+   "answer": 1,
+   "explanation": "Inlining can change how the JVM executes the code, but it cannot turn an assignment to the helper's parameter into a replacement of the caller's reference."
+  },
+  {
+   "q": "A queue constructor stores its input list directly, but `pendingCodes()` returns `List.copyOf(pending)`. Starting with a mutable input list containing `SKU-42`, a caller saves a snapshot, then clears the input list. What do the saved snapshot and a new call to `pendingCodes()` show?",
+   "options": [
+    "The saved snapshot shows `[SKU-42]`; the new snapshot shows `[SKU-42]`.",
+    "The saved snapshot shows `[]`; the new snapshot shows `[]`.",
+    "The saved snapshot shows `[SKU-42]`; the new snapshot shows `[]`.",
+    "The saved snapshot shows `[]`; the new snapshot shows `[SKU-42]`."
+   ],
+   "answer": 2,
+   "explanation": "The saved snapshot does not track later list edits. The queue still shares the caller's input list, though, so a new snapshot reflects the cleared state."
+  }
+ ]
+}

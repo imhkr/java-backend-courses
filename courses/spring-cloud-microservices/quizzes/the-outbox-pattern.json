@@ -1,0 +1,115 @@
+{
+ "title": "The Outbox Pattern Quiz",
+ "questions": [
+  {
+   "q": "The unsafe service commits an order and then stops before calling Kafka. Why does retrying the same PUT not repair the missing event?",
+   "options": [
+    "The producer treats a second request with the same order key as a duplicate.",
+    "The relay sees the existing order and assumes its event is still in flight.",
+    "The order insert affects zero rows, so the service returns before the send.",
+    "The request retry resumes the original transaction after the send call."
+   ],
+   "answer": 2,
+   "explanation": "The existing order makes ON CONFLICT DO NOTHING affect zero rows. The early return skips publication, and the unsafe implementation has no outbox row to recover from."
+  },
+  {
+   "q": "A developer adds a PostgreSQL transaction around the unsafe method and keeps the blocking Kafka send inside it. Which failure remains possible?",
+   "options": [
+    "Kafka acknowledges the event, but the subsequent order commit fails.",
+    "The order rolls back when a consumer fails to commit its offset.",
+    "The Kafka record disappears when the JDBC connection returns to the pool.",
+    "The order commits before the proxy starts the Kafka send."
+   ],
+   "answer": 0,
+   "explanation": "The blocking send runs before the proxy commits PostgreSQL. Kafka can accept the record even if the later database commit fails; the database transaction cannot undo that send."
+  },
+  {
+   "q": "A proposed refactor stores only the event ID and order ID, then has the relay build the body from the current order. What does this refactor lose?",
+   "options": [
+    "The guarantee that the order row and the outbox row commit together.",
+    "The ability to route records for the same order to the same partition.",
+    "The ability to recognize two deliveries carrying the same event identity.",
+    "The guarantee that the message describes the order as it was when accepted."
+   ],
+   "answer": 3,
+   "explanation": "Reading the order later can produce a message that describes a newer state. Persisting the serialized body in the order transaction captures the event at acceptance time."
+  },
+  {
+   "q": "The first `JdbcTemplate.update` succeeds, but JSON serialization then throws an unchecked exception that escapes `OrderService.place`. What does another transaction see for that fresh order ID after the call fails?",
+   "options": [
+    "An order row, but no outbox row because serialization failed.",
+    "Neither an order row nor an outbox row for that ID.",
+    "An outbox row, but no order row because the proxy rolled back.",
+    "Both rows, with the outbox payload still missing its body."
+   ],
+   "answer": 1,
+   "explanation": "The first insert ran on the transaction-bound connection. The unchecked exception causes Spring to roll it back, and the second insert never runs because its payload could not be serialized."
+  },
+  {
+   "q": "Worker A holds a lock on the first eligible outbox row while waiting for Kafka. The next eligible row is unlocked. What can worker B do with the lesson's polling query?",
+   "options": [
+    "Skip A's locked row and take the next eligible row in the same poll.",
+    "Return no row because the first candidate uses up the one-row limit.",
+    "Take the first row because A has not committed a publication marker.",
+    "Wait for A to release the first row because the query orders candidates."
+   ],
+   "answer": 0,
+   "explanation": "`FOR UPDATE SKIP LOCKED` skips a row another transaction already holds. The one-row limit does not prevent the query from finding a later eligible row it can lock."
+  },
+  {
+   "q": "A developer removes `TransactionTemplate` and annotates only the private `publishOne` method with `@Transactional`. The scheduled `poll` method still calls it directly. What breaks?",
+   "options": [
+    "The scheduler treats `publishOne` as a separate task and stops invoking `poll`.",
+    "Spring wraps the entire 16-iteration loop in one transaction instead.",
+    "The direct call bypasses transaction advice, losing the per-row transaction.",
+    "Spring moves the database transaction onto the Kafka producer thread."
+   ],
+   "answer": 2,
+   "explanation": "The direct call to a private method does not go through Spring's transactional proxy. The template starts an actual transaction per iteration so the row lock can span the select, send, and resulting update."
+  },
+  {
+   "q": "The relay's `get` call times out, and the transaction that advances `next_attempt_at` commits. What should the operator infer from that outcome?",
+   "options": [
+    "The record never left the producer, so resending cannot create a duplicate.",
+    "The send was not confirmed; Kafka may already have the original record.",
+    "The broker discarded the record when the relay stopped waiting for it.",
+    "The producer will mark the outbox row published if the send later succeeds."
+   ],
+   "answer": 1,
+   "explanation": "The Java timeout stops the relay's wait, not the send itself. Kafka may accept the original record, and the scheduled retry may append another one with the same event ID."
+  },
+  {
+   "q": "Which statement holds at the breakpoint just before the relay runs the successful-send marker update?",
+   "options": [
+    "A second relay can acquire the selected row because the producer future has completed.",
+    "A database reader sees the marker as soon as the Kafka producer completes the future.",
+    "Kafka withholds the record until PostgreSQL commits the publication marker.",
+    "Kafka can expose the record while a database reader still sees a null `published_at`."
+   ],
+   "answer": 3,
+   "explanation": "Kafka has acknowledged the send, but the relay has not executed or committed the marker update. The open relay transaction still holds the selected row's lock."
+  },
+  {
+   "q": "The relay is killed after Kafka acknowledges a send but before the publication marker commits. After restart, which result is consistent with producer idempotence being enabled?",
+   "options": [
+    "Kafka discards the first record when the old producer session ends.",
+    "The relay appends a new record with the same persisted event ID.",
+    "Kafka rejects the new send because its key matches the first record.",
+    "The relay appends a new record with a newly generated event ID."
+   ],
+   "answer": 1,
+   "explanation": "The restart finds the pending row and resends its persisted payload. Producer idempotence handles certain producer retries; it does not collapse two separate application sends into one record."
+  },
+  {
+   "q": "Fulfillment receives concurrent deliveries carrying the same `event_id`. Why can the prepared statement commit the packing-job insert at most once for that event?",
+   "options": [
+    "The consumer offset prevents a duplicate from entering the database transaction.",
+    "Both deliveries insert a job, and the statement ignores job-key conflicts.",
+    "Only a newly inserted event ID produces a row for the packing-job insert.",
+    "The relay holds its outbox lock until the first packing job commits."
+   ],
+   "answer": 2,
+   "explanation": "The unique constraint allows only one committed insertion of the event ID. The duplicate takes `ON CONFLICT DO NOTHING`, so `RETURNING` supplies no row to the packing-job insert."
+  }
+ ]
+}

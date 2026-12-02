@@ -1,0 +1,108 @@
+{
+ "slug": "aws",
+ "title": "AWS and Infrastructure for Java",
+ "description": "The cloud services a Java backend developer meets, plus infrastructure as code.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "cloud-concepts-regions-and-availability-zones",
+     "title": "Cloud Concepts, Regions and Availability Zones",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "iam-users-roles-and-policies",
+     "title": "IAM Users, Roles and Policies",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "vpc-networking",
+     "title": "VPC Networking",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Compute and Storage",
+   "lessons": [
+    {
+     "slug": "ec2-and-auto-scaling",
+     "title": "EC2 and Auto Scaling",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "s3-with-the-aws-sdk-for-java",
+     "title": "S3 with the AWS SDK for Java",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "rds-and-dynamodb",
+     "title": "RDS and DynamoDB",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "sqs-and-sns",
+     "title": "SQS and SNS",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Serverless and Containers",
+   "lessons": [
+    {
+     "slug": "aws-lambda-with-java-and-snapstart",
+     "title": "AWS Lambda with Java and SnapStart",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "running-containers-on-ecs-and-eks",
+     "title": "Running Containers on ECS and EKS",
+     "difficulty": "Advanced"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Operating in the Cloud",
+   "lessons": [
+    {
+     "slug": "cloudwatch-logs-metrics-and-alarms",
+     "title": "CloudWatch Logs, Metrics and Alarms",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "secrets-manager-and-parameter-store",
+     "title": "Secrets Manager and Parameter Store",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "infrastructure-as-code-with-terraform",
+     "title": "Infrastructure as Code with Terraform",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "cost-and-the-well-architected-basics",
+     "title": "Cost and the Well-Architected Basics",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

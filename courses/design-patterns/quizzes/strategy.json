@@ -1,0 +1,115 @@
+{
+ "title": "Strategy Quiz",
+ "questions": [
+  {
+   "q": "A store stops offering pickup, but every deployment still registers all three delivery methods. Where should that store-specific restriction be enforced?",
+   "options": [
+    "In the pickup rule, by rejecting the basket during fee calculation.",
+    "In the service constructor, by omitting pickup from the rule index.",
+    "In checkout, by rejecting the unavailable option before requesting a fee.",
+    "In Spring configuration, by replacing pickup with the standard rule."
+   ],
+   "answer": 2,
+   "explanation": "Checkout decides whether the requested option is available to the customer. The pickup rule calculates the fee for an eligible pickup, and its registration remains valid."
+  },
+  {
+   "q": "A small checkout has three fixed delivery fees, and the options differ only in price. Which design best expresses that variation?",
+   "options": [
+    "Use a table keyed by delivery method with fee amounts as values.",
+    "Use a strategy per delivery method with a constant-returning calculation.",
+    "Use a factory per delivery method to construct a priced quote object.",
+    "Use a state object per delivery method to hold the current fee."
+   ],
+   "answer": 0,
+   "explanation": "Only the data varies, so a price table expresses the difference directly. Separate algorithms would add structure without representing different behavior."
+  },
+  {
+   "q": "Which statement captures what a new delivery rule must preserve to be interchangeable with the existing rules?",
+   "options": [
+    "Return a nonnegative fee in cents and report the method last quoted.",
+    "Return a nonnegative fee in cents and accept a zero weight for pickup.",
+    "Return any signed fee in cents and let checkout interpret negative results.",
+    "Return a nonnegative fee in cents and report a stable delivery method."
+   ],
+   "answer": 3,
+   "explanation": "The rule must preserve the meaning of the return value and identify a stable registration key. Every rule receives the same validated input, including a positive basket weight."
+  },
+  {
+   "q": "What happens when code evaluates `service.quote(DeliveryMethod.PICKUP, new DeliveryQuoteInput(7_500, 0))`?",
+   "options": [
+    "The service selects pickup, and the pickup rule returns zero.",
+    "The input constructor rejects the weight before `quote` is called.",
+    "The service rejects the weight after selecting the pickup rule.",
+    "The pickup rule rejects the weight after receiving the input."
+   ],
+   "answer": 1,
+   "explanation": "Java constructs the argument before invoking `quote`. The record constructor rejects zero weight even when the selected delivery option would not use it."
+  },
+  {
+   "q": "A basket has a subtotal of exactly 7,500 cents and weighs exactly 2,000 grams. What are its standard and express fees, respectively?",
+   "options": [
+    "0 cents and 1,499 cents, respectively.",
+    "0 cents and 1,699 cents, respectively.",
+    "599 cents and 1,499 cents, respectively.",
+    "599 cents and 1,699 cents, respectively."
+   ],
+   "answer": 0,
+   "explanation": "Standard is free at the threshold itself. At exactly 2,000 grams, express charges the 1,299-cent base plus one 200-cent surcharge because the basket has not entered the third weight band."
+  },
+  {
+   "q": "A developer changes the express surcharge calculation to `input.totalWeightGrams() / 1_000`. At which weight does that change first produce a wrong quote as weight increases from one gram?",
+   "options": [
+    "999 grams, where it adds the first surcharge too early.",
+    "1,001 grams, where it misses the first partial kilogram.",
+    "1,000 grams, where it charges for entering the second band.",
+    "2,000 grams, where it adds the first surcharge too early."
+   ],
+   "answer": 2,
+   "explanation": "At 1,000 grams the changed expression returns one, incorrectly adding 200 cents. The original expression subtracts one gram before dividing, so exact kilogram boundaries stay in the correct band."
+  },
+  {
+   "q": "The service receives pickup followed by two standard strategies and no express strategy. Which registration failure does its constructor report?",
+   "options": [
+    "Missing express, because the completeness check follows enum order.",
+    "Duplicate standard, because insertion fails before the completeness check.",
+    "Missing express, because the later standard strategy replaces the earlier one.",
+    "Duplicate standard and missing express, because both checks collect failures."
+   ],
+   "answer": 1,
+   "explanation": "The constructor throws as soon as `putIfAbsent` detects the second standard registration. The separate loop that checks for missing methods never runs."
+  },
+  {
+   "q": "A caller constructs the service with a complete mutable list, then replaces the express strategy in that list. What happens on the next express quote?",
+   "options": [
+    "The replacement runs because the service reads the list at quote time.",
+    "The quote fails because the service revalidates the list on each call.",
+    "The replacement runs because the map tracks the position in the list.",
+    "The original runs because the service indexed its reference during construction."
+   ],
+   "answer": 3,
+   "explanation": "The constructor copies the strategy references into its own `EnumMap` and does not retain the list. Replacing an element in the source list cannot replace the indexed reference."
+  },
+  {
+   "q": "An express strategy is missing, and the quote service is lazy with no eager dependency forcing its creation. When does the registration error surface?",
+   "options": [
+    "When Spring finds the configuration class during component scanning.",
+    "When Spring first creates the service and runs its constructor.",
+    "When the first express quote looks up the missing map entry.",
+    "When Spring registers the recipe for the quote service bean."
+   ],
+   "answer": 1,
+   "explanation": "The completeness check runs during construction, not during bean definition registration or an express lookup. Lazy creation can defer that check until something first requests the bean."
+  },
+  {
+   "q": "On an express quote, what is the difference between the map lookup and the `invokeinterface` instruction?",
+   "options": [
+    "The lookup finds an interface method; the instruction finds its registered key.",
+    "The lookup finds a concrete class; the instruction constructs its rule instance.",
+    "The lookup retrieves a rule object; the instruction dispatches to its implementation.",
+    "The lookup resolves a bean name; the instruction asks Spring for its rule."
+   ],
+   "answer": 2,
+   "explanation": "The enum key selects a stored receiver object. The JVM then uses that receiver to dispatch the interface call to the concrete fee implementation."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Single Table Inheritance Quiz",
+ "questions": [
+  {
+   "q": "A card payment with ID 101 already exists. A separate transaction inserts a transfer with ID 101 and otherwise valid fields. Why does PostgreSQL reject the insert?",
+   "options": [
+    "The row-shape check requires IDs to increase across different payment kinds.",
+    "The discriminator column allows each payment ID to be used by only one subtype.",
+    "The primary key covers only id, so changing payment_type cannot make 101 unique.",
+    "The transaction can insert a transfer only if no card has the same amount."
+   ],
+   "answer": 2,
+   "explanation": "The shared table has one primary key on id. The discriminator selects a Java type; it is not part of the key."
+  },
+  {
+   "q": "You rename the Java class BankTransferPayment to WirePayment, update its Java and JPQL references, and keep @DiscriminatorValue(\"TRANSFER\"). What must happen to existing transfer rows?",
+   "options": [
+    "Their discriminator and field values can stay as they are under the renamed mapping.",
+    "Their discriminator values must change to WirePayment to match the new entity name.",
+    "Their bank_reference values must move to a column named for the renamed class.",
+    "Their discriminator values must change to WIRE before the renamed class is deployed."
+   ],
+   "answer": 0,
+   "explanation": "Hibernate resolves existing TRANSFER rows using the explicit discriminator mapping. The stored value does not depend on the Java class name."
+  },
+  {
+   "q": "The first ten payments by ID contain four cards, and at least six more cards appear later. Why does filtering store.list(10) in Java return fewer cards than store.listCards(10)?",
+   "options": [
+    "The root query groups rows by discriminator; the subtype query orders those groups by ID.",
+    "The root query limits each subtype first; the subtype query limits the combined payment rows.",
+    "The root query skips managed cards; the subtype query reuses them before applying its limit.",
+    "The root query limits all payments first; the subtype query filters before applying its limit."
+   ],
+   "answer": 3,
+   "explanation": "Filtering the first ten payments leaves four cards. The subtype query restricts the database result to cards first, so it can return the first ten cards by ID."
+  },
+  {
+   "q": "Suppose PremiumCardPayment becomes a mapped subtype of CardPayment. Which JPQL predicate on a Payment alias named payment keeps ordinary CardPayment entities but excludes PremiumCardPayment entities?",
+   "options": [
+    "Use no type predicate and request CardPayment as the query's Java result class.",
+    "Use type(payment) = CardPayment to match the exact mapped entity type.",
+    "Use type(payment) <> BankTransferPayment to select the card branch of the hierarchy.",
+    "Query CardPayment directly without a type predicate to exclude its mapped subtypes."
+   ],
+   "answer": 1,
+   "explanation": "A query rooted at CardPayment can include mapped descendants. The JPQL TYPE equality tests for CardPayment itself."
+  },
+  {
+   "q": "A migration adds an unconditional NOT NULL constraint to authorization_code. The table already contains valid transfers. What happens when PostgreSQL applies the migration?",
+   "options": [
+    "It fails because existing transfer rows have null in the column being constrained.",
+    "It succeeds because payment_kind_check exempts transfer rows from the new constraint.",
+    "It succeeds because Hibernate leaves authorization_code out of transfer inserts.",
+    "It fails because PostgreSQL disallows NOT NULL on columns used in a table check."
+   ],
+   "answer": 0,
+   "explanation": "A column-level NOT NULL constraint applies to every row. Valid transfer rows have a null authorization_code, and the existing check does not override the new constraint."
+  },
+  {
+   "q": "A migration accidentally drops NOT NULL from payment_type but leaves payment_kind_check unchanged. With a fresh ID and a positive amount, which combination can now pass the database rules?",
+   "options": [
+    "A CARD payment_type, a null authorization_code, and a non-null bank_reference.",
+    "An unknown payment_type, a non-null authorization_code, and a null bank_reference.",
+    "A null payment_type, a non-null authorization_code, and a null bank_reference.",
+    "A TRANSFER payment_type, a non-null authorization_code, and a non-null bank_reference."
+   ],
+   "answer": 2,
+   "explanation": "With that field combination, the card branch evaluates to unknown because the discriminator is null, and the transfer branch evaluates to false. The overall check is unknown, which PostgreSQL accepts. The separate NOT NULL constraint closes that gap."
+  },
+  {
+   "q": "During a data import, a row with a fresh ID arrives as CARD with a positive amount and both subtype fields populated. What happens under the lesson's schema?",
+   "options": [
+    "PostgreSQL accepts the row because the authorization code satisfies the card branch.",
+    "PostgreSQL rejects the row because the card branch requires a null bank reference.",
+    "PostgreSQL stores the row, and Hibernate rejects it when resolving the discriminator.",
+    "PostgreSQL accepts the row but automatically sets the bank reference to null."
+   ],
+   "answer": 1,
+   "explanation": "The check requires the matching subtype field and forbids the sibling field. A card with a bank reference fails the card branch, and CARD cannot satisfy the transfer branch."
+  },
+  {
+   "q": "You want to add a third payment kind without breaking older applications that still run the root Payment query. Which rollout sequence follows the lesson?",
+   "options": [
+    "Expand the schema, enable new writes, and update old readers after the first new rows appear.",
+    "Expand the schema, update subtype-only readers, and leave root readers unchanged during new writes.",
+    "Update every reader, enable new writes, and expand the schema once those writes are deployed.",
+    "Expand the schema, update every reader, and enable new writes only after those readers are ready."
+   ],
+   "answer": 3,
+   "explanation": "The table must accept the new row shape, and all readers that can encounter it must understand its discriminator before writers emit it. Root queries can encounter the new kind even if their callers only use common fields."
+  },
+  {
+   "q": "PaymentStore.add accepts a Payment, but the caller passes a new CardPayment with an assigned ID. With no earlier flush, what does Hibernate do when the caller explicitly flushes?",
+   "options": [
+    "It inserts into payment using only root fields and defers the card fields until commit.",
+    "It inserts into payment using the card mapping and supplies CARD as the discriminator.",
+    "It inserts into a card-specific table because the actual object is a concrete subtype.",
+    "It inserts into payment using the root mapping and supplies Payment as the discriminator."
+   ],
+   "answer": 1,
+   "explanation": "The runtime class, not the declared parameter type, determines the mapping. The card insert writes to the shared table with the card field and the CARD discriminator."
+  },
+  {
+   "q": "In the integration test, entityManager.find(Payment.class, 101L) returns the exact object just passed to persist, before flush and clear. What does that assertion establish?",
+   "options": [
+    "Hibernate executed the insert and PostgreSQL accepted the row without committing it.",
+    "Hibernate loaded the discriminator from the table and resolved it to CardPayment.",
+    "The persistence context reused the managed object for that hierarchy ID.",
+    "The root query rebuilt the card fields and then replaced the original object."
+   ],
+   "answer": 2,
+   "explanation": "The persistence context already contains the card under the hierarchy's identity, so the lookup can return it without reading a row. The assertion is not evidence of reconstruction."
+  }
+ ]
+}

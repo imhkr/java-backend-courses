@@ -1,0 +1,14 @@
+{
+  "name": "java-backend-courses",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // run_worker_first: the password check sits in front of every file, not only /api
+  "assets": { "directory": "./dist/public", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": { "bindings": [{ "name": "API", "class_name": "Api" }] },
+  // the free plan only has SQLite-backed Durable Objects
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Api"] }],
+  "vars": { "MONGODB_DB": "javabackend" },
+  "build": { "command": "node build.mjs" }
+}

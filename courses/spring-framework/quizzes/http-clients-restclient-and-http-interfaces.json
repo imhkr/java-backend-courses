@@ -1,0 +1,115 @@
+{
+ "title": "HTTP Clients: RestClient and HTTP Interfaces Quiz",
+ "questions": [
+  {
+   "q": "Inventory returns, in order, a valid 200 response with available set to 0, a 404 for an unknown SKU, and a 204 with no body. What statuses does the sample Checkout controller return?",
+   "options": [
+    "200 with the stock document, then 404, then 404",
+    "204 with no response body, then 404, then 502",
+    "200 with the stock document, then 404, then 502",
+    "200 with the stock document, then 502, then 204"
+   ],
+   "answer": 2,
+   "explanation": "Zero units is valid stock, a contractual 404 becomes an empty Optional, and an empty upstream success body raises a RestClientException that Checkout maps to 502."
+  },
+  {
+   "q": "Inventory changes its JSON response from {\"sku\":\"SKU-42\",\"available\":7} to {\"sku\":\"SKU-42\",\"quantity\":7} without changing the status or media type. What detects the incompatibility in the sample?",
+   "options": [
+    "The record constructor rejects a missing quantity during decoding.",
+    "The proxy checks the response fields when Spring creates the bean.",
+    "The status handler rejects the 200 before JSON decoding starts.",
+    "The controller rejects the record after reading a default quantity of zero."
+   ],
+   "answer": 0,
+   "explanation": "The Java interface still compiles. During JSON conversion, the missing available field cannot satisfy the record constructor: its Integer parameter allows the constructor to distinguish a missing value from a valid zero."
+  },
+  {
+   "q": "Inventory is unreachable while Checkout creates its client beans. Which statement describes what this configuration does at startup?",
+   "options": [
+    "It expands a sample SKU and checks the route before registering the proxy.",
+    "It opens a connection to the base URL but leaves route validation until lookup.",
+    "It creates the transport but defers preparing the annotated method until lookup.",
+    "It builds the client and prepares method handlers without contacting Inventory."
+   ],
+   "answer": 3,
+   "explanation": "The configuration builds the RestClient and prepares the proxy's exchange methods from local metadata. The first lookup supplies its SKU and triggers the first request; bean creation does not verify upstream reachability."
+  },
+  {
+   "q": "The application calls api.getStock(\"SKU-42\") through the HTTP interface. Which order matches the sample's execution path?",
+   "options": [
+    "Expand the URI, resolve the method arguments, execute the request, decode the body, then check status.",
+    "Resolve the method arguments, expand the URI, execute the request, check status, then decode the body.",
+    "Resolve the method arguments, execute the request, expand the URI, decode the body, then check status.",
+    "Expand the URI, resolve the method arguments, execute the request, check status, then decode the body."
+   ],
+   "answer": 1,
+   "explanation": "The proxy binds the SKU into per-call request values. RestClient expands the template, executes the request through its transport, and checks the response status before decoding a success body."
+  },
+  {
+   "q": "Inventory returns 503. If inspectStatus and getStock are called separately and both receive that response, what does each method do?",
+   "options": [
+    "inspectStatus returns the status; getStock throws without decoding the error body as a stock snapshot.",
+    "Both methods return normally; one yields the status and the other yields a null stock snapshot.",
+    "Both methods throw because the default status handler runs before either can process the response.",
+    "inspectStatus throws on the status; getStock attempts to decode the error body as a stock snapshot."
+   ],
+   "answer": 0,
+   "explanation": "The exchange callback returns the status directly and does not use retrieve's status handlers. The default retrieve handler treats 503 as an error before stock-body decoding."
+  },
+  {
+   "q": "A developer rewrites inspectStatus to return the raw response body stream from the same exchange overload, planning to consume it later. What should they change?",
+   "options": [
+    "Read the status and content type inside the callback before handing the stream to the caller.",
+    "Capture the stream in a supplier inside the callback and read it through that supplier later.",
+    "Consume the stream inside the callback and return the parsed value or copied bytes.",
+    "Move stream consumption to the next line after exchange so it stays on the calling thread."
+   ],
+   "answer": 2,
+   "explanation": "The default exchange overload closes the response after its callback. Reading on the same thread or wrapping the stream does not extend its lifetime."
+  },
+  {
+   "q": "A teammate adds inspectStatus as a preflight: only if it returns 200 does Checkout call getStock. What failure mode does this introduce even when both methods are correct?",
+   "options": [
+    "The first call consumes the success body that the second call needs to decode.",
+    "The two calls send independent requests, so the status observed first need not match the second response.",
+    "The first call pins the existing connection, so the second cannot use its normal transport settings.",
+    "The first call disables the default status handlers for the second call on the shared client."
+   ],
+   "answer": 1,
+   "explanation": "A preflight adds a separate network round trip. Inventory might return 200 for that request and a different result for the subsequent lookup, so the preflight cannot validate the later response."
+  },
+  {
+   "q": "Inventory returns structured 404 responses with code SKU_NOT_FOUND, but a reverse proxy can also return 404 for a misrouted request. How should Checkout distinguish them?",
+   "options": [
+    "Map a 404 to absence whenever the request URI matches the configured stock path template.",
+    "Retry a 404 once and map it to absence if the second response also returns 404.",
+    "Map a 404 to absence whenever the response advertises JSON, regardless of its error code.",
+    "Map a 404 to absence only when its error body contains the agreed SKU_NOT_FOUND code."
+   ],
+   "answer": 3,
+   "explanation": "A route failure can produce the same HTTP status as a missing SKU. The agreed error code identifies the business outcome; a 404 without that code remains an upstream failure."
+  },
+  {
+   "q": "A teammate says Checkout has a 750 ms deadline because the client has a 250 ms connection timeout and a 500 ms read setting. What is the best review response?",
+   "options": [
+    "The 750 ms bound holds on fresh connections, while reused connections have a 500 ms Checkout deadline.",
+    "The settings govern transport behavior, not total Checkout time; measure elapsed time and test slow headers and bodies.",
+    "The 750 ms bound holds for direct calls, while interface calls also need a proxy invocation allowance.",
+    "The 750 ms bound covers successful responses, while error responses fall outside the transport settings."
+   ],
+   "answer": 1,
+   "explanation": "Connection setup is conditional, and the read setting belongs to the request factory. Waiting to start work, decoding, and subsequent Checkout work are not covered by simply adding those settings."
+  },
+  {
+   "q": "Checkout starts 200 stock lookups per second, each outstanding for about half a second at steady state. Which assessment matches the lesson?",
+   "options": [
+    "About 100 calls are outstanding, so connection reuse alone limits concurrency to that level.",
+    "About 200 calls are outstanding, and the read setting prevents additional calls from queueing.",
+    "About 100 calls are outstanding, and Checkout needs a separate limit if Inventory cannot sustain that load.",
+    "About 400 calls are outstanding, so reducing the connection timeout directly caps concurrency."
+   ],
+   "answer": 2,
+   "explanation": "The arrival rate multiplied by the average outstanding time gives about 100 concurrent lookups. Neither reusing a client nor configuring its timeouts caps how much work Checkout can start or queue."
+  }
+ ]
+}

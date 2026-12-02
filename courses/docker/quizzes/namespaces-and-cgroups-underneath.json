@@ -1,0 +1,115 @@
+{
+ "title": "Namespaces and cgroups Underneath Quiz",
+ "questions": [
+  {
+   "q": "Docker reports host PID 31842 for the probe. Java prints PID 1, the host reports `NSpid: 31842 1`, and the container shows `0::/` in `/proc/1/cgroup`. What explains these observations?",
+   "options": [
+    "PID 31842 is the JVM's runtime shim, and the JVM belongs to the host root cgroup.",
+    "PID 31842 is the JVM's outer PID, but `/` shows that its cgroup limits are disabled.",
+    "PID 31842 is the JVM's outer PID, and `/` is the root of its cgroup namespace view.",
+    "PID 31842 is the JVM's process ID, and `1` is the ID of its main platform thread."
+   ],
+   "answer": 2,
+   "explanation": "One JVM has a PID at each relevant level of the PID namespace hierarchy. The private cgroup namespace separately changes how membership paths appear without changing membership or enforcement."
+  },
+  {
+   "q": "Two processes have different mount namespaces but can each read the same underlying file. One process overwrites the file in place. What does the mount namespace boundary guarantee?",
+   "options": [
+    "It separates the mount layouts but does not isolate the contents of the shared file.",
+    "It copies the file on the first write unless both processes share a cgroup.",
+    "It hides the changed bytes until the other process refreshes its mount table.",
+    "It keeps the update private unless both processes also share a PID namespace."
+   ],
+   "answer": 0,
+   "explanation": "A mount namespace controls which filesystem mounts a process sees. It does not create a private copy of the data in a file that both processes can access."
+  },
+  {
+   "q": "The runtime has finished OCI create, but Docker has not yet requested OCI start. Which state matches the launch sequence in the lesson?",
+   "options": [
+    "The runtime has recorded the settings, but no setup process exists until OCI start.",
+    "The setup process exists in its namespaces, but the JVM must attach itself to the cgroup.",
+    "The JVM has started and reached `main`, but the shim is holding its worker threads.",
+    "The setup process exists in its configured cgroup and is waiting before executing Java."
+   ],
+   "answer": 3,
+   "explanation": "OCI create prepares the process and its resource policy. OCI start releases that waiting process to replace its program with the Java executable through `execve`, which preserves its PID."
+  },
+  {
+   "q": "A developer replaces the exec-form `ENTRYPOINT` with a shell wrapper that starts Java as a child, never calls `exec`, and waits for Java to finish. Which original lab assumption no longer holds?",
+   "options": [
+    "The Java child inherits the cgroup membership assigned to the startup process.",
+    "The JVM is PID 1 and receives Docker's stop signal without shell forwarding.",
+    "The JVM and wrapper contribute their CPU time to the same cgroup allowance.",
+    "The JVM can print its namespace-local PID through `ProcessHandle.current()`."
+   ],
+   "answer": 1,
+   "explanation": "The wrapper remains PID 1 and Java runs as its child. A stop signal directed at PID 1 reaches the wrapper, so delivering it to Java depends on the wrapper's behavior."
+  },
+  {
+   "q": "At startup, the JVM reports `availableProcessors=1` and a heap ceiling well below 256 MiB. Docker was given `--cpus=0.50` and `--memory=256m`. Which interpretation is valid?",
+   "options": [
+    "The JVM reports an integer processor count and a heap ceiling; neither value replaces the cgroup policy.",
+    "The JVM reports a one-CPU reservation and a heap ceiling; only the memory setting still needs checking.",
+    "The JVM reports its effective quota rounded up to one CPU and its current charged memory usage.",
+    "The JVM reports its current CPU usage and the portion of the container memory reserved for Java objects."
+   ],
+   "answer": 0,
+   "explanation": "`availableProcessors()` cannot express a fractional CPU quota, and `maxMemory()` reports the JVM's heap ceiling. Inspect `cpu.max` and `memory.max` for the group's configured limits."
+  },
+  {
+   "q": "The group has `cpu.max` set to `50000 100000`. Starting with a fresh period and ignoring other threads and accounting details, two workers run simultaneously on separate CPUs. Roughly when can they exhaust the group's budget?",
+   "options": [
+    "After 50 ms of elapsed time, because simultaneous execution does not add to the charged time.",
+    "After 50 ms of elapsed time, because each worker receives its own 50 ms allowance.",
+    "After 25 ms of elapsed time, because each worker contributes 25 ms of CPU time.",
+    "After 100 ms of elapsed time, because the quota is checked only when the period ends."
+   ],
+   "answer": 2,
+   "explanation": "The 50 ms allowance is shared by the group. Two workers running in parallel can spend 50 ms of CPU time in roughly 25 ms of wall-clock time and then wait for budget renewal even if CPUs are idle."
+  },
+  {
+   "q": "One probe worker is scheduled several seconds after `startedAt` is recorded. A student expects it to get a fresh 20-second run and expects the container to exit when both workers finish. What actually happens?",
+   "options": [
+    "Each worker gets 20 seconds from its own start, and the main thread then waits on the latch.",
+    "Both workers share a deadline based on `startedAt`, and the main thread then waits on the latch.",
+    "Both workers share a 20-second CPU-time allowance, and the main thread then waits on the latch.",
+    "Both workers share a deadline based on `startedAt`, and the main thread then exits after joining them."
+   ],
+   "answer": 1,
+   "explanation": "Both loops compare elapsed `System.nanoTime()` against the same start time, so a delayed worker does not get a fresh window. After joining the workers, `main` reaches a latch that the program never counts down."
+  },
+  {
+   "q": "During a slow window, `cpu.stat` shows increases in `usage_usec`, `nr_throttled`, and `throttled_usec`. A later `docker stats --no-stream` sample shows low CPU use. What can you conclude?",
+   "options": [
+    "The increase in `throttled_usec` measures exactly how long the oldest invoice waited for a CPU.",
+    "The low CPU snapshot rules out throttling because the group never reached its configured ceiling.",
+    "The counter deltas show that the host ran out of idle CPUs, but not that a quota took effect.",
+    "The counter deltas show throttling during the window, but they do not quantify any invoice's delay."
+   ],
+   "answer": 3,
+   "explanation": "Throttling counter increases are evidence of enforcement during the sampled interval. A later usage snapshot does not contradict that evidence, and group-wide accounting cannot attribute a delay to a particular invoice."
+  },
+  {
+   "q": "An invoice container shows `max 100000` in `cpu.max`, and its throttling counters stay flat during a slowdown. Its parent has a finite CPU budget shared with sibling groups. What is the best next step?",
+   "options": [
+    "Inspect the parent's ending CPU usage total and attribute that total to the invoice worker.",
+    "Sample the parent's throttling counters over the slow window and check other waits if needed.",
+    "Repeat child-only sampling because ancestor throttling must increment the child's own counters.",
+    "Use the finite parent quota as proof of saturation and request a larger parent budget."
+   ],
+   "answer": 1,
+   "explanation": "`max` means there is no quota at that level; it does not exempt the child from a parent's policy. A finite parent quota is a reason to collect evidence, not proof it was exhausted."
+  },
+  {
+   "q": "A running container's `memory.events` shows that `max` increased during a slowdown but `oom_kill` did not. `memory.current` is below `memory.max` at the second reading. What does this establish?",
+   "options": [
+    "The heap reached `-Xmx`, but the kernel did not have to reclaim any charged memory.",
+    "Charges encountered only the soft threshold, and the hard limit was never reached.",
+    "Charges encountered the hard limit, but the sampled counters do not show an OOM kill.",
+    "The kernel killed a group process, but the lower usage hid the kill from the event counter."
+   ],
+   "answer": 2,
+   "explanation": "The `max` counter records hard-limit encounters, whereas `oom_kill` records kills. Reclaim can bring usage down, so a later reading below the limit does not erase the earlier encounter."
+  }
+ ]
+}

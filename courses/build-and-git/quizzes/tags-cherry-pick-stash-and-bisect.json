@@ -1,0 +1,115 @@
+{
+ "title": "Tags, Cherry-Pick, Stash and Bisect Quiz",
+ "questions": [
+  {
+   "q": "The deployment record points to `v2.8.0`, but `release/2.8` has advanced since the build. How should you identify the shipped source and verify the deployed binary?",
+   "options": [
+    "Resolve the current release branch tip for the source and use the build timestamp to identify the binary.",
+    "Resolve `v2.8.0` to a commit for the source and use its annotated message to identify the binary.",
+    "Resolve `v2.8.0` to a commit for the source and check the artifact digest in the deployment record.",
+    "Resolve the tag object's own ID for the source and check the artifact digest in the deployment record."
+   ],
+   "answer": 2,
+   "explanation": "The tag resolves to the source commit. The artifact digest identifies the actual binary or image; neither the tag object's ID nor the tag message supplies that evidence."
+  },
+  {
+   "q": "Your logging work includes staged and unstaged tracked edits, an untracked `payment-notes.txt`, and an ignored `debug.log`. What does `git stash push --include-untracked` save?",
+   "options": [
+    "Both kinds of tracked edits and the untracked notes, but not the ignored log.",
+    "Both kinds of tracked edits and the ignored log, but not the untracked notes.",
+    "The unstaged tracked edits and the untracked notes, but not the staged edits.",
+    "The staged tracked edits and the untracked notes, but not the unstaged edits."
+   ],
+   "answer": 0,
+   "explanation": "The stash captures both the tracked working-tree state and the index state. `--include-untracked` adds untracked files without also including ignored files."
+  },
+  {
+   "q": "After stashing, `git status --short` is empty, but `git pull --ff-only origin release/2.8` reports diverged history. What should you conclude?",
+   "options": [
+    "The clean status confirms the branch has no local commits, so the pull failure must have another cause.",
+    "The pull has already merged the remote changes, but the clean status means nothing needs to be staged.",
+    "The stash is holding the local commits that caused the divergence, so applying it should unblock the pull.",
+    "The index and working tree are clean, but the branch histories diverge; inspect the local commits before proceeding."
+   ],
+   "answer": 3,
+   "explanation": "A clean checkout says nothing about how a branch tip relates to its remote counterpart. A fast-forward-only pull refuses to integrate diverged histories."
+  },
+  {
+   "q": "`git log --oneline release/2.8..main` still lists the original payment fix after a teammate says they backported it. Why can both statements be true?",
+   "options": [
+    "The range compares commit messages, and `-x` changes the message written for the backport.",
+    "The range compares reachable commit IDs, and the backport can carry the same change under a different ID.",
+    "The range compares release tags, and the backport won't disappear until the new tag is pushed.",
+    "The range compares commit dates, and the original fix can still be newer than the release branch tip."
+   ],
+   "answer": 1,
+   "explanation": "The range lists commits reachable from `main` but not from `release/2.8`. Cherry-picking can put the same change on the release branch without making the original commit reachable from it."
+  },
+  {
+   "q": "The payment fix changes a callback that also changed independently on `release/2.8`. What three inputs does Git use to cherry-pick the ordinary, single-parent fix?",
+   "options": [
+    "The source parent as the base, with the source commit and current release `HEAD` as the two sides.",
+    "The branches' merge base as the base, with the source commit and current release `HEAD` as the two sides.",
+    "The release tip's parent as the base, with the source commit and current release `HEAD` as the two sides.",
+    "The source parent as the base, with the current `main` tip and current release `HEAD` as the two sides."
+   ],
+   "answer": 0,
+   "explanation": "Cherry-pick measures what the selected commit changed relative to its own parent and integrates that change with the destination snapshot. It doesn't replay changes from later commits on `main`."
+  },
+  {
+   "q": "A cherry-pick stops on a conflict. Your resolution edits a tracked callback and creates a new, non-ignored regression test. What should you do before `git cherry-pick --continue`?",
+   "options": [
+    "Stage tracked updates with `git add --update`; the new test enters the commit when the pick continues.",
+    "Stage only the new test by path; the edited callback was already staged when Git wrote the conflict markers.",
+    "Stage the resolved callback and the new test by path, then check that the index contains both changes.",
+    "Run the regression test and leave both files unstaged; the pick stages the resolution when it continues."
+   ],
+   "answer": 2,
+   "explanation": "Stage the resolved callback to replace its unresolved index entries, and stage the new test explicitly. `git add --update` alone won't add an untracked file."
+  },
+  {
+   "q": "You cherry-pick the fix locally, but the pull request is squash-merged and release CI verifies the resulting commit on `release/2.8`. The branch then advances again. What should `v2.8.1` name?",
+   "options": [
+    "The original fix commit on `main`, because it contains the change approved for the backport.",
+    "The squash-merge commit on `release/2.8` that passed the checks for the release build.",
+    "The local cherry-picked commit, because its message identifies the original source of the fix.",
+    "The newest tip of `release/2.8`, because a release tag should reflect the latest branch state."
+   ],
+   "answer": 1,
+   "explanation": "Tag the exact commit verified for the release. The local pick, the source fix, and a later branch tip may all have different snapshots from the one CI checked."
+  },
+  {
+   "q": "What does `git rev-parse 'v2.8.1^{commit}'` return when `v2.8.1` is an annotated tag pointing to the hotfix commit?",
+   "options": [
+    "The tag object's ID, because the tag ref stores that ID rather than the commit's ID.",
+    "The release branch tip's ID, because the tag follows the branch as it moves forward.",
+    "The original fix's ID, because the backport message records it after `cherry-pick -x`.",
+    "The hotfix commit's ID, because the revision expression follows the tag to a commit."
+   ],
+   "answer": 3,
+   "explanation": "The `^{commit}` suffix resolves a tag to a commit and fails if it can't do so. It doesn't return tag metadata, consult the backport message, or follow a branch."
+  },
+  {
+   "q": "You need to replay a merge commit itself rather than an ordinary fix commit. What does `git cherry-pick -m <parent-number>` select?",
+   "options": [
+    "The destination branch's parent to replace with the merge commit after the replay.",
+    "The merge commit's parent to use as the baseline for calculating the replayed change.",
+    "The number of commits to replay from the source branch before applying the merge.",
+    "The merge commit's parent whose file versions should win every conflict during the replay."
+   ],
+   "answer": 1,
+   "explanation": "A merge commit has multiple parents. `-m` identifies the parent against which Git measures the change introduced by that merge; it doesn't prescribe conflict resolutions."
+  },
+  {
+   "q": "You want to restore the logging work's staged and unstaged edits while keeping the stash until you've inspected the result. Which command fits?",
+   "options": [
+    "`git stash apply \"$WIP_STASH\"`",
+    "`git stash pop --index \"$WIP_STASH\"`",
+    "`git stash apply --index \"$WIP_STASH\"`",
+    "`git stash pop \"$WIP_STASH\"`"
+   ],
+   "answer": 2,
+   "explanation": "`apply` keeps the stash entry, and `--index` asks Git to restore the saved staging state as well. `pop` removes the entry after a successful application."
+  }
+ ]
+}

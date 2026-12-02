@@ -1,0 +1,115 @@
+{
+ "title": "Change Data Capture with Debezium Quiz",
+ "questions": [
+  {
+   "q": "In DualWriteOrderService, Kafka acknowledges orders.paid.v1, then PostgreSQL rejects the commit. What can the dashboard observe?",
+   "options": [
+    "The message stays pending because the send future waits for the SQL transaction.",
+    "The broker removes the message because the transactional method did not finish.",
+    "The message says PAID even though PostgreSQL still shows the order as PLACED.",
+    "The order commits as PAID because the Kafka acknowledgment finalizes both writes."
+   ],
+   "answer": 2,
+   "explanation": "The send acknowledgment and the PostgreSQL commit are independent. If the send succeeds and the database commit fails, the Kafka record can describe a state that never committed."
+  },
+  {
+   "q": "An operator can set an order to PAID during reconciliation. A billing subscriber must act only on a newly accepted charge. Which design meets that requirement?",
+   "options": [
+    "Write a named charge-accepted outbox event in the same transaction as the order change.",
+    "Consume raw updates whose before status is PLACED and whose after status is PAID.",
+    "Consume raw updates with a one-step revision increase and an after status of PAID.",
+    "Write a named charge-accepted outbox event in a new transaction after the order commits."
+   ],
+   "answer": 0,
+   "explanation": "Both reconciliation and a newly accepted charge can produce the same row transition. A named outbox event records the application's decision atomically with the state change."
+  },
+  {
+   "q": "An order commits as PAID while Debezium's initial snapshot still sees it as PLACED. What lets the feed report the snapshot state and then the committed update without missing it?",
+   "options": [
+    "The task starts at the current WAL end and rereads only rows already emitted by the scan.",
+    "The worker uses the first snapshot record's Kafka offset to find the update in PostgreSQL.",
+    "The task waits for the dashboard to commit the snapshot offsets before choosing a WAL position.",
+    "The scan uses a consistent database view coordinated with the WAL position for subsequent streaming."
+   ],
+   "answer": 3,
+   "explanation": "The snapshot and its streaming start position are coordinated. The scan can emit a PLACED snapshot read, and streaming from that position can then emit the PAID update."
+  },
+  {
+   "q": "Connect publishes a change and Kafka acknowledges it. The worker crashes before saving the corresponding source offset. Which outcome must the projection tolerate?",
+   "options": [
+    "Kafka overwrites the acknowledged record at its original offset when the worker restarts.",
+    "The same database change appears again in the same partition at a new Kafka offset.",
+    "The dashboard's group offset rewinds to the worker's last saved source offset.",
+    "PostgreSQL rolls back the source change because the worker never confirmed the offset."
+   ],
+   "answer": 1,
+   "explanation": "The record may already be durable in Kafka even though Connect has not saved its source progress. Resuming from the older source offset can publish the same change as another Kafka record."
+  },
+  {
+   "q": "Connect is publishing normally, PostgreSQL slot positions are advancing, and the projection is stale. Which measurement most directly shows how far the projection is behind the available Kafka records?",
+   "options": [
+    "The difference between each Kafka partition's end offset and the projection group's committed offset.",
+    "The distance from PostgreSQL's current WAL position to the slot's confirmed flush position.",
+    "The distance from PostgreSQL's current WAL position to the slot's restart position.",
+    "The age of the last Connect source offset saved in the worker's internal topic."
+   ],
+   "answer": 0,
+   "explanation": "The projection group's committed offsets track its progress through the Kafka partitions. PostgreSQL slot positions and Connect source offsets track progress on the capture side instead."
+  },
+  {
+   "q": "The projection stores a live order at revision 2. It receives a delete whose before image has revision 2, then a replay of the live revision 2 update. What remains?",
+   "options": [
+    "The live revision 2 row returns, because the replay follows the delete in Kafka.",
+    "The live revision 2 row remains, because the delete did not increment the revision.",
+    "A revision 2 delete marker remains, and the normal query returns no row.",
+    "No stored row remains, because applying the delete physically removes the projection row."
+   ],
+   "answer": 2,
+   "explanation": "At equal revisions, the upsert ranks a delete above a live row. The marker wins over the original live row and blocks the replay; normal reads filter it out."
+  },
+  {
+   "q": "Connect receives a physical delete for an order whose revision is 5. What breaks in this lab if the table uses its default primary-key replica identity instead of FULL?",
+   "options": [
+    "The delete cannot be keyed by order ID, so its partition can differ from earlier updates.",
+    "The delete still identifies the order, but its before image lacks the revision the listener requires.",
+    "The delete's after image carries revision 5, but the listener looks for it in before.",
+    "The delete is excluded from the publication, so the connector emits only a null tombstone."
+   ],
+   "answer": 1,
+   "explanation": "The primary key is enough to identify the deleted order, but it does not include the old revision. The listener needs that revision to apply its delete guard and rejects an incomplete envelope."
+  },
+  {
+   "q": "A developer replaces the revision-guarded upsert with an unconditional upsert. The view stores PAID at revision 2, then Connect republishes PLACED at revision 1 at a later Kafka offset. What happens?",
+   "options": [
+    "The database rejects the replay because the revision column must increase on conflict.",
+    "The database keeps revision 2 because the primary key prevents a conflicting update.",
+    "The projection remains PAID because Kafka discards records with an existing key.",
+    "The projection moves back to PLACED at revision 1 despite the later Kafka offset."
+   ],
+   "answer": 3,
+   "explanation": "An unconditional upsert lets the last arrival overwrite the row. Kafka offsets order records within a partition, but they do not tell the database which source revision is newer."
+  },
+  {
+   "q": "The projection transaction commits, but the process dies before the listener container commits the Kafka offset. What happens when the same record is delivered again?",
+   "options": [
+    "Kafka skips the record because the target transaction persisted its consumer offset.",
+    "The listener can process the record again without changing the already committed row.",
+    "PostgreSQL rolls back the projection write because the Kafka offset was not committed.",
+    "The listener stops because the guarded upsert affects zero rows on the replay."
+   ],
+   "answer": 1,
+   "explanation": "The database commit survives the crash, but the uncommitted Kafka offset permits redelivery. An identical revision and delete flag do not win the upsert comparison, and the listener does not treat a zero-row update as an error."
+  },
+  {
+   "q": "A developer deletes the projection row on op: \"d\" instead of keeping a marker, but retains the guarded upsert for live records. What can happen if an older live record is replayed?",
+   "options": [
+    "The upsert rejects the replay because PostgreSQL retains the deleted row's revision for conflict checks.",
+    "The listener rejects the replay because the Kafka key was previously used by a delete.",
+    "The upsert inserts the stale row because no stored revision remains to conflict with it.",
+    "The Kafka tombstone blocks the replay because the topic uses time-based record deletion."
+   ],
+   "answer": 2,
+   "explanation": "The revision guard runs on a key conflict. Without a delete marker, an older live record can insert a new row and make a deleted order visible again."
+  }
+ ]
+}

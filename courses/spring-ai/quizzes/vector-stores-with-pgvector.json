@@ -1,0 +1,115 @@
+{
+ "title": "Vector Stores with pgvector Quiz",
+ "questions": [
+  {
+   "q": "You switch the query embedder to a different model that also produces 1,536 values. Why can search quality degrade even though PostgreSQL accepts the new query vectors?",
+   "options": [
+    "The dimension check passes, but the similarity cutoff becomes a distance cutoff after the model changes.",
+    "The dimension check passes, but the cosine operator starts ranking vectors by magnitude instead of direction.",
+    "The dimension check passes, but the query and stored vectors can represent meaning in different coordinate systems.",
+    "The dimension check passes, but PostgreSQL stops applying metadata predicates to vectors from the previous model."
+   ],
+   "answer": 2,
+   "explanation": "The column checks vector length, not how the values encode meaning. Cosine ranking is meaningful when the query and stored vectors use the same embedding model and settings."
+  },
+  {
+   "q": "An exact tenant-scoped query has cosine distances of 0.12, 0.29, 0.31, and 0.48 for its four candidates. What does a similarity threshold of 0.70 and top K of 5 return?",
+   "options": [
+    "The two closest rows; a qualifying distance is at most 0.30, and top K is a maximum.",
+    "All four rows; a qualifying distance is at most 0.70, and top K is a maximum.",
+    "The two farthest rows; a qualifying distance is at least 0.30, and top K is a maximum.",
+    "No rows; fewer than five clear the distance cutoff, and top K requires a full page."
+   ],
+   "answer": 0,
+   "explanation": "Cosine similarity is one minus cosine distance, so 0.70 similarity corresponds to a maximum distance of 0.30. Only two rows qualify, and the query does not fill unused slots with weaker matches."
+  },
+  {
+   "q": "The five nearest rows across the full table belong to other tenants. The authorized tenant has a sixth-ranked row that clears the threshold. What happens if Java removes foreign results after an unscoped top-five search?",
+   "options": [
+    "It returns the local row because the database evaluates the similarity threshold before applying the limit.",
+    "It returns the local row because the Java stream requests a replacement for each discarded document.",
+    "It returns nothing without reading foreign rows because the Java filter runs before JDBC maps them.",
+    "It returns nothing after fetching foreign rows because the global limit excluded the local candidate."
+   ],
+   "answer": 3,
+   "explanation": "The database returns the global top five before Java can filter them. The application reads rows it should not retrieve and misses a local row that a tenant-scoped query could return."
+  },
+  {
+   "q": "A controller passes a JSON field named tenant_id straight into RunbookSearch.find. The service rejects blank IDs and uses FilterExpressionBuilder. What security flaw remains?",
+   "options": [
+    "The builder compares the supplied tenant ID only after the database has selected its top five rows.",
+    "A caller can supply another tenant's nonblank ID because the builder does not check access rights.",
+    "The builder treats tenant_id as part of the question, so the embedding model resolves which tenant to search.",
+    "A caller can omit tenant_id because the blank check falls back to a search across all tenants."
+   ],
+   "answer": 1,
+   "explanation": "The builder expresses an equality predicate. It does not verify that the caller may search the tenant named in that predicate. The application must supply the ID from trusted authorization context."
+  },
+  {
+   "q": "You call addDemoRunbooks first for northwind and then for contoso. Given the two fixed UUIDs and the store's upsert behavior, what should you expect after both calls succeed?",
+   "options": [
+    "Two contoso rows remain because the second write updates the rows addressed by the same UUIDs.",
+    "Two northwind rows remain because the primary key causes the second write to skip both existing rows.",
+    "Four rows remain because the store combines each tenant ID and UUID into a compound identity.",
+    "Two rows belong to both tenants because the second write appends tenant IDs to the existing metadata."
+   ],
+   "answer": 0,
+   "explanation": "The primary key is the UUID alone. Reusing it for another tenant targets the existing row and can replace its metadata, so the demo method cannot seed two independent tenant fixtures."
+  },
+  {
+   "q": "Schema initialization is disabled, the pgvector server files are installed, and the target database has neither the extension enabled nor the vector table. What is the deployment fix?",
+   "options": [
+    "Point the starter to public.vector_store and let the application create the extension and table on its first write.",
+    "Grant the runtime role schema privileges and let store construction generate the missing objects at startup.",
+    "Run a deployment migration that enables the extension before creating the table, then grant the runtime role row access.",
+    "Run a migration that creates the table first, then enable the extension when you build the HNSW index."
+   ],
+   "answer": 2,
+   "explanation": "Installing pgvector on the server makes the extension available, but the target database still needs CREATE EXTENSION before it can use vector as a column type. With initialization disabled, the migration owns both steps."
+  },
+  {
+   "q": "An engineer wraps RunbookSearch.find in a database transaction to cover the whole search. What resource cost can this introduce, depending on transaction configuration?",
+   "options": [
+    "A PostgreSQL worker can sit idle after computing distances while Java waits for the provider to embed the question.",
+    "A pooled connection can sit idle while the embedding provider computes the vector needed for the SQL query.",
+    "A vector index write lock can stay held while the provider updates the model used for the current query.",
+    "A second JDBC connection can be reserved to stream document text from PostgreSQL to the embedding provider."
+   ],
+   "answer": 1,
+   "explanation": "The synchronous call gets the embedding before it runs SQL. A transaction that acquires a connection upfront can tie up that connection during the external request, even though there is no SQL to execute yet."
+  },
+  {
+   "q": "You are writing a limited query and want PostgreSQL to be able to obtain its ordering from an HNSW index using vector_cosine_ops. Which ORDER BY clause should you use?",
+   "options": [
+    "Use ORDER BY 1 - (embedding <=> $1) DESC to sort by greatest cosine similarity.",
+    "Use ORDER BY embedding <=> $1 DESC to sort directly by greatest cosine distance.",
+    "Use ORDER BY embedding <-> $1 ASC to sort directly by smallest Euclidean distance.",
+    "Use ORDER BY embedding <=> $1 ASC to sort directly by smallest cosine distance."
+   ],
+   "answer": 3,
+   "explanation": "The cosine operator class matches the direct ascending order of the cosine distance operator <=>. Descending cosine similarity gives the same mathematical ranking but does not provide the direct distance ordering the index needs."
+  },
+  {
+   "q": "You build a cosine HNSW index, then run EXPLAIN (ANALYZE, BUFFERS) on the probe against a two-row demo table. The plan shows a sequential scan and sort. What can you conclude?",
+   "options": [
+    "The operator class is wrong because a direct cosine distance sort always uses a compatible index when one exists.",
+    "This execution used an exact scan; sorting two rows can be cheaper than an index scan, so retest with representative data.",
+    "The plan used HNSW to choose candidates before PostgreSQL displayed the remaining work as a sequential scan.",
+    "The tenant predicate prevents HNSW use because vector indexes cannot participate in queries with metadata filters."
+   ],
+   "answer": 1,
+   "explanation": "An index makes another plan available; it does not force the planner to choose it. The demo plan says what happened for that execution, not what will happen with the full runbook library."
+  },
+  {
+   "q": "With K set to 5, an exact query returns three qualifying IDs. An HNSW query returns three IDs, two of which match the exact result. How should you report recall at K for this query?",
+   "options": [
+    "Report 2/5 because the requested K defines the denominator even when fewer exact matches qualify.",
+    "Report 3/3 because both result lists contain the same number of rows after applying the cutoff.",
+    "Report 2/3 because two of the three qualifying exact results appear in the approximate result.",
+    "Report 2/4 because the denominator is the number of distinct IDs across both result lists."
+   ],
+   "answer": 2,
+   "explanation": "Recall measures coverage of the exact reference set. The denominator is the number of qualifying exact results, up to K, not the requested limit or the union of the two result sets."
+  }
+ ]
+}

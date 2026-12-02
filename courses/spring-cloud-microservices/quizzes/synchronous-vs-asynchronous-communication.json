@@ -2,114 +2,114 @@
  "title": "Synchronous vs Asynchronous Communication Quiz",
  "questions": [
   {
-   "q": "Which description best defines synchronous communication as used in this lesson?",
+   "q": "Order sends a Kafka request to Inventory and waits for a matching reply before answering the availability request. How should you classify the exchange from the Order API's perspective?",
    "options": [
-    "The caller sends a message to a topic and never learns whether the consumer processed it",
-    "The caller hands work to a broker and continues without any acknowledgement from the broker",
-    "The caller waits for a response before continuing, so its next step depends on the result",
-    "The caller runs its own thread pool so remote calls never block the request-handling thread"
+    "Asynchronous, because Inventory receives the request through a broker.",
+    "Synchronous only if Order blocks the same thread throughout the wait.",
+    "Synchronous, because the HTTP response depends on Inventory's reply.",
+    "Asynchronous, because Kafka acknowledges the request before Inventory replies."
    ],
    "answer": 2,
-   "explanation": "Synchronous communication means the caller waits for a response or error before proceeding. The lesson contrasts this with asynchronous handoff, where the caller continues without waiting for the work to finish."
+   "explanation": "Inventory's reply is on the HTTP request's critical path. Neither the broker nor the choice of threading model changes that dependency."
   },
   {
-   "q": "A RestClient call times out after 5 seconds. What can the caller conclude?",
+   "q": "Inventory times out before returning an availability response. Which API behavior preserves the meaning of a successful availability check?",
    "options": [
-    "The caller stopped waiting, but the remote service may still be processing the request",
-    "The remote operation definitely did not run, so a retry is always safe",
-    "The remote service has rolled back any partial changes made during the request",
-    "The connection is closed, so the payment was declined by the remote service"
+    "Return 504 to report that the dependency did not answer in time.",
+    "Return 200 with available set to false until Inventory recovers.",
+    "Return 404 to indicate that the SKU could not be verified.",
+    "Return 202 to indicate that a result will eventually become available."
    ],
    "answer": 0,
-   "explanation": "A timeout limits how long the caller waits. It does not prove the remote operation stopped, which is why retries of non-idempotent operations can cause duplicate effects."
+   "explanation": "A timeout gives Order no evidence about the stock count. A 504 exposes the failed lookup without inventing a stock result or promising later processing."
   },
   {
-   "q": "A producer publishes an order event and receives a broker acknowledgement. What does that acknowledgement establish?",
+   "q": "The order and its outbox row have committed, but Kafka is down. The endpoint promises to create an order in the ACCEPTED state, not to reserve stock or send email. What should this request return?",
    "options": [
-    "Inventory processing for the order has finished successfully",
-    "The consumer has acknowledged and committed its business changes",
-    "Every subscriber has received the message and will process it in order",
-    "The broker accepted the message under its configured acceptance guarantee"
+    "202 Accepted with the order URI, because confirmation is still pending.",
+    "503 Service Unavailable, because the broker cannot acknowledge the event.",
+    "201 Created only after the notification database contains a job.",
+    "201 Created with the order URI, because the promised resource exists."
    ],
    "answer": 3,
-   "explanation": "The broker acknowledgement reflects the broker's configured acceptance guarantee. It does not show that the consumer has completed its business processing."
+   "explanation": "The requested creation has finished, and the outbox records the obligation to notify. Kafka availability is not a condition of success for this request."
   },
   {
-   "q": "The submitAsynchronously method publishes an OrderSubmittedEvent and returns a PENDING response, and the listener is annotated with @Async and @EventListener. Which statement is true?",
+   "q": "A reviewer wants to rename OrderAccepted to SendConfirmation. Which distinction matters when deciding whether to make that change?",
    "options": [
-    "The HTTP response is returned only after the listener has finished logging",
-    "The response returns PENDING without waiting for the listener to finish its work",
-    "The order is saved to the database before the PENDING status is returned",
-    "The listener runs on the publishing thread, so the response waits for it to complete"
+    "OrderAccepted is a command because notifications performs work after reading it.",
+    "OrderAccepted reports a fact; SendConfirmation would request a specific action.",
+    "SendConfirmation is an event because the obligation was recorded before publication.",
+    "SendConfirmation is a command only if Order blocks until it completes."
    ],
    "answer": 1,
-   "explanation": "With @Async on the listener and @EnableAsync configured, the listener runs on a task executor, so the publishing method does not wait for its completion. The example also does not persist the order before returning."
+   "explanation": "An event describes what already happened. A command asks a recipient to act. A subscriber's reaction to an event does not turn it into a command."
   },
   {
-   "q": "A developer wraps the payment process call in a retry loop for timeouts, with no idempotency strategy. What is the main risk?",
+   "q": "While debugging InventoryClient.check, you step past retrieve() and pause just before body(Availability.class). What has happened at that point?",
    "options": [
-    "The retry may charge the customer twice if the first payment succeeded but its response was lost",
-    "The retry loop will never reach the payment service because timeouts stop all requests",
-    "The retry will reorder payments so later orders are charged before earlier ones",
-    "The retry will switch the call to asynchronous delivery and lose the response"
+    "The response specification exists, but this call has not started network I/O.",
+    "The response status has been checked, but the body has not been decoded.",
+    "The request has reached Inventory, but the HTTP status is not yet available.",
+    "The connection has been opened, but the request has not yet been sent."
    ],
    "answer": 0,
-   "explanation": "A timed-out request may have succeeded remotely. Retrying without idempotency can repeat the side effect, such as a second charge, which is the risk the lesson highlights."
+   "explanation": "In this call chain, retrieve() returns a response specification. Reading the body triggers request execution, which starts network I/O."
   },
   {
-   "q": "A reviewer says: 'Since the listener is marked @Async, submitted orders are durable and will survive a process crash.' What is the flaw?",
+   "q": "DirectPublishOrderAcceptance runs without an enclosing transaction. The order insert commits, then the process exits before Kafka accepts the record. Why wouldn't adding a wait on the send future fix this failure?",
    "options": [
-    "The listener must be annotated with @Transactional before events can be durable",
-    "@Async only applies to HTTP controllers, so the listener is never run in the background",
-    "In-process event handling is not a message broker, so accepted events can be lost on crash",
-    "The listener is durable only when the event is serialized to JSON before publication"
+    "Waiting would make the broker acknowledge the record before PostgreSQL commits.",
+    "The future would complete only after the notification job is committed.",
+    "The committed insert can still survive an exit before any durable publish handoff.",
+    "Waiting would preserve the send buffer but lose the record's partition key."
    ],
    "answer": 2,
-   "explanation": "The lesson states that Spring application events with @Async are not a message broker and do not provide durable delivery. An in-process event can be lost if the process crashes."
+   "explanation": "Waiting can confirm a send that was actually attempted, but it cannot recover work lost between the database commit and publication. A transactional outbox records that work with the order."
   },
   {
-   "q": "The application class omits @EnableAsync, but the listener keeps its @Async annotation. What happens?",
+   "q": "OrderAcceptance.accept completes both inserts and returns an ID from its method body, but the transaction manager reports a commit failure. What does OrderController do on this call?",
    "options": [
-    "The application fails at startup because @Async requires @EnableAsync in every class",
-    "The listener runs on the publishing thread instead, so the publisher waits for it to complete",
-    "The listener is silently replaced by a durable queue consumer with the same name",
-    "Spring runs the listener on a separate broker thread, so events are persisted automatically"
+    "It builds 201 Created because the target method already returned the ID.",
+    "It does not build the success response because the proxied call fails.",
+    "It builds 202 Accepted because the outbox insert ran before the failure.",
+    "It builds 201 Created because commit runs after the controller returns."
    ],
    "answer": 1,
-   "explanation": "@EnableAsync is what allows Spring to run the annotated listener on a task executor. Without it, the annotation has no asynchronous effect, so the listener runs on the publishing thread."
+   "explanation": "Returning from the service method body is not the same as returning through the proxy. The interceptor must finish the commit before the controller receives the order ID."
   },
   {
-   "q": "Checkout must show the customer whether payment was authorized before confirming the order. Which approach fits?",
+   "q": "The relay's send expression takes seven seconds to throw TimeoutException even though it calls get(2, TimeUnit.SECONDS). Which explanation fits the code?",
    "options": [
-    "Write the order first, then send a notification that asks the customer to retry",
-    "Publish a payment event and show a pending message while the consumer decides later",
-    "Send the payment request to a broker and return 202 Accepted to the customer",
-    "Call the payment service synchronously and use its result before returning"
+    "The two-second wait starts only when a consumer polls the partition.",
+    "The two-second wait restarts whenever the producer retries a send.",
+    "The two-second wait includes the update that marks the row published.",
+    "The send call can block for metadata or buffer space before get starts."
    ],
    "answer": 3,
-   "explanation": "When the caller needs the answer before taking the next step, synchronous communication is appropriate. A pending or accepted response would not tell the customer whether payment was authorized."
+   "explanation": "The timed get bounds the wait on the returned future, not the time spent obtaining that future. KafkaTemplate.send can itself block before it returns."
   },
   {
-   "q": "A notification email should not delay checkout. What is the best design?",
+   "q": "Kafka appends an order event, but the relay exits before updating published_at. What should you expect from the unchanged relay after it restarts?",
    "options": [
-    "Call the notification service synchronously inside the checkout request before responding",
-    "Hand the notification work to a background consumer after accepting the order",
-    "Retry the notification synchronously until it succeeds, with no timeout configured",
-    "Block checkout until the notification service confirms delivery of the email"
+    "It skips the row because Kafka's append also marked the outbox row published.",
+    "It can publish the pending row again using the original event ID.",
+    "It can publish the pending row again using a newly generated event ID.",
+    "It skips the row until the notification consumer commits the corresponding offset."
    ],
    "answer": 1,
-   "explanation": "The notification is not needed to make the current checkout decision, so it should be off the critical path. Asynchronous handoff lets the order proceed while the email is handled later."
+   "explanation": "The broker append and the database update are separate operations. The row remains pending, and the relay reconstructs the event using the ID already stored in that row."
   },
   {
-   "q": "A service commits an order to its database, then publishes an event, and it crashes between these two steps. What problem arises, and what pattern helps?",
+   "q": "The listener's job insert commits, but the process stops before the consumer offset commit succeeds. What can happen when the consumer group resumes?",
    "options": [
-    "The event is delivered twice, which a transactional outbox prevents by deduplicating",
-    "The database rolls back automatically, which a synchronous HTTP call prevents",
-    "The database and event can disagree, which a transactional outbox helps coordinate",
-    "The consumer is blocked, which increasing thread pool size prevents"
+    "The group skips the record because the job insert advanced its offset.",
+    "The group rereads the record and replaces the job with a fresh one.",
+    "The group rereads the record and leaves the existing job unchanged.",
+    "The group skips the record because the producer already received acknowledgment."
    ],
    "answer": 2,
-   "explanation": "This is the dual-write problem: the database change and the published event can diverge after a crash. The lesson identifies a transactional outbox as a way to coordinate reliable publication with the local transaction."
+   "explanation": "The job commit does not advance the group's offset. On redelivery, the existing event_id triggers ON CONFLICT DO NOTHING, so the listener does not create or replace a job."
   }
  ]
 }

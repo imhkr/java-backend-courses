@@ -1,0 +1,115 @@
+{
+ "title": "Resilience with @Retryable and @ConcurrencyLimit Quiz",
+ "questions": [
+  {
+   "q": "The catalog returns 503, then 404, and would return 200 if called a third time. What happens with the lesson's retry policy?",
+   "options": [
+    "The lookup makes three calls and returns the decoded price.",
+    "The lookup makes two calls and reports the original 503.",
+    "The lookup makes two calls and fails on the 404.",
+    "The lookup makes one call and fails on the 503."
+   ],
+   "answer": 2,
+   "explanation": "The 503 becomes a CatalogUnavailableException and earns one retry. The 404 does not match the retry policy, so the lookup stops even though one retry remains."
+  },
+  {
+   "q": "The first attempt gets a 503. While its caller waits 100 ms, eight other callers enter fetch and are still active when the delay ends. What happens next?",
+   "options": [
+    "The retry waits at the gate until a slot becomes available.",
+    "The retry starts outside the gate because it was admitted earlier.",
+    "The retry fails immediately because there is no available slot.",
+    "The retry resumes in the slot reserved by its first attempt."
+   ],
+   "answer": 0,
+   "explanation": "The 503 unwinds fetch and releases its slot before the delay. The next attempt must enter the gate again, and the gate waits for capacity rather than rejecting the caller."
+  },
+  {
+   "q": "The team now wants at most eight logical lookups in progress, including lookups waiting between retries. Which design enforces that policy without relying on advisor order?",
+   "options": [
+    "Have the controller enter a gated bean, then call the retry bean after it returns.",
+    "Have the controller call the retry bean, which delegates to a gated attempt bean.",
+    "Put both annotations on lookup and write the concurrency annotation first.",
+    "Have the controller call a gated bean that delegates to the retry bean."
+   ],
+   "answer": 3,
+   "explanation": "An outer gated method holds its slot until the retry bean returns or throws, so that slot covers every attempt and every retry delay."
+  },
+  {
+   "q": "A team registers SelfCallingPriceLookup as a bean and invokes its lookup method through Spring. The first catalog call returns 503. What does the internal call to this.lookupAgain do?",
+   "options": [
+    "It retries because the original call to lookup entered through Spring.",
+    "It makes one attempt because lookupAgain never crosses the retry proxy.",
+    "It retries because lookupAgain is public and declares its own policy.",
+    "It makes one attempt because the fetch proxy consumes the retry budget."
+   ],
+   "answer": 1,
+   "explanation": "A call on this stays inside the target, even when the caller obtained that target's reference through Spring. The separate call to CatalogAttempt still crosses its concurrency proxy."
+  },
+  {
+   "q": "Assume Spring still creates a subclass proxy for PriceLookup. A developer makes the annotated lookup method final but leaves the class non-final. What happens to lookup?",
+   "options": [
+    "It remains callable, but the subclass proxy cannot apply retry advice to it.",
+    "It remains callable, and the proxy retries it because the class is non-final.",
+    "It becomes uncallable because Spring rejects the proxy during context startup.",
+    "It remains callable, but Spring applies its retry advice to fetch instead."
+   ],
+   "answer": 0,
+   "explanation": "A subclass proxy cannot override a final method, so it cannot advise that method. A final target class is a different problem: the subclass proxy itself cannot be created."
+  },
+  {
+   "q": "Two shoppers call the same PriceLookup bean. The first has already exhausted its retry budget when the second caller receives a 503 on its first attempt. Which statement describes their state?",
+   "options": [
+    "The second caller inherits the spent retry budget but gets its own concurrency allowance.",
+    "The second caller gets a fresh retry budget and its own concurrency allowance.",
+    "The second caller gets a fresh retry budget but still shares concurrency capacity.",
+    "The second caller inherits the spent retry budget and still shares concurrency capacity."
+   ],
+   "answer": 2,
+   "explanation": "Retry accounting belongs to one logical lookup. The concurrency gate counts active fetch calls across callers of the protected method, so a fresh retry budget does not create more slots."
+  },
+  {
+   "q": "Four pricing replicas can run up to 32 active fetch invocations. Traffic is skewed: one replica has all eight slots occupied and the other three are idle. What happens when a new lookup reaches the busy replica?",
+   "options": [
+    "It can start because the deployment is below its aggregate concurrency ceiling.",
+    "It waits for local capacity even though the other replicas have free slots.",
+    "It is rejected because the busy replica has reached its local concurrency ceiling.",
+    "It can start after borrowing an unused slot from another pricing replica."
+   ],
+   "answer": 1,
+   "explanation": "The aggregate ceiling is the sum of four local limits, not a shared pool. A caller that has reached the busy replica's gate waits for a slot there."
+  },
+  {
+   "q": "A caller has an 800 ms deadline. The first two attempts return 503, the third succeeds, and each attempt takes 250 ms after admission. With two 100 ms retry pauses and no admission wait, what follows?",
+   "options": [
+    "The lookup takes 750 ms because retry pauses overlap the attempts.",
+    "The lookup takes 850 ms because the retry policy pauses only once.",
+    "The lookup stops at 800 ms because the read timeout enforces the deadline.",
+    "The lookup takes 950 ms, so it misses the caller's deadline."
+   ],
+   "answer": 3,
+   "explanation": "Three sequential attempts take 750 ms, and two retry pauses add 200 ms. Neither the connect timeout nor the read timeout enforces an end-to-end deadline."
+  },
+  {
+   "q": "An attempt receives HTTP 200, but the response body cannot be decoded into PriceQuote. What happens under the shown policy?",
+   "options": [
+    "The gate releases the slot, and the lookup retries the decoding failure.",
+    "The gate releases the slot, and the lookup fails without another attempt.",
+    "The gate holds the slot while the retry proxy waits before trying again.",
+    "The gate releases the slot before decoding, and the lookup fails without retrying."
+   ],
+   "answer": 1,
+   "explanation": "Decoding runs inside fetch, so it is covered by the slot until the method throws. A decoding failure is not the exception used to classify a catalog 503."
+  },
+  {
+   "q": "While debugging the proxy chain, a student claims that ReflectiveMethodInvocation.proceed() implements retry accounting by moving through the interceptors. What is the correction?",
+   "options": [
+    "The proxy's advisor list stores the remaining retry budget for each lookup.",
+    "The invocation resets the budget on entry; the gate consumes it after admission.",
+    "The invocation advances the chain; the retry interceptor manages the lookup's budget.",
+    "The target counts the retries; the invocation repeats calls based on that count."
+   ],
+   "answer": 2,
+   "explanation": "The interceptor chain describes which behavior applies to the call. The retry interceptor decides whether to make another attempt based on the failure and the budget for that lookup."
+  }
+ ]
+}

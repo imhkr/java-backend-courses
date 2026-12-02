@@ -1,0 +1,115 @@
+{
+ "title": "Variables, Operators and Control Flow Quiz",
+ "questions": [
+  {
+   "q": "An implementation adds the 799-cent express surcharge to the merchandise subtotal before testing `>= 5_000`, then returns the standard fee plus the surcharge. What does it return for a 4,999-cent express cart, and what should it return?",
+   "options": [
+    "It returns 499 cents; it should return 1,298 cents.",
+    "It returns 1,298 cents; it should return 799 cents.",
+    "It returns 799 cents; it should return 1,298 cents.",
+    "It returns 1,298 cents; it should return 499 cents."
+   ],
+   "answer": 2,
+   "explanation": "The wrong comparison uses 5,798 cents and waives the standard fee. Merchandise alone is below the cutoff, so the correct fee is 499 plus 799 cents."
+  },
+  {
+   "q": "An `int subtotalCents` is initialized to `5_000`. Why does `if (subtotalCents = 5_000)` fail to compile even though `if (expressSelected = true)` compiles when `expressSelected` is a non-final boolean parameter?",
+   "options": [
+    "An integer assignment produces an `int`; a boolean assignment produces a `boolean`, which an `if` condition requires.",
+    "An integer parameter cannot be assigned in a condition; a boolean parameter can be assigned there.",
+    "An integer assignment needs a second pair of parentheses; a boolean assignment needs no extra grouping.",
+    "An integer assignment is legal only as a statement; a boolean assignment can also appear inside an expression."
+   ],
+   "answer": 0,
+   "explanation": "Both assignments are expressions. The integer assignment produces `5_000`, not a truth value. The boolean assignment stores `true` and then supplies that same value to the `if`."
+  },
+  {
+   "q": "After rejecting a negative subtotal, a method declares `final int standardFeeCents;`. The `if` branch for `subtotalCents >= 5_000` assigns `0`; the `else` branch throws. Immediately afterward the method reads `standardFeeCents`. What does `javac` do?",
+   "options": [
+    "It rejects the declaration because a `final` local must be initialized on its declaration line.",
+    "It rejects the read because both branches must assign the variable, even if one throws.",
+    "It accepts the read because a local `int` defaults to zero on any unassigned path.",
+    "It accepts the read because every path that reaches it has assigned the variable."
+   ],
+   "answer": 3,
+   "explanation": "Definite assignment is checked on paths that can reach the read. The throwing branch cannot reach it, and the other branch assigns the `final` local exactly once."
+  },
+  {
+   "q": "A warehouse sells 3 units at 400 cents each. A handling fee of 50 cents applies to each unit, and delivery costs 499 cents once per order. Which expression implements that rule for any valid quantity?",
+   "options": [
+    "`quantity * unitPriceCents + handlingFeeCents + deliveryFeeCents`",
+    "`quantity * (unitPriceCents + handlingFeeCents) + deliveryFeeCents`",
+    "`quantity * (unitPriceCents + handlingFeeCents + deliveryFeeCents)`",
+    "`quantity * (unitPriceCents + deliveryFeeCents) + handlingFeeCents`"
+   ],
+   "answer": 1,
+   "explanation": "The parentheses put the unit price and handling fee inside the multiplication. Delivery stays outside it and is charged only once, for a total of 1,849 cents."
+  },
+  {
+   "q": "A carton check must return `true` only for a positive quantity that divides evenly into cartons of positive size, and it must return `false` rather than throw when `unitsPerCarton` is zero. Which return expression satisfies both requirements?",
+   "options": [
+    "`quantity > 0 && unitsPerCarton > 0 && quantity % unitsPerCarton == 0`",
+    "`quantity > 0 && (unitsPerCarton > 0 & quantity % unitsPerCarton == 0)`",
+    "`quantity > 0 && (unitsPerCarton > 0 || quantity % unitsPerCarton == 0)`",
+    "`quantity > 0 && quantity % unitsPerCarton == 0 && unitsPerCarton > 0`"
+   ],
+   "answer": 0,
+   "explanation": "The positivity checks run before the remainder operation. If the carton size is zero, the second check is false and `&&` skips the remainder."
+  },
+  {
+   "q": "The warehouse loop starts at slot 0 and skips every fourth slot, including slot 0. To catch a mistaken `slotNumber <= slotCount` condition, which test below gives different counts for the correct and faulty loops?",
+   "options": [
+    "Use `slotCount = 4`; the correct loop returns 3 and the faulty loop returns 4.",
+    "Use `slotCount = 8`; the correct loop returns 6 and the faulty loop returns 7.",
+    "Use `slotCount = 5`; the correct loop returns 3 and the faulty loop returns 4.",
+    "Use `slotCount = 0`; the correct loop returns 0 and the faulty loop returns 1."
+   ],
+   "answer": 2,
+   "explanation": "With five slots, only 1, 2, and 3 are available. The faulty loop also counts nonexistent slot 5. At a cutoff divisible by four, the reservation rule skips the extra slot and hides the bug."
+  },
+  {
+   "q": "With `slotCount = 6`, the warehouse `for` loop uses `continue` to skip reserved slots, including slot 0. What happens immediately after `continue` runs at slot 0?",
+   "options": [
+    "The condition is checked at slot 0, then the counter advances before the body runs.",
+    "The counter advances to slot 1, then the condition is checked before the body runs.",
+    "The counter advances to slot 1, then the body runs without checking the condition.",
+    "The condition is checked at slot 0, then the body repeats with the counter unchanged."
+   ],
+   "answer": 1,
+   "explanation": "In this `for` loop, `continue` skips the rest of the body and transfers control to the update. Java then checks the condition with the updated counter."
+  },
+  {
+   "q": "A worker processes jobs while `hasPendingJobs()` is true. That method may return false on entry, and `processNextJob()` is valid only if a job is pending. Progress happens inside `processNextJob()`, with no counter. Which loop design fits?",
+   "options": [
+    "Use an unconditional `for` loop that checks for a pending job after processing one.",
+    "Use `do`/`while` to process a job before testing whether another job is pending.",
+    "Use `while` to test once before entry, then reuse that initial result for every pass.",
+    "Use `while` to test for a pending job before every call to `processNextJob()`."
+   ],
+   "answer": 3,
+   "explanation": "The first pass must be skipped when no job is pending. A `while` condition is checked before the first pass and checked again after the processing method has had a chance to change the state."
+  },
+  {
+   "q": "`CarrierDispatch.pickupHour` guards against `null`, then switches on the exact strings `\"AIR\"` and `\"GROUND\"`, with a throwing `default` arm. How do `pickupHour(null)` and `pickupHour(\"air\")` stop?",
+   "options": [
+    "The `null` call throws in `default`; the lowercase call returns the air pickup hour.",
+    "The `null` call throws at the guard; the lowercase call throws in `default`.",
+    "The `null` call throws at the guard; the lowercase call returns the air pickup hour.",
+    "The `null` call throws in `default`; the lowercase call throws before the switch."
+   ],
+   "answer": 1,
+   "explanation": "The null guard prevents the switch from running for a missing reference. Lowercase text passes that guard but matches neither case, so the `default` arm rejects it."
+  },
+  {
+   "q": "The delivery method charges no standard fee when `subtotalCents >= 5_000`. A disassembly uses `if_icmplt` with the 499-cent arm as its target. What happens at exactly 5,000 cents?",
+   "options": [
+    "The jump is taken to the 499-cent arm, because the comparison includes equality.",
+    "The jump is taken to the zero-fee arm, because the source test is true.",
+    "The jump is not taken, so execution falls through to the zero-fee arm.",
+    "The jump is not taken, so execution falls through to the 499-cent arm."
+   ],
+   "answer": 2,
+   "explanation": "The bytecode jumps to the paid arm only when the subtotal is less than 5,000. Equality makes that jump condition false, so execution continues into the free arm."
+  }
+ ]
+}

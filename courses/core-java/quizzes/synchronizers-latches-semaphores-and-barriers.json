@@ -1,0 +1,115 @@
+{
+ "title": "Synchronizers: Latches, Semaphores and Barriers Quiz",
+ "questions": [
+  {
+   "q": "Three input workers signal a report latch. One records a database exception before signaling. The coordinator's timed await returns true. What should the coordinator do?",
+   "options": [
+    "Publish the report because a successful wait confirms each load succeeded.",
+    "Treat the load as timed out because a failed input leaves the count positive.",
+    "Read the recorded outcomes and abort because one input failed.",
+    "Retry the wait because the failed input must signal separately."
+   ],
+   "answer": 2,
+   "explanation": "A successful wait means the required completion signals arrived. The failed load still counted down, so the coordinator must check its recorded outcome before publishing."
+  },
+  {
+   "q": "Three workers write to distinct elements of an ordinary Result array before calling countDown(). The coordinator reads the array only after await() succeeds. What makes this safe?",
+   "options": [
+    "Workers write separate locations, and the latch publishes those writes to the coordinator.",
+    "The final countdown publishes its own write, and array elements publish the earlier writes.",
+    "The executor orders all worker writes before the coordinator calls await().",
+    "The latch serializes array writes while its count is still positive."
+   ],
+   "answer": 0,
+   "explanation": "Distinct array elements are separate memory locations. Each worker's writes before countDown() happen-before the coordinator reads them after the latch opens."
+  },
+  {
+   "q": "An accepted ReportInputs task remains queued throughout the two-second latch wait. What happens when that wait expires?",
+   "options": [
+    "The executor runs the queued task's finally block before reporting the timeout.",
+    "The coordinator checks the unfinished slot before deciding whether to time out.",
+    "The latch supplies the missing countdown when the coordinator cancels the task.",
+    "The coordinator requests cancellation without assuming that started tasks have stopped."
+   ],
+   "answer": 3,
+   "explanation": "The queued task cannot execute its finally block before it starts. When the latch wait expires, ReportInputs requests cancellation of the submitted tasks; cancellation does not prove that running work has stopped."
+  },
+  {
+   "q": "A recalculation team moves each worker's result write to just after countDown(). The coordinator still reads only after await() succeeds. What bug did the team introduce?",
+   "options": [
+    "The coordinator can return only after the workers make a second countdown.",
+    "The coordinator can read an unwritten slot even though the latch has opened.",
+    "The coordinator can see only the slot written by the final signaling worker.",
+    "The coordinator can read the slots safely, but workers may overwrite one another."
+   ],
+   "answer": 1,
+   "explanation": "The latch guarantee covers actions before countDown(), not actions after it. A worker can signal and then be paused before writing its result, while the coordinator proceeds."
+  },
+  {
+   "q": "All four permits are held when a fifth caller enters IncorrectQueryGate. That caller is interrupted inside acquire(), and its finally block runs. No original query has finished. What is the gate's state?",
+   "options": [
+    "Four queries are active, and one permit is available to another caller.",
+    "Four queries are active, and no permit is available to another caller.",
+    "Three queries are active, and one permit is available to another caller.",
+    "Five queries are active, and no permit is available to another caller."
+   ],
+   "answer": 0,
+   "explanation": "The interrupted caller never started a query, but its unconditional release added a permit. A semaphore does not check ownership or enforce its initial permit count as a maximum."
+  },
+  {
+   "q": "A query gate uses a fair semaphore. An arriving caller repeatedly uses untimed tryAcquire(), while other callers use timed acquisition. What can happen when a permit is returned?",
+   "options": [
+    "The arriving caller must join the queue before competing for the returned permit.",
+    "The permit is reserved for a waiting caller as soon as release wakes it.",
+    "The arriving caller can take the permit before a queued caller acquires it.",
+    "The oldest timed caller receives the permit even before it resumes execution."
+   ],
+   "answer": 2,
+   "explanation": "Untimed tryAcquire() does not honor the semaphore's fairness setting. A wake-up lets a waiter retry acquisition; it does not reserve or transfer the permit."
+  },
+  {
+   "q": "A caller acquires a QueryGate permit after waiting 90 milliseconds. Its query runs for another 700 milliseconds. What does the 100-millisecond tryAcquire timeout imply?",
+   "options": [
+    "The caller must finish the query within the remaining ten milliseconds.",
+    "The caller acquired in time; query duration requires a separate deadline.",
+    "The permit expires after 100 milliseconds, even if the query is still running.",
+    "The gate interrupts the query once it runs for 100 milliseconds."
+   ],
+   "answer": 1,
+   "explanation": "The timeout limits permit acquisition, not how long an admitted query can run. The permit stays held until the protected call exits; enforcing a query deadline is a separate concern."
+  },
+  {
+   "q": "In PricingRounds, the second-round barrier action throws before publishing the total. The other two parties are already waiting. How does that failure reach the workers?",
+   "options": [
+    "All three workers receive the original exception thrown by the action.",
+    "The last arrival succeeds, while both waiting workers receive BrokenBarrierException.",
+    "The last arrival receives BrokenBarrierException; both waiters receive the original failure.",
+    "The last arrival receives the original failure; both waiters receive BrokenBarrierException."
+   ],
+   "answer": 3,
+   "explanation": "The last arriving worker runs the action and receives its exception. The failed action breaks that generation, so waiting peers leave with BrokenBarrierException."
+  },
+  {
+   "q": "Why do all three PricingRounds workers use 60, rather than 0 or a partial sum, when calculating their second-round prices?",
+   "options": [
+    "The coordinator joins the first-round tasks before submitting the second-round tasks.",
+    "The barrier action publishes the sum before any successful first-round await returns.",
+    "The first worker to wake reads the sum and shares it with the other workers.",
+    "The dedicated executor publishes writes to every worker between loop iterations."
+   ],
+   "answer": 1,
+   "explanation": "First-round writes are visible to the action, which sums 10, 20, and 30. The action's write of 60 is then visible to each worker after its successful wait."
+  },
+  {
+   "q": "Without timeouts, two runs share a four-thread pool. Each run has its own three-party barrier. Two workers from each run reach their barrier, leaving each run's third worker queued. Why is neither run able to advance?",
+   "options": [
+    "Each barrier is waiting for the other barrier to finish its current generation.",
+    "Each barrier counts the queued party only after the other run releases its workers.",
+    "All pool threads are occupied by waiters, so neither missing party can start.",
+    "The barrier actions need a fifth pool thread before either run can advance."
+   ],
+   "answer": 2,
+   "explanation": "Every pool thread is occupied by a barrier waiter. The tasks that could open the barriers are queued, and a barrier action runs on the last arrival rather than on an extra thread."
+  }
+ ]
+}

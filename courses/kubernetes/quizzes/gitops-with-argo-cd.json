@@ -1,0 +1,115 @@
+{
+ "title": "GitOps with Argo CD Quiz",
+ "questions": [
+  {
+   "q": "CI pushes a new build under `latest`. The Deployment already uses `imagePullPolicy: Always`, but only one Pod is replaced. Why can the two Pods serve different builds?",
+   "options": [
+    "The Deployment controller resolves the tag when it creates a ReplicaSet, so Pods started from the same ReplicaSet use the digest it recorded.",
+    "Argo CD resolves the tag during comparison, so the replacement Pod waits for the next Git refresh before it can use the new build.",
+    "The kubelet checks the tag when starting the replacement container, while the running container keeps using the image it started with.",
+    "The readiness probe determines when each kubelet checks the tag, so Pods serving traffic resolve it on different probe cycles."
+   ],
+   "answer": 2,
+   "explanation": "`Always` affects image resolution at container startup. It does not restart existing containers or turn a mutable tag into a record of which build each Pod runs."
+  },
+  {
+   "q": "A Git revert restores the exact digest of the previous release. Argo CD applies the Deployment, but replacement Pods on fresh nodes cannot pull the image. Which release practice addresses this failure?",
+   "options": [
+    "Retain published image content in the registry for the rollback window, and verify that the cluster can still pull the recorded digest.",
+    "Retain the previous Deployment and ReplicaSet in the cluster, and let their rollout history supply the image to replacement nodes.",
+    "Retain the previous source commit and version tag, and rebuild under that tag while leaving the reverted digest unchanged.",
+    "Retain the previous rendered manifests in the repo-server cache, and refresh the Application before retrying the rollout."
+   ],
+   "answer": 0,
+   "explanation": "A digest identifies content but does not keep it available. A Git revert can restore the reference even after the registry has stopped serving the image it names."
+  },
+  {
+   "q": "The AppProject permits Deployments in `ledger-prod`. The repo server renders the manifests, but the Kubernetes API rejects the controller's Deployment patch with `Forbidden`. What should the operator investigate first?",
+   "options": [
+    "The repository credential used by the repo server, because rendering and applying require separate permissions on the Git repository.",
+    "The AppProject resource whitelist, because it must include both Deployment and the API verb used to modify it.",
+    "The terminal's current Kubernetes context, because it determines the destination credentials used during automated sync.",
+    "The Kubernetes authorization of the identity Argo CD uses for writes, because the AppProject does not grant that identity API permissions."
+   ],
+   "answer": 3,
+   "explanation": "The AppProject limits what the Application is allowed to deploy through Argo CD. The destination API server separately authorizes the identity making the patch."
+  },
+  {
+   "q": "The Deployment was patched successfully; its live Pod template contains the intended digest and Argo CD reports `Synced`. With `maxUnavailable: 0` and `maxSurge: 1`, the first new Pod remains `Pending` because all nodes lack capacity. What state should the team expect?",
+   "options": [
+    "The Deployment becomes `OutOfSync`, and self-healing reapplies the digest to trigger a different scheduling decision.",
+    "The Deployment remains `Synced`, but the rollout can stall with the old replicas still serving while the new Pod waits.",
+    "The Deployment remains `Synced`, and pruning removes an old ReplicaSet to make room for the new Pod.",
+    "The Deployment remains `Synced`, and the rollout completes because the pending Pod counts toward the available replicas."
+   ],
+   "answer": 1,
+   "explanation": "The Pod template already matches Git. The rolling update needs a new Pod to become available before it reduces the old replica count, so insufficient capacity can block progress without causing drift."
+  },
+  {
+   "q": "With self-healing and pruning enabled, someone scales the Deployment to three replicas while a merge removes only the tracked Service from Git. Git still declares two replicas. Which policy accounts for each corrective action?",
+   "options": [
+    "Self-healing permits restoring two replicas, while pruning permits deleting the removed Service without sweeping unrelated namespace objects.",
+    "Pruning permits restoring two replicas, while self-healing permits deleting the removed Service without touching other tracked objects.",
+    "Self-healing permits both restoring two replicas and deleting the Service, while pruning governs objects outside the Application.",
+    "Pruning permits both restoring two replicas and deleting the Service, while self-healing governs only changes to image references."
+   ],
+   "answer": 0,
+   "explanation": "The replica count is drift on an object Git still declares. The Service is a tracked object with no desired counterpart, so deleting it is a prune."
+  },
+  {
+   "q": "An HPA has scaled `ledger-api` to six replicas. The rendered Deployment still declares two, and the Application ignores `/spec/replicas` in comparisons but lacks `RespectIgnoreDifferences=true`. What can happen when a new digest is synced?",
+   "options": [
+    "Argo CD can preserve six replicas because ignoring a field removes it from both comparison and apply by default.",
+    "Argo CD can defer the image update until the HPA restores two replicas, because the Deployment must match before sync starts.",
+    "Argo CD can write two replicas while applying the image update, even though the replica difference alone did not trigger a sync.",
+    "Argo CD can apply two replicas only if pruning is enabled, because reducing the count removes managed Pods."
+   ],
+   "answer": 2,
+   "explanation": "`ignoreDifferences` changes comparison by default, not the object applied during sync. `RespectIgnoreDifferences=true` preserves the ignored live value on an existing object."
+  },
+  {
+   "q": "A merge replaces the tracked Service with a differently named Service and keeps the Deployment. The Application has automated pruning, `PruneLast=true`, and `allowEmpty: false`. Some clients still use the old name. What can happen?",
+   "options": [
+    "Argo CD can prune the old Service only after Kubernetes reports that no clients still resolve its DNS name.",
+    "Argo CD can prune the old Service in the final wave once the required health checks pass, even if clients still use its name.",
+    "Argo CD must retain the old Service because `allowEmpty: false` protects the last instance of each tracked resource kind.",
+    "Argo CD must prune the old Service before creating its replacement because both Services select the same set of Pods."
+   ],
+   "answer": 1,
+   "explanation": "`PruneLast=true` orders deletion after the other resources reach the required health. It does not check client migration, and `allowEmpty: false` guards against pruning to zero desired resources, not deleting one Service."
+  },
+  {
+   "q": "A manifest renders successfully, but an API write fails with `Forbidden`. The sync retry limit is two, and neither permissions nor Git changes. Application refreshes continue after the retries are exhausted. What should the team infer?",
+   "options": [
+    "A fresh comparison grants the same failed revision another retry budget whenever the Deployment still differs from Git.",
+    "A fresh comparison marks the Application `Synced` once the retries end, because no sync operation remains in progress.",
+    "A fresh comparison lets the repo server retry the rejected Kubernetes write using its repository credentials.",
+    "A fresh comparison can still report drift, but it does not by itself renew retries or fix the authorization failure."
+   ],
+   "answer": 3,
+   "explanation": "Refreshes and operation retries are separate. The retry policy gives a failed sync up to two retries, and continued comparison neither fixes the forbidden write nor implies indefinite retries."
+  },
+  {
+   "q": "After a large merge, several Applications still show their previous comparison revisions. Repo-server logs show manifest generation timeouts, and no sync has started for the new revisions. Where should you investigate first?",
+   "options": [
+    "Investigate kubelet image-pull delays before changing worker counts; the comparison revision advances only after the new image starts.",
+    "Investigate repo-server rendering pressure before increasing sync workers; the new desired objects have not reached the apply stage.",
+    "Investigate sync-worker saturation before changing repo-server capacity; sync workers must apply each revision before rendering can finish.",
+    "Investigate Deployment surge capacity before examining repo-server failures; the controller waits for a spare slot before requesting manifests."
+   ],
+   "answer": 1,
+   "explanation": "Manifest generation happens before comparison and apply. Raising sync concurrency does not address evidence that the repository service is timing out while producing desired objects."
+  },
+  {
+   "q": "A release was squash-merged. Immediately afterward, `argocd app wait ledger-prod --sync --health --operation` succeeds, but nobody has checked the revision. Which verification closes the gap?",
+   "options": [
+    "Wait for `.status.sync.revision` to equal the pull request head commit, then confirm the Deployment has the expected image.",
+    "Wait for `.status.sync.revision` to change from its old value, then accept any newer revision that reports `Healthy`.",
+    "Wait for `.status.sync.revision` to equal the commit that landed on `main`, then wait for sync and health and recheck the revision and image.",
+    "Wait for the Deployment's rollout to finish, then treat its available replicas as proof that Argo CD observed the merge."
+   ],
+   "answer": 2,
+   "explanation": "`argocd app wait` can succeed for an older healthy release. The squash commit on `main` identifies the intended revision, and a final recheck can catch a newer merge overtaking it."
+  }
+ ]
+}

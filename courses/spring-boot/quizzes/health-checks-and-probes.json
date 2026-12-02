@@ -1,0 +1,115 @@
+{
+ "title": "Health Checks and Probes Quiz",
+ "questions": [
+  {
+   "q": "PostgreSQL is unreachable from all three Orders Pods, but each Pod has an installed catalog and can still serve dispatch estimates. Which policy preserves those estimates while making the outage visible?",
+   "options": [
+    "Include PostgreSQL only in liveness, and alert on repeated liveness failures.",
+    "Include PostgreSQL only in readiness, and alert when no Pods are ready.",
+    "Keep both probes local, and report PostgreSQL in a separate diagnostic group.",
+    "Keep regular probes local, but require PostgreSQL in the startup probe."
+   ],
+   "answer": 2,
+   "explanation": "A separate diagnostic group exposes the database outage without restarting Orders or removing working dispatch backends from the Service."
+  },
+  {
+   "q": "Orders deliberately adds a mandatory shared dependency to `/readyz` and leaves `/readyz` as the startup target. During a dependency outage, what can happen to a new container and an established container that still passes `/livez`?",
+   "options": [
+    "The new container can restart; the established container can become unready without restarting.",
+    "The new container can restart; the established container can also restart after repeated readiness failures.",
+    "The new container can restart; the established container stays eligible because liveness still passes.",
+    "The new container keeps waiting indefinitely; the established container can become unready."
+   ],
+   "answer": 0,
+   "explanation": "Startup probe failures can exhaust a restart budget. Once startup has succeeded, failures on the same URL are readiness failures and affect traffic eligibility instead."
+  },
+  {
+   "q": "In the debugger, only the startup thread is suspended just before `active` is assigned in `LocalDispatchCatalog.run()`. What HTTP statuses should `/livez`, `/readyz`, and `/dispatch-days/express` return, respectively?",
+   "options": [
+    "200, 503, 404",
+    "503, 503, 503",
+    "200, 200, 503",
+    "200, 503, 503"
+   ],
+   "answer": 3,
+   "explanation": "Tomcat is already serving and Boot has marked liveness correct. Boot still refuses traffic, and the empty catalog makes the dispatch handler return 503 rather than 404."
+  },
+  {
+   "q": "Suppose the startup thread pauses immediately after publishing the valid catalog but before `LocalDispatchCatalog.run()` returns. Tomcat request threads are still running. What happens on direct requests to the Pod?",
+   "options": [
+    "`/readyz` returns 200; the express lookup returns 200 with a body of 1.",
+    "`/readyz` returns 503; the express lookup returns 200 with a body of 1.",
+    "`/readyz` returns 200; the express lookup returns 503 with an empty body.",
+    "`/readyz` returns 503; the express lookup returns 503 with an empty body."
+   ],
+   "answer": 1,
+   "explanation": "The volatile write makes the catalog visible to the handler immediately. Readiness still returns 503 because Boot does not mark the application as accepting traffic until the runners have returned successfully."
+  },
+  {
+   "q": "Which sequence describes a successful Orders startup?",
+   "options": [
+    "The port opens, Boot marks liveness correct, the catalog runner returns, and Boot marks readiness accepting.",
+    "The port opens, the catalog runner returns, Boot marks liveness correct, and Boot marks readiness accepting.",
+    "Boot marks liveness correct, the port opens, the catalog runner returns, and Boot marks readiness accepting.",
+    "The port opens, Boot marks liveness correct, Boot marks readiness accepting, and the catalog runner returns."
+   ],
+   "answer": 0,
+   "explanation": "Tomcat opens the port during context refresh. Boot then publishes the liveness change, runs the catalog initializer, and publishes the readiness change after the runners return."
+  },
+  {
+   "q": "A later version can replace the catalog while requests are in flight. Which implementation retains the lesson's guarantee that each reader sees a complete snapshot without taking a lock?",
+   "options": [
+    "Publish an unmodifiable view, then update its backing map in place after validation.",
+    "Keep one shared mutable map, then clear and refill it behind the volatile field.",
+    "Build and validate a private map, then assign its immutable copy to the volatile field.",
+    "Build an immutable copy, then assign it to a plain field that readers access unsynchronized."
+   ],
+   "answer": 2,
+   "explanation": "One volatile assignment publishes the complete immutable map to request threads. Mutating a shared backing map can expose intermediate states, and a plain field does not preserve the same cross-thread visibility guarantee."
+  },
+  {
+   "q": "The installed catalog is nonempty and contains `standard`, but not `express`. Boot is accepting traffic. What should `/readyz` and `/dispatch-days/express` return, respectively?",
+   "options": [
+    "503 and 404, because the absent key fails readiness but not startup validation.",
+    "200 and 404, because the catalog is installed but the requested tier is absent.",
+    "503 and 503, because both paths require an estimate for the requested tier.",
+    "200 and 503, because an absent key means the catalog is still incomplete."
+   ],
+   "answer": 1,
+   "explanation": "The indicator checks whether a catalog is installed, not whether it contains a particular service key. The handler returns 404 for an unknown key in an installed catalog."
+  },
+  {
+   "q": "A change makes `/readyz` return HTTP 200 with a JSON body containing `\"status\":\"OUT_OF_SERVICE\"`. The response arrives before the timeout. How does the kubelet count this attempt?",
+   "options": [
+    "As a failure, because the aggregate status in the body takes precedence.",
+    "As a failure, because readiness requires an explicit `UP` in the body.",
+    "As a success only if the previous readiness attempt also returned HTTP 200.",
+    "As a success, because the kubelet uses the HTTP status rather than the body."
+   ],
+   "answer": 3,
+   "explanation": "The kubelet does not interpret Actuator's JSON status. It counts this HTTP 200 as a successful attempt even though the body reports a failure."
+  },
+  {
+   "q": "A `/readyz` request sees `UP` from the catalog and `OUT_OF_SERVICE` from Boot's readiness indicator. Which part of the health pipeline turns that combination into HTTP 503?",
+   "options": [
+    "The web extension takes the final contributor's status, then Tomcat maps it to 503.",
+    "The aggregator selects `OUT_OF_SERVICE`, then the HTTP status mapper maps it to 503.",
+    "The registry combines the two results, then the readiness indicator sets the HTTP code.",
+    "The mapper converts each contributor to an HTTP code, then the kubelet selects 503."
+   ],
+   "answer": 1,
+   "explanation": "The status aggregator combines contributor results, and `OUT_OF_SERVICE` takes precedence over `UP`. The HTTP status mapper then translates the aggregate status to 503."
+  },
+  {
+   "q": "During a load test, `/livez` on port 8080 times out, but `/actuator/health/liveness` on port 8081 returns 200. The application-port request never reaches the health handler. Which explanation fits both results?",
+   "options": [
+    "The management endpoint calls the same handler, but its 200 rules out application thread saturation.",
+    "The application path falls back to readiness under load, but the management path stays on liveness.",
+    "The application request can queue behind business traffic while the management port still responds.",
+    "The application request can fail only after the liveness indicator changes its status to `DOWN`."
+   ],
+   "answer": 2,
+   "explanation": "A probe can time out before any indicator runs if the application port cannot serve it promptly. A separate management port can remain responsive under those conditions."
+  }
+ ]
+}

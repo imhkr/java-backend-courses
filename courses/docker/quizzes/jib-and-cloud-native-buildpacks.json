@@ -1,0 +1,115 @@
+{
+ "title": "Jib and Cloud Native Buildpacks Quiz",
+ "questions": [
+  {
+   "q": "A platform team changes the Paketo buildpack that supplies Java but leaves the run image unchanged. If the new buildpack supplies a different JVM, where does that JVM appear in the exported image?",
+   "options": [
+    "In the run image's base layers, which the lifecycle rewrites before export.",
+    "In the builder's filesystem layers, which the lifecycle copies before export.",
+    "In a launch layer contributed by the buildpack above the run image.",
+    "In a build-only layer that the launcher restores when the container starts."
+   ],
+   "answer": 2,
+   "explanation": "The run image supplies the base layers. A typical Paketo Java buildpack contributes the JVM as a launch layer, so the runtime can change without changing the run image or shipping the builder."
+  },
+  {
+   "q": "CI runs `mvn compile jib:build -Dimage=registry.example.com/shop/orders:1.0.0` on a runner with JDK 25, registry access, and no Docker daemon. Which description matches the lesson's POM?",
+   "options": [
+    "Jib assembles the image from compiled outputs and the Java base, then publishes it directly.",
+    "Jib sends the executable Boot archive to the registry, which assembles it with the Java base.",
+    "Jib assembles the image from compiled outputs, but the Docker daemon must publish the manifest.",
+    "Jib publishes directly, but Maven must run `repackage` first to supply the layer index."
+   ],
+   "answer": 0,
+   "explanation": "Jib's default exploded mode takes classes, resources, and dependencies from the Maven project. The `jib:build` goal publishes directly to the registry without Docker or a repackaged Boot archive."
+  },
+  {
+   "q": "After changing only the literal returned by `status()`, the team rebuilds and pushes with Jib from a fresh runner. The base and dependencies are unchanged, and the destination registry still has the previous image's blobs. What should the team expect?",
+   "options": [
+    "Jib can skip rebuilding layer data because the destination registry doubles as its local layer cache.",
+    "Jib must re-upload dependency blobs because a new classes layer invalidates the previous manifest.",
+    "Jib can keep the previous manifest because the entrypoint and dependencies have not changed.",
+    "Jib may rebuild layer data locally but can skip uploading blobs already available at the destination."
+   ],
+   "answer": 3,
+   "explanation": "Local layer caching and registry blob reuse are independent. The edit changes the classes layer and therefore the manifest, but the registry can still reuse unchanged blobs by digest."
+  },
+  {
+   "q": "A developer replaces `jib:dockerBuild` with `jib:build` in the local exercise and points it at an authenticated remote registry. The build succeeds, but the developer wants to run that new image locally. What was missing from the revised workflow?",
+   "options": [
+    "Run the old local tag; Jib refreshes it if the remote image has the same application name.",
+    "Pull the published reference into local Docker, then run the image using that reference.",
+    "Tag the remote reference locally; `docker tag` fetches its layers before assigning the tag.",
+    "Run Maven's package phase; it imports Jib's published image into the local Docker store."
+   ],
+   "answer": 1,
+   "explanation": "`jib:build` sends its result to a registry rather than loading the local Docker image store. Pulling the published reference makes the new image available locally and avoids accidentally running an older local tag."
+  },
+  {
+   "q": "Maven compiles the service with JDK 25. The approved Paketo builder does not offer Java 25, and the Jib base contains Java 21. A teammate sets `BP_JVM_VERSION` to `25`. What does that setting fix?",
+   "options": [
+    "It fixes neither image, because it cannot add builder support or replace the Jib base runtime.",
+    "It fixes only the Jib image, because Jib uses the requested version to replace the base JVM.",
+    "It fixes both images, because the Boot plugin exposes the requested JVM version to Maven plugins.",
+    "It fixes only the Boot image, because the builder can copy the JVM from the Maven host."
+   ],
+   "answer": 0,
+   "explanation": "`BP_JVM_VERSION` asks a Paketo buildpack to select an available JVM. It cannot make Java 25 available in an unsupported builder, and Jib still gets its Java runtime from the selected base image."
+  },
+  {
+   "q": "Starting from a clean checkout, a developer runs `mvn spring-boot:build-image` without a separate `package` command. How does the application input for the builder become available?",
+   "options": [
+    "The plugin passes the source tree to the builder, which compiles it and runs Boot repackaging.",
+    "The plugin supplies Maven's exploded classpath, then the lifecycle assembles the executable archive.",
+    "The plugin drives Maven packaging, then supplies the resulting executable archive to the builder.",
+    "The plugin starts the application in Maven, then the builder captures the files it loads."
+   ],
+   "answer": 2,
+   "explanation": "When invoked from the command line, `spring-boot:build-image` drives packaging before supplying the executable archive. The builder does not compile the source tree or discover inputs by running the application."
+  },
+  {
+   "q": "The Boot build log shows successful detection and restoration of an eligible JVM layer, but the selected buildpack downloads a JVM during the build phase. What best explains the sequence?",
+   "options": [
+    "Detection selected the group, but restoration is limited to application layers from the archive.",
+    "Detection selected the group, and restoration made a candidate available that the buildpack could reject.",
+    "Detection verified the prior JVM, but export requires fetching it again from the run image.",
+    "Detection chose the JVM layer, but restoration is only effective after the launch process starts."
+   ],
+   "answer": 1,
+   "explanation": "Detection chooses a buildpack group that can satisfy the application. Restoration makes cached contributions available, but a buildpack can rebuild a layer if its metadata or inputs do not match."
+  },
+  {
+   "q": "A teammate sees one executable archive go into the Boot image build and concludes that every code edit must replace a layer containing the whole archive. Which evidence from the lesson challenges that conclusion?",
+   "options": [
+    "The launcher splits the archive on first startup and updates the exported image's layer list.",
+    "The lifecycle converts Maven dependency coordinates into filesystem layers without consulting the archive.",
+    "Docker stores each archive entry as a separate layer when the lifecycle copies the archive.",
+    "A buildpack can use `BOOT-INF/layers.idx` to separate dependency content from application content."
+   ],
+   "answer": 3,
+   "explanation": "`BOOT-INF/layers.idx` describes which archive entries belong to which groups. A buildpack that reads the index can use those groups to produce separate layers even though its input is a single archive."
+  },
+  {
+   "q": "After a code edit, `docker image inspect` reports a new value in `.RootFS.Layers`. A teammate wants to use that value in `docker pull registry.example.com/shop/orders@<digest>` to test the release. What should they use instead?",
+   "options": [
+    "The compressed blob digest corresponding to the changed layer in the registry.",
+    "The published manifest digest recorded for the image in the release registry.",
+    "The image configuration digest printed by the local Docker image store.",
+    "The digest of the final filesystem layer from the previous local build."
+   ],
+   "answer": 1,
+   "explanation": "`.RootFS.Layers` identifies uncompressed layer contents. Pulling the exact published image requires its manifest digest; a layer digest or configuration digest identifies only one object referenced by the manifest."
+  },
+  {
+   "q": "Two CI jobs share a Docker daemon. Both build to `orders:ci-build`, then tag that local image with their own commit ID. How could a successful job end up labeling the wrong image, and what would prevent it?",
+   "options": [
+    "The jobs can restore the same cache; use separate cache volumes while retaining the shared output tag.",
+    "The jobs can resolve the same run image; pin it while retaining the shared output tag.",
+    "One job can replace the shared tag before the other retags it; serialize build through retagging.",
+    "The jobs can finish packaging out of order; serialize compilation but leave image export and tagging concurrent."
+   ],
+   "answer": 2,
+   "explanation": "The stable tag is mutable, not a lock. The critical section includes both exporting to that tag and assigning the commit tag. Isolating the jobs on separate daemons would also prevent this race."
+  }
+ ]
+}

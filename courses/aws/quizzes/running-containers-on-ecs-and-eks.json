@@ -1,0 +1,115 @@
+{
+ "title": "Running Containers on ECS and EKS Quiz",
+ "questions": [
+  {
+   "q": "During an EKS rollout, a developer suggests changing the Kubernetes Service to restore the desired replica count. Which explanation identifies the component responsible and why changing the Service would not help?",
+   "options": [
+    "The scheduler maintains the replica count; the Service gives clients a stable address for the selected Pods.",
+    "The EndpointSlice controller maintains the replica count; the Service defines the labels used for node placement.",
+    "The Deployment manages ReplicaSets that maintain Pod counts; the Service gives clients a stable address for the selected Pods.",
+    "The kubelet maintains the replica count across workers; the Service defines when Pods are available to the Deployment."
+   ],
+   "answer": 2,
+   "explanation": "The Deployment manages ReplicaSets, and each ReplicaSet reconciles its Pod count. The Service provides a stable network address for selected backends; it does not create or replace them."
+  },
+  {
+   "q": "The Orders container accepts TCP connections on port 8080, but an `ApplicationRunner` is still executing. What should the team expect from the readiness endpoint if it can reach it?",
+   "options": [
+    "It can report not ready because the web server starts before Boot finishes running startup runners.",
+    "It should report ready because opening the Tomcat connector switches Boot to accepting traffic.",
+    "It should report ready because liveness and readiness switch states together when the port opens.",
+    "It can report not ready only if the health group includes an external dependency check."
+   ],
+   "answer": 0,
+   "explanation": "Tomcat opens its listening port during context refresh. Boot switches readiness to `ACCEPTING_TRAFFIC` after the startup runners finish and the application-ready event is published."
+  },
+  {
+   "q": "A new ECS task is running 20 seconds into the configured 60-second grace period. Its ALB target health is still `initial`, and its readiness checks are failing. What does the grace period change?",
+   "options": [
+    "The ALB delays readiness checks until the grace period ends, while ECS evaluates the task normally.",
+    "The ALB temporarily marks the target healthy, while ECS delays counting it toward deployment health.",
+    "ECS substitutes task `RUNNING` state for the ALB check, and the target inherits that result.",
+    "ECS ignores failed health checks during the grace period, while the ALB evaluates the target normally."
+   ],
+   "answer": 3,
+   "explanation": "The grace period tells the ECS scheduler to ignore unhealthy check results for a new task during that window. It does not change the ALB's health checks or make the target healthy."
+  },
+  {
+   "q": "Both old EKS replicas are available, but the new Pod is Pending because every eligible worker lacks the CPU requested by the Pod. Why can the rollout stall with `maxSurge: 1` and `maxUnavailable: 0`?",
+   "options": [
+    "The surge Pod cannot be created until one old replica stops, even when a worker can fit both.",
+    "The Deployment can create a surge Pod, but it cannot deliberately retire an available old replica to free room for it.",
+    "The scheduler uses CPU limits to place surge Pods, so increasing the CPU request would make the Pod eligible.",
+    "The Deployment counts the Pending Pod as available, but it waits for the Service to reserve a worker."
+   ],
+   "answer": 1,
+   "explanation": "`maxSurge: 1` allows an extra Pod but does not reserve worker capacity. With `maxUnavailable: 0`, the rollout cannot deliberately reduce the available replica count to make room for the replacement."
+  },
+  {
+   "q": "The ECS circuit breaker is configured to roll back, and `aws ecs wait services-stable` exits successfully. What additional check tells you whether your new revision won?",
+   "options": [
+    "Compare the service's primary deployment task definition ARN with the ARN returned by registration.",
+    "Check that the latest revision listed for the task family still references the digest you intended.",
+    "Check that the ALB target group has two healthy targets and no targets still draining.",
+    "Check that the service's running task count matches the desired count set by the update."
+   ],
+   "answer": 0,
+   "explanation": "A service can become stable again on its previous revision after a rollback. The primary deployment's task definition ARN identifies which revision the service actually selected."
+  },
+  {
+   "q": "After `kubectl apply`, the new Orders Pod has no node assignment and there are no Java startup logs. Which investigation targets the first missing transition?",
+   "options": [
+    "Inspect startup probe failures and raise the failure threshold if Tomcat needs longer to listen.",
+    "Inspect runtime image-pull failures and verify that the worker can authenticate to ECR.",
+    "Inspect scheduling events and compare the Pod's requests and node selector with eligible workers.",
+    "Inspect EndpointSlice conditions and check whether the Service has selected the new Pod."
+   ],
+   "answer": 2,
+   "explanation": "The scheduler must assign the Pod to an eligible worker before the kubelet can start the container or run probes. Scheduling events can distinguish insufficient requested resources from a selector mismatch."
+  },
+  {
+   "q": "`kubectl port-forward service/orders 8080:80` succeeds, and a local request returns the expected JSON. What has this test established?",
+   "options": [
+    "The Service virtual IP routes requests to the new revision from other Pods in the cluster.",
+    "A Pod selected through the Service answers on the forwarded target port, without testing normal Service forwarding.",
+    "Every ready backend accepts requests on port 8080, although external load balancing remains untested.",
+    "The cluster's ingress routes correctly to the Service, although the ALB target group remains untested."
+   ],
+   "answer": 1,
+   "explanation": "Port forwarding to a Service selects a backing Pod and tunnels to its target port. It does not exercise normal forwarding through the Service virtual IP or prove that every backend works."
+  },
+  {
+   "q": "An Orders Pod's startup probe has not yet succeeded. The same liveness endpoint is also configured as the regular liveness probe. Which behavior should the team expect?",
+   "options": [
+    "Readiness keeps running to gate traffic, but regular liveness waits for startup success.",
+    "Regular liveness keeps running to catch deadlocks, but readiness waits for startup success.",
+    "Both regular probes run, but Kubernetes ignores their failures until startup succeeds.",
+    "Neither regular probe runs yet, but repeated startup probe failures can trigger a restart."
+   ],
+   "answer": 3,
+   "explanation": "A startup probe gates execution of the regular readiness and liveness probes. If startup checks reach their failure threshold before succeeding, the kubelet can restart the container."
+  },
+  {
+   "q": "The team proposes a 25-second `preStop` hook and expects Boot to still get its full 25-second web shutdown phase under the example's 45-second Pod grace period. What is wrong with that expectation?",
+   "options": [
+    "The Pod grace period begins after the hook returns, but Boot's phase timer includes the hook.",
+    "The hook consumes the Pod grace period before `SIGTERM`, leaving roughly 20 seconds of the configured budget.",
+    "The hook and Boot's web shutdown phase always overlap, so they share the same first 25 seconds.",
+    "The hook defers the Pod grace period until EndpointSlice updates finish, so the remaining time depends on routing."
+   ],
+   "answer": 1,
+   "explanation": "Kubernetes counts `preStop` time against the Pod's termination grace period. A 25-second hook leaves roughly 20 seconds of the configured 45 seconds, and Boot's per-phase timeout does not extend that budget."
+  },
+  {
+   "q": "During an ECS release, requests on retiring targets are disrupted before Java starts shutting down. Which change addresses the relevant timer directly?",
+   "options": [
+    "Increase Boot's shutdown phase timeout to extend the ALB's wait before it closes connections.",
+    "Increase ECS `stopTimeout` to keep deregistered targets in the ALB draining state for longer.",
+    "Tune the ALB target group's deregistration delay to match the in-flight requests the team wants to preserve.",
+    "Increase the ECS health check grace period to keep retiring targets eligible for existing requests."
+   ],
+   "answer": 2,
+   "explanation": "The ALB deregistration delay governs target draining. ECS `stopTimeout` governs the interval between the container stop signal and forced termination; Boot's phase timeout governs work inside Spring after shutdown begins."
+  }
+ ]
+}

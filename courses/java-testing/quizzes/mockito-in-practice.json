@@ -1,0 +1,115 @@
+{
+ "title": "Mockito in Practice Quiz",
+ "questions": [
+  {
+   "q": "The service still reserves the correct stock and returns SUBMITTED, but its call to publish was deleted. Which check detects that regression directly?",
+   "options": [
+    "Assert that the service returns SUBMITTED after inventory approves.",
+    "Verify that inventory received the exact SKU and quantity.",
+    "Verify that the publisher received the expected dispatch command.",
+    "Assert that declining inventory still produces OUT_OF_STOCK."
+   ],
+   "answer": 2,
+   "explanation": "Verifying the expected command fails when publication is missing, even if the reservation and return value remain unchanged."
+  },
+  {
+   "q": "A bug changes the decline path to reserve the right SKU but one unit instead of two. Why is an explicit stub returning false useful here?",
+   "options": [
+    "Strict stubbing can report that the intended two-unit stub went unused.",
+    "The explicit false answer applies to every reservation for that SKU.",
+    "The explicit false answer makes Mockito verify publication automatically.",
+    "Strict stubbing makes all calls without a configured answer fail."
+   ],
+   "answer": 0,
+   "explanation": "The wrong request does not use the exact two-unit stub. Even if a default false answer would yield the expected status, strict stubbing can expose the unused stub."
+  },
+  {
+   "q": "An approved dispatch publishes the expected command once, then publishes a command for a different order. What happens to the two publication checks shown in the lesson?",
+   "options": [
+    "Both pass because the expected command appears exactly once.",
+    "Both fail because the publisher received two calls in total.",
+    "Direct verification fails, but the captor-based check passes.",
+    "Direct verification passes, but the captor-based check fails."
+   ],
+   "answer": 3,
+   "explanation": "Direct verification counts calls matching the expected record. The captor-based verification matches both publish calls and fails because it expects exactly one."
+  },
+  {
+   "q": "A test sets up `when(inventory.reserve(anyString(), 2)).thenReturn(true)`. Which change preserves both the flexible SKU and the exact quantity requirement?",
+   "options": [
+    "Use `reserve(\"SKU-9\", eq(2))` to match only the quantity.",
+    "Use `reserve(anyString(), eq(2))` to match both parameters.",
+    "Use `reserve(anyString(), anyInt())` to match both parameters.",
+    "Use `reserve(\"SKU-9\", 2)` to compare both literal arguments."
+   ],
+   "answer": 1,
+   "explanation": "Once one argument uses a matcher, every argument in that invocation must use one. `anyString()` accepts a non-null SKU string, while `eq(2)` preserves the quantity constraint."
+  },
+  {
+   "q": "A test first stubs `reserve(\"SKU-9\", 2)` to return true, then stubs `reserve(anyString(), eq(2))` to return false. What answer does a later service call with `\"SKU-9\", 2` receive, before any end-of-test checks?",
+   "options": [
+    "False, because the more recently configured matching stub takes precedence.",
+    "True, because the first configured answer for the invocation wins.",
+    "True, because exact arguments take precedence over matcher-based rules.",
+    "No answer, because the handler rejects overlapping stubs as ambiguous."
+   ],
+   "answer": 0,
+   "explanation": "Both stubs match the runtime request. Mockito chooses the newer match, regardless of which rule is more specific."
+  },
+  {
+   "q": "At a breakpoint during `verify(publisher).publish(sent.capture())`, the intercepted argument is null. Why can `sent.getValue()` still return the expected command afterward?",
+   "options": [
+    "The handler replaces the placeholder with the publisher's configured default answer.",
+    "The handler replays the recorded publish call to reconstruct a new command.",
+    "The handler applies the registered matcher to history and captures the original argument.",
+    "The handler captures null first and copies the most recent command afterward."
+   ],
+   "answer": 2,
+   "explanation": "`capture()` registers a matcher and returns a placeholder. Successful verification uses the matcher to capture the argument from the original invocation without replaying it."
+  },
+  {
+   "q": "Two threads call the same publisher mock, but only one thread sets up a verification. Which description matches what Mockito keeps separate?",
+   "options": [
+    "Both threads share verification state, but each gets its own invocation history.",
+    "The mock owns the invocation history, but pending verification is thread-local.",
+    "Each thread gets its own history and its own copy of the configured answers.",
+    "Both threads share pending verification, but matcher registration belongs to the mock."
+   ],
+   "answer": 1,
+   "explanation": "Recorded invocations and configured answers belong to the mock. Pending verification and argument matchers live in per-thread progress state."
+  },
+  {
+   "q": "The publisher is stubbed with `doThrow(failure)`, and the test passes both `assertThrows` and `assertSame`. What has the test established?",
+   "options": [
+    "The caller receives the expected type, and publication was attempted exactly once.",
+    "The broker rejected the command before the original exception reached the caller.",
+    "The failure reached the caller after the stock reservation was rolled back.",
+    "The caller receives the same configured exception instance rather than a success status."
+   ],
+   "answer": 3,
+   "explanation": "`assertThrows` checks the exception type, and `assertSame` checks object identity. Neither assertion counts publish attempts or establishes what happened outside the service."
+  },
+  {
+   "q": "The reservation succeeds, but the real publisher times out waiting for a broker acknowledgement. What should the team assume before retrying the entire dispatch?",
+   "options": [
+    "The command was rejected, but a second reservation is still possible.",
+    "Acceptance is unknown, and retrying can repeat reservation or publication.",
+    "The command was accepted, so only duplicate publication is possible.",
+    "Acceptance is unknown, but using the same order ID prevents duplicate effects."
+   ],
+   "answer": 1,
+   "explanation": "A timeout means confirmation did not arrive, not that the command was rejected. Retrying the whole method can repeat work unless the workflow uses durable state to prevent duplicate effects or resume safely."
+  },
+  {
+   "q": "A refactor schedules publication on a worker that can outlive `dispatch`. A test calls `verifyNoInteractions(publisher)` immediately after a decline. What change makes the check meaningful?",
+   "options": [
+    "Check the decline status before inspecting the mock on the same test thread.",
+    "Wait a fixed interval longer than the worker usually needs, then inspect the mock.",
+    "Wait for a signal that dispatch-related work is complete, then inspect the mock.",
+    "Verify the reservation first, then use its recorded position to inspect the publisher."
+   ],
+   "answer": 2,
+   "explanation": "An immediate check can pass before a wrongly scheduled worker invokes the publisher. A completion signal establishes when the relevant work has finished without relying on an arbitrary delay."
+  }
+ ]
+}

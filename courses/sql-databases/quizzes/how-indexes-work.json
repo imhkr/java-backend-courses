@@ -1,0 +1,115 @@
+{
+ "title": "How Indexes Work Quiz",
+ "questions": [
+  {
+   "q": "Before the order_id index exists, a developer points out that checkout_event already has an index on id. Why can't PostgreSQL use that index to seek directly to all events for order 4243?",
+   "options": [
+    "The index stores only visible versions of events, while the query must inspect every version.",
+    "The index can locate orders only when the query selects id and no other columns.",
+    "The index groups entries by event identity, not by the order each event belongs to.",
+    "The index can perform a direct lookup only when the query returns exactly one event."
+   ],
+   "answer": 2,
+   "explanation": "The primary-key B-tree is ordered by id. Events for the same order can have unrelated event IDs, so that ordering cannot provide a direct seek on order_id."
+  },
+  {
+   "q": "The Java runner prints `Found 30 checkout events` both before and after the new index is built. What does this output establish?",
+   "options": [
+    "The two executions returned the same count, but the output does not reveal either scan.",
+    "The two executions used the same scan, but the output does not reveal which pages were cached.",
+    "The second execution used the new index, but the output does not reveal its heap visits.",
+    "The second execution reused the first plan, but the output does not reveal its planning cost."
+   ],
+   "answer": 0,
+   "explanation": "The index gives PostgreSQL another way to find matching rows without changing which rows satisfy the predicate. A result count does not identify the route PostgreSQL took."
+  },
+  {
+   "q": "In an ordinary Index Scan, the B-tree supplies a candidate TID for order 4243. What must happen before PostgreSQL can return the full event?",
+   "options": [
+    "Decode the event ID from the TID, then use the primary-key index to fetch the event.",
+    "Check the candidate's snapshot in the leaf entry, then read the remaining event fields from the heap.",
+    "Translate the TID's item number into a byte offset, then return the version found at that offset.",
+    "Use the TID to locate the heap row version, then check whether the snapshot can see it."
+   ],
+   "answer": 3,
+   "explanation": "A TID identifies a heap block and an item in that block's item directory. An ordinary B-tree entry does not establish visibility, so PostgreSQL checks the heap version against the query's snapshot."
+  },
+  {
+   "q": "An insert splits a B-tree page after a search has followed a downlink toward it. The parent does not yet point directly to the new right-hand page. How can the search still reach that page?",
+   "options": [
+    "Follow a posting-list TID to the heap and use its block number to find the new leaf.",
+    "Compare the search key with the page's high key and follow the right link when needed.",
+    "Compare the search key with the page's first key and follow the left link when needed.",
+    "Read the parent separator again and use it as the block number of the new leaf."
+   ],
+   "answer": 1,
+   "explanation": "The high key marks the page's upper boundary. If the search key belongs beyond that boundary, the right link lets the search reach the next page before the parent's downlinks are updated."
+  },
+  {
+   "q": "PostgreSQL chooses a sequential scan for order 1 even though the same B-tree helps with order 4243. Which explanation fits the sample workload?",
+   "options": [
+    "Matches for order 1 are scattered widely enough that reading the heap in page order can cost less.",
+    "The planner must use the same scan for each order until it collects new table statistics.",
+    "Repeated keys make the index entry for order 1 ineligible for an equality lookup.",
+    "The planner drops the index path once the fraction of matching rows reaches one fifth."
+   ],
+   "answer": 0,
+   "explanation": "Order 1 has 60,000 scattered matches. Following the index could still require visiting much of the heap, so a sequential scan can be cheaper. There is no fixed percentage that determines the choice."
+  },
+  {
+   "q": "A literal query in psql uses an efficient plan for order 4243. In the application, one JDBC PreparedStatement serves both rare and common order IDs. What could explain a plan that does not adapt to the supplied order ID?",
+   "options": [
+    "The JDBC driver can turn the setLong parameter into a cast on order_id that bypasses integer equality.",
+    "PostgreSQL can reuse a custom plan that deliberately ignores the current parameter value when estimating selectivity.",
+    "PostgreSQL can reuse a generic plan that does not use the current parameter value to estimate selectivity.",
+    "The JDBC driver can select a scan before sending the bound value because it owns the prepared statement."
+   ],
+   "answer": 2,
+   "explanation": "A generic plan does not specialize for the current parameter. A custom plan can use the supplied value, which matters when some orders have far more events than others."
+  },
+  {
+   "q": "A query matches enough scattered rows that an ordinary index scan looks expensive, but scanning the whole heap also looks wasteful. What does a bitmap scan change?",
+   "options": [
+    "It caches each matching row in the B-tree so the executor can return results without visiting the heap.",
+    "It collects candidate locations from the index first and groups heap visits by page.",
+    "It sorts matched events by order_id before fetching their remaining fields in key order.",
+    "It scans heap pages first and uses the index to validate matching keys after the heap pass."
+   ],
+   "answer": 1,
+   "explanation": "A bitmap scan pays an up-front cost to collect candidate locations. It can then work through the relevant heap pages rather than following each index entry to the heap in turn."
+  },
+  {
+   "q": "After adding the index, a query's execution plan reports `shared hit=12 read=28`. What can you conclude about the 28 shared reads?",
+   "options": [
+    "PostgreSQL found those pages in shared buffers and checked their visibility before returning them.",
+    "PostgreSQL read those pages from the heap because index page activity is counted separately.",
+    "PostgreSQL fetched those pages from physical storage because neither cache contained them.",
+    "PostgreSQL brought those pages into shared buffers, possibly from the operating system's cache."
+   ],
+   "answer": 3,
+   "explanation": "A shared read means the page was not already in PostgreSQL's shared buffers and had to be brought in. The operating system may have served it from memory, so this is not proof of physical disk I/O."
+  },
+  {
+   "q": "The plan for `SELECT order_id FROM checkout_event WHERE order_id = 4243` says `Index Only Scan` but reports heap fetches. Why are those fetches consistent with the plan?",
+   "options": [
+    "The scan reads heap rows to obtain order_id because repeated index keys store only TIDs.",
+    "The scan checks the heap for visibility when the visibility map does not mark a page all-visible.",
+    "The scan reads heap rows to recover event IDs needed to order equal index keys.",
+    "The scan checks the heap to refresh selectivity statistics when the plan's estimate is too low."
+   ],
+   "answer": 1,
+   "explanation": "The index supplies the requested value, but that does not establish whether the row is visible. When the visibility map lacks the all-visible mark for a candidate page, PostgreSQL must check visibility in the heap."
+  },
+  {
+   "q": "A controller receives an order ID as text. A developer changes the predicate to `WHERE order_id::text = ?`, and the integer B-tree no longer provides a direct lookup. How should the developer preserve numeric matching and restore an eligible lookup?",
+   "options": [
+    "Validate and convert the input to a long, bind it with setLong, and cast both operands to text.",
+    "Validate and normalize the input string, bind it with setString, and keep the cast on order_id.",
+    "Validate and convert the input to a long, bind it with setLong, and compare order_id directly.",
+    "Validate and normalize the input string, compare order_id as text, and add an ORDER BY on order_id."
+   ],
+   "answer": 2,
+   "explanation": "The B-tree orders integer keys. Converting the input before binding it lets the query compare the indexed bigint column directly, whereas casting the column to text changes the indexed expression needed for a direct lookup."
+  }
+ ]
+}

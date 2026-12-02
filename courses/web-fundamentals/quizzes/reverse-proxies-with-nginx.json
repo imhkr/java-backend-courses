@@ -1,0 +1,115 @@
+{
+ "title": "Reverse Proxies with Nginx Quiz",
+ "questions": [
+  {
+   "q": "Java moves from loopback to a separate host. Nginx still accepts public HTTPS, but the deployment now requires encryption on both hops. Which change meets that requirement?",
+   "options": [
+    "Keep public TLS and set the forwarded scheme to `https` on requests sent to Java over HTTP.",
+    "Keep public TLS and send upstream HTTP over a private subnet with restricted ingress.",
+    "Keep public TLS and configure a separate HTTPS connection from Nginx to Java.",
+    "Keep public TLS and install a certificate on Java without changing Nginx’s upstream protocol."
+   ],
+   "answer": 2,
+   "explanation": "Public TLS ends at Nginx. Encrypting the upstream hop requires a separate TLS connection; neither a forwarded header nor a private subnet changes HTTP into HTTPS."
+  },
+  {
+   "q": "Inside `location /api/`, the only change is from `proxy_pass http://orders_app;` to `proxy_pass http://orders_app/;`. What happens to `GET /api/orders/42`?",
+   "options": [
+    "Java receives `/orders/42` and returns `404` because that path does not match the controller.",
+    "Java receives `/api/orders/42/` and returns `404` because Nginx appends a slash to the request path.",
+    "Java receives `/api/orders/42` and returns `200` because Nginx preserves the matched prefix.",
+    "Nginx returns `404` without contacting Java because the trailing slash changes the location match."
+   ],
+   "answer": 0,
+   "explanation": "The trailing slash gives `proxy_pass` a URI part of `/`. Nginx still selects `location /api/`, then replaces that prefix with `/` before sending the request upstream."
+  },
+  {
+   "q": "In a healthy deployment, both `GET /api/orders/99` and `GET /favicon.ico` return `404`. What should the Nginx access log show in `upstream_status`?",
+   "options": [
+    "Order request: no upstream status; favicon request: no upstream status.",
+    "Order request: no upstream status; favicon request: upstream `404`.",
+    "Order request: upstream `404`; favicon request: upstream `404`.",
+    "Order request: upstream `404`; favicon request: no upstream status."
+   ],
+   "answer": 3,
+   "explanation": "The order request reaches Spring MVC, where the controller reports that order `99` is missing. Nginx handles the favicon request in its fallback location without contacting Java."
+  },
+  {
+   "q": "A test sends conflicting forwarding headers and gets a `200` whose `self` link contains a client-supplied host and scheme. Nginx still overwrites `X-Forwarded-Host` and `X-Forwarded-Proto`. Which regression explains the result?",
+   "options": [
+    "Nginx stopped setting `X-Forwarded-Port` but still clears the incoming `Forwarded` header.",
+    "Nginx stopped clearing the incoming `Forwarded` header but still sets its own `X-Forwarded-*` values.",
+    "Nginx now appends to `X-Forwarded-For` but still clears `Forwarded` and sets the public host and scheme.",
+    "Nginx now sends a private upstream `Host` but still clears `Forwarded` and sets the public host and scheme."
+   ],
+   "answer": 1,
+   "explanation": "Overwriting the `X-Forwarded-*` headers does not remove the separate `Forwarded` header. If that header reaches Spring, it can supply client-controlled URL metadata."
+  },
+  {
+   "q": "A load balancer is added in front of Nginx. Nginx now sees the balancer as its direct peer, and audit records show the balancer’s address. Which approach recovers the original client address without trusting caller-supplied values?",
+   "options": [
+    "Verify the trusted proxy peers and use only client-address metadata those peers establish or sanitize.",
+    "Use the first incoming `X-Forwarded-For` entry without requiring the balancer to sanitize the list.",
+    "Encrypt the balancer-to-Nginx hop and accept whichever client-address header arrives over that connection.",
+    "Keep forwarding `$remote_addr` and treat it as the original client once the balancer is in place."
+   ],
+   "answer": 0,
+   "explanation": "`$remote_addr` identifies Nginx’s direct peer in this setup. Recovering the original address requires a trusted forwarding chain that controls the metadata rather than simply relaying what the caller sent."
+  },
+  {
+   "q": "Public DNS does not yet point to the Nginx host. The certificate is valid for the intended hostname but signed by a development CA that curl does not trust by default. From the Nginx host, which test reaches the local listener and verifies the certificate for that hostname?",
+   "options": [
+    "Use the hostname URL with `--resolve` pointing to loopback and bypass certificate verification with `--insecure`.",
+    "Use the loopback IP URL with a public `Host` header and supply the development CA with `--cacert`.",
+    "Use the hostname URL with `--resolve` pointing to loopback and supply the development CA with `--cacert`.",
+    "Use the hostname URL with its current DNS resolution and supply the development CA with `--cacert`."
+   ],
+   "answer": 2,
+   "explanation": "`--resolve` changes where curl connects without changing the hostname used for certificate verification. `--cacert` supplies the trusted CA. An HTTP `Host` header does not change the hostname curl verifies during TLS."
+  },
+  {
+   "q": "The controller builds an `https://orders.example.com` link even though Tomcat accepted plain HTTP on loopback. Which request-processing sequence explains the result?",
+   "options": [
+    "Tomcat passes the raw request to the controller, and Spring MVC rewrites the serialized link after the controller returns.",
+    "Tomcat invokes the servlet filter chain, and `ForwardedHeaderFilter` wraps the request before Spring MVC calls the controller.",
+    "Tomcat passes the upstream socket information to Spring MVC, which derives the public scheme and host during route matching.",
+    "Tomcat passes the request to Spring MVC, and the controller infers the public scheme and host from `Host` alone."
+   ],
+   "answer": 1,
+   "explanation": "The filter exposes the forwarded scheme, host, and port through a wrapped request. The controller builds the link from that view without changing the connection Tomcat accepted."
+  },
+  {
+   "q": "Nginx validates and reloads its configuration while Java is stopped and the upstream port refuses connections. Java then restarts on the same address and port. What should repeated requests for order `42` show?",
+   "options": [
+    "`504` while Java is stopped, then `200` after Java restarts without another Nginx reload.",
+    "`504` while Java is stopped, then `200` only after Nginx reloads again following the restart.",
+    "`502` while Java is stopped, then `200` only after Nginx reloads again following the restart.",
+    "`502` while Java is stopped, then `200` after Java restarts without another Nginx reload."
+   ],
+   "answer": 3,
+   "explanation": "Configuration validation and reload do not require a live backend. Nginx connects when it proxies a request, so a refusal produces `502`, and a later request can succeed as soon as Java is listening again."
+  },
+  {
+   "q": "`proxy_read_timeout` is `10s`. Nginx starts waiting at second 0, reads complete upstream headers at second 2, and reads body data at seconds 8, 14, and 20, when the response ends. No other limit is hit. Does the read timeout prevent completion?",
+   "options": [
+    "Yes. Nginx counts from the first upstream read and reaches the timeout at second 12.",
+    "No. The longest gap between upstream reads is six seconds, below the configured timeout.",
+    "Yes. Nginx counts from the start of the upstream wait and reaches the timeout at second 10.",
+    "No. Once Nginx reads the upstream headers, the read timeout no longer applies to the body."
+   ],
+   "answer": 1,
+   "explanation": "The read timeout limits the interval between upstream reads, not the total response duration. Each body read arrives before the timeout, even though the response takes twenty seconds."
+  },
+  {
+   "q": "The upstream read timeout expires on two requests. On the first, Nginx has received no upstream response headers. On the second, Nginx has already sent `200` and part of the body to the client. How can Nginx report the failures?",
+   "options": [
+    "Return `502` for the first request and replace the second response with a fresh `502`.",
+    "Return `504` for the first request and replace the second response with a fresh `504`.",
+    "Return `504` for the first request and interrupt the second response without changing its status.",
+    "Return `502` for the first request and interrupt the second response without changing its status."
+   ],
+   "answer": 2,
+   "explanation": "An upstream read timeout before headers allows Nginx to send a gateway timeout. Once the client has received the response status, Nginx cannot replace it with a different one."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Observer Quiz",
+ "questions": [
+  {
+   "q": "A reservation must be rejected if the customer has exceeded a quota. The dashboard also needs to know about successful reservations. Where should the quota check go?",
+   "options": [
+    "In a synchronous listener that runs before the dashboard listener.",
+    "In a commit-bound listener that runs before the service returns.",
+    "In a direct call before the service records the reservation.",
+    "In a worker that checks the quota before notifying the dashboard."
+   ],
+   "answer": 2,
+   "explanation": "The quota check determines whether the reservation can succeed, so it belongs on the direct call path. The dashboard can react independently to the accepted change."
+  },
+  {
+   "q": "A reservation reduces the balance to nine units. Another reservation reduces it to eight before a delayed listener queries the database. The listener needs the balance immediately after the first reservation. Which value should it use?",
+   "options": [
+    "The resulting balance of nine, captured by the first update.",
+    "The current balance of eight plus the first reservation quantity.",
+    "The previous balance of ten, captured before the first update.",
+    "The current balance of eight, queried when the listener runs."
+   ],
+   "answer": 0,
+   "explanation": "The event's `remaining` value describes the result of its own update. A later query answers what the balance is now, not what it was immediately after that reservation."
+  },
+  {
+   "q": "The same callback is subscribed twice to `StockNotifications`. A publication takes its iterator snapshot, then one subscription closes before either callback runs. How many invocations occur in that publication and in the next one?",
+   "options": [
+    "One in the current publication and none in the next.",
+    "One in the current publication and one in the next.",
+    "Two in the current publication and none in the next.",
+    "Two in the current publication and one in the next."
+   ],
+   "answer": 3,
+   "explanation": "The existing snapshot still contains both registrations. Closing the subscription removes only its own registration from future snapshots."
+  },
+  {
+   "q": "Three callbacks are registered in order on `StockNotifications`. The first increments a counter, the second throws an unchecked exception, and the third would increment the same counter. What happens on publication?",
+   "options": [
+    "The third callback runs, and the source rethrows after traversal.",
+    "The first increment remains, and the third callback is skipped.",
+    "The first increment is undone, and the source rethrows immediately.",
+    "The third callback is skipped, and the source returns normally."
+   ],
+   "answer": 1,
+   "explanation": "The Java implementation does not catch callback exceptions. The exception stops traversal and propagates to the caller, but it does not reverse an earlier callback's side effect."
+  },
+  {
+   "q": "Two request threads call the Java source's `publish` method at the same time. The same listener increments a `LongAdder` for each event. What can a concurrent call to `sum()` tell you?",
+   "options": [
+    "It gives an operational count, but not an atomic snapshot of increments.",
+    "It gives an exact count because the source serializes listener callbacks.",
+    "It gives an exact count because each publisher traverses a separate snapshot.",
+    "It gives a count of publishers that have returned, excluding active callbacks."
+   ],
+   "answer": 0,
+   "explanation": "Snapshot traversal protects the registration list; it does not serialize listener calls. `LongAdder` supports concurrent increments, but `sum()` is not an atomic snapshot while increments are in flight."
+  },
+  {
+   "q": "PostgreSQL has one unit left. Two separate Read Committed transactions each run the lesson's guarded update for one unit, and the first commits. How does the second update behave?",
+   "options": [
+    "It waits, rechecks the original row, and also returns zero remaining.",
+    "It skips the locked row and reports no match before the first commits.",
+    "It waits, rechecks the committed balance, and returns no matching row.",
+    "It waits, subtracts from the committed balance, and hits the table constraint."
+   ],
+   "answer": 2,
+   "explanation": "After waiting for the first transaction, PostgreSQL rechecks `available >= 1` against the updated row. The row no longer qualifies, so the second update returns no balance."
+  },
+  {
+   "q": "Inside a JDBC transaction, the service publishes a plain `StockReserved` record. What has Spring done by the time `publishEvent` returns if the counter is bound to `AFTER_COMMIT`?",
+   "options": [
+    "It has wrapped the record and invoked the counter while the transaction was still active.",
+    "It has wrapped the record and delivered it to an adapter that registered a completion callback.",
+    "It has stored the record in the listener cache for matching after the transaction commits.",
+    "It has queued the record on a worker that will register a callback after the service returns."
+   ],
+   "answer": 1,
+   "explanation": "Spring wraps the record in a `PayloadApplicationEvent` and delivers it to the matching adapter during publication. The adapter registers a transaction synchronization; the counter runs only on committed completion."
+  },
+  {
+   "q": "A test publishes `StockReserved` directly through the application context without an active transaction. An ordinary synchronous listener and the lesson's commit-bound counter are both registered. Which methods run?",
+   "options": [
+    "Both methods run because no transaction can still roll back.",
+    "Neither method runs because this event type requires a transaction.",
+    "Only the counter runs because publication outside a transaction is final.",
+    "Only the ordinary listener runs because the counter requires a transaction."
+   ],
+   "answer": 3,
+   "explanation": "Ordinary event delivery does not require a transaction. By default, `@TransactionalEventListener` does not invoke its method when publication occurs outside an active transaction."
+  },
+  {
+   "q": "An integration test starts a transaction, calls the Spring-managed `reserve` method, gets a UUID, and then rolls back the test transaction. The service joins that transaction. What remains afterward?",
+   "options": [
+    "The stock decrement and reservation row remain; the counter increases.",
+    "The stock decrement and reservation row roll back; the counter is unchanged.",
+    "The stock decrement and reservation row roll back; the counter increases.",
+    "The stock decrement and reservation row remain; the counter is unchanged."
+   ],
+   "answer": 1,
+   "explanation": "The returned UUID means the method body finished, not that the owning transaction committed. Rolling back the outer transaction undoes both writes and skips the commit-bound listener."
+  },
+  {
+   "q": "A synchronous `AFTER_COMMIT` listener spends two seconds on a network call and then throws. The service call owns the JDBC transaction. What should you expect from the default imperative completion path?",
+   "options": [
+    "The reservation rolls back; the caller waits, and the listener failure is logged.",
+    "The reservation stays committed; the caller returns before the listener finishes.",
+    "The reservation stays committed; the caller waits, and the listener failure is logged.",
+    "The reservation stays committed; the caller waits, and Spring retries the listener."
+   ],
+   "answer": 2,
+   "explanation": "The listener runs during synchronous `afterCompletion`, after the database decision is final but before the proxy returns. Spring logs the failure in this path and does not retry the listener."
+  }
+ ]
+}

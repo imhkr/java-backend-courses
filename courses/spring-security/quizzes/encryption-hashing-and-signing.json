@@ -1,0 +1,115 @@
+{
+ "title": "Encryption, Hashing and Signing Quiz",
+ "questions": [
+  {
+   "q": "A claims service must recover stored account details, and a payments partner must verify instructions without gaining the ability to create valid ones. Which design meets both requirements?",
+   "options": [
+    "Store a SHA-256 account digest and sign each payout with Ed25519.",
+    "Encrypt accounts with AES-GCM and authenticate payouts with a shared HMAC key.",
+    "Encrypt accounts with AES-GCM and sign each payout with Ed25519.",
+    "Store an HMAC of each account and encrypt payouts with a shared AES key."
+   ],
+   "answer": 2,
+   "explanation": "AES-GCM lets an authorized service recover account details. Ed25519 lets the partner verify using only a public key, whereas an HMAC verifier holding the shared secret can also create valid codes."
+  },
+  {
+   "q": "An import job downloads an export and its SHA-256 digest from the same untrusted location. The digest matches. What change makes the check useful against replacement of both values?",
+   "options": [
+    "Obtain the expected digest from an authenticated release catalog before checking the file.",
+    "Publish the expected digest under a different path at the same untrusted location.",
+    "Compute the digest in bounded chunks instead of hashing the complete byte array.",
+    "Compare two copies of the digest downloaded in separate requests to that location."
+   ],
+   "answer": 0,
+   "explanation": "The expected digest must come from a source the attacker who can replace the file cannot also control. A matching digest from the same untrusted source establishes agreement, not authenticity."
+  },
+  {
+   "q": "An `AccountCipher` seals an empty byte array and returns exactly 28 bytes. What happens when `open` receives those bytes with the original claim ID and key?",
+   "options": [
+    "The length check rejects the value because the stored payload has no ciphertext bytes.",
+    "The length check passes, but GCM rejects a tag produced from empty plaintext.",
+    "The length check passes, and `doFinal` returns the tag as the plaintext.",
+    "The length check passes, and `doFinal` verifies the tag and returns an empty array."
+   ],
+   "answer": 3,
+   "explanation": "The stored value contains a 12-byte nonce and a 16-byte tag. The guard rejects only values shorter than 28 bytes, and GCM can authenticate empty plaintext."
+  },
+  {
+   "q": "An endpoint authorizes a read of claim B. It then passes a database field named `sealedForClaimId` to `open` instead of the authorized claim ID. An attacker who can edit that row copies claim A's sealed bytes and writes A's ID into the field. What happens if both claims use the same key?",
+   "options": [
+    "Opening fails because GCM obtains claim B's identity from the authorized database row.",
+    "Opening can return A's account bytes because the supplied context matches the original tag.",
+    "Opening fails because the copied nonce has already been used by another decrypt operation.",
+    "Opening succeeds but returns B's account bytes because authorization preceded the decrypt operation."
+   ],
+   "answer": 1,
+   "explanation": "GCM authenticates the associated data passed to the cipher. Supplying A's ID with A's sealed bytes preserves the original authentication inputs. The caller must pass B's authorized identity instead."
+  },
+  {
+   "q": "Two tenants can both have claim `CLM-1842`, and their records share an encryption key. Which associated data prevents a sealed account value from being moved between those records?",
+   "options": [
+    "An unambiguous encoding of the authorized tenant ID and authorized claim ID.",
+    "An unambiguous encoding of the authorized claim ID and stored encryption key ID.",
+    "An unambiguous encoding of the authorized claim ID and stored record format version.",
+    "An unambiguous encoding of the authorized claim ID and stored encryption nonce."
+   ],
+   "answer": 0,
+   "explanation": "With a shared key, the associated data must distinguish the two authorized records. Encoding the tenant and claim identities together binds the ciphertext to both."
+  },
+  {
+   "q": "A developer changes `PayoutSigner` to feed the SHA-256 digest of each payout to `Signature.update`. The partner still feeds the original instruction bytes to its Ed25519 verifier. What is the result?",
+   "options": [
+    "Verification still works because the provider applies SHA-256 to the instruction bytes.",
+    "Verification works if both sides use the same key ID and JSON encoding.",
+    "Verification fails because the signer and verifier give Ed25519 different message bytes.",
+    "Verification fails because Ed25519 rejects a 32-byte digest as its message input."
+   ],
+   "answer": 2,
+   "explanation": "The signer can sign a digest as a sequence of bytes, but the partner is verifying a different sequence. The lesson's protocol uses Ed25519 over the original instruction bytes."
+  },
+  {
+   "q": "A payout protocol signs the raw JSON body, including the recipient and currency. A gateway parses the JSON and emits it with different whitespace before verification. What should the receiver verify?",
+   "options": [
+    "The reserialized body, provided it preserves the original values and field order.",
+    "The original protocol-defined body bytes, preserved before any parsing or reserialization.",
+    "A compact JSON rendering produced from the parsed values before business validation.",
+    "A reconstruction containing the payout fields that the receiver uses for authorization."
+   ],
+   "answer": 1,
+   "explanation": "The signature covers a byte sequence, not a parsed JSON object. Even a whitespace-only change can invalidate the signature when the protocol signs the raw body."
+  },
+  {
+   "q": "A receiver trusts configured keys for several partners. A request from partner A names a key ID configured only for partner B and also supplies a public key. How should the receiver handle key selection?",
+   "options": [
+    "Use B's configured key if verification succeeds, then apply A's payout permissions.",
+    "Use the supplied key if its fingerprint matches the key ID in the request.",
+    "Try all configured partner keys and use whichever one verifies the instruction.",
+    "Reject the key ID because it is not in A's configured verification key set."
+   ],
+   "answer": 3,
+   "explanation": "A key ID selects a key within the trusted set for the expected sender. A valid signature under B's key does not authenticate A, and a key supplied by the request cannot establish that trust."
+  },
+  {
+   "q": "A refactor caches one initialized `Cipher` inside a singleton `AccountCipher` and calls `doFinal` repeatedly to seal accounts. What design should replace it?",
+   "options": [
+    "Keep the initialized cipher, but synchronize `doFinal` so each seal runs by itself.",
+    "Cache the key, but create and initialize a fresh cipher with a fresh nonce for each seal.",
+    "Keep one initialized cipher per thread and put the claim ID in the stored metadata.",
+    "Create a new cipher per seal, but reuse one startup nonce to keep initialization consistent."
+   ],
+   "answer": 1,
+   "explanation": "The cipher holds mutable operation state, and each encryption under a given key needs a fresh nonce. Synchronization addresses concurrent access but does not make nonce reuse safe."
+  },
+  {
+   "q": "Two pods share an AES-GCM key. Each replaces random nonces with a local counter that starts at zero on startup. Which requirement does this implementation miss?",
+   "options": [
+    "Counter values must be unpredictable to anyone who can read the protected records.",
+    "Nonce order must match the commit order of records written with the shared key.",
+    "Nonce uniqueness must hold across all writers and restarts for the shared key.",
+    "Each pod must use the same counter value when reopening a given protected record."
+   ],
+   "answer": 2,
+   "explanation": "Independent counters can emit the same nonce on different pods or after a restart. The uniqueness requirement applies per encryption key, not per pod or process lifetime."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "HTTP Methods, Status Codes and Headers Quiz",
+ "questions": [
+  {
+   "q": "A client sends the same unconditional DELETE twice. The first reply is 204 and the second is 404. Assuming nothing recreates the reservation, what does this demonstrate?",
+   "options": [
+    "The operation becomes non-idempotent when a repeat returns a different status.",
+    "The operation becomes safe once the first attempt removes the target.",
+    "The operation remains idempotent because both attempts leave the target absent.",
+    "The operation guarantees identical replies only when the request has no body."
+   ],
+   "answer": 2,
+   "explanation": "Idempotence concerns the intended effect, not the reply. The first DELETE removes the target; the second leaves it absent."
+  },
+  {
+   "q": "A reservation now has a desk and an optional note, both client-writable. The client sends only a desk in a PUT. Which behavior matches the lesson's replacement semantics?",
+   "options": [
+    "Replace the writable state without carrying over the omitted stored note.",
+    "Preserve the stored note when the request's If-Match tag is current.",
+    "Reject the request solely because it omits an optional writable member.",
+    "Preserve the stored note because PUT changes only the supplied members."
+   ],
+   "answer": 0,
+   "explanation": "PUT supplies the full desired writable state. If-Match guards the replacement against stale edits; it does not turn PUT into a partial update."
+  },
+  {
+   "q": "A Merge Patch sets the desk to B-04. A separate JSON Patch appends one entry to the notes array. If each patch is applied twice to its own starting copy without interference, what happens?",
+   "options": [
+    "The second desk patch fails, and the notes array gains one entry.",
+    "The desk ends at B-04, and the notes array gains one entry.",
+    "The second desk patch fails, and the notes array gains two entries.",
+    "The desk ends at B-04, and the notes array gains two entries."
+   ],
+   "answer": 3,
+   "explanation": "Setting a field to a fixed value has the same effect when repeated. Appending to an array adds an element on every application."
+  },
+  {
+   "q": "An HTTP/1.1 POST uses chunked transfer coding to send JSON. The client receives 100 Continue before sending the chunks. How should these protocol elements be interpreted?",
+   "options": [
+    "Treat 100 as the final status and strip chunk framing before decoding JSON.",
+    "Treat 100 as informational and strip chunk framing before decoding JSON.",
+    "Treat 100 as informational and include chunk delimiters in the JSON input.",
+    "Treat 100 as the final status and include chunk delimiters in the JSON input."
+   ],
+   "answer": 1,
+   "explanation": "100 Continue is an interim response, not the final outcome. Tomcat handles chunk framing before the JSON converter reads the content."
+  },
+  {
+   "q": "Three POSTs send: (1) valid JSON labeled as form data, (2) valid reservation JSON labeled correctly but with Accept: text/csv, and (3) JSON with a blank desk and compatible media headers. Which statuses should the lab return in that order?",
+   "options": [
+    "415 Unsupported Media Type, 406 Not Acceptable, 400 Bad Request.",
+    "406 Not Acceptable, 415 Unsupported Media Type, 400 Bad Request.",
+    "400 Bad Request, 406 Not Acceptable, 415 Unsupported Media Type.",
+    "415 Unsupported Media Type, 400 Bad Request, 406 Not Acceptable."
+   ],
+   "answer": 0,
+   "explanation": "The first request fails the incoming media type check, the second asks for an unavailable response format, and the third reaches desk validation."
+  },
+  {
+   "q": "With problem details enabled, what should a client send on a POST if it can handle either the lab's success representation or its problem-details response?",
+   "options": [
+    "Send JSON with Content-Type: application/problem+json and Accept: application/json.",
+    "Send JSON with Content-Type: application/json and Accept: application/problem+json.",
+    "Send JSON with Content-Type: application/json and Accept: application/json, application/problem+json.",
+    "Send JSON with Content-Type: application/json and omit Accept because Content-Type covers both directions."
+   ],
+   "answer": 2,
+   "explanation": "Content-Type describes the submitted JSON. Accept lists the two distinct response media types the client can handle."
+  },
+  {
+   "q": "The lab receives PATCH for an existing reservation. The path matches the item route pattern, but the lab has no PATCH handler. Which response identifies the actual problem?",
+   "options": [
+    "404 Not Found with Allow listing methods available on the collection.",
+    "405 Method Not Allowed with Allow listing supported methods for that target.",
+    "415 Unsupported Media Type with Allow listing methods that consume JSON.",
+    "406 Not Acceptable with Allow listing methods that produce JSON."
+   ],
+   "answer": 1,
+   "explanation": "The target path has mappings, but none supports PATCH. A 405 response must include Allow; changing the patch document's media type will not add a handler."
+  },
+  {
+   "q": "An existing reservation is the target of three otherwise valid PUTs: one has no If-Match, one has a weak tag for the current revision, and one has a correctly formatted strong tag for an old revision. What does this lab return, respectively?",
+   "options": [
+    "400 Bad Request, 412 Precondition Failed, 428 Precondition Required.",
+    "428 Precondition Required, 412 Precondition Failed, 400 Bad Request.",
+    "412 Precondition Failed, 400 Bad Request, 428 Precondition Required.",
+    "428 Precondition Required, 400 Bad Request, 412 Precondition Failed."
+   ],
+   "answer": 3,
+   "explanation": "The lab requires the header, rejects weak tags as unsupported input, and treats a well-formed but stale tag as a failed precondition."
+  },
+  {
+   "q": "A client successfully reads a reservation, but another request deletes it before the client sends a valid PUT with the original tag. What does the lab's PUT implementation do?",
+   "options": [
+    "It returns 412 because no current tag matches, leaving the entry absent.",
+    "It returns 404 because the store finds no current entry, leaving it absent.",
+    "It returns 201 because PUT can create a resource, restoring the deleted entry.",
+    "It returns 409 because deletion conflicts with the edit, leaving the entry absent."
+   ],
+   "answer": 1,
+   "explanation": "The store checks for an absent entry before comparing tags. It returns an empty Optional, which ResponseEntity.of maps to 404."
+  },
+  {
+   "q": "Two callers read the same tag. The first submits a PUT that sets the desk to its current value. The second uses the original tag to set a different desk. Assuming no other writes, what happens in the lab?",
+   "options": [
+    "The first returns 204 without advancing the revision; the second returns 200.",
+    "The first returns 200 and advances the revision; the second returns 412.",
+    "Both PUTs return 200, and only the second advances the revision.",
+    "The first returns 409 without advancing the revision; the second returns 200."
+   ],
+   "answer": 2,
+   "explanation": "For an unchanged desk, the store returns the existing record, so its revision and tag stay current. The second PUT can therefore match the original tag and change the desk."
+  }
+ ]
+}

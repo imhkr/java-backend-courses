@@ -1,0 +1,115 @@
+{
+ "title": "Branching Strategies and Pull Requests Quiz",
+ "questions": [
+  {
+   "q": "A team deploys the refunds service monthly, supports only one version, and can keep main releasable. Which branch policy best fits those constraints?",
+   "options": [
+    "Use a permanent release branch for monthly deployments and integrate daily changes on main.",
+    "Use a permanent develop branch for daily integration and reserve main for deployed code.",
+    "Use short-lived branches into main and keep the monthly deployment schedule separate.",
+    "Use one integration branch per deployment window and merge it into main at month end."
+   ],
+   "answer": 2,
+   "explanation": "The deployment schedule does not require a separate line of development. Short-lived branches let the team integrate frequently even when it deploys monthly."
+  },
+  {
+   "q": "Version 1.8 is still supported, but only that version has the cutoff bug. Main uses a different payment provider and already handles the cutoff correctly. Where should the fix go?",
+   "options": [
+    "Target release/1.8 with a focused pull request and run its boundary test there.",
+    "Target main with an equivalent patch, then backport it to release/1.8.",
+    "Target release/1.8 with the fix, then merge that branch back into main.",
+    "Target a new release branch cut from main, then deploy it to 1.8 customers."
+   ],
+   "answer": 0,
+   "explanation": "The supported line is the only affected one. Fixing and testing it there avoids an unnecessary change to main and verifies the behavior against the code those customers run."
+  },
+  {
+   "q": "Before the fix, the policy returned today.isBefore(cutoff). Maya changes it to !today.isAfter(cutoff). For which inputs does the method's result change?",
+   "options": [
+    "Dates before the cutoff only: they change from accepted to rejected.",
+    "Dates after the cutoff only: they change from rejected to accepted.",
+    "The cutoff date only: it changes from accepted to rejected.",
+    "The cutoff date only: it changes from rejected to accepted."
+   ],
+   "answer": 3,
+   "explanation": "A date equal to the cutoff is neither before nor after it. Negating isAfter includes that date without changing the result for earlier or later dates."
+  },
+  {
+   "q": "Maya pushes with git push -u origin refund-cutoff, then notices that GitHub's pull request form has release/1.8 selected as the base. She intends to fix main. What should she do?",
+   "options": [
+    "Set the upstream to origin/main and leave release/1.8 selected as the base.",
+    "Keep the upstream unchanged and select main as the pull request base.",
+    "Set the upstream to origin/release/1.8 and select main as the pull request base.",
+    "Rename the local branch to main and leave release/1.8 selected as the base."
+   ],
+   "answer": 1,
+   "explanation": "The upstream pairs the local feature branch with its remote tracking branch. The pull request base is a separate setting that determines which branch receives the change."
+  },
+  {
+   "q": "After Maya branches, main adds a payment configuration file that she never touches. She fetches origin, and git diff origin/main..HEAD shows the file as deleted. How should she interpret this?",
+   "options": [
+    "The branch tip lacks the file; use git diff origin/main...HEAD to review what Maya actually changed.",
+    "The branch proposes deleting the file; the endpoint diff shows how Git resolves the next merge.",
+    "The branch proposes deleting the file; the endpoint diff shows only edits made since the branch split.",
+    "The local main reference is stale; fetch again and repeat the same endpoint comparison."
+   ],
+   "answer": 0,
+   "explanation": "The endpoint diff compares the current snapshots, so a file added only on main appears absent on the feature side. The three-dot diff starts at the merge base and shows the proposal instead."
+  },
+  {
+   "q": "Maya stages a passing test, edits it again without staging the edit, and runs mvn -B verify successfully before committing. Which version of the test goes into the commit?",
+   "options": [
+    "The version on origin/main, because pushing is what transfers the staged edit into Git history.",
+    "The version Maven ran, because a successful build refreshes the index before committing.",
+    "The version staged by git add, because committing takes the snapshot from the index.",
+    "The version in the working tree, because the file was already selected by git add."
+   ],
+   "answer": 2,
+   "explanation": "Git commits the staged contents, not the working tree Maven just tested. Maya must stage the later edit if she wants that version in the commit."
+  },
+  {
+   "q": "During a push, the server receives the necessary objects, but someone else has advanced the destination branch since the server advertised its tip. Why can Maya's push still be rejected?",
+   "options": [
+    "Object transfer is provisional until the pull request's build approves the new branch tip.",
+    "Object transfer and ref updates are separate; the receiver can reject a stale branch update.",
+    "The server requires the feature branch to match main before it can store a new tip.",
+    "The server updates the branch first but rejects the push if the pack contains shared history."
+   ],
+   "answer": 1,
+   "explanation": "Having the commit objects does not mean the server has accepted the requested reference update. It can reject the stale update rather than overwrite a tip that changed in the meantime."
+  },
+  {
+   "q": "Maya branches at S and commits F while main advances to M. For her open, mergeable pull request, what does actions/checkout check out on a pull_request run with no ref override?",
+   "options": [
+    "The feature tip F, which contains the proposed patch without the newer main changes.",
+    "The merge base S, which is the common starting point for reviewing the patch.",
+    "The base tip M, which contains the newer main changes without the proposed patch.",
+    "The temporary merge commit for the event, which combines M and F for testing."
+   ],
+   "answer": 3,
+   "explanation": "Default checkout uses the event revision. For this pull request run, that revision is the temporary merge commit, not either branch tip or their common ancestor."
+  },
+  {
+   "q": "Maya pushes a review fix. CI starts a new run, and then the slower run from before her push finishes green. What can the team conclude from that result?",
+   "options": [
+    "It covers the latest proposal because GitHub attaches completed checks to the pull request as a whole.",
+    "It covers the earlier tested revision; the updated candidate still needs its own result.",
+    "It covers neither proposal because a new push invalidates the evidence from the earlier run.",
+    "It covers the latest proposal if main did not move between the two workflow runs."
+   ],
+   "answer": 1,
+   "explanation": "Job completion order does not determine which snapshot was tested. The green result still describes the earlier revision and cannot establish that the updated candidate passes."
+  },
+  {
+   "q": "A pull request contains three commits that the team wants to keep as individual steps on main. Linear history is required, but preserving their original commit IDs is not. Which merge method fits?",
+   "options": [
+    "Merge with a merge commit to retain the original commits and both parent histories.",
+    "Squash and merge to record the proposal as one new commit on the base branch.",
+    "Rebase and merge to replay the individual commits on main with new commit IDs.",
+    "Merge through the queue, which preserves each original commit without adding a merge commit."
+   ],
+   "answer": 2,
+   "explanation": "Rebase and merge puts the proposed commits on the base individually without creating a merge commit. GitHub creates new commit IDs when it does so."
+  }
+ ]
+}

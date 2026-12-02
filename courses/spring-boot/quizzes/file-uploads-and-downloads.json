@@ -1,0 +1,115 @@
+{
+ "title": "File Uploads and Downloads Quiz",
+ "questions": [
+  {
+   "q": "Assume boot-time configuration is unchanged and no proxy intervenes. A multipart request contains one 51 MiB file and has a total body size below 52 MiB. Where is it rejected?",
+   "options": [
+    "During argument resolution, after Tomcat returns the parsed file part.",
+    "During the controller's validation, before it calls the attachment store.",
+    "During multipart parsing, before MVC invokes the upload method.",
+    "During the staging copy, before the store attempts the atomic move."
+   ],
+   "answer": 2,
+   "explanation": "The 50 MiB per-file limit applies independently of the 52 MiB request limit. Tomcat enforces both during eager multipart parsing, before the controller runs."
+  },
+  {
+   "q": "Two clients send otherwise valid multipart bodies under the size limits. One omits the part named file; the other sends a named file part of zero bytes. How do the requests fail?",
+   "options": [
+    "The missing part fails argument resolution; the empty part fails controller validation.",
+    "Both reach the controller, which rejects them before calling the store.",
+    "The missing part fails parsing; the empty part fails argument resolution.",
+    "Both fail during argument resolution because neither provides a nonempty file."
+   ],
+   "answer": 0,
+   "explanation": "The required request parameter must resolve to a file part before MVC invokes the method. An empty file part can resolve normally, but the method rejects it with isEmpty()."
+  },
+  {
+   "q": "A teammate moves UPLOAD_TMP to a separate volume from ATTACHMENT_DIR. Which statement correctly describes the effect on publication?",
+   "options": [
+    "Publication remains atomic because the servlet threshold places both copies together.",
+    "Publication requires both volumes to support an atomic move between their roots.",
+    "Publication now requires a non-atomic move from the parser volume to the store.",
+    "Publication still works if atomic moves are supported within the account directory."
+   ],
+   "answer": 3,
+   "explanation": "The application streams bytes from the container's part into its own staging file. Only that staging file is moved, and its UUID destination is in the same account directory."
+  },
+  {
+   "q": "The copy to the application staging file finishes, but closing the part's input stream throws an IOException. What does AttachmentStore.save do?",
+   "options": [
+    "It publishes the completed copy, then propagates the close failure.",
+    "It attempts staging cleanup, propagates the failure, and skips publication.",
+    "It returns the UUID, then lets multipart cleanup handle the staged file.",
+    "It retains the staged file, then reports that the upload completed."
+   ],
+   "answer": 1,
+   "explanation": "The try-with-resources block must finish, including closing the input, before execution reaches Files.move. The outer catch attempts to delete the staging file and rethrows the original failure."
+  },
+  {
+   "q": "If Files.move throws and deleting the staged file also throws, which failure does the sample expose to its caller?",
+   "options": [
+    "The move failure, with the cleanup failure attached as suppressed.",
+    "The cleanup failure, with the move failure attached as suppressed.",
+    "The move failure, with the cleanup failure recorded only by MVC.",
+    "The cleanup failure, with the move failure retained only by Tomcat."
+   ],
+   "answer": 0,
+   "explanation": "The catch block calls addSuppressed on the original failure and then rethrows it. The failed move remains the primary error even if cleanup fails too."
+  },
+  {
+   "q": "The storage provider cannot perform ATOMIC_MOVE. A teammate proposes copying the staging file directly to its final UUID path instead. What guarantee would that fallback break?",
+   "options": [
+    "An upload cannot exceed the per-file limit while staying below the request limit.",
+    "A download cannot resolve the same UUID for two different authenticated accounts.",
+    "A download cannot open the final path while its bytes are still being written.",
+    "An upload cannot keep its parser copy after normal multipart request cleanup."
+   ],
+   "answer": 2,
+   "explanation": "A direct copy can create a regular file at the final path before all its bytes have arrived. The lookup could find and serve that partial file, so the sample fails the upload instead."
+  },
+  {
+   "q": "An authenticated customer learns another customer's attachment UUID. A teammate moves the lookup into a global UUID directory and keeps NOFOLLOW_LINKS. Why is this still unsafe?",
+   "options": [
+    "The range converter resolves the UUID again without using NOFOLLOW_LINKS.",
+    "The lookup can find the file without ever checking which account owns it.",
+    "The cache directive applies only after the global lookup authorizes the request.",
+    "The download name replaces the UUID when MVC opens the resource stream."
+   ],
+   "answer": 1,
+   "explanation": "In this design, resolving the UUID under the authenticated account's directory is the ownership check. Checking that the final path is a regular file does not establish ownership."
+  },
+  {
+   "q": "An account requests bytes 0–15 of its own 40 MiB file. Which sequence describes the sample's successful response?",
+   "options": [
+    "The controller slices the file and returns 206 with a 16-byte array.",
+    "The full-resource converter clips the input stream and keeps the 200 status.",
+    "The store returns a 16-byte resource; MVC writes it as a complete 200 response.",
+    "The controller returns 200 with a resource; MVC selects a region writer and sends 206."
+   ],
+   "answer": 3,
+   "explanation": "The controller performs the same ownership lookup and returns the same file-backed resource for full and ranged requests. MVC converts the range into a ResourceRegion, changes the status, and uses the region converter to write it."
+  },
+  {
+   "q": "A refactor replaces FileSystemResource with a bare InputStreamResource but leaves the initial 200 status and headers unchanged. What should the reviewer flag?",
+   "options": [
+    "MVC will skip ownership checks because the resource no longer exposes its path.",
+    "The same automatic range handling is not guaranteed by an already-open stream.",
+    "The stream will be deleted by multipart cleanup before the download begins.",
+    "MVC will read the entire stream into an array before writing any bytes."
+   ],
+   "answer": 1,
+   "explanation": "A bare InputStreamResource is not interchangeable with the file-backed resource for automatic range handling. The file-backed resource has a known length and can open fresh streams."
+  },
+  {
+   "q": "A full download fails while the converter reads the file, after the response is committed. What can the client observe?",
+   "options": [
+    "A replacement JSON error under the status code chosen by the converter.",
+    "A 404 response because the original ownership lookup no longer applies.",
+    "The original status and headers followed by a broken or incomplete body.",
+    "A 416 response because the converter could not finish reading the requested bytes."
+   ],
+   "answer": 2,
+   "explanation": "Once the response is committed, the server cannot replace its status, headers, and body with a clean error response. The client may receive only part of the file or see the connection fail."
+  }
+ ]
+}

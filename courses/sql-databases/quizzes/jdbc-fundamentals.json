@@ -1,0 +1,115 @@
+{
+ "title": "JDBC Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "A developer obtains a connection in transfer() and disables auto-commit, but changes debit() and credit() so each obtains its own connection from the lab's PGSimpleDataSource. What happens when transfer() calls commit() on its original connection?",
+   "options": [
+    "It commits both updates because all three connections came from the same data source.",
+    "It commits the debit only because that helper ran before the credit opened its connection.",
+    "It cannot group the updates because each helper ran on a separate auto-commit connection.",
+    "It leaves both updates pending because the helper connections inherit the caller's transaction mode."
+   ],
+   "answer": 2,
+   "explanation": "The lab's data source opens a new physical connection each time. Disabling auto-commit on one connection does not affect another, and commit() applies only to the transaction on the connection that receives the call."
+  },
+  {
+   "q": "Starting with the seed data, a caller runs transfer(101, 999, 500). The SQL and rollback complete without throwing. What does the method return, and what does a new connection read for wallet 101?",
+   "options": [
+    "It returns false, and the new connection reads 10,000 cents.",
+    "It returns true, and the new connection reads 10,000 cents.",
+    "It returns true, and the new connection reads 9,500 cents.",
+    "It returns false, and the new connection reads 9,500 cents."
+   ],
+   "answer": 0,
+   "explanation": "The debit affects one row, but the credit affects zero because wallet 999 is absent. The method rolls back the debit before returning false, so the persisted balance stays at 10,000 cents."
+  },
+  {
+   "q": "Suppose transfer() is changed to return false immediately when credit() reports zero rows, without explicitly rolling back. The connection is still in try-with-resources. What flaw does this introduce?",
+   "options": [
+    "The method can no longer close the connection because an early return bypasses resource cleanup.",
+    "The method now commits the debit because closing a JDBC connection always commits pending changes.",
+    "The method now commits the debit because closing its prepared statement ends the transaction.",
+    "The method no longer establishes that rollback succeeded before reporting a rejected transfer."
+   ],
+   "answer": 3,
+   "explanation": "Try-with-resources still closes the connection on an early return. Closing is not a substitute for explicitly rolling back and checking that the rollback call completed before reporting a normal rejection."
+  },
+  {
+   "q": "The debit updates one row, credit() throws a SQLException, and the rollback attempt throws a different SQLException. How does the repository report the two failures?",
+   "options": [
+    "It throws the rollback exception with the credit exception attached as its cause.",
+    "It throws the credit exception with the rollback exception attached as suppressed.",
+    "It throws the rollback exception with the credit exception attached as suppressed.",
+    "It throws the credit exception with the rollback exception attached as its cause."
+   ],
+   "answer": 1,
+   "explanation": "The credit exception triggered cleanup, so it remains the primary failure. The catch block attaches the rollback exception using addSuppressed() and rethrows the credit exception."
+  },
+  {
+   "q": "The debit SQL reads `SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ?`. Which sequence binds the three placeholders correctly?",
+   "options": [
+    "Position 1 gets cents, position 2 gets walletId, and position 3 gets cents.",
+    "Position 1 gets walletId, position 2 gets cents, and position 3 gets cents.",
+    "Position 1 gets cents, position 2 gets cents, and position 3 gets walletId.",
+    "Position 0 gets cents, position 1 gets walletId, and position 2 gets cents."
+   ],
+   "answer": 0,
+   "explanation": "JDBC binds placeholders from left to right, starting at 1. The first amount is subtracted, the ID selects the wallet, and the second amount is the minimum balance required for the update."
+  },
+  {
+   "q": "A maintainer reorders the SELECT list in findByEmail() but keeps the same column labels. What must the row-mapping code still do?",
+   "options": [
+    "It must call next() first and switch to column positions matching the new SELECT order.",
+    "It must keep the column labels but read the values before the first call to next().",
+    "It must call next() first and can keep reading the three values by the same labels.",
+    "It must call next() once per selected column and then read each value by label."
+   ],
+   "answer": 2,
+   "explanation": "A result set starts before its first row, so next() must succeed before any getter runs. Label-based getters identify the columns by name, independently of their positions in the SELECT list."
+  },
+  {
+   "q": "A teammate replaces createStatement() with prepareStatement(sql) in walletExistsByEmail() but still builds sql by concatenating the email into it. Why does the injection bug remain?",
+   "options": [
+    "The email is treated as a value only if the driver reuses a named statement on the server.",
+    "The email is still part of the SQL text; preparing that text does not bind the email as a value.",
+    "The email is parsed as SQL only because the connection is still running in auto-commit mode.",
+    "The email needs a second execution before the driver can separate it from the command text."
+   ],
+   "answer": 1,
+   "explanation": "The separation comes from writing a placeholder in the SQL and binding the email with setString(). Preparing a string after input has already been concatenated into it does not restore that separation."
+  },
+  {
+   "q": "Two transfers each try to debit 7,500 cents from wallet 101, which starts with 10,000 cents. The second debit is waiting when the first transfer commits. Under the lesson's READ COMMITTED behavior, with no timeout or other failure, what happens next?",
+   "options": [
+    "The second debit uses its original balance snapshot, updates one row, and starts the credit.",
+    "The second debit reaches a negative balance, so the CHECK constraint cancels the statement.",
+    "The second debit fails with a deadlock because both transactions requested the same row.",
+    "The second debit rechecks the committed balance, updates zero rows, and skips the credit."
+   ],
+   "answer": 3,
+   "explanation": "After the first transfer commits, PostgreSQL rechecks the waiting update's WHERE condition against the balance of 2,500 cents. The condition fails, so the debit returns zero and the repository never calls credit()."
+  },
+  {
+   "q": "The debugger pauses just before credit() is called, after debit() has returned true and closed its statement. What can another session observe at that point?",
+   "options": [
+    "The application session is idle outside a transaction, and a competing writer can update the debited row.",
+    "The application session is idle in a transaction, and a competing writer can still wait on the debited row.",
+    "The application session is actively executing the debit, and a competing writer waits for the statement to close.",
+    "The application session has terminated, and a competing writer sees the debit as already committed."
+   ],
+   "answer": 1,
+   "explanation": "The server is waiting for the next command while the transaction remains open. Closing the debit statement does not end the transaction or release its row lock."
+  },
+  {
+   "q": "After connecting, a transfer's debit waits on a row locked by psql. With the lab's timeout settings, which interpretation best fits a SQLSTATE of 57014?",
+   "options": [
+    "The three-second connect timeout expired while PostgreSQL was waiting for the row lock.",
+    "The five-second socket read timeout expired and PostgreSQL reported the blocked debit as canceled.",
+    "The two-second query timeout prompted pgJDBC to cancel the debit, and PostgreSQL received the request.",
+    "The two-second query timeout expired for the transfer as a whole, including its commit or rollback."
+   ],
+   "answer": 2,
+   "explanation": "The query timeout applies to the running statement, including its wait for the lock. When PostgreSQL receives the cancellation, it can report 57014. The connect and socket read timeouts cover different waits."
+  }
+ ]
+}

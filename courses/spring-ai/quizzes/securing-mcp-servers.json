@@ -1,0 +1,115 @@
+{
+ "title": "Securing MCP Servers Quiz",
+ "questions": [
+  {
+   "q": "The server adds a write tool for callers who may update cases but may not read them. How should it replace the endpoint-wide cases:read rule?",
+   "options": [
+    "Keep the endpoint's read requirement; check the write scope and case permission in the write tool.",
+    "Accept either scope at the endpoint; have each tool check only the caller's case permission.",
+    "Require permission to access the endpoint; have each tool check its own scope and the caller's case permission.",
+    "Accept either scope at the endpoint; filter the tool list by scope instead of checking scope on invocation."
+   ],
+   "answer": 2,
+   "explanation": "An endpoint-wide read requirement would block write-only callers. Each tool needs to check its operation's scope as well as the caller's permission on the specific case. Filtering discovery does not enforce either check on invocation."
+  },
+  {
+   "q": "Two clients try to initialize at /mcp. The first token has cases:read but names only the payroll API as its audience. The second token names the MCP server but lacks cases:read. Both tokens are otherwise valid. What happens?",
+   "options": [
+    "The first request gets HTTP 401; the second gets HTTP 403.",
+    "The first request gets HTTP 403; the second gets HTTP 401.",
+    "Both requests get HTTP 401 before MCP initialization.",
+    "Both requests get HTTP 403 before MCP initialization."
+   ],
+   "answer": 0,
+   "explanation": "The wrong audience prevents authentication. The correct-audience token authenticates, but the endpoint denies access because the caller lacks the required authority."
+  },
+  {
+   "q": "A tool accepts accountId and caseId from the client. Which revision prevents the database lookup itself from loading another account's case?",
+   "options": [
+    "Bind the supplied account ID and the validated case ID as the two query parameters.",
+    "Query by the validated case ID, then compare the returned account with the caller's mapped account.",
+    "Require the verified caller to have an account mapping, then query by the validated case ID alone.",
+    "Query by both the account mapped from the verified subject and the validated case ID."
+   ],
+   "answer": 3,
+   "explanation": "The query must include an account derived from the caller's verified identity. Binding a client-supplied account ID does not authorize it, and checking ownership after a global lookup lets the foreign record enter the application."
+  },
+  {
+   "q": "A client presents a valid token with cases:read, but its subject has no entry in CaseDirectory. In the sample application, what happens when the client initializes, lists tools, and calls the case-reading tool?",
+   "options": [
+    "Initialization fails with HTTP 401 before the client can list tools.",
+    "Initialization and discovery succeed; the call returns Case unavailable.",
+    "Initialization succeeds, but discovery hides the case-reading tool for this subject.",
+    "Initialization and discovery succeed; the tool call is rejected with HTTP 403."
+   ],
+   "answer": 1,
+   "explanation": "The endpoint checks the token and scope, not the account directory. The tool consults the directory at invocation and returns Case unavailable if it cannot resolve the subject to an account."
+  },
+  {
+   "q": "Two trusted issuers can assign the same sub to different people. Their tokens may also share the same audience and scopes. Which verified claims should form the account-directory key?",
+   "options": [
+    "The token's issuer and subject claims.",
+    "The token's audience and subject claims.",
+    "The token's issuer and audience claims.",
+    "The token's scope and subject claims."
+   ],
+   "answer": 0,
+   "explanation": "A subject identifies someone within an issuer's namespace. Pairing it with the issuer distinguishes callers across namespaces, even when they have the same subject string and permissions."
+  },
+  {
+   "q": "At startup, MethodToolCallbackProvider inspects the annotated CaseReadTool method. What does that registration enable?",
+   "options": [
+    "Discovery returns an argument schema; listing the tool runs its lookup once to verify the registration.",
+    "Discovery returns an account-specific schema; initialization establishes the identity used by later calls.",
+    "Discovery returns an argument schema; the callback binds arguments when the client invokes the tool.",
+    "Discovery returns a validated argument schema; matching the schema proves the caller's record permission."
+   ],
+   "answer": 2,
+   "explanation": "Registration builds the tool definition and callback. Listing the tool returns its definition without running the lookup. Invocation binds the supplied arguments and runs the Java method, which makes the access decision."
+  },
+  {
+   "q": "At a breakpoint just before BearerTokenAuthenticationFilter hands a BearerTokenAuthenticationToken to the AuthenticationManager, what has been established?",
+   "options": [
+    "The token's signature is valid, but its audience has not been checked.",
+    "A bearer credential was extracted, but the caller has not been authenticated.",
+    "The token's claims are valid, but its scopes have not been converted.",
+    "The caller has scope authorities, but the account has not been resolved."
+   ],
+   "answer": 1,
+   "explanation": "BearerTokenAuthenticationToken holds the credential presented for verification. Signature and claim checks happen during authentication, before the resulting identity and authorities can be used."
+  },
+  {
+   "q": "After a synchronous tool moves to an application-owned executor, requests pass the endpoint checks but the callback sees an empty security context. Which change preserves per-request authorization?",
+   "options": [
+    "Capture the initialization request's context and reuse it for every call in that MCP session.",
+    "Capture the worker's first authenticated context and reuse it for later tasks on that thread.",
+    "Pass the MCP session ID to the worker and use it as the identity for the lookup.",
+    "Capture the submitting request's context and install it only for the duration of that task."
+   ],
+   "answer": 3,
+   "explanation": "The default security context is thread-local. A DelegatingSecurityContextExecutor can make the submitting request's context available during the task and restore or clear the worker's context afterward."
+  },
+  {
+   "q": "After a signing-key rotation, tokens signed with the new key fail authentication. Unexpired tokens signed with the cached key still work, and the issuer and audience have not changed. What should the team investigate first?",
+   "options": [
+    "Whether subjects receiving newly signed tokens need entries in the account directory.",
+    "Whether the decoder can retrieve the new public key from its trusted key source.",
+    "Whether the route checks the correct authority after converting the token's scopes.",
+    "Whether the registered tool name still matches what the client sends on invocation."
+   ],
+   "answer": 1,
+   "explanation": "The failure follows the signing key and occurs during authentication. A cached key can keep old tokens working even when the decoder cannot retrieve the new one."
+  },
+  {
+   "q": "The sample tool resolves the caller's account, then checks a cache before querying the database. Which cache key preserves the same account isolation as the query?",
+   "options": [
+    "The required scope and the requested case ID.",
+    "The verified issuer and the requested case ID.",
+    "The mapped account and the requested case ID.",
+    "The MCP endpoint and the requested case ID."
+   ],
+   "answer": 2,
+   "explanation": "A cache hit skips the database predicate. The cache key therefore needs both lookup dimensions so a result stored for one account cannot satisfy another account's request."
+  }
+ ]
+}

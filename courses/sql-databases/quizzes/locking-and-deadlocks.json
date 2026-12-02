@@ -1,0 +1,115 @@
+{
+ "title": "Locking and Deadlocks Quiz",
+ "questions": [
+  {
+   "q": "A has debited account 101 and is waiting to credit 202. B has debited 202 but has not submitted its credit. What turns this wait into a deadlock?",
+   "options": [
+    "A's wait exceeds deadlock_timeout while B remains idle in its transaction.",
+    "B reads the committed balance of 101 with a plain SELECT.",
+    "B tries to credit 101 before either transaction releases its locks.",
+    "An observer sees A waiting on B's transaction ID in pg_stat_activity."
+   ],
+   "answer": 2,
+   "explanation": "A already depends on B to release 202. When B requests 101, it adds the reverse dependency and closes the cycle."
+  },
+  {
+   "q": "Session A debits account 101 from 10000 to 9000 cents without committing. Before A finishes, session B issues a plain SELECT for that balance at READ COMMITTED. What happens?",
+   "options": [
+    "It returns 10000 cents without waiting for A's row lock.",
+    "It waits for A to finish, then reads whichever balance survives.",
+    "It returns 9000 cents because A's update has already executed.",
+    "It skips the row until A's new version becomes visible."
+   ],
+   "answer": 0,
+   "explanation": "A plain SELECT can read the prior committed row version without taking a row lock that conflicts with A's update."
+  },
+  {
+   "q": "All transfers lock accounts in ascending ID order. A new job locks account 202 and then attempts to lock account 101. Which interleaving can deadlock?",
+   "options": [
+    "The job holds both accounts before the transfer requests account 101.",
+    "The job holds 202, and both transactions request the free account 101, which the job acquires first.",
+    "The transfer holds both accounts before the job requests account 202.",
+    "The transfer holds 101, the job holds 202, and each requests the other's account."
+   ],
+   "answer": 3,
+   "explanation": "The job's reverse order lets each transaction hold the row the other needs. The ordering guarantee applies only to paths that follow the same rule."
+  },
+  {
+   "q": "OrderedTransferService locks account 101, then its query for account 202 finds no row. The call entered through the Spring proxy. What happens next?",
+   "options": [
+    "The second read fails, but the first lock remains until that pooled connection is reused.",
+    "The second read throws EmptyResultDataAccessException, and rollback releases the first lock.",
+    "The second read returns null, so the service reaches its explicit null check and rolls back.",
+    "The second read returns zero, so the service checks funds and attempts both updates."
+   ],
+   "answer": 1,
+   "explanation": "JdbcTemplate.queryForObject throws on zero rows rather than returning null. The unchecked exception escapes the method, and transaction rollback releases the lock on account 101."
+  },
+  {
+   "q": "A nontransactional method on OrderedTransferService calls this.transfer(...). No transaction is active, and the connection uses auto-commit. What happens to the first locking read?",
+   "options": [
+    "Its lock ends with the statement because the direct call bypasses Spring's transaction proxy.",
+    "Its lock lasts through the second locking read because both queries use the same data source.",
+    "Its lock lasts through both updates because JdbcTemplate binds the connection to the calling thread.",
+    "Its lock is never acquired because PostgreSQL disallows locking reads in auto-commit mode."
+   ],
+   "answer": 0,
+   "explanation": "In default proxy mode, a call on this does not trigger transaction advice. PostgreSQL still takes the row lock, but auto-commit ends the statement's transaction before the next query."
+  },
+  {
+   "q": "A locking read for account 101 waits while another transaction updates only its balance. The writer commits, and no other transaction interferes. At READ COMMITTED, what does the waiting read return?",
+   "options": [
+    "The original balance after locking the updated row version because the read started earlier.",
+    "No row because the version visible when the read started has been replaced.",
+    "The newly committed balance after locking the updated row version and rechecking the ID.",
+    "A deadlock error because the row changed between lookup and lock acquisition."
+   ],
+   "answer": 2,
+   "explanation": "A waiting locking read at READ COMMITTED can follow the updated version and recheck its predicate. The unchanged ID still matches, so the query returns the new balance."
+  },
+  {
+   "q": "The observer sees A waiting on a transactionid lock, with B listed in pg_blocking_pids. B is idle in transaction after updating an account. What is the best interpretation?",
+   "options": [
+    "A is waiting for a pooled connection because B has not returned its connection yet.",
+    "A may be waiting for B's row lock even though the reported wait is on B's transaction ID.",
+    "A and B are deadlocked because an idle transaction cannot release locks without server intervention.",
+    "A is not blocked on an account row because a row conflict would always appear as a tuple wait."
+   ],
+   "answer": 1,
+   "explanation": "A backend waiting on a row conflict commonly waits for the holder's transaction ID. B can be idle between statements while still holding the row lock."
+  },
+  {
+   "q": "A transaction sets lock_timeout to 300 milliseconds and statement_timeout to 2 seconds. Its first row lock is blocked for longer than 300 milliseconds, and the deadlock check has not run. What should the application record?",
+   "options": [
+    "A deadlock with SQLSTATE 40P01 because the row lock was not granted in time.",
+    "A statement timeout because time spent waiting for a lock counts toward statement duration.",
+    "A pool acquisition timeout because the request cannot proceed to its balance query.",
+    "A lock timeout with SQLSTATE 55P03 because the individual lock acquisition exceeded its budget."
+   ],
+   "answer": 3,
+   "explanation": "The lock budget expires before either the statement deadline or the deadlock check. That failure is reported as 55P03, not as a detected deadlock."
+  },
+  {
+   "q": "Only transfers need custom PostgreSQL timeouts. Where should the service set them so the locking reads use them without affecting the next borrower of the pooled connection?",
+   "options": [
+    "Run ordinary SET statements inside the transfer and rely on commit to clear them.",
+    "Run SET LOCAL through JdbcTemplate inside the transfer transaction before locking any rows.",
+    "Run SET LOCAL in the retrier before Spring opens the transfer transaction.",
+    "Run ordinary SET statements when each pool connection opens and reuse those settings for every caller."
+   ],
+   "answer": 1,
+   "explanation": "SET LOCAL applies to the current PostgreSQL transaction. Running it through the transaction-bound JdbcTemplate makes it effective for the locking reads and clears it when the transaction ends."
+  },
+  {
+   "q": "The debit executes, but the credit raises 40P01. What is the correct boundary for retrying this transfer?",
+   "options": [
+    "Let Spring finish rollback, then rerun only the credit in a new transaction because the debit executed.",
+    "Catch the error in the service, wait briefly, then rerun both reads and writes in the same transaction.",
+    "Let the error escape, let Spring finish rollback, then rerun both reads and writes in a new transaction.",
+    "Catch the error in the service, acquire the recipient lock again, then rerun only the credit."
+   ],
+   "answer": 2,
+   "explanation": "PostgreSQL aborts the failed attempt, including the debit. A retry must start after rollback and redo the entire transfer with fresh locked balances."
+  }
+ ]
+}

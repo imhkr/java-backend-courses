@@ -1,0 +1,115 @@
+{
+ "title": "Matrix Builds Quiz",
+ "questions": [
+  {
+   "q": "The team supports Temurin on Linux and Windows, and Corretto on Linux. It wants every supported combination visible in one place, without working out which pairs an expansion would produce. How should it define the matrix?",
+   "options": [
+    "Declare both operating systems and both distributions as axes, then skip Maven on Windows Corretto.",
+    "Declare both operating systems and both distributions as axes, then exclude the Windows Corretto pairing.",
+    "Declare an `include`-only matrix with one entry for each of the three supported pairings.",
+    "Declare the operating systems as an axis, then choose one JDK distribution per operating system."
+   ],
+   "answer": 2,
+   "explanation": "An `include`-only matrix lists the three jobs directly. An `exclude` can produce the same coverage, but readers must derive it from the product and its exception."
+  },
+  {
+   "q": "A matrix has `os: [ubuntu-24.04, windows-2025]` and `distribution: [temurin, corretto]`. The only `include` entry sets `os: ubuntu-24.04` and `report: linux`. What does that entry do?",
+   "options": [
+    "It adds `report: linux` to both Ubuntu rows without changing the number of jobs.",
+    "It adds a fifth Ubuntu row with the report field but no distribution value.",
+    "It adds `report: linux` to the Ubuntu Temurin row but leaves Ubuntu Corretto unchanged.",
+    "It sets `report: linux` on all four rows because the entry omits the distribution."
+   ],
+   "answer": 0,
+   "explanation": "The entry can merge into either original Ubuntu row without overwriting an axis value. It cannot merge into either Windows row because that would overwrite `os`."
+  },
+  {
+   "q": "The team still lists Windows in its OS axis for now, but it does not want to create a Windows job. A developer tries `if: matrix.os != 'windows-2025'` at job level. What change meets the goal?",
+   "options": [
+    "Move the condition to the Maven step so the Windows job exits before running the tests.",
+    "Wrap the job-level condition in expression delimiters so it runs after the matrix expands.",
+    "Resolve the label in a setup step so the job can choose whether to start on Windows.",
+    "Remove the job-level condition and exclude `os: windows-2025` in the matrix definition."
+   ],
+   "answer": 3,
+   "explanation": "GitHub Actions evaluates a job-level `if` before applying the matrix. An `exclude` prevents the Windows row from being created, while a step condition only skips work inside an existing row."
+  },
+  {
+   "q": "All three Java 25 rows pass `mvn verify`. The workflow neither builds a container image nor starts a PostgreSQL instance. What claim do the results support?",
+   "options": [
+    "The application starts in its release container on each runner because Maven packaged it successfully.",
+    "The Maven checks configured through `verify` passed in each of the three selected environments.",
+    "The application works with PostgreSQL on each runner because the integration-test phase completed successfully.",
+    "The same release JAR passed on each runner because every row checked out the same revision."
+   ],
+   "answer": 1,
+   "explanation": "A matrix repeats the checks that the project actually runs. A green Maven result does not validate an image or database that no test used, and building from the same revision does not test one exact JAR."
+  },
+  {
+   "q": "The diagnostic step prints `Matrix OS: windows-2025` and `Runner OS: Windows`. The Windows wrapper step has `if: runner.os == 'Windows'`. What should the learner expect?",
+   "options": [
+    "The wrapper step runs because the label selects the image and the condition reads the runner's OS name.",
+    "The wrapper step runs because the runner context becomes `Windows` when the diagnostic exports `AGENT_OS`.",
+    "The wrapper step skips because the runner context keeps the full `windows-2025` image label.",
+    "The wrapper step skips because using `shell: bash` changes the reported OS for subsequent steps."
+   ],
+   "answer": 0,
+   "explanation": "`matrix.os` holds the runner label, while `runner.os` reports the operating system. The diagnostic step reads that context; neither its environment variables nor its shell changes it."
+  },
+  {
+   "q": "Three supported rows share a test database. Their only current problem is overlap within one workflow run, and the team needs all three results. Which change meets that immediate requirement?",
+   "options": [
+    "Exclude one Linux row and leave the other two rows eligible to run in parallel.",
+    "Set `fail-fast: true` on `verify` and keep all three supported rows in the matrix.",
+    "Set `max-parallel: 1` on `verify` and keep all three supported rows in the matrix.",
+    "Add a summary job with `needs: verify` and leave the matrix's parallelism settings unchanged."
+   ],
+   "answer": 2,
+   "explanation": "`max-parallel: 1` prevents overlap among rows of this matrix run without removing coverage. It does not coordinate jobs from other workflow runs or fix tests that reuse mutable state."
+  },
+  {
+   "q": "Two pull requests each run the same three-row matrix with `max-parallel: 1`. One row from each pull request touches the test database at the same time. Why is this possible?",
+   "options": [
+    "The cap applies independently to each runner label, so Linux and Windows can overlap within one run.",
+    "The cap applies separately to each matrix run, so both pull requests can have an active row.",
+    "The cap applies to axis-generated rows, but jobs declared under `include` do not consume a slot.",
+    "The cap applies during runner assignment, but it stops applying when Maven begins its integration tests."
+   ],
+   "answer": 1,
+   "explanation": "`max-parallel` limits work within a matrix for one workflow run. It does not reserve a shared database or coordinate activity across pull requests."
+  },
+  {
+   "q": "The team adds an experimental Windows Corretto row. It wants an experimental failure to be non-blocking, a supported failure to remain blocking, and all rows to finish after an ordinary failure. Which policy fits?",
+   "options": [
+    "Set `fail-fast: false` and use `${{ !matrix.experimental }}` for job-level `continue-on-error`.",
+    "Set `fail-fast: false` and leave job-level `continue-on-error` disabled for every row.",
+    "Set `fail-fast: true` and use `${{ matrix.experimental }}` for job-level `continue-on-error`.",
+    "Set `fail-fast: false` and use `${{ matrix.experimental }}` for job-level `continue-on-error`."
+   ],
+   "answer": 3,
+   "explanation": "With an explicit `experimental` flag on every row, the expression tolerates only the experiment's failure. Disabling fail-fast separately keeps a supported failure from canceling other matrix work."
+  },
+  {
+   "q": "A developer lists Linux before Windows and sets `max-parallel: 1`. The actual requirement is that Windows must not start unless Linux has passed. What design expresses that requirement?",
+   "options": [
+    "Keep one matrix, list Linux first, and enable `fail-fast` so Windows inherits Linux's status.",
+    "Define separate Linux and Windows jobs, and give the Windows job a `needs` dependency on Linux.",
+    "Keep one matrix, list Linux first, and gate the Windows Maven step on `success()`.",
+    "Define separate Linux and Windows jobs, and have a summary job depend on both of them."
+   ],
+   "answer": 1,
+   "explanation": "A dependency with `needs` makes successful Linux verification a prerequisite under normal job conditions. A parallelism cap prevents overlap but does not create an order or a success prerequisite."
+  },
+  {
+   "q": "The slowest check is the full test suite on Linux Temurin. The team wants to split that suite across three jobs on the same environment, with each test assigned to exactly one job. What should it do?",
+   "options": [
+    "Repeat `mvn verify` under three job names and let the workflow distribute tests as runners become free.",
+    "Add three shard values and leave test selection unchanged so Maven can infer which tests each value owns.",
+    "Add three shard values and configure test selection to assign every test to exactly one value.",
+    "Keep one job and set `max-parallel: 3` so the matrix partitions that job's Maven test execution."
+   ],
+   "answer": 2,
+   "explanation": "A matrix can provide shard identifiers, but it does not assign tests to them. Without explicit test selection, each job runs the same configured suite."
+  }
+ ]
+}

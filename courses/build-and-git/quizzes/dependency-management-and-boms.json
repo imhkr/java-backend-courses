@@ -1,0 +1,115 @@
+{
+ "title": "Dependency Management and BOMs Quiz",
+ "questions": [
+  {
+   "q": "orders-api imports orders-platform and declares the JPA starter. The effective POM contains a PostgreSQL driver rule, but the driver is absent from the resolved tree. The service uses only JDBC interfaces in source code. What change preserves platform ownership and makes the driver available?",
+   "options": [
+    "Add the driver with runtime scope to the service's dependency management.",
+    "Add the driver as a test dependency without an explicit version.",
+    "Add the driver as a runtime dependency without an explicit version.",
+    "Add the driver with runtime scope to the platform's dependency management."
+   ],
+   "answer": 2,
+   "explanation": "The driver needs a dependency request to enter the graph. A direct runtime declaration makes it available at runtime and to tests, while omitting the version lets the platform supply it."
+  },
+  {
+   "q": "Two imported BOMs manage the same dependency key. The first specifies version 2.4 and no scope; the second specifies version 2.7 and runtime scope. The consumer has no other management for that key. What does the import merge retain for it?",
+   "options": [
+    "Version 2.4 with no managed scope, taken from the first BOM.",
+    "Version 2.4 with runtime scope, combining fields from both BOMs.",
+    "Version 2.7 with runtime scope, taken from the more complete entry.",
+    "Version 2.7 with no managed scope, retaining the first entry's scope."
+   ],
+   "answer": 0,
+   "explanation": "The first imported entry for an otherwise unmanaged key wins as a whole. Maven does not fill a missing field in that entry from a later import."
+  },
+  {
+   "q": "orders-platform imports the Spring Boot BOM, followed by another BOM that also manages PostgreSQL. The platform then lists its own explicit PostgreSQL management entry after both imports. A service imports only orders-platform and declares the driver without a version. Which rule supplies the version?",
+   "options": [
+    "The Boot entry, because the first management import wins over later entries.",
+    "No entry, because Maven rejects overlapping management for the same dependency key.",
+    "The second BOM's entry, because it is the last imported management rule.",
+    "The platform's own entry, because local management takes precedence over imports."
+   ],
+   "answer": 3,
+   "explanation": "An explicit entry in orders-platform takes precedence over entries imported into it, regardless of where the local entry appears relative to the imports."
+  },
+  {
+   "q": "A service imports spring-boot-dependencies rather than inheriting from a Spring Boot parent. It sets a local property with the same name as the property the Boot BOM uses for the driver version. The service declares the driver without a version and has no local management entry for it. What should the team expect?",
+   "options": [
+    "The driver uses the service property because interpolation occurs after the import merge.",
+    "The driver uses the version already resolved while Maven built the Boot BOM's model.",
+    "The driver uses the service property for direct requests but the Boot property for transitive ones.",
+    "The driver version remains unset because Maven treats the two property definitions as conflicting."
+   ],
+   "answer": 1,
+   "explanation": "Maven builds and interpolates the imported BOM's model before merging its management entries into the consumer. The consumer's property does not rewrite the imported version."
+  },
+  {
+   "q": "A service's BOM manages codec at 4.0. The service explicitly declares codec at 3.0, and a direct dependency requests codec at 5.0 transitively. All three references use the same management key. Which version reaches the service's resolved graph, and why?",
+   "options": [
+    "Version 3.0, because the explicit direct version survives and its path is shorter.",
+    "Version 4.0, because a managed transitive request outranks an explicit direct request.",
+    "Version 4.0, because management replaces the versions on both dependency paths.",
+    "Version 5.0, because the transitive declaration already specifies an exact version."
+   ],
+   "answer": 0,
+   "explanation": "Management can change the transitive request to 4.0, but it does not replace the explicit direct version. The direct request at depth one then wins by nearest definition."
+  },
+  {
+   "q": "A Maven 3.9 build declares alpha before beta. Each directly requests the same unmanaged library: alpha requests 1.9 and beta requests 2.1. The two paths are equally deep, and beta's POM happens to be fetched first. Which version wins?",
+   "options": [
+    "Version 2.1, because repository response order breaks the tie between equally deep paths.",
+    "Version 2.1, because the higher version breaks the tie between equally deep paths.",
+    "Version 1.9, because declaration order breaks the tie between equally deep paths.",
+    "Neither version, because Maven requires management to break ties between equally deep paths."
+   ],
+   "answer": 2,
+   "explanation": "With no applicable management and paths at the same depth, Maven selects the first declaration. Download timing and version magnitude do not break the tie."
+  },
+  {
+   "q": "During a build, Maven has read the service POM, its parent, and its imported BOMs. It has not yet read the POMs of the requested application libraries. Which result can Maven already determine?",
+   "options": [
+    "The winning version of an unmanaged artifact reached through competing transitive paths.",
+    "The version injected into a matching direct dependency that omits its version.",
+    "The transitive paths that will remain after the resolver applies path-specific exclusions.",
+    "The full set of libraries selected for the application's runtime classpath."
+   ],
+   "answer": 1,
+   "explanation": "Model building applies management to direct declarations, so Maven can fill in a missing direct version before collecting dependencies. Transitive paths and final selections require dependency descriptors."
+  },
+  {
+   "q": "A service selects an unexpected driver version after a platform upgrade. You need to determine both where the managed entry came from and which driver version Maven selected for runtime. Which approach answers both questions?",
+   "options": [
+    "Use the verbose runtime tree for the rule's origin and the effective POM for the resolved selection.",
+    "Use the platform POM for the rule's origin and the service's raw POM for the resolved selection.",
+    "Use the packaged JAR for the rule's origin and the verbose runtime tree for the version Java loaded.",
+    "Use the verbose effective POM for the rule's origin and the runtime tree for the resolved selection."
+   ],
+   "answer": 3,
+   "explanation": "The verbose effective POM includes origin information for the assembled model. The runtime dependency tree shows which version Maven selected for that scope."
+  },
+  {
+   "q": "After a platform upgrade, the runtime tree shows the expected driver version, but production throws NoSuchMethodError on database reconnection. Startup is green. Which next step most directly tests whether the deployment uses the expected driver on the failing path?",
+   "options": [
+    "Compare the driver rule in both effective POMs, then rerun the service's compile phase.",
+    "Inspect the deployed artifact and the JAR providing the loaded class, then exercise reconnection.",
+    "Check the runtime tree in a clean checkout, then smoke-test startup with a freshly built artifact.",
+    "Confirm the platform import order, then run a unit test with the driver mocked out."
+   ],
+   "answer": 1,
+   "explanation": "The tree describes Maven's selection, not which artifact was deployed or which JAR supplied a class. Exercising reconnection with the deployed build checks the path where the linkage failure occurs."
+  },
+  {
+   "q": "Both alpha and beta bring unwanted-helper into a service as a transitive dependency. The effective POM also manages unwanted-helper. After excluding it from the service's alpha dependency, the team still sees it in the runtime tree. What change removes it while keeping both alpha and beta?",
+   "options": [
+    "Remove the management entry and keep the existing exclusion on alpha's dependency path.",
+    "Add an explicit version to beta and keep the existing exclusion on alpha's dependency path.",
+    "Exclude unwanted-helper from beta as well as alpha, then confirm it is absent from the tree.",
+    "Manage unwanted-helper at the version beta requests, then confirm both paths select that version."
+   ],
+   "answer": 2,
+   "explanation": "An exclusion applies to a particular dependency path. The beta path can still request unwanted-helper, and deleting or changing its management entry does not remove that request."
+  }
+ ]
+}

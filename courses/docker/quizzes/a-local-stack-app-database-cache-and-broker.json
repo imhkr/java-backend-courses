@@ -1,0 +1,115 @@
+{
+ "title": "A Local Stack: App, Database, Cache and Broker Quiz",
+ "questions": [
+  {
+   "q": "The API runs in Compose, and a SQL client runs on the host. The database has no published port. Which change gives the host client access without changing the API's working JDBC URL?",
+   "options": [
+    "Bind PostgreSQL to container loopback and use localhost:5432 from both clients.",
+    "Publish PostgreSQL on host loopback and point both clients at that host port.",
+    "Publish PostgreSQL on host loopback and keep the API pointed at db:5432.",
+    "Keep PostgreSQL unpublished and point the host client at db:5432."
+   ],
+   "answer": 2,
+   "explanation": "A loopback port mapping gives the host client a local entry point. The API still reaches PostgreSQL over the Compose network at db:5432."
+  },
+  {
+   "q": "The producer in app reaches its bootstrap server at broker:9092, but its logs show a failed connection to localhost:9092 after metadata arrives. What fixes the root cause?",
+   "options": [
+    "Advertise broker:9092 for clients and keep the client listener bound on port 9092.",
+    "Bind the client listener to all interfaces and leave its advertised address unchanged.",
+    "Point the producer at broker:9093 and leave the client listener configuration unchanged.",
+    "Publish port 9092 on the host and leave the advertised listener on localhost."
+   ],
+   "answer": 0,
+   "explanation": "Bootstrap is only the first contact. The producer follows the leader address in metadata, so Kafka must advertise an address that resolves to the broker from inside app."
+  },
+  {
+   "q": "All three dependency probes are healthy. The app container shows as running and docker compose up --wait returns, but an immediate curl gets a connection refusal. Which explanation fits the lesson?",
+   "options": [
+    "Spring opens the HTTP port only after the producer acknowledges its first order event.",
+    "Tomcat accepts HTTP during onRefresh(), then rejects connections until singleton creation finishes.",
+    "Compose publishes the host port only after its first successful HTTP request to the app.",
+    "The app has no health check, so Compose can return before Tomcat starts its connector."
+   ],
+   "answer": 3,
+   "explanation": "Without an app health check, a running container satisfies Compose's wait for that service. Tomcat does not accept HTTP traffic until its connector starts during finishRefresh()."
+  },
+  {
+   "q": "You edit OrderController, then run docker compose up --build --wait. The rebuilt image still behaves like the old code. The Dockerfile and target/orders.jar are unchanged. What should you do?",
+   "options": [
+    "Disable Docker's build cache and rebuild the image from the existing jar.",
+    "Run Maven packaging, then rebuild the image and bring the app back up.",
+    "Stop the app and start its existing container after confirming the source edit.",
+    "Remove the project volumes, then rebuild the image from the existing jar."
+   ],
+   "answer": 1,
+   "explanation": "The Dockerfile copies target/orders.jar without compiling Java. Even an uncached image build packages the old code if Maven has not regenerated the jar."
+  },
+  {
+   "q": "You change POSTGRES_PASSWORD and SPRING_DATASOURCE_PASSWORD to the same new value and recreate the containers without deleting volumes. The database probe is green, but the app fails authentication. What accounts for both observations?",
+   "options": [
+    "The existing role keeps its old password, and pg_isready checks readiness rather than verifying the app's credentials.",
+    "The existing role adopts the new password, and pg_isready checks readiness before the password update commits.",
+    "The database accepts the new password, but Docker's named volume preserves the old connection pool credentials.",
+    "The database accepts the new password, but schema.sql requires the old password to access the existing table."
+   ],
+   "answer": 0,
+   "explanation": "The image's initialization variables do not update a role in an already initialized volume. A successful pg_isready probe does not establish that the app can authenticate."
+  },
+  {
+   "q": "An order was read ten seconds ago and its cache entry is still present. PostgreSQL then becomes unreachable, while Redis remains healthy. What happens when the client fetches that same order?",
+   "options": [
+    "The request returns 404 because the API cannot verify the row in PostgreSQL.",
+    "The request returns a server error because every GET borrows a JDBC connection.",
+    "The request returns the cached order without attempting a database lookup.",
+    "The request returns the cached order only after a failed database lookup."
+   ],
+   "answer": 2,
+   "explanation": "The hit path returns immediately from the controller. PostgreSQL is consulted only when Redis has no cached value or the Redis lookup fails."
+  },
+  {
+   "q": "The Redis lookup for an uncached ID throws DataAccessException. PostgreSQL then successfully returns no matching row. What does the controller do?",
+   "options": [
+    "Return 503 because the Redis error takes precedence over the database result.",
+    "Return 404 and skip the cache fill because there is no row to cache.",
+    "Return 404 and cache a missing-order marker for the same 30-second TTL.",
+    "Return a server error because a cache error and an empty query are indistinguishable."
+   ],
+   "answer": 1,
+   "explanation": "A cache read error falls through to SQL. The empty query result triggers the 404 before execution reaches the cache fill; the controller does not cache missing orders."
+  },
+  {
+   "q": "The insert has committed and KafkaTemplate.send has returned a future, but get times out before the future completes. What can the caller conclude from the resulting 503 with an order ID?",
+   "options": [
+    "The row was committed and the timeout proves the record did not reach Kafka.",
+    "The row was rolled back and the record may still be accepted by Kafka.",
+    "The row was committed and the returned ID proves Kafka accepted its record.",
+    "The row was committed and the record's publication was not confirmed to the caller."
+   ],
+   "answer": 3,
+   "explanation": "The database commit precedes the send. Timing out on the future ends the request thread's wait, but does not establish whether Kafka accepted or will accept the record."
+  },
+  {
+   "q": "A student calls get(4, TimeUnit.SECONDS) a four-second limit on the whole POST. Which detail disproves that claim even if the insert is fast?",
+   "options": [
+    "The future's wait starts after the producer exhausts its delivery budget.",
+    "The call to send can wait for metadata or buffer space before get starts.",
+    "The broker applies the four-second timeout only after consumer acknowledgment.",
+    "Each producer retry resets the timeout on the request thread's future."
+   ],
+   "answer": 1,
+   "explanation": "The timed get applies only after send returns a future. Waiting inside send is governed separately by max.block.ms, and the producer also has its own delivery budget."
+  },
+  {
+   "q": "A POST returns 201 in the one-broker stack with acks set to all. Which conclusion is supported by that response?",
+   "options": [
+    "The row committed and at least one consumer read the record; replica count is unconfirmed.",
+    "The row committed and both the broker and controller stored independent copies of the record.",
+    "The row committed and the only in-sync replica acknowledged the record; consumption is unconfirmed.",
+    "The row committed and the producer queued the record; broker acknowledgment is unconfirmed."
+   ],
+   "answer": 2,
+   "explanation": "The controller waits for broker acknowledgment before returning 201. With one replica, that acknowledgment provides neither a second copy nor evidence that a consumer read the record."
+  }
+ ]
+}

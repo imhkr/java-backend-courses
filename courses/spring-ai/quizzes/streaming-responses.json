@@ -1,0 +1,115 @@
+{
+ "title": "Streaming Responses Quiz",
+ "questions": [
+  {
+   "q": "The shipment assistant takes just as long to finish after switching to SSE, but support engineers can start reading sooner. What improved?",
+   "options": [
+    "The model generates the full answer faster once the response begins.",
+    "The server completes the HTTP response as soon as text appears.",
+    "The client receives a readable prefix sooner without shortening generation.",
+    "The client can verify the full answer before generation is complete."
+   ],
+   "answer": 2,
+   "explanation": "Streaming reduces the wait for useful text. It does not necessarily change how long the model takes to generate the full answer."
+  },
+  {
+   "q": "Three successive delta events contain `The hub`, ` ` (one space), and `lost power.`. What should the client do?",
+   "options": [
+    "Append each payload unchanged, including the whitespace-only payload.",
+    "Trim each payload, then join the remaining pieces with spaces.",
+    "Skip the whitespace-only payload and append the other two unchanged.",
+    "Insert a space between every pair of successive event payloads."
+   ],
+   "answer": 0,
+   "explanation": "Whitespace can be part of the answer. Chunk boundaries do not identify word boundaries, so trimming or inserting spaces can change the text."
+  },
+  {
+   "q": "The product must distinguish a model output limit from a natural finish when the provider exposes that distinction. What should the endpoint use?",
+   "options": [
+    "Treat `done` as a natural finish whenever at least one delta arrived.",
+    "Count text chunks and classify the finish against the configured token limit.",
+    "Classify any normally completed answer without final punctuation as truncated.",
+    "Inspect provider finish metadata through `.stream().chatResponse()` when available."
+   ],
+   "answer": 3,
+   "explanation": "Normal publisher completion does not tell you why generation stopped. Chat responses can expose provider finish information, while the text projection does not."
+  },
+  {
+   "q": "A refactor moves `onErrorResume(...)` before `.concatWith(Mono.just(doneEvent))`. The recovery publisher emits `failed` and completes. What now happens after one delta followed by an upstream error?",
+   "options": [
+    "The client receives `delta`, then `failed`, and the response ends.",
+    "The client receives `delta`, then `failed`, then `done`.",
+    "The client receives only `failed` because recovery discards earlier deltas.",
+    "The client receives `delta`, then `done`, with no failure event."
+   ],
+   "answer": 1,
+   "explanation": "The recovery publisher turns the error into a `failed` event followed by normal completion. Downstream `concatWith` sees that completion and incorrectly appends `done`."
+  },
+  {
+   "q": "An existing Boot MVC application adds the WebFlux starter and changes one controller method to return `Flux<ServerSentEvent<String>>`. Which conclusion is justified?",
+   "options": [
+    "Boot normally keeps the servlet application type despite the reactive return value.",
+    "The SSE media type selects the reactive application type for that controller.",
+    "Boot normally selects the reactive application type when both starters are present.",
+    "Boot chooses the application type from the first controller return type it finds."
+   ],
+   "answer": 0,
+   "explanation": "When both web starters are present, Boot normally selects the servlet application type. A controller's reactive return type does not change that selection."
+  },
+  {
+   "q": "A developer adds a slow, blocking audit write inside the text-to-event `map` callback. Why can unrelated SSE requests slow down?",
+   "options": [
+    "`map` makes all subscriptions share one global queue for audit writes.",
+    "`map` queues the full answer before allowing any subscription to write.",
+    "`map` can run on a shared event-loop thread and block its other work.",
+    "`map` pauses other subscriptions until this provider stream completes."
+   ],
+   "answer": 2,
+   "explanation": "`map` does not switch threads by itself. If the upstream signal arrives on a shared event loop, blocking that callback delays other work on the same thread."
+  },
+  {
+   "q": "The controller's recovery callback logs an upstream error and emits `failed`. An outer `doFinally` then reports `onComplete`. Why are both observations consistent?",
+   "options": [
+    "The first successful delta fixes the final signal to `onComplete`.",
+    "The recovery publisher emits `failed` as data and then completes normally.",
+    "Writing a successful HTTP status converts later publisher errors to completion.",
+    "The original upstream error is deferred until after the outer completion."
+   ],
+   "answer": 1,
+   "explanation": "`onErrorResume` replaces the upstream error with a fallback publisher. `failed` is a value in that publisher, so the outer chain can complete normally despite the provider failure."
+  },
+  {
+   "q": "An admission check acquires a slot before opening a model stream. Tests report that the cap is respected at controller return, but the provider sees too many concurrent generations. Where should the slot be released?",
+   "options": [
+    "When the first delta demonstrates that the provider has responded.",
+    "When the controller returns the publisher that describes the stream.",
+    "When the response headers confirm that streaming has started.",
+    "When the admitted publisher completes, fails, or is cancelled."
+   ],
+   "answer": 3,
+   "explanation": "Returning a publisher does not finish the work it describes. The slot must cover the lifetime of the admitted stream, including early failures and disconnects."
+  },
+  {
+   "q": "A 20-second idle timeout is applied to the text publisher before SSE mapping. The first text arrives after 10 seconds, then another chunk arrives every 15 seconds for two minutes. What does this timeout do?",
+   "options": [
+    "It fires at 30 seconds because the first delta starts a final deadline.",
+    "It does not fire while each gap between text items stays under 20 seconds.",
+    "It fires at 20 seconds because subscription starts a total budget.",
+    "It does not fire because the operator checks only for the first text item."
+   ],
+   "answer": 1,
+   "explanation": "This timeout covers both the initial wait and subsequent gaps between text items. It resets after each item and does not impose a total duration limit."
+  },
+  {
+   "q": "The provider fails after two visible sentences. The product adds a Retry button, but there is no replay protocol. What should the button do?",
+   "options": [
+    "Append the new stream after the old prefix once its request succeeds.",
+    "Discard two sentences from the new stream and append the remaining text.",
+    "Start a fresh attempt and replace or separate the previous partial answer.",
+    "Resume the old stream by sending its displayed character count to the endpoint."
+   ],
+   "answer": 2,
+   "explanation": "A retry can start a different generation rather than continue at the last byte. Keeping attempts separate prevents the UI from joining unrelated output."
+  }
+ ]
+}

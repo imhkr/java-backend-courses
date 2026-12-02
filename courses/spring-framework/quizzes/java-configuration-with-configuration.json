@@ -1,0 +1,115 @@
+{
+ "title": "Java Configuration with @Configuration Quiz",
+ "questions": [
+  {
+   "q": "The team already scans the package containing OrderService. It wants scanning to register that class, but it wants to choose the production clock explicitly. Which setup meets both goals?",
+   "options": [
+    "Mark OrderService with @Component and declare a @Bean method returning clock.instant().",
+    "Mark OrderService with @Configuration and declare a @Bean method returning Clock.systemUTC().",
+    "Mark OrderService with @Component and declare a @Bean method returning Clock.systemUTC().",
+    "Leave OrderService unannotated and declare @Bean methods for both the service and the clock."
+   ],
+   "answer": 2,
+   "explanation": "Scanning registers the @Component class, while the @Bean method makes the choice of clock explicit. Declaring the service through a factory would work as assembly, but scanning would no longer own its registration."
+  },
+  {
+   "q": "A team migrates one bean from legacy-orders.xml to an active @Bean method. The XML still defines other beans, and queue capacity must remain tunable across deployments. What should the team do?",
+   "options": [
+    "Keep importing the XML, remove the migrated declaration, and let the Java factory receive capacity from external settings.",
+    "Stop importing the XML, let the Java factory resolve its remaining declarations, and keep capacity in external settings.",
+    "Keep importing the XML, retain the migrated declaration under a new name, and keep capacity in external settings.",
+    "Keep importing the XML, remove the migrated declaration, and move capacity from external settings into the Java factory."
+   ],
+   "answer": 0,
+   "explanation": "Java configuration replaces the migrated bean declaration, not XML support or external settings. Keep importing the XML for its remaining beans and pass the tunable capacity into the factory."
+  },
+  {
+   "q": "OrderIngress is registered by scanning and by a @Bean method. The registrations have distinct names. A third bean requests OrderIngress by type, with nothing to distinguish the candidates. What happens?",
+   "options": [
+    "The factory registration replaces the scanned registration because it gives explicit creation instructions.",
+    "The scanned registration replaces the factory registration because it identifies the implementation class.",
+    "The factory and scanned registrations share one object because they declare the same singleton type.",
+    "Both registrations remain candidates, so Spring cannot choose which one to inject at that site."
+   ],
+   "answer": 3,
+   "explanation": "Spring does not deduplicate registrations by type. Distinct bean names can leave two candidates for the same dependency, and this injection site provides no way to choose between them."
+  },
+  {
+   "q": "A developer moves orderService(...) above orderClock() in OrderConfiguration and renames its parameter from orderClock to clock. The context still has exactly one Clock bean. What changes at startup?",
+   "options": [
+    "Spring still resolves the clock, but source order now makes it construct the service before obtaining the clock.",
+    "Spring still supplies the Clock bean, and the clock is available before the service factory is invoked.",
+    "Spring finds the clock by type, but the renamed parameter causes it to bypass the managed instance.",
+    "Spring still identifies the required type, but the renamed parameter leaves it without a matching bean."
+   ],
+   "answer": 1,
+   "explanation": "The sole Clock bean satisfies the parameter by type. Spring resolves that argument before calling the service factory, regardless of the methods' order in the file."
+  },
+  {
+   "q": "With proxyBeanMethods = false, orderIngress() calls ordersQueue() directly. Each call to ordersQueue() returns a new LinkedBlockingQueue. Immediately after one successful submission, what would you observe?",
+   "options": [
+    "The managed queue is empty because the direct call gave the ingress a separate queue instance.",
+    "The managed queue contains the ID because invoking a @Bean method always returns its cached singleton.",
+    "The managed queue contains the ID because Spring registers the queue returned by the direct call as an alias.",
+    "The managed queue is empty because offer records the ID only when a consumer is already waiting."
+   ],
+   "answer": 0,
+   "explanation": "Without configuration method interception, the direct call executes the factory body again. The ingress successfully enqueues the ID, but in its separate queue rather than the managed one."
+  },
+  {
+   "q": "SplitQueueConfiguration is changed to plain @Configuration, and its instance factory methods are overridable. The team compares the direct call to ordersQueue() inside orderIngress() on the Spring-managed configuration with the same call on a configuration created with new. What differs?",
+   "options": [
+    "The managed and manually constructed configurations both execute the method body directly because the call comes from the same class.",
+    "The managed and manually constructed configurations both route the call through the bean factory because the annotation is present.",
+    "The managed configuration can route the call through the bean factory; the manually constructed configuration executes the method body directly.",
+    "The managed configuration executes the method body directly; the manually constructed configuration routes the call through the bean factory."
+   ],
+   "answer": 2,
+   "explanation": "Plain @Configuration enables the subclass-based interception Spring applies to the managed configuration instance. Constructing the original class with new bypasses that enhancement."
+  },
+  {
+   "q": "A developer wants OrderConfiguration to be final while keeping OrderService final. The service is not otherwise proxied, and the factory methods already take their dependencies as parameters. Which configuration works?",
+   "options": [
+    "Keep plain @Configuration because only the class returned by a factory method needs to be subclassable.",
+    "Set proxyBeanMethods = false and leave both classes final because neither needs to be subclassed in this example.",
+    "Set proxyBeanMethods = false, but remove final from OrderService so the factory can manage its return value.",
+    "Keep plain @Configuration because parameter injection automatically disables enhancement of the configuration class."
+   ],
+   "answer": 1,
+   "explanation": "Disabling inter-method interception removes the need to subclass OrderConfiguration. Managing an ordinary OrderService instance returned by a factory does not itself require subclassing the service."
+  },
+  {
+   "q": "You register OrderConfiguration as before, but its service factory now requires a collaborator for which no bean exists. No bean in the example is lazy. Where does the failure surface?",
+   "options": [
+    "During registration of OrderConfiguration, when the context checks every factory method parameter against existing instances.",
+    "During the first service operation, when the unresolved factory argument is finally needed by application code.",
+    "During the explicit getBean call, when Spring first attempts to create the service requested by type.",
+    "During the context constructor's refresh, when eager service creation tries to resolve the missing factory argument."
+   ],
+   "answer": 3,
+   "explanation": "The constructor refreshes the context, and refresh creates non-lazy singletons. The missing argument prevents creation of the service before the constructor returns, so the entry point never reaches its lookup."
+  },
+  {
+   "q": "OrderConfiguration is registered before refresh in an AnnotationConfigApplicationContext. Why is that registration still visible after refresh calls obtainFreshBeanFactory()?",
+   "options": [
+    "AnnotatedBeanDefinitionReader holds the definitions outside the factory, then replays them after singleton creation.",
+    "GenericApplicationContext supplies the factory it created during construction, so the registered definition stays in that factory.",
+    "GenericApplicationContext allocates a new factory, then copies registered definitions into it before configuration processing.",
+    "ConfigurationClassPostProcessor discovers the original class again through scanning, replacing the registration discarded by refresh."
+   ],
+   "answer": 1,
+   "explanation": "For this context, obtaining the factory does not allocate a replacement. GenericApplicationContext already created its DefaultListableBeanFactory, which still contains the definition registered before refresh."
+  },
+  {
+   "q": "A configuration class triggers package scanning and also declares its own @Bean method. While debugging, which pair of registration paths should you expect to see?",
+   "options": [
+    "ConfigurationClassBeanDefinitionReader registers both discoveries after the scanner identifies the candidate classes.",
+    "ClassPathBeanDefinitionScanner registers both discoveries once the configuration parser has identified their types.",
+    "ClassPathBeanDefinitionScanner registers the scanned component; ConfigurationClassBeanDefinitionReader registers the factory recipe.",
+    "ConfigurationClassBeanDefinitionReader registers the scanned component; ClassPathBeanDefinitionScanner registers the factory recipe."
+   ],
+   "answer": 2,
+   "explanation": "The scanner registers the components it discovers. The configuration definition reader handles the configuration-class model, including the recipe for a declared @Bean method."
+  }
+ ]
+}

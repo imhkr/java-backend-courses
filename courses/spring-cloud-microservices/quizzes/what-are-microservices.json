@@ -2,114 +2,114 @@
  "title": "What are Microservices? Quiz",
  "questions": [
   {
-   "q": "Given the OrderService.place method, the inventory client reports 2 units available for a SKU, and the order line requests 3 units. What happens?",
+   "q": "Inventory starts excluding damaged mugs from its sellable count. Which change best preserves the service boundary?",
    "options": [
-    "The order is saved with status PENDING_PAYMENT and the stock check is ignored because it is only advisory",
-    "The method calls inventory again for the remaining lines and saves a partial order containing only in-stock items",
-    "The method throws OutOfStockException before any order is saved, since the availability check fails for that line",
-    "The method returns null because the save call is skipped, and the caller must check for a null order"
+    "Inventory publishes damage counts; Orders subtracts them before deciding availability.",
+    "Orders owns the damage rule; Inventory applies it on each request.",
+    "Inventory applies the damage rule; Orders interprets the same stock answer.",
+    "Inventory shares its count table; Orders filters damaged units before checkout."
    ],
    "answer": 2,
-   "explanation": "The loop checks each line's stock; when available is less than the requested quantity, it throws OutOfStockException. Control never reaches the repository save call, so no order is persisted."
+   "explanation": "Inventory owns the rules that determine availability. Orders can keep interpreting the same answer without learning how Inventory calculates it."
   },
   {
-   "q": "Why does the lesson say the example's stock lookup is not a complete production checkout design?",
+   "q": "Inventory deploys a new counting rule without restarting Orders. During the restart, some order checks return 503. What does this show?",
    "options": [
-    "Because a stock lookup does not reserve stock, so availability can change before the order is confirmed",
-    "Because the InventoryClient interface cannot be annotated with @HttpExchange in a production application",
-    "Because the OrderService constructor injection prevents the service from being tested with mock dependencies",
-    "Because the Order record stores the customer identifier, which violates the privacy requirements of checkout"
+    "Inventory can release independently, but Orders still depends on it at run time.",
+    "Inventory releases in lockstep because its restart affects callers in Orders.",
+    "Inventory has no run-time dependency because Orders still returns HTTP responses.",
+    "Inventory broke its response contract because some requests received no stock answer."
    ],
    "answer": 0,
-   "explanation": "The lesson notes that a stock lookup does not reserve stock, so availability may change before confirmation, and that calling inventory once per line can create many requests. Neither concern relates to annotations, constructor injection, or customer identifiers."
+   "explanation": "Independent deployment means Orders does not need a matching release. It does not guarantee uninterrupted checks while Inventory is restarting."
   },
   {
-   "q": "A developer's order service runs its own process but queries the inventory team's tables directly through a shared database. What is the main problem according to the lesson?",
+   "q": "Both applications are running. What does Orders return for a request with SKU MUG-BLUE and quantity 1?",
    "options": [
-    "The order service is using a relational database instead of a document store, which is inconsistent with microservice design",
-    "The inventory tables are not indexed, so the order service will perform poorly under load in production",
-    "The two services are not using the same database product, which prevents them from sharing transactions reliably",
-    "The order service has broken data ownership, so an inventory schema change may require coordinated releases"
+    "400 with a validation error, because the SKU is absent from the count map.",
+    "404 with a missing-SKU error, because Inventory has no entry for that product.",
+    "503 with STOCK_CHECK_UNAVAILABLE, because Inventory has no count to report.",
+    "409 with INSUFFICIENT_STOCK, because Inventory uses zero for an unlisted SKU."
    ],
    "answer": 3,
-   "explanation": "The lesson warns that services should not read another service's tables, because schema changes then require coordinated releases and undermine independent ownership. Database product choice and indexing are not the concern here."
+   "explanation": "The exercise accepts any nonblank SKU. Inventory uses a count of zero for an unlisted SKU, so the check completes and returns a definite negative."
   },
   {
-   "q": "A team says its payment service is independently deployable, but every release of payment must be deployed at the same time as the order service because the request contract changed. What does the lesson conclude about this arrangement?",
+   "q": "Inventory returns HTTP 200 with `{ \"inStock\": true }` instead of the expected `available` field. What does Orders report?",
    "options": [
-    "It is a normal consequence of microservices and shows that the contracts are working as intended",
-    "It is distributed deployment that gains little autonomy, because the services must change together",
-    "It shows the services are correctly organized around business capabilities and need no further design work",
-    "It proves the services should be merged, because any shared release is a sign of a monolith"
+    "200 with STOCK_AVAILABLE, because the reply contains a true value.",
+    "503 with STOCK_CHECK_UNAVAILABLE, because the reply supplies no usable answer.",
+    "409 with INSUFFICIENT_STOCK, because the absent field counts as false.",
+    "400 with a validation error, because the stock reply is malformed."
    ],
    "answer": 1,
-   "explanation": "The lesson says that a system split into processes that must all change together has distributed deployment without gaining much autonomy. Independent deployment requires compatible changes that do not force simultaneous releases."
+   "explanation": "The boxed Boolean lets Orders detect a missing `available` field rather than treating it as false. The downstream contract failure becomes a 503, not a buyer input error."
   },
   {
-   "q": "A five-person team owns one product whose features are released together with no cross-team conflicts. Its code is organized into clear packages. What does the lesson suggest about splitting it into microservices?",
+   "q": "A buyer sends valid JSON with SKU MUG-RED and quantity -2. Where does the request fail?",
    "options": [
-    "Splitting may add cost without solving a real problem, so a well-structured application may be the better choice",
-    "Splitting is the expected next step for any growing application, so the team should begin extracting services now",
-    "Splitting is required once the codebase exceeds a fixed number of classes, regardless of team coordination",
-    "Splitting should be done immediately to enable Kubernetes, because container orchestration needs separate deployables"
+    "Orders' controller rejects the quantity after JSON conversion, before any remote call.",
+    "Orders' message converter rejects the quantity before the controller is invoked.",
+    "Inventory's controller rejects the quantity, and Orders forwards its 400 response.",
+    "Inventory's parameter binding rejects the quantity, and Orders reports a 503."
    ],
    "answer": 0,
-   "explanation": "The lesson stresses that microservices are not a required next step and should respond to real constraints such as coordination or independent scaling. A team that releases effectively without conflicts may not need to split, and class counts or infrastructure goals are not valid drivers."
+   "explanation": "A negative integer can be decoded into `CheckRequest`. The explicit quantity check in `OrderCheckController` then returns 400 without contacting Inventory."
   },
   {
-   "q": "A checkout workflow updates orders, reserves stock, and authorizes payment in three separate services. Why can't the team simply roll back all three changes as one local operation when a later step fails?",
+   "q": "An engineer steps through the RestClient chain in InventoryClient. Which call triggers the HTTP exchange in this example?",
    "options": [
-    "Because HTTP calls automatically commit each step, so the services can never be compensated by the caller",
-    "Because Spring Boot prohibits transactions that span more than one application context in the same process",
-    "Because the services do not share one database transaction, so recovery requires explicit consistency approaches",
-    "Because the payment service must always be called first, which makes rollback impossible in every case"
+    "Calling `.get()` executes the request using the configured base URL.",
+    "Calling `.uri(...)` executes the request once the template variables are expanded.",
+    "Calling `.body(StockReply.class)` executes the request and reads the reply.",
+    "Calling `.retrieve()` executes the request before returning the response specification."
    ],
    "answer": 2,
-   "explanation": "The lesson explains that without a shared database transaction, a workflow across orders, stock, and payment cannot be rolled back as one local operation, so teams need explicit approaches to consistency and recovery."
+   "explanation": "The earlier calls describe the request and produce a response specification. Reading the body is the terminal operation that triggers execution in this chain."
   },
   {
-   "q": "The order service's application.yml sets spring.application.name to order-service and server.port to 8081. What role does the application name play, according to the lesson?",
+   "q": "Inventory is stopped before Orders starts. What should happen when Orders starts and then receives a valid stock check?",
    "options": [
-    "It defines the service's business boundary, so other services can only call endpoints that include this name",
-    "It gives the service a stable identity that Spring Cloud components and operations tooling commonly use",
-    "It automatically registers the service with the inventory service so that stock requests are routed correctly",
-    "It determines which database schema the order service is allowed to read, enforcing data ownership"
+    "Orders fails during bean creation because the client verifies the Inventory address.",
+    "Orders starts and serves the route, then returns 503 when the stock call fails.",
+    "Orders starts, but its route stays unregistered until the first successful Inventory call.",
+    "Orders starts and serves the route, then returns 409 because no count is available."
    ],
    "answer": 1,
-   "explanation": "The lesson says the application name is commonly used by Spring Cloud components and operations tooling to identify a service. It does not by itself define the boundary, register routes, or control database access."
+   "explanation": "Creating the client and registering MVC routes do not require contacting Inventory. The failure occurs when Orders handles a request and tries to obtain a stock answer."
   },
   {
-   "q": "A developer argues that because the order service is built with Spring Boot and runs in a container, it is automatically a microservice. What does the lesson say determines whether an application is a microservice?",
+   "q": "At steady buyer traffic, Inventory responses slow down and unrelated Orders routes start responding slowly too. What best explains this?",
    "options": [
-    "Its size in lines of code, which must be below a fixed threshold for the application to count as a service",
-    "Whether it uses Spring Data repositories, since persistence is the defining characteristic of a service boundary",
-    "Whether it exposes at least one HTTP endpoint that other teams are allowed to call directly",
-    "What the application owns and how it interacts with other services, not the framework or packaging"
+    "Orders and Inventory share a Tomcat worker pool that fills as stock calls slow.",
+    "The stock count map holds Orders workers until Inventory finishes updating its entries.",
+    "The JDK transport releases Orders workers, but connection reuse blocks unrelated MVC routes.",
+    "Orders workers stay occupied during synchronous calls, leaving fewer workers for other routes."
    ],
    "answer": 3,
-   "explanation": "The lesson states that Spring Boot does not make an application a microservice by itself; the boundary comes from what the application owns and how it interacts with other services. Framework, size, and endpoint presence are not the defining factors."
+   "explanation": "The synchronous call keeps an Orders request worker occupied while it waits. At the same arrival rate, longer waits leave more requests in flight, putting pressure on the workers shared by Orders routes."
   },
   {
-   "q": "In the example, the InventoryClient interface is annotated with @HttpExchange. What must the application do for the stock calls to work at runtime, according to the lesson?",
+   "q": "An engineer claims that the 500 ms connect timeout and one-second read setting guarantee checkout finishes within 1.5 seconds. What is the best response?",
    "options": [
-    "Annotate OrderService with @Service so that Spring automatically generates an HTTP client for the interface",
-    "Configure and register the generated HTTP client proxy with a suitable RestClient",
-    "Place the InventoryClient in the same package as the inventory service so that its URL is resolved automatically",
-    "Add a Spring Data repository implementation so that the stock records are stored and retrieved locally"
+    "The claim holds on a new connection because the two limits run in sequence.",
+    "The claim fails because transport settings do not bound the entire checkout.",
+    "The claim fails because the connect timeout starts after the response headers arrive.",
+    "The claim holds on a reused connection because only the read setting applies."
    ],
    "answer": 1,
-   "explanation": "The lesson says Spring can create an HTTP client proxy for an @HttpExchange interface, but the application must configure and register that proxy with a suitable RestClient. The annotation alone is not enough, and the interface is not a persistence component."
+   "explanation": "The connect timeout concerns new connections, and the read setting configures the JDK request timeout. Those settings do not bound Orders' work before and after the call or guarantee when all response-body processing finishes."
   },
   {
-   "q": "In the sequence diagram, the payment service responds too slowly and the order service returns a checkout failure, even though the order service itself is healthy. What does this illustrate?",
+   "q": "A wrong Inventory path returns 404. Later, a stopped Inventory process causes a connection refusal. How should the sample handle and diagnose these failures?",
    "options": [
-    "That the order service must process payments locally to remain healthy, because remote calls are always unreliable",
-    "That the gateway should always cache payment responses so that slow payment calls never affect checkout at all",
-    "That a service can be fully available while its operations depend on another service's behaviour, which is a cost of remote calls",
-    "That synchronous calls within one process fail more often than HTTP calls, so teams should prefer HTTP for internal work"
+    "Return 409 for the wrong path and 503 for the refused connection.",
+    "Return 404 for the wrong path and 503 for the refused connection.",
+    "Return 503 for both, while recording whether Inventory returned an HTTP status.",
+    "Return 503 for both and record both as downstream HTTP error responses."
    ],
    "answer": 2,
-   "explanation": "The lesson describes how one service's availability depends, at least for some operations, on another service's behaviour. A healthy caller can still fail a request when a remote dependency is slow. The diagram shows a remote-call cost, not a need for caching or local processing."
+   "explanation": "Neither failure provides a usable stock answer, so Orders returns 503 in both cases. The 404 is an HTTP response; a connection refusal occurs without one."
   }
  ]
 }

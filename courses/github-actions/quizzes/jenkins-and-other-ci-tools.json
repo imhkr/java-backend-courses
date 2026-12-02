@@ -1,0 +1,115 @@
+{
+ "title": "Jenkins and Other CI Tools Quiz",
+ "questions": [
+  {
+   "q": "Jenkins fixes the branch race by checking out the exact commit that passed CI, then runs the same Maven command. What gap remains?",
+   "options": [
+    "The rebuild needs another run ID before Jenkins can associate it with the source revision.",
+    "The commit is pinned, but Jenkins still needs the branch name to validate the artifact.",
+    "The commit is pinned, but the rebuilt JAR can differ from the one CI tested.",
+    "The rebuild needs a local checksum before Jenkins can treat it as the same artifact."
+   ],
+   "answer": 2,
+   "explanation": "Pinning the commit fixes source selection, not artifact identity. Dependencies, toolchains, and other build inputs can change the bytes. Delivery should use the JAR from the selected CI run."
+  },
+  {
+   "q": "One CI/CD product can meet both teams' connectivity, identity, and approval requirements. What would justify splitting delivery into Jenkins anyway?",
+   "options": [
+    "An independently operated deployment service requires a separate control path.",
+    "A separate checkout lets Jenkins validate the source before it rebuilds.",
+    "An agent label lets Jenkins distinguish delivery jobs from ordinary builds.",
+    "A second dashboard gives operators another place to inspect build status."
+   ],
+   "answer": 0,
+   "explanation": "An independently operated deployment service can create a real ownership boundary. Without such a boundary, another tool adds credentials, storage, monitoring, and a handoff without necessarily improving isolation."
+  },
+  {
+   "q": "The POM stops producing `target/orders-api.jar`, but Maven still exits successfully. A valid JAR from yesterday is in `target/`. What prevents the shown build script from copying it?",
+   "options": [
+    "`sha256sum` detects the stale package when it compares the copy against Maven's output.",
+    "`verify` compares the existing JAR with the current source and rejects the stale package.",
+    "`test -s` checks the JAR's modification time against the start time of the Maven run.",
+    "`clean` removes the old output, so `test -s` fails when the new build leaves no JAR."
+   ],
+   "answer": 3,
+   "explanation": "`test -s` checks only that a file exists and is nonempty. Removing old build output with `clean` makes that check useful when Maven succeeds without producing the expected package."
+  },
+  {
+   "q": "A successful pull-request run and a successful protected `main` run both uploaded an artifact named `orders-api`. What should the trusted publisher use to select its input?",
+   "options": [
+    "The newest matching upload, provided its checksum matches the JAR in the same archive.",
+    "The exact successful run and attempt for a protected revision, copying its JAR unchanged.",
+    "The first successful run for either revision, provided its artifact name matches the service.",
+    "The current protected branch tip, rebuilding its JAR before writing the release record."
+   ],
+   "answer": 1,
+   "explanation": "An artifact name is not unique across runs, and a passing pull-request build is not automatically eligible for publication. The trusted publisher selects a specific successful build of a protected revision and preserves its bytes."
+  },
+  {
+   "q": "A Jenkins stage waits for the only `linux-release` agent and has not printed `WORKSPACE` or a shell PID. What best explains both observations?",
+   "options": [
+    "The stage is waiting for an eligible executor, so its workspace and shell are not yet available.",
+    "The checkout is running on the controller, but its output waits for an agent connection.",
+    "The agent has launched the shell, but durable-task output is withheld until the process exits.",
+    "The workspace has been reserved, but the shell cannot start until the release store grants access."
+   ],
+   "answer": 0,
+   "explanation": "A label selects eligible capacity. Until Jenkins allocates an executor and workspace to the stage, its shell has not started and cannot print either value."
+  },
+  {
+   "q": "The disposable Jenkins Pipeline replaces its last `printf` with `exit 17`. With the `sh` step otherwise unchanged, how does that status affect the run?",
+   "options": [
+    "`sh` returns `17` to the Groovy caller, which must check it to fail the run.",
+    "The agent marks its executor offline, and the stage waits for replacement capacity.",
+    "The task records status `17`, and Jenkins fails the `sh` step by default.",
+    "`sh` reports success because Jenkins launched and monitored the shell successfully."
+   ],
+   "answer": 2,
+   "explanation": "The durable task records the shell's exit result, and the Pipeline step uses that result to determine success. A nonzero exit fails `sh` by default."
+  },
+  {
+   "q": "The controller restarts while a durable `sh` step is waiting for a deployment response. The agent and its task files survive. What can Jenkins infer from that survival?",
+   "options": [
+    "The deployment destination applied the request exactly once before the controller restarted.",
+    "Jenkins may resume monitoring the task, but it still needs evidence of the rollout outcome.",
+    "The deployment request was never accepted because the step had not returned a result.",
+    "Jenkins must start the shell again because only the Groovy execution state can survive."
+   ],
+   "answer": 1,
+   "explanation": "Surviving task state can let Jenkins resume monitoring a supported step. It does not establish what happened at the destination, especially if the request was sent but no response was received."
+  },
+  {
+   "q": "A successful GitHub workflow rerun produces a new JAR. What is wrong with publishing it under the original run's release ID, even if the source commit is unchanged?",
+   "options": [
+    "The second run would need to use the original checksum to preserve source traceability.",
+    "The unchanged source revision would prevent the release store from accepting a second digest.",
+    "Jenkins would need a different agent label to verify an artifact from the second attempt.",
+    "The published ID would stop identifying one build attempt and one immutable JAR."
+   ],
+   "answer": 3,
+   "explanation": "Two attempts can produce different bytes. Including the attempt in the release ID gives the rerun its own location and preserves the identity of the original release."
+  },
+  {
+   "q": "An account that should only read releases can also replace both `orders-api.jar` and `sha256.txt` under a published ID. What does a passing verification prove?",
+   "options": [
+    "The JAR came from protected CI, provided the account cannot alter the workflow run.",
+    "The JAR matches the retrieved digest, but the digest no longer establishes release provenance.",
+    "The JAR is approved for delivery, provided the release ID was never reassigned.",
+    "The JAR is unchanged, provided both downloads used HTTPS and the hostname matched."
+   ],
+   "answer": 1,
+   "explanation": "Anyone who can replace both files can compute a matching digest for a replacement JAR. Verification needs an expected digest from a trusted publication path."
+  },
+  {
+   "q": "A developer changes the Jenkins step to `sh \"bash ci/fetch-release.sh ${params.RELEASE_ID}\"` and changes the script to validate its first argument. What flaw does this introduce?",
+   "options": [
+    "The script validates the wrong value because Bash assigns the first argument to `$0`.",
+    "Jenkins resolves the run parameter before allocating an agent, so the value is unavailable.",
+    "The shell parses the interpolated value as command text before the script validates it.",
+    "The script receives the release ID after checkout, so it cannot select the deployment repository."
+   ],
+   "answer": 2,
+   "explanation": "Interpolating an unvalidated parameter into `sh` makes it part of the shell program. Passing it through `withEnv` keeps it as data that the script can validate and quote."
+  }
+ ]
+}

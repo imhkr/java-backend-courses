@@ -1,0 +1,115 @@
+{
+ "title": "WebSockets and Server-Sent Events Quiz",
+ "questions": [
+  {
+   "q": "A warehouse screen receives frequent stock updates. Operators occasionally submit a correction, and the screen must show every movement missed during a disconnect. Which design meets both requirements?",
+   "options": [
+    "Stream updates with SSE, submit corrections by POST, and send the latest stock total on reconnect.",
+    "Use WebSockets for updates and corrections, and rely on the new socket to resume interrupted delivery.",
+    "Stream updates with SSE, submit corrections by POST, and retain movements for replay on reconnect.",
+    "Stream updates with SSE, submit corrections by POST, and assign event IDs without retaining movements."
+   ],
+   "answer": 2,
+   "explanation": "Only the server needs to initiate frequent messages, so SSE and a separate POST are enough. Recovering each missed movement requires retained history; a snapshot or an event ID alone cannot supply it."
+  },
+  {
+   "q": "The network trace shows a complete event named `packing-count` with data `42`, followed by a `: keepalive` comment. The page registered only `counts.onmessage`. Why does the callback log neither record?",
+   "options": [
+    "The count needs a `packing-count` listener, and the comment does not dispatch a browser event.",
+    "The count needs an event ID to reach `onmessage`, and the comment arrives through a separate listener.",
+    "The count stays buffered until another named event arrives, and the comment does not end that wait.",
+    "The count reaches `onmessage` only on reconnection, and the comment is consumed while the stream is open."
+   ],
+   "answer": 0,
+   "explanation": "EventSource dispatches named events to listeners for that name, not to the default `onmessage` callback. SSE comments can keep the connection active without producing an application event."
+  },
+  {
+   "q": "A refactor registers an emitter and captures the current count of `42` under the registry monitor, then releases the monitor before sending that snapshot. A POST enters the registry and sends `43` to the new emitter before the snapshot send. What can the subscriber observe?",
+   "options": [
+    "Only `42`, because the emitter discards updates sent before its initial snapshot.",
+    "Only `43`, because the emitter replaces an older count with the latest value.",
+    "`42` then `43`, because the emitter orders sends by when their counts were captured.",
+    "`43` then `42`, because capturing the snapshot no longer orders its send before the update."
+   ],
+   "answer": 3,
+   "explanation": "Once registration and the first send are separated, another request can send to the registered emitter between them. Serializing individual writes does not restore the intended order of the snapshots."
+  },
+  {
+   "q": "In `PackingStreams.open`, the first `send` runs before the controller returns the emitter. No POST follows. How does the browser still receive the initial count?",
+   "options": [
+    "The registry schedules a writer that sends the count after the initial GET thread returns.",
+    "The emitter stages the send, and MVC drains it when it attaches the response writer.",
+    "The `DeferredResult` stores the count and writes it as the final value when async processing completes.",
+    "The controller writes the count directly to the response and returns the emitter for later updates."
+   ],
+   "answer": 1,
+   "explanation": "`ResponseBodyEmitter` holds sends made before a writer is attached. After the controller returns, MVC starts Servlet async processing and initializes the emitter, which drains the pending send."
+  },
+  {
+   "q": "An initialized `SseEmitter` throws `IOException` while the POST broadcasts a count. Which response follows the lesson's cleanup rule?",
+   "options": [
+    "Remove the emitter and let the Servlet container report the error on the async request.",
+    "Remove the emitter and call `completeWithError` directly to finish the failed async request.",
+    "Keep the emitter registered and retry the same send before waiting for a lifecycle callback.",
+    "Remove the emitter and call `complete()` so MVC treats the stream as having ended normally."
+   ],
+   "answer": 0,
+   "explanation": "Removing the emitter prevents later broadcasts from retrying the failed connection. The Servlet container reports the async write error; a later lifecycle callback can safely attempt the same removal."
+  },
+  {
+   "q": "A browser sends two text messages after a successful WebSocket handshake. Which path delivers the second message to `DispatchSocket`?",
+   "options": [
+    "`DispatcherServlet` looks up `/dispatch` again and invokes the handler with a `TextMessage`.",
+    "`WebSocketHttpRequestHandler` reuses the completed handshake to route the message to the handler.",
+    "The container invokes Spring's WebSocket adapter, which delivers a `TextMessage` to the handler.",
+    "`RequestMappingHandlerAdapter` decodes the frame and dispatches it to the handler as a `TextMessage`."
+   ],
+   "answer": 2,
+   "explanation": "After the upgrade, the container delivers messages through `StandardWebSocketHandlerAdapter`. Spring dispatches the resulting `TextMessage` to `handleTextMessage` without routing another HTTP request."
+  },
+  {
+   "q": "A fresh `LatestPackingSnapshot` receives `offer(12), offer(10), take(), offer(11), take(), offer(13), offer(12), take()`, where each offer is labeled by its revision. What do the three calls to `take()` return?",
+   "options": [
+    "Revision 12, revision 11, revision 13.",
+    "Revision 12, empty, revision 13.",
+    "Revision 10, revision 11, revision 12.",
+    "Revision 12, empty, revision 12."
+   ],
+   "answer": 1,
+   "explanation": "`take()` clears the pending snapshot but preserves the highest accepted revision. Revision 11 is stale even when the slot is empty, and the later offer of revision 12 cannot replace revision 13."
+  },
+  {
+   "q": "A publisher puts a snapshot in a pending slot and schedules a drain only if the scheduled-or-running flag is clear. The drain sees an empty slot, then clears the flag in a separate step. An offer between those steps can be stranded. Which change fixes the race while preserving one drain per client?",
+   "options": [
+    "Make the flag visible across threads, but leave the empty check and flag clear as separate steps.",
+    "Clear the flag before each network write so a new offer can schedule a replacement drain.",
+    "Check the slot twice before clearing the flag, without changing how the publisher uses the flag.",
+    "Use the same lock for publishing and for the drain's combined empty check and idle transition."
+   ],
+   "answer": 3,
+   "explanation": "The publisher must either leave work for a drain that is still active or see that the drain has gone idle and schedule a new one. Coordinating the empty check and flag clear with publishing removes the gap."
+  },
+  {
+   "q": "Two tasks may send to the same WebSocket session, and a network write can stall. What can `ConcurrentWebSocketSessionDecorator` provide in this setup?",
+   "options": [
+    "Separate wrappers for each sender serialize writes to the underlying session and share one buffer limit.",
+    "One shared wrapper serializes writes and can cap buffered bytes, but does not independently interrupt stalled writes.",
+    "One shared wrapper serializes writes and bounds the pending tasks in the application's sender executor.",
+    "One shared wrapper serializes writes and interrupts a blocked write as soon as its send-time limit elapses."
+   ],
+   "answer": 1,
+   "explanation": "All senders must share the same wrapper to share its coordination and buffer limits. The send-time limit is not an independent timer, and the application must bound its own executor queue separately."
+  },
+  {
+   "q": "SSE comments reach the browser every 10 seconds through a proxy with a 30-second idle timeout. The stream still reconnects after about 60 seconds, the async timeout configured in the example. Which change targets the remaining limit?",
+   "options": [
+    "Send comments more frequently so each write renews the configured Servlet async timeout.",
+    "Increase the proxy idle timeout and leave the configured Servlet async timeout unchanged.",
+    "Increase `packing.stream-timeout-ms` and keep the comments to prevent proxy idle expiry.",
+    "Send named heartbeat events so the browser renews the server's configured async timeout."
+   ],
+   "answer": 2,
+   "explanation": "The comments keep the proxy connection from going idle, but they do not reset the application's absolute async timeout. The custom setting controls that separate deadline."
+  }
+ ]
+}

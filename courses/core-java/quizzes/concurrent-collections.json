@@ -1,0 +1,115 @@
+{
+ "title": "Concurrent Collections Quiz",
+ "questions": [
+  {
+   "q": "`RacyMerchantCounts` starts at 19 for `merchant-42`. Two workers each call `recordRequest` once, and both reads happen before either write. What happens after both calls finish?",
+   "options": [
+    "One call returns 20 and the other returns 21; the map contains 21.",
+    "Both calls return 20; the map contains 21 because it serializes the writes.",
+    "Both calls return 20; the map contains 20 because both computed the same value.",
+    "One call returns 20 and the other returns 21; the map contains 20."
+   ],
+   "answer": 2,
+   "explanation": "Both workers compute 20 from their own read of 19. Each `put` stores the supplied value rather than recomputing it from the value present at write time."
+  },
+  {
+   "q": "`MerchantCounts` starts at 19 for a key. Two calls to `recordRequest` are the only updates, and the service sends each response after its call returns. Which outcome is possible?",
+   "options": [
+    "The response carrying 21 is sent first, and the final count is 21.",
+    "The response carrying 21 is sent first, and the final count is 20.",
+    "Both responses carry 21, and the final count is 21.",
+    "Both responses carry 20, and the final count is 21."
+   ],
+   "answer": 0,
+   "explanation": "`merge` returns the result of each atomic update, so the calls return 20 and 21. The worker that gets 20 can be delayed after its update, allowing the other worker to send its response first."
+  },
+  {
+   "q": "With no other writers, a `ConcurrentHashMap` starts without a mapping for `merchant-42`. A caller runs `merge(\"merchant-42\", 1L, (previous, incoming) -> null)` twice, then calls `get`. What does `get` return?",
+   "options": [
+    "`1L`, because both calls bypass the function when the incoming value is non-null.",
+    "`0L`, because a null remapping result clears the count but retains the key.",
+    "`2L`, because the second call adds the incoming value to the stored count.",
+    "`null`, because the first call inserts `1L` and the second removes the mapping."
+   ],
+   "answer": 3,
+   "explanation": "The first `merge` finds no mapping, so it installs the supplied `1L` without calling the function. The second finds that value, calls the function, and removes the entry when the function returns `null`."
+  },
+  {
+   "q": "A `ConcurrentHashMap` table already exists, but the bin for `merchant-42` is empty. In OpenJDK 25, how can two simultaneous `merge` calls on that key advance the count to 2?",
+   "options": [
+    "Both writers invoke the remapping function before insertion, and the later write stores its result.",
+    "One writer installs a node with compare-and-set; the other rechecks and updates the new mapping.",
+    "One writer takes the empty bin's monitor; the other waits before inserting a second node.",
+    "Both writers publish a node into the slot, and the map combines the nodes during growth."
+   ],
+   "answer": 1,
+   "explanation": "Only one writer can replace the empty slot with its node using compare-and-set. The other writer rechecks the table, finds the installed mapping, and can merge its increment into that value."
+  },
+  {
+   "q": "Two merchant IDs already have entries in the same linked-list bin of an OpenJDK 25 `ConcurrentHashMap`. A writer is inside the remapping function for one key. What can happen to a `merge` and a `get`, both targeting the other key?",
+   "options": [
+    "The `merge` can wait for the bin head's monitor, while the `get` can proceed without it.",
+    "The `merge` and the `get` can both wait because both acquire the bin head's monitor.",
+    "The `merge` can proceed independently because the keys differ, but the `get` can wait for publication.",
+    "The `merge` and the `get` can both proceed because the values occupy different nodes."
+   ],
+   "answer": 0,
+   "explanation": "Updates to entries in the same linked-list bin use the bin head's monitor, so distinct keys can still contend. An ordinary `get` does not acquire that monitor."
+  },
+  {
+   "q": "One thread fully initializes a mutable value and inserts it into a `ConcurrentHashMap`. Another thread gets that value from the map. What does the map guarantee about visibility?",
+   "options": [
+    "Initialization and later mutations are visible because each `get` reads the current mapping.",
+    "Initialization and mutations made before `get` began are visible without further coordination.",
+    "Initialization before insertion is visible, but later mutations need their own visibility guarantee.",
+    "Initialization becomes visible only after the reader performs an update on the same key."
+   ],
+   "answer": 2,
+   "explanation": "A retrieval that observes the inserted value has a happens-before relationship with its publication, making the preceding initialization visible. Publication does not establish visibility for arbitrary mutations made afterward."
+  },
+  {
+   "q": "A reporting task runs `Map.copyOf(counts)` while workers increment different keys in the `ConcurrentHashMap`. What is true about a sum computed from the resulting copy?",
+   "options": [
+    "The copy cannot be modified, so the sum represents the instant copying began.",
+    "The copy cannot be modified, but the sum can combine values observed at different times.",
+    "The copy is consistent if values are immutable and workers update only existing keys.",
+    "The copy is consistent if each worker uses an atomic update rather than separate calls."
+   ],
+   "answer": 1,
+   "explanation": "The copy gathers entries from a map that can change during traversal. Making the result unmodifiable does not make those reads simultaneous, even if the values are immutable and the updates are atomic per key."
+  },
+  {
+   "q": "`AuditMailbox.trySubmit` calls the untimed `offer` on an `ArrayBlockingQueue`. The queue is full when the call starts, but a consumer can run concurrently. What can happen?",
+   "options": [
+    "It returns `false` based on the queue state at call entry, even if a slot opens before the check.",
+    "It returns `false` if the lock is busy, even if a slot is free when the consumer releases it.",
+    "It waits for a slot after detecting the full queue and accepts the event once space opens.",
+    "It can wait for the internal lock and succeed if a slot is free when it checks."
+   ],
+   "answer": 3,
+   "explanation": "Untimed `offer` can wait for the internal lock, but it does not wait for space after finding the queue full. If the consumer frees a slot before `offer` checks capacity, the event can be admitted."
+  },
+  {
+   "q": "The audit destination can process 100 events per second, but the service keeps offering 140 per second. With the same `offer` policy and the same worker, what does increasing queue capacity change?",
+   "options": [
+    "It raises the sustained admission rate without changing the delay of admitted events.",
+    "It delays the onset of saturation and allows a larger backlog without increasing the drain rate.",
+    "It absorbs the sustained excess provided the queue can hold one second of incoming events.",
+    "It lowers the delay of admitted events by giving producers more slots to choose from."
+   ],
+   "answer": 1,
+   "explanation": "Extra slots absorb more events before the queue fills, but the worker still drains only 100 per second. With arrivals persistently above that rate, a larger queue delays rejection and allows more events to wait."
+  },
+  {
+   "q": "Every committed order must have a recoverable audit record, even if the process crashes immediately after committing. Which design meets that requirement?",
+   "options": [
+    "Use timed `offer` before committing, and commit only when the mailbox accepts.",
+    "Use `put` before committing, and commit only when the producer has enqueued.",
+    "Persist the audit record with the order in one transaction, then deliver it from durable storage.",
+    "Keep the audit event in the mailbox until the destination confirms it, then remove it."
+   ],
+   "answer": 2,
+   "explanation": "Persisting the order and audit record in one transaction ensures that a committed order has a record to recover. Acceptance into an in-memory queue does not survive a process crash."
+  }
+ ]
+}

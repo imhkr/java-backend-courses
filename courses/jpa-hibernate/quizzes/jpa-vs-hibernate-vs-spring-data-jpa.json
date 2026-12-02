@@ -2,114 +2,114 @@
  "title": "JPA vs Hibernate vs Spring Data JPA Quiz",
  "questions": [
   {
-   "q": "Which layer owns the `@Entity` annotation and the `EntityManager` type used in the lesson's examples?",
+   "q": "The team removes Spring Data JPA but keeps Jakarta Persistence, Hibernate, and the PostgreSQL driver configured. Which part of its data layer must it replace to preserve the same service behavior?",
    "options": [
-    "Spring Data JPA, the repository abstraction",
-    "Hibernate ORM, the provider implementation",
-    "Jakarta Persistence, the standard API and behavior",
-    "The spring-boot-starter-data-jpa dependency bundle"
+    "The entity mappings, because Spring Data interprets the Jakarta Persistence annotations.",
+    "The JDBC driver, because Spring Data connects Hibernate to PostgreSQL.",
+    "The generated repository implementations, which can be replaced with EntityManager-based code.",
+    "The JPQL engine, which must be replaced with hand-written SQL."
    ],
    "answer": 2,
-   "explanation": "The lesson places the standard annotations, interfaces, and query languages such as `@Entity` and `EntityManager` in Jakarta Persistence. Hibernate implements that standard, Spring Data JPA builds repositories on top, and the starter only supplies the dependencies."
+   "explanation": "Hibernate still interprets entity mappings and executes JPQL through JDBC. Without Spring Data JPA, the team must supply the code behind its repository operations."
   },
   {
-   "q": "Which statement best describes the relationship between Jakarta Persistence and Hibernate ORM?",
+   "q": "A team plans to switch JPA providers. Its DAO uses EntityManager and standard JPQL, but its entities use Hibernate's @BatchSize. Which dependency makes the current fetching behavior non-portable?",
    "options": [
-    "Hibernate ORM implements the Jakarta Persistence standard and also offers provider-specific APIs",
-    "Jakarta Persistence is a Hibernate extension that adds the Session API to the standard",
-    "Hibernate ORM defines the entity state model, and Jakarta Persistence provides the SQL generator",
-    "Jakarta Persistence replaces Hibernate at runtime so that provider implementations are no longer needed"
+    "The batch-fetch annotation, because Hibernate defines and implements its behavior.",
+    "The EntityManager field, because Hibernate implements the interface at runtime.",
+    "The JPQL query, because Hibernate translates it into PostgreSQL SQL.",
+    "The protected no-arg constructor, because Hibernate uses it to instantiate entities."
    ],
    "answer": 0,
-   "explanation": "The lesson says Hibernate ORM is an implementation of the Jakarta Persistence standard and also provides its own features, such as the Session API, beyond the standard. The other statements reverse or misstate the roles of the two."
+   "explanation": "EntityManager, standard JPQL, and a protected no-arg entity constructor are part of the JPA contract. Another provider need not honor Hibernate's @BatchSize annotation."
   },
   {
-   "q": "Consider this method on `HibernateProductLookup`: it calls `entityManager.unwrap(Session.class)` and then `createSelectionQuery`. What is the most accurate conclusion about this class?",
+   "q": "A refactor removes Order's protected no-arg constructor but keeps its public two-argument constructor. Which edit restores the JPA constructor requirement without adding to the public API?",
    "options": [
-    "It is provider-neutral because it still uses an EntityManager injected by Spring",
-    "It can run unchanged on any JPA provider because the query is written in JPQL",
-    "It works only because Spring Data JPA generates the selection query from the method name",
-    "It depends on Hibernate's Session API, so that dependency is confined to this class"
+    "Add a protected constructor that takes only the identifier.",
+    "Add a protected static factory that supplies default values.",
+    "Add a private no-arg constructor for reflective instantiation.",
+    "Add a protected no-arg constructor alongside the existing constructor."
    ],
    "answer": 3,
-   "explanation": "Unwrapping to `Session` and calling Hibernate's `createSelectionQuery` introduces a Hibernate-specific dependency. The lesson recommends keeping such dependencies in a small adapter so they are easy to find and reconsider, which this class does."
+   "explanation": "JPA requires a public or protected no-arg constructor. A factory or parameterized constructor does not meet that requirement, and a private no-arg constructor is not portable."
   },
   {
-   "q": "A developer reads that `findByPriceCentsLessThanOrderByNameAsc` returns products below a price limit sorted by name. Which part of the system derives that condition and sort from the method name?",
+   "q": "For non-null arguments, what does findByCustomerIdAndTotalGreaterThanOrderByCreatedAtDesc(String customerId, BigDecimal min) request?",
    "options": [
-    "Jakarta Persistence, which defines derived query names as part of its standard",
-    "Spring Data JPA, which interprets the method name and builds the query",
-    "The Hibernate Session, which parses every repository method name at startup",
-    "The JDBC driver, which maps the method name to a stored procedure"
+    "Orders for that customer with totals at least min, newest first.",
+    "Orders for that customer with totals above min, newest first.",
+    "Orders for that customer with totals above min, oldest first.",
+    "Orders for that customer with totals below min, newest first."
    ],
    "answer": 1,
-   "explanation": "The lesson states that Spring Data JPA interprets derived method names and builds a query, while the provider such as Hibernate then executes it. Derived method naming is not part of the Jakarta Persistence standard, and the driver does not map names to procedures."
+   "explanation": "The customer ID is matched by equality, GreaterThan excludes totals equal to min, and CreatedAtDesc sorts by creation time from newest to oldest."
   },
   {
-   "q": "A team wants to move its persistence code to a different JPA provider with the least rewriting. Which implementation choice is most portable?",
+   "q": "Order.customerId maps to the PostgreSQL column customer_id, and the schema matches the mapping. An eagerly initialized repository declares @Query(\"select o from Order o where o.customer_id = :id\") with a matching @Param(\"id\"). What goes wrong?",
    "options": [
-    "Using a JPQL query through EntityManager with bound parameters",
-    "Unwrapping the EntityManager to a Hibernate Session and using its selection query",
-    "Adding Hibernate-specific annotations to entity fields for SQL tuning",
-    "Calling a Hibernate-only configuration property for each query shape"
+    "JPQL validation fails because customer_id is not an Order attribute.",
+    "Schema validation fails because customerId is not a PostgreSQL column.",
+    "Parameter binding fails because id differs from the filtered attribute name.",
+    "SQL execution fails because Spring Data sends the JPQL directly to PostgreSQL."
    ],
    "answer": 0,
-   "explanation": "JPQL executed through the standard EntityManager relies only on Jakarta Persistence, which any compliant provider implements. Session unwrapping, Hibernate-specific annotations, and Hibernate-only configuration each tie the code to Hibernate."
+   "explanation": "JPQL paths refer to entity attributes, so the query must use o.customerId. Hibernate translates that attribute to customer_id when it generates SQL."
   },
   {
-   "q": "In the JPQL query `select p from Product p where p.priceCents < :max order by p.name`, what do `Product` and `p.priceCents` refer to?",
+   "q": "With eager repository initialization, a team adds an unused method named findByCustumerId. The Order attribute is still customerId, and the database schema has not changed. Why does startup fail?",
    "options": [
-    "A database table name and a column name, respectively",
-    "A Spring Data repository and a derived query property, respectively",
-    "An entity name and an entity attribute, respectively",
-    "A Hibernate mapping file and a generated SQL alias, respectively"
+    "Hibernate validates an extra column inferred from the repository method.",
+    "PostgreSQL prepares a finder statement using the misspelled column name.",
+    "Spring Data cannot resolve CustumerId to a property on Order.",
+    "Spring's transaction manager cannot determine a transaction mode for the finder."
    ],
    "answer": 2,
-   "explanation": "JPQL is written against entities and their attributes rather than tables and columns. The provider translates these references into SQL, which is why the query is standard persistence code and not raw SQL."
+   "explanation": "Spring Data resolves the property in a derived method name when it initializes the repository. The typo can stop startup even if no request ever calls the method."
   },
   {
-   "q": "A developer adds the YAML configuration with a PostgreSQL URL and `ddl-auto: validate`, but the application fails at startup because no JDBC driver is available. Which fix addresses the cause described in the lesson?",
+   "q": "An inherited findById call reaches PostgreSQL because the order is not cached. Which trace puts the components in the order they handle the call?",
    "options": [
-    "Set `ddl-auto` to `create` so the schema is generated before connecting",
-    "Add the PostgreSQL driver as a project dependency",
-    "Replace the repository interface with an EntityManager implementation",
-    "Set `open-in-view` to true so that the connection is opened earlier"
+    "Repository proxy → shared EntityManager → SimpleJpaRepository → Hibernate session → JDBC",
+    "Repository proxy → SimpleJpaRepository → shared EntityManager → Hibernate session → JDBC",
+    "Repository proxy → SimpleJpaRepository → Hibernate session → shared EntityManager → JDBC",
+    "SimpleJpaRepository → repository proxy → shared EntityManager → Hibernate session → JDBC"
    ],
    "answer": 1,
-   "explanation": "The lesson notes that the PostgreSQL driver must be present as a project dependency alongside the datasource URL. Changing schema management, repository style, or open-in-view does not supply the missing driver."
+   "explanation": "The repository proxy dispatches inherited CRUD methods to SimpleJpaRepository. Its shared EntityManager delegates to the Hibernate session, which executes the SQL through JDBC."
   },
   {
-   "q": "In the lesson's sequence for a repository call, which component performs the SQL execution against the database?",
+   "q": "A service calls findById(42L) twice in the same transaction. The first call loads the order. Nothing clears the persistence context, refreshes the entity, or requests a lock. What does the second call do?",
    "options": [
-    "The Spring Data repository proxy directly through its generated query methods",
-    "The Jakarta Persistence API, which contains the JDBC connection logic",
-    "The service class, which passes the entity to the database through its transaction",
-    "The Hibernate provider, which translates the operation and issues SQL"
+    "Returns a different managed instance without issuing another select.",
+    "Reloads the row and returns a different managed instance.",
+    "Reloads the row and returns the same managed instance.",
+    "Returns the same managed instance without issuing another select."
    ],
    "answer": 3,
-   "explanation": "The sequence shows the repository proxy calling Jakarta Persistence, which hands the operation to Hibernate. Hibernate then sends SQL to the database. The API defines behavior but does not carry out the database work."
+   "explanation": "The persistence context already holds the managed Order for that primary key. An ordinary find can return that same instance without another database round trip."
   },
   {
-   "q": "A developer believes that because the code imports `jakarta.persistence` annotations, the application can persist entities even with no provider on the classpath. What does the lesson say about this belief?",
+   "q": "In the direct JPA example, em.persist(order) succeeds and tx.commit() returns normally. There is no explicit flush. What happens if the insert is still pending when commit begins?",
    "options": [
-    "It is correct, because the annotations contain the mapping and SQL instructions",
-    "It is incorrect, because the API alone does not connect to a database or generate SQL",
-    "It is correct only when Spring Data JPA is also present in the project",
-    "It is incorrect only because Jakarta Persistence no longer uses annotations"
+    "Commit discards the insert because the application did not explicitly flush.",
+    "Commit flushes the pending insert before completing the database transaction.",
+    "Commit reserves the identifier and leaves the insert for a later transaction.",
+    "Commit leaves the insert pending until the application closes the EntityManager."
    ],
    "answer": 1,
-   "explanation": "The lesson states that the API alone does not connect an application to a database or generate SQL, and that a provider must implement it. Annotations describe mappings but do not perform persistence work by themselves."
+   "explanation": "Persist makes the new Order managed. A successful commit synchronizes pending changes with the database; it does not depend on an explicit flush call or on closing the EntityManager."
   },
   {
-   "q": "Which Spring Boot dependency is described in the lesson as including Spring Data JPA and using Hibernate as its default provider?",
+   "q": "A nontransactional service calls two inherited save methods, then lets an IllegalStateException propagate. Both saves have already committed. Where should the team put @Transactional so the writes roll back together?",
    "options": [
-    "spring-boot-starter-web",
-    "jakarta.persistence-api",
-    "spring-boot-starter-data-jpa",
-    "hibernate-core on its own with no Spring integration"
+    "On a private helper that the unannotated service method calls directly.",
+    "On both repository save methods, keeping the service method outside a transaction.",
+    "On the public service method that callers invoke through its Spring proxy.",
+    "On a separate service method that runs only after both saves return."
    ],
    "answer": 2,
-   "explanation": "The lesson identifies spring-boot-starter-data-jpa as the starter that includes Spring Data JPA and uses Hibernate as its default provider. The web starter, the bare API, and standalone Hibernate do not match that description."
+   "explanation": "The service transaction must begin before either save. Both repository calls then participate in that transaction, and the unchecked exception triggers rollback when it leaves the service method."
   }
  ]
 }

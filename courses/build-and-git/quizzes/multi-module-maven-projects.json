@@ -1,0 +1,115 @@
+{
+ "title": "Multi-Module Maven Projects Quiz",
+ "questions": [
+  {
+   "q": "The root POM still lists both children. `checkout-app` uses a different parent that supplies the same effective group, version, and compiler settings. Its dependency on `pricing-core` is unchanged. What happens in a root build?",
+   "options": [
+    "Maven discovers checkout but resolves pricing from a repository because the children no longer share a parent.",
+    "Maven skips checkout because the aggregator is no longer its parent, but it still builds pricing.",
+    "Maven discovers checkout and builds pricing first because aggregation and the artifact dependency still apply.",
+    "Maven discovers both children but builds checkout first because its new parent is outside the reactor."
+   ],
+   "answer": 2,
+   "explanation": "The root discovers checkout through its module list. The matching dependency puts pricing before checkout in the reactor, regardless of whether the children share a parent."
+  },
+  {
+   "q": "You rename the `pricing-core` directory to `pricing-engine` and update the corresponding `<module>` entry. The POM inside still declares `pricing-core` as its artifact ID. What else must change for Maven to discover and use the library?",
+   "options": [
+    "Leave both child POMs unchanged because the new module path leads to the same coordinates.",
+    "Change the library's artifact ID to `pricing-engine` so Maven can discover its POM.",
+    "Change the library's parent path because it must include the renamed module directory.",
+    "Change the app's dependency artifact ID to `pricing-engine` to match the module entry."
+   ],
+   "answer": 0,
+   "explanation": "The module entry locates the POM by path, while checkout resolves the library by its unchanged coordinates. The renamed directory is still one level below the parent."
+  },
+  {
+   "q": "A developer replaces checkout's `<dependencies>` section with a `<dependencyManagement>` entry for `pricing-core`. The Java import is unchanged. With no other declaration bringing in pricing, what happens under `mvn -pl checkout-app -am clean verify`?",
+   "options": [
+    "Pricing is selected as a prerequisite, and checkout compiles using the JAR built in the reactor.",
+    "Pricing is selected as a prerequisite, but checkout compilation cannot resolve `PriceCalculator`.",
+    "Pricing is not selected as a prerequisite, but checkout compiles using the managed repository artifact.",
+    "Pricing is not selected as a prerequisite, and checkout compilation cannot resolve `PriceCalculator`."
+   ],
+   "answer": 3,
+   "explanation": "Dependency management provides defaults for a declaration but does not create that declaration. There is no pricing dependency to follow during selection or to resolve for the compile classpath."
+  },
+  {
+   "q": "`checkout-app` still inherits from the root, but it now declares its own version, `1.1.0-SNAPSHOT`. `pricing-core` still inherits `1.0.0-SNAPSHOT`. With `${project.version}` unchanged in checkout's pricing dependency, what does Maven request?",
+   "options": [
+    "It requests `pricing-core:1.0.0-SNAPSHOT` because the library inherits its version from the shared parent.",
+    "It requests `pricing-core:1.1.0-SNAPSHOT` because the expression uses checkout's effective project version.",
+    "It requests `pricing-core:1.0.0-SNAPSHOT` because reactor membership takes precedence over property interpolation.",
+    "It requests both pricing versions and selects the one whose artifact was produced in the reactor."
+   ],
+   "answer": 1,
+   "explanation": "`${project.version}` is evaluated in the consuming POM. Once checkout declares its own version, the expression no longer names the version produced by the pricing module."
+  },
+  {
+   "q": "Standing at the root, a developer runs `mvn -f checkout-app/pom.xml clean verify` under Maven 3.9. The parent POM is readable and the local repository contains a pricing snapshot from yesterday. Why can the build pass without compiling today's pricing source?",
+   "options": [
+    "Maven reads the parent for inheritance, but starts aggregation at checkout and resolves pricing from the repository.",
+    "Maven starts root aggregation through the parent, but checkout's `clean` phase excludes the sibling's source.",
+    "Maven starts at checkout, then turns the sibling source into an artifact without running the library's lifecycle.",
+    "Maven includes the sibling in the reactor, but selects the installed snapshot before considering reactor output."
+   ],
+   "answer": 0,
+   "explanation": "The working directory does not override the starting POM chosen by `-f`. Reading the parent for settings does not collect the parent's other children, so the repository snapshot can satisfy the dependency."
+  },
+  {
+   "q": "The focused build succeeds against an empty temporary local repository, with remote access for Maven's plugins. Checkout's pricing coordinates match the reactor project. When packaging checkout, where does Maven get its pricing compile dependency?",
+   "options": [
+    "From the temporary local repository, where `verify` installs the pricing JAR before checkout starts.",
+    "From the pricing source directory, which the compiler receives as a second set of source files.",
+    "From the packaged pricing JAR, which `ReactorReader` supplies to Maven Resolver in this invocation.",
+    "From the root project's package output, which collects child classes before checkout starts."
+   ],
+   "answer": 2,
+   "explanation": "The sequential `verify` build takes pricing through `package` before checkout needs it. The workspace reader can supply that JAR directly; `verify` does not run `install`."
+  },
+  {
+   "q": "The root lists checkout before pricing. Running `mvn -pl checkout-app -am validate` shows the parent first, then pricing, then checkout. What does this observation establish?",
+   "options": [
+    "Maven can resolve checkout's compile classpath from the JARs written during the `validate` phase.",
+    "Maven can establish prerequisite order from project models without compiling or packaging either child.",
+    "Maven must have located a previously installed pricing JAR to determine the order of the children.",
+    "Maven sorts modules by packaging type before it applies project selection or considers dependency declarations."
+   ],
+   "answer": 1,
+   "explanation": "The order comes from the project graph, which Maven builds before running the requested phase. In this example, `validate` does not produce either child JAR."
+  },
+  {
+   "q": "Which account correctly separates the work of `ProjectSorter` and `ReactorReader` during the focused `verify` build?",
+   "options": [
+    "`ProjectSorter` finds the pricing JAR; `ReactorReader` uses its path to schedule pricing before checkout.",
+    "`ProjectSorter` runs pricing through `package`; `ReactorReader` adds checkout's dependency to its effective POM.",
+    "`ProjectSorter` resolves the compile classpath; `ReactorReader` uses the resolved artifacts to select prerequisites.",
+    "`ProjectSorter` orders projects by prerequisites; `ReactorReader` can supply the matching JAR during resolution."
+   ],
+   "answer": 3,
+   "explanation": "Graph order tells Maven which project must run first. Artifact resolution happens separately, and `ReactorReader` connects a matching artifact request to a file the reactor can supply."
+  },
+  {
+   "q": "After `mvn clean verify` succeeds, you launch `CheckoutApplication` with only the checkout JAR on the classpath. What explains why it cannot print the subtotal?",
+   "options": [
+    "Executing the main class requires the parent POM to be present beside the checkout JAR.",
+    "The checkout JAR contains checkout classes, but Java cannot load `PriceCalculator` from that classpath.",
+    "Java can load the calculator from the local repository only after Maven installs the pricing JAR.",
+    "Java requires the pricing JAR to appear before the checkout JAR, even when both contain distinct classes."
+   ],
+   "answer": 1,
+   "explanation": "The regular checkout JAR does not bundle its dependencies, and the Java launcher does not consult Maven's local repository for them. The pricing JAR must be on the runtime classpath."
+  },
+  {
+   "q": "You rebuild only the pricing JAR and then launch an unchanged checkout JAR that calls `printSubtotal(1_299L, 0)`. Both JARs are on the classpath, and the pricing JAR contains the lesson's implementation. What happens?",
+   "options": [
+    "Checkout throws `IllegalArgumentException` before the call because it validates quantity independently.",
+    "The calculator returns zero, and checkout prints the subtotal because its JAR was not rebuilt.",
+    "The calculator throws `IllegalArgumentException`, so checkout never reaches its subtotal print statement.",
+    "The calculator throws `ArithmeticException` because `Math.multiplyExact` rejects zero as a multiplier."
+   ],
+   "answer": 2,
+   "explanation": "Checkout calls the calculator loaded from the replacement library JAR. The quantity check rejects zero before multiplication, so the call never returns a subtotal to print."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "ACID Quiz",
+ "questions": [
+  {
+   "q": "A transfer debits 3,000 cents and credits 300 cents. Both writes and the receipt commit together, and every schema constraint passes. What does this show about atomicity and the money-conservation invariant?",
+   "options": [
+    "Atomicity fails, but the invariant holds because both balances remain nonnegative.",
+    "Atomicity fails, and the invariant fails because the amounts do not match.",
+    "Atomicity holds, but the invariant fails because the combined balance decreases.",
+    "Atomicity holds, and the invariant holds because the schema accepts every write."
+   ],
+   "answer": 2,
+   "explanation": "Atomicity means the three writes take effect together. The combined balance still drops by 2,700 cents because the schema does not enforce equal debit and credit amounts."
+  },
+  {
+   "q": "Account 1 starts at $100 and Account 2 at $40. The only concurrent writer transfers $30 from Account 1 to Account 2. In one `READ COMMITTED` transaction, an ordinary `SELECT` reads Account 1 before the writer commits, and a second ordinary `SELECT` reads Account 2 after it commits. What does the reader get?",
+   "options": [
+    "$100 for Account 1, then $70 for Account 2.",
+    "$100 for Account 1, then $40 for Account 2.",
+    "$70 for Account 1, then $70 for Account 2.",
+    "$70 for Account 1, then $40 for Account 2."
+   ],
+   "answer": 0,
+   "explanation": "Each statement gets its own snapshot. The two statements can combine balances from different committed states, even though one ordinary `SELECT` of both rows cannot see a partially committed transfer."
+  },
+  {
+   "q": "Java reads a sender balance of 10,000 cents and computes 7,000 for a 3,000-cent debit. Before the service locks the row, a competing debit commits and lowers the balance to 8,000. The modified `UPDATE` sets the balance to 7,000 wherever the sender's current balance is at least 3,000. What happens when it runs and commits?",
+   "options": [
+    "The balance stays at 8,000 cents because the guard detects the intervening write.",
+    "The balance becomes 5,000 cents because the guard applies the debit to the current balance.",
+    "The write fails because the nonnegative constraint detects the overwritten debit.",
+    "The balance becomes 7,000 cents because the guard passes and the assignment uses the stale value."
+   ],
+   "answer": 3,
+   "explanation": "The predicate checks whether the current balance covers the debit, not whether it matches the earlier read. Subtracting from the current column value would preserve both debits and leave 5,000 cents."
+  },
+  {
+   "q": "The transfer service locks Account 1 before Account 2. Which change elsewhere can create a deadlock involving only these two account row locks?",
+   "options": [
+    "A second path reads Account 2 without locking before locking Account 1.",
+    "A second path locks Account 2 before requesting a lock on Account 1.",
+    "A second path locks Account 1 before requesting a lock on Account 2.",
+    "A second path locks Account 2 and commits without locking Account 1."
+   ],
+   "answer": 1,
+   "explanation": "With opposite lock orders, each transaction can hold the row the other needs. Ordering locks in the transfer service prevents that cycle only when other paths follow the same order."
+  },
+  {
+   "q": "Two callers use the same request ID but different amounts. The second caller's `INSERT ... ON CONFLICT DO NOTHING` begins while the first receipt is uncommitted and waits. The first transfer then commits. What does the second caller do under `READ COMMITTED`?",
+   "options": [
+    "Its insert skips the row, then the lookup finds the amount mismatch and rejects it.",
+    "Its insert raises a duplicate-key error, so the input comparison never runs.",
+    "Its insert skips the row, but the lookup shares the insert's earlier snapshot.",
+    "Its insert succeeds because the first receipt was invisible when the statement began."
+   ],
+   "answer": 0,
+   "explanation": "The unique constraint makes the insert skip the conflicting key. The following `SELECT` gets a fresh snapshot, sees the committed receipt, and detects that the amount differs."
+  },
+  {
+   "q": "A new request fails on insufficient funds, and the exception escapes the transaction callback. A deposit later makes the same transfer affordable. What happens when the caller resubmits the same ID and inputs?",
+   "options": [
+    "It reports `ALREADY_APPLIED` because the first attempt claimed the ID before checking funds.",
+    "It rejects the retry because claiming an ID permanently binds it to one attempt.",
+    "It claims the ID again and reports `APPLIED` if the transfer now commits.",
+    "It repeats the original rejection because the receipt records the first attempt's outcome."
+   ],
+   "answer": 2,
+   "explanation": "The first rollback removes the uncommitted receipt. This design records successful transfers, not permanent rejections, so the retry can claim the ID and try the debit again."
+  },
+  {
+   "q": "An outer JDBC transaction uses the same transaction manager and data source as the lesson's service. The service returns `APPLIED` for a fresh request, but the outer transaction then rolls back. What persists from the transfer?",
+   "options": [
+    "The receipt persists, but the outer rollback discards both balance changes.",
+    "Neither the receipt nor the balance changes persist after the outer rollback.",
+    "The balance changes persist, but the outer rollback discards the request receipt.",
+    "Both the receipt and the balance changes persist because the service returned `APPLIED`."
+   ],
+   "answer": 1,
+   "explanation": "The template joins the existing transaction by default. The outer caller owns the commit boundary, so `APPLIED` does not mean the joined work has committed."
+  },
+  {
+   "q": "A refactor moves the credit to an executor thread. The callback still holds both account locks and waits for the worker to finish. The worker uses the same `JdbcTemplate`, and a spare pool connection is available. Why can the credit stall?",
+   "options": [
+    "The worker inherits the callback's connection and waits to reacquire the sender row lock.",
+    "The worker inherits the callback's connection but cannot execute until the callback returns.",
+    "The worker uses another connection and waits for its snapshot to include the debit.",
+    "The worker uses another connection and waits for the callback's lock on the recipient row."
+   ],
+   "answer": 3,
+   "explanation": "Spring binds the transaction connection to the callback's thread. The worker uses a different connection and waits for the recipient lock, while the callback waits for the worker instead of ending its transaction."
+  },
+  {
+   "q": "After claiming a fresh request ID, the guarded debit updates zero rows. A modified callback catches the insufficient-funds exception, skips the credit, and returns normally without marking the transaction rollback-only. What happens?",
+   "options": [
+    "The transaction rolls back because the zero-row debit put PostgreSQL in an error state.",
+    "The transaction commits the receipt because no database error occurred and the callback returned normally.",
+    "The transaction rolls back because an exception was thrown inside the callback.",
+    "The transaction commits no writes because the zero-row debit cancels the earlier receipt insert."
+   ],
+   "answer": 1,
+   "explanation": "A zero-row update is valid SQL. Catching the application exception and returning normally lets the template commit the receipt even though no money moved."
+  },
+  {
+   "q": "PostgreSQL acknowledges a synchronous local commit for a transfer on ordinary logged tables. It crashes before all modified table pages reach durable storage. How can recovery preserve the transfer?",
+   "options": [
+    "Recovery treats every replayed change as committed once it reaches the data files.",
+    "Recovery restores the transaction solely from the data pages saved at the last checkpoint.",
+    "Recovery replays durable WAL and uses the commit record to determine which changes are committed.",
+    "Recovery uses the request receipt to reconstruct the debit and credit during restart."
+   ],
+   "answer": 2,
+   "explanation": "The commit waited for the relevant WAL to be durable, not for every changed table page to be flushed. Replaying a logged change does not make an uncommitted row version visible."
+  }
+ ]
+}

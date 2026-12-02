@@ -1,0 +1,115 @@
+{
+ "title": "Service Containers for Integration Tests Quiz",
+ "questions": [
+  {
+   "q": "Maven runs directly on the Ubuntu runner. The PostgreSQL service declares `ports: [\"5432\"]`, and Docker assigns host port 32781. Which JDBC address reaches the service?",
+   "options": [
+    "jdbc:postgresql://127.0.0.1:5432/orders",
+    "jdbc:postgresql://postgres:32781/orders",
+    "jdbc:postgresql://127.0.0.1:32781/orders",
+    "jdbc:postgresql://postgres:5432/orders"
+   ],
+   "answer": 2,
+   "explanation": "A host job reaches the service through the runner's loopback address and the published host port. In this run, Docker forwards port 32781 on the host to port 5432 in the service."
+  },
+  {
+   "q": "You move Maven into a job container with Java 25 and Maven installed. Which networking change lets the test reach PostgreSQL without publishing a host port?",
+   "options": [
+    "Remove the service port mapping and connect to `postgres:5432` on the job network.",
+    "Keep the service port mapping and connect to the assigned port on job loopback.",
+    "Remove the service port mapping and connect to `127.0.0.1:5432` from the job container.",
+    "Keep the service port mapping and connect to `postgres` on the assigned host port."
+   ],
+   "answer": 0,
+   "explanation": "Docker resolves `postgres` to the service container on the shared job network. The client connects directly to the service's internal port; loopback would point back to the job container."
+  },
+  {
+   "q": "A host job maps `5432:5432`, but a PostgreSQL process on the runner already occupies port 5432. The service fails before Maven starts. What fixes the collision without changing the database's internal port?",
+   "options": [
+    "Keep the fixed mapping and point Maven at the service hostname on port 5432.",
+    "Keep the fixed mapping and increase Docker's PostgreSQL health-check start period.",
+    "Drop the port declaration and point Maven at loopback on container port 5432.",
+    "Publish container port 5432 dynamically and use the assigned host port in the JDBC URL."
+   ],
+   "answer": 3,
+   "explanation": "The conflict is on the host side of the mapping, before the health check or Maven can help. Dynamic publishing lets Docker choose a free host port while PostgreSQL continues to listen on 5432."
+  },
+  {
+   "q": "A readiness probe runs inside the PostgreSQL container. Why does the lesson pass `-h 127.0.0.1` to `pg_isready` rather than letting it select a local socket?",
+   "options": [
+    "It checks the host's published port rather than the database port inside the service container.",
+    "It checks the final TCP listener rather than the temporary Unix-socket server used during initialization.",
+    "It verifies the application's password rather than merely checking whether the server accepts connections.",
+    "It checks that Spring's schema script has completed rather than just checking whether PostgreSQL has started."
+   ],
+   "answer": 1,
+   "explanation": "The temporary initialization server listens only on a Unix socket. The loopback TCP probe cannot report success against that temporary server."
+  },
+  {
+   "q": "Docker reports PostgreSQL healthy, but Spring fails to create its application context because the database login is rejected. What explains both observations?",
+   "options": [
+    "The startup probe checks server readiness; Spring still needs a successful login to apply the schema.",
+    "The runner validates the datasource credentials only after Failsafe has finished executing the test.",
+    "The probe validates the datasource credentials, but Spring defers its first login until the duplicate insert.",
+    "The runner marks PostgreSQL healthy as soon as Docker assigns a port, regardless of the configured probe."
+   ],
+   "answer": 0,
+   "explanation": "`pg_isready` checks whether the server is ready to accept connections. Spring's schema initialization separately requires valid credentials and permission to execute the script."
+  },
+  {
+   "q": "At 8 seconds into a service's 20-second health start period, Docker reports `healthy` and the runner observes it. What can happen next?",
+   "options": [
+    "The runner must wait until 20 seconds have elapsed before it can accept the healthy status.",
+    "The runner must observe 12 successful probes before it can finish initializing the service.",
+    "The runner can finish service setup before the 20 seconds have elapsed because health has passed.",
+    "The runner must wait for Maven to validate the connection before it can finish service setup."
+   ],
+   "answer": 2,
+   "explanation": "The start period is a grace period for failed probes during startup, not a minimum delay. Once the runner sees `healthy`, that service no longer holds up setup."
+  },
+  {
+   "q": "A private PostgreSQL image cannot be pulled. The workflow already has an authenticated `docker login` step before the Maven step. Where should the job provide credentials for the service pull?",
+   "options": [
+    "In the first checkout step, which can authenticate Docker before the runner starts the service.",
+    "In the PostgreSQL service's `credentials` configuration, which is available during service initialization.",
+    "In the Maven step's `env` block, which the runner can read before pulling the image.",
+    "In the PostgreSQL service's `env` block, which Docker can pass to the registry before startup."
+   ],
+   "answer": 1,
+   "explanation": "The runner pulls service images before executing workflow steps, so a `docker login` step comes too late. Service credentials let the runner authenticate during initialization."
+  },
+  {
+   "q": "A workflow runs `mvn test` successfully with PostgreSQL ready. Unit tests run, but `OrderLedgerIT` produces no report. Why did the database test not run?",
+   "options": [
+    "Failsafe excludes `*IT` classes unless the command also names the test explicitly.",
+    "Surefire discovers `*IT` classes but skips them when a JDBC URL comes from the environment.",
+    "Failsafe runs `*IT` classes in the `test` phase but delays their reports until `verify`.",
+    "The `test` phase ends before the Failsafe phase that discovers and executes `*IT` classes."
+   ],
+   "answer": 3,
+   "explanation": "Surefire runs unit tests in `test`. Failsafe runs `OrderLedgerIT` in the later `integration-test` phase and checks its recorded result in `verify`."
+  },
+  {
+   "q": "Why should CI run `mvn verify` rather than stop at `mvn integration-test`, even though the runner owns service cleanup?",
+   "options": [
+    "Failsafe discovers tests earlier but first runs their test methods in `verify`.",
+    "Failsafe runs the integration tests earlier and checks their recorded result in `verify`.",
+    "Failsafe checks test results earlier but first writes their reports in `verify`.",
+    "Failsafe leaves PostgreSQL startup incomplete until Maven enters the `verify` phase."
+   ],
+   "answer": 1,
+   "explanation": "Failsafe separates test execution from build verification so later lifecycle phases can perform cleanup before a test failure fails the build. Runner-owned Docker cleanup does not make the Failsafe verification goal optional."
+  },
+  {
+   "q": "You rename the only integration test class so it matches neither plugin's defaults, but a run without `clean` still passes. Why does the lesson use `mvn clean verify` to test the zero-test guard?",
+   "options": [
+    "`clean` clears the order rows that could cause the renamed test to pass.",
+    "`clean` resets the service port so Maven reads the current JDBC URL again.",
+    "`clean` removes a stale matching class that Failsafe could still discover under `target`.",
+    "`clean` makes Surefire enforce Failsafe's naming rules before running unit tests."
+   ],
+   "answer": 2,
+   "explanation": "Renaming a source class does not necessarily remove its old compiled output. Without `clean`, Failsafe could find `OrderLedgerIT.class` and pass even though no current source class matches."
+  }
+ ]
+}

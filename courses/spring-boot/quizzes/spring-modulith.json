@@ -1,0 +1,115 @@
+{
+ "title": "Spring Modulith Quiz",
+ "questions": [
+  {
+   "q": "The `fulfillment` module declares `allowedDependencies = \"orders\"`. Its listener imports the public `orders.internal.OrderStore`, and neither module depends on `fulfillment`. What happens when the architecture test runs?",
+   "options": [
+    "Verification passes because the declared module dependency includes its public types.",
+    "Verification passes because the dependency is permitted and creates no cycle.",
+    "Verification fails because the allowed dependency does not expose internal packages.",
+    "Verification fails because listener code may import events but not other modules' beans."
+   ],
+   "answer": 2,
+   "explanation": "The declaration permits a dependency on the `orders` module, but it does not expand that module's API. A public Java type in `orders.internal` remains internal to the module."
+  },
+  {
+   "q": "The fulfillment listener already imports `OrderPlaced` from `orders`. To reject unserviceable addresses before acceptance, `OrderService` starts calling a public eligibility API in `fulfillment`. Even if both dependencies are explicitly allowed, what will verification report?",
+   "options": [
+    "A cycle, because each module now has a source dependency on the other.",
+    "No cycle, because the listener runs asynchronously after the order commits.",
+    "No cycle, because both dependencies use public types from module APIs.",
+    "A cycle only if the eligibility method also publishes a fulfillment event."
+   ],
+   "answer": 0,
+   "explanation": "The listener's import points from `fulfillment` to `orders`, and the eligibility call adds a dependency in the opposite direction. Public APIs and asynchronous execution do not remove a source dependency cycle."
+  },
+  {
+   "q": "A refactor moves `publishEvent(new OrderPlaced(...))` into a nontransactional caller, immediately after `OrderService.place` returns. There is no enclosing transaction. What should you expect from the listener as written?",
+   "options": [
+    "It runs asynchronously because returning from `place` signals a successful commit.",
+    "It runs synchronously because no active transaction exists to defer its invocation.",
+    "It waits for the next JDBC transaction on the publishing thread to commit.",
+    "It does not run through the default transaction-bound path for this publication."
+   ],
+   "answer": 3,
+   "explanation": "The order transaction has already ended when the event is published. The transaction-bound listener needs an active transaction at publication time so it can register its after-commit callback."
+  },
+  {
+   "q": "A runtime exception is thrown immediately after `publishEvent` returns but before `place` finishes. It escapes the service method. With the lesson's shared transaction setup, what survives?",
+   "options": [
+    "The order and delivery record both survive, but no worker is submitted.",
+    "Neither the order nor the delivery record survives, and no worker is submitted.",
+    "Only the delivery record survives, so recovery can still invoke the listener.",
+    "Neither database record survives, but a worker may already have received the event."
+   ],
+   "answer": 1,
+   "explanation": "The order insert and publication record are written in the same transaction, so the escaping runtime exception rolls back both. The listener callback submits work only after a successful commit."
+  },
+  {
+   "q": "Two matching `@ApplicationModuleListener` methods receive the same `OrderPlaced` event. One succeeds and the other throws. What does the registry let you distinguish?",
+   "options": [
+    "Two listener-specific states, so one delivery can complete while the other remains unfinished.",
+    "One event-level failure, requiring both matching listeners to run again.",
+    "Two identical completion states, because both records share the publisher's commit.",
+    "One event-level completion, recorded when the first matching listener succeeds."
+   ],
+   "answer": 0,
+   "explanation": "A publication record links an event to one intended listener. Committing those records together does not require the listeners to finish together or with the same outcome."
+  },
+  {
+   "q": "A breakpoint is set at the first line of `OrderPlacedListener.on`. Only the worker thread is suspended. What should a separate database session see for that order?",
+   "options": [
+    "A committed order and fulfillment request, with no publication completion timestamp.",
+    "No order or fulfillment request, but a committed publication without a completion timestamp.",
+    "A committed order, no fulfillment request, and no publication completion timestamp.",
+    "A committed order and completion timestamp, but no committed fulfillment request."
+   ],
+   "answer": 2,
+   "explanation": "The order and publication record commit before the worker runs. At listener entry the worker has not inserted the fulfillment request, and successful completion has not been recorded."
+  },
+  {
+   "q": "A trace shows the transaction-bound callback on the publishing thread and the listener body on a worker thread. Which explanation matches the lesson?",
+   "options": [
+    "The callback opens a new transaction and passes its JDBC connection to the worker.",
+    "The callback submits the invocation after commit; the worker opens its own transaction.",
+    "The callback submits the invocation before commit; the worker joins the publisher's transaction.",
+    "The callback runs the database write; the worker only records the publication's completion."
+   ],
+   "answer": 1,
+   "explanation": "The after-commit callback invokes the asynchronous proxy on the publishing thread. The worker executes the listener in a new transaction; it does not inherit the publisher's connection or transaction context."
+  },
+  {
+   "q": "During a traffic spike, all four listener workers are busy and all 32 queue slots are full when another order commits. What should you design for if the executor rejects that delivery?",
+   "options": [
+    "Roll back the accepted order, since rejecting submission aborts the original transaction.",
+    "Mark delivery complete, since the durable publication already represents the fulfillment request.",
+    "Wait for the same executor to retry submission automatically when a slot opens.",
+    "Keep the order committed, surface the rejection, and recover the unfinished delivery."
+   ],
+   "answer": 3,
+   "explanation": "Submission is attempted after the order and publication have committed. Rejection cannot undo that commit, and an unfinished publication needs an explicit recovery policy."
+  },
+  {
+   "q": "Two recovery workers can deliver the same `OrderPlaced` event at nearly the same time. Which database operation lets both invocations succeed while creating at most one fulfillment request?",
+   "options": [
+    "Read by `order_id`, then use a plain insert if no row was found.",
+    "Insert with `order_id` as the primary key and use `on conflict (order_id) do nothing`.",
+    "Keep `order_id` as the primary key and issue a plain insert on every attempt.",
+    "Read for a completion timestamp, then insert if the publication is still unfinished."
+   ],
+   "answer": 1,
+   "explanation": "The primary key arbitrates concurrent writes, and the conflict clause makes a duplicate insert a successful no-op. A separate read can race, and a plain insert can fail on the duplicate key."
+  },
+  {
+   "q": "A publication still has no completion timestamp after the app restarts, but a fulfillment row for that order already exists. What is the sound interpretation?",
+   "options": [
+    "The publication should be treated as completed because the fulfillment row proves tracking succeeded.",
+    "The listener could not have committed the row because its completion timestamp is absent.",
+    "The listener may have committed its effect before completion was recorded; replay must be safe.",
+    "A replay must fail because an unfinished publication cannot refer to an existing row."
+   ],
+   "answer": 2,
+   "explanation": "The business write and its recorded delivery status answer different questions. A crash can leave a committed request and an unfinished publication, so recovery must tolerate performing the same operation again."
+  }
+ ]
+}

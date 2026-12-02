@@ -1,0 +1,115 @@
+{
+ "title": "Finding Memory Leaks Quiz",
+ "questions": [
+  {
+   "q": "Which comparison best tests whether the preview service retains more heap as it completes more work?",
+   "options": [
+    "Compare the highest heap reading in each window after matching request size, input variety, and completion count.",
+    "Compare heap after a young collection in one window and a full collection in the next, with concurrency held steady.",
+    "Compare heap at idle after comparable collections, using equal batches with matched request sizes, input variety, and concurrency.",
+    "Compare heap at equal intervals after startup, allowing completion counts and input variety to follow ordinary traffic."
+   ],
+   "answer": 2,
+   "explanation": "The post-GC floor is useful only when the workload and what the collections can reclaim are comparable. Measuring at idle also removes active previews as an explanation for the difference."
+  },
+  {
+   "q": "An intentional cache raises the post-GC floor during the first few rounds. Which follow-up best distinguishes bounded warm-up from continued retention?",
+   "options": [
+    "Repeat the same input pattern across more rounds and check whether the post-GC floor levels off at comparable idle points.",
+    "Repeat the same workload with a larger maximum heap and check whether full collections become less frequent.",
+    "Compare allocation profiles from the first and last rounds and check whether the busiest allocation site changes.",
+    "Use a fresh set of document IDs each round and check whether post-GC heap tracks the number of distinct IDs."
+   ],
+   "answer": 0,
+   "explanation": "With input variety held steady, a plateau supports bounded warm-up. Continued growth under the same workload warrants inspecting what survives and which references retain it."
+  },
+  {
+   "q": "In the leaky lab, which reference explains why a completed preview can survive a full collection while the program waits for input?",
+   "options": [
+    "The live main frame leads directly to the preview because the completed render call leaves its local variable active.",
+    "The live checksum callback leads to CRC32, which holds the last array so it can resume checksumming.",
+    "The live service leads to the boxed request ID, which holds the preview as data attached to the key.",
+    "The live service leads to the map, whose node still holds the preview through its value field."
+   ],
+   "answer": 3,
+   "explanation": "The main frame keeps the service reachable, and the service's map still holds the array as a value. The checksum keeps its accumulated state, not the input array."
+  },
+  {
+   "q": "Starting from empty maps, you enter `round`, `fail`, then `round` in both lab variants. What tracked counts does each variant print, in command order?",
+   "options": [
+    "The leaky version prints 64, 64, 128; the fixed version prints 0, 0, 0.",
+    "The leaky version prints 64, 65, 129; the fixed version prints 0, 0, 0.",
+    "The leaky version prints 64, 65, 129; the fixed version prints 0, 1, 1.",
+    "The leaky version prints 64, 64, 128; the fixed version prints 0, 1, 1."
+   ],
+   "answer": 1,
+   "explanation": "The leaky version inserts a fresh mapping before invoking the publisher, so the failed send also adds one. The fixed version removes the mapping in `finally` on both success and failure."
+  },
+  {
+   "q": "With one preview actively publishing and spare permits available, a second fixed-service call uses the same request ID. What does the second call do?",
+   "options": [
+    "It acquires a permit, allocates an array, rejects the duplicate, and releases the permit without changing the original entry.",
+    "It acquires a permit, skips allocation, rejects the duplicate, and releases the permit without changing the original entry.",
+    "It acquires a permit, allocates an array, rejects the duplicate, and removes the original entry before releasing the permit.",
+    "It acquires a permit, allocates an array, rejects the duplicate, and leaves its permit held until the original call finishes."
+   ],
+   "answer": 0,
+   "explanation": "Allocation precedes `putIfAbsent`, which leaves the existing mapping intact. The duplicate exception skips the inner publishing block, but the outer `finally` releases the second call's permit."
+  },
+  {
+   "q": "A refactor moves `inFlight.remove(requestId, preview)` immediately after `publish.accept(preview)`, leaving only permit release in a `finally` block. What happens when publishing throws?",
+   "options": [
+    "The buffer stays tracked and the permit stays held because the exception skips both cleanup operations.",
+    "The buffer stops being tracked and the permit stays held because map cleanup runs before the exception propagates.",
+    "The buffer stays tracked and the permit is released because only the permit cleanup runs on that path.",
+    "The buffer stops being tracked and the permit is released because the outer `finally` covers both cleanup operations."
+   ],
+   "answer": 2,
+   "explanation": "An exception skips the next statement in the `try` block but still runs its `finally`. Releasing a semaphore permit does not remove a reference from the map."
+  },
+  {
+   "q": "A team replaces the semaphore with `if (inFlight.size() >= 8) throw ...;` before allocation and insertion. Why can nine distinct requests still be tracked at once?",
+   "options": [
+    "The ninth caller can allocate before insertion, and the map's size includes that allocated array as soon as it is created.",
+    "Multiple callers can observe fewer than eight entries before any of them inserts, then all proceed with distinct IDs.",
+    "The map can combine distinct IDs into one bucket and report the number of occupied buckets rather than entries.",
+    "The ninth caller can pass the guard because the size check excludes entries whose publishers are still running."
+   ],
+   "answer": 1,
+   "explanation": "Checking the size and inserting are separate actions. With seven entries, two callers can both pass the check before either inserts, bringing the total to nine. Acquiring a permit makes admission atomic."
+  },
+  {
+   "q": "An asynchronous publisher queues each array and returns when it accepts the handoff. The design must keep at most eight preview buffers across rendering, queueing, and sending. Which change preserves that bound?",
+   "options": [
+    "Release the permit at handoff and cap the queue itself at eight entries, separately from active renders and sends.",
+    "Release the permit when the caller stops waiting and allow the queued send to keep using the array until it finishes.",
+    "Keep the permit through handoff and release it when the sender dequeues the array and begins writing it.",
+    "Keep the permit through handoff and release it when completion, failure, or cancellation ends the last use of the array."
+   ],
+   "answer": 3,
+   "explanation": "The permit must cover the buffer's entire in-flight lifetime. A queue limit alone does not count arrays being rendered or sent, and a timeout or dequeue does not necessarily end the sender's use."
+  },
+  {
+   "q": "A heap analyzer shows that an independently rooted queue and the preview map both have strong references to the same array. What follows from that graph?",
+   "options": [
+    "The map dominates the array if it inserted its reference first, so removing that entry makes the array collectible.",
+    "The map does not dominate the array, and removing its entry leaves the array reachable through the queue.",
+    "The queue dominates the array because it still needs it, so removing the queue entry makes the array collectible.",
+    "Both owners dominate the array because each has a strong path, so removing either entry reduces the array's shallow size."
+   ],
+   "answer": 1,
+   "explanation": "An object dominates an array only if every root path to the array passes through that object. The independent queue path bypasses the map and keeps the array reachable after map cleanup."
+  },
+  {
+   "q": "A class histogram shows that `[B` accounts for most of the additional shallow bytes. What next step best tests whether the active-request registry retains completed previews?",
+   "options": [
+    "Collect an allocation profile and treat the method that creates the most arrays as their long-term owner.",
+    "Sort the histogram by instance count and attribute the additional arrays to the map if its class count is unchanged.",
+    "Inspect the map's retained set at idle and trace a representative preview array along a strong path to a root.",
+    "Compare the map object's shallow size across dumps and rule it out if the map object itself has not grown."
+   ],
+   "answer": 2,
+   "explanation": "A histogram reports bytes by type, not ownership. Inspecting the map's retained set and a strong root path connects surviving preview arrays to the registry that keeps them reachable."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "BeanPostProcessor and BeanFactoryPostProcessor Quiz",
+ "questions": [
+  {
+   "q": "Reconciliation imports the class-based queue definition and cannot change the shared module. Which approach makes the queue's constructor receive two workers without creating the queue early?",
+   "options": [
+    "Change the worker count in a before-initialization callback.",
+    "Look up the queue in a factory callback and change its worker count.",
+    "Replace indexed constructor argument zero in a factory callback.",
+    "Replace indexed constructor argument zero in an after-initialization callback."
+   ],
+   "answer": 2,
+   "explanation": "The constructor argument belongs to the definition. A factory callback can edit it before the constructor runs; instance initialization callbacks run after construction."
+  },
+  {
+   "q": "The shared module now declares `@Bean InvoiceQueue invoiceQueue() { return new InvoiceQueue(4); }`. Why can't the existing indexed-argument override make this method construct a two-worker queue?",
+   "options": [
+    "The worker count is inside the method body, not in the definition's argument metadata.",
+    "Spring applies indexed arguments only to definitions registered after processor registration.",
+    "A factory callback can change property metadata but cannot change indexed argument metadata.",
+    "Spring restores the original argument values when it clears merged definition metadata."
+   ],
+   "answer": 0,
+   "explanation": "The definition describes a call to a zero-argument factory method. Editing its metadata cannot rewrite the literal passed to `new InvoiceQueue(4)` inside that method."
+  },
+  {
+   "q": "In the standalone example, which sequence correctly describes how Spring reaches queue creation during `refresh()`?",
+   "options": [
+    "Discover instance processors, create the queue, then apply the factory override.",
+    "Register processor definitions, install instance processors, then apply the factory override.",
+    "Apply the factory override, register processor definitions, then install instance processors.",
+    "Register processor definitions, apply the factory override, then install instance processors."
+   ],
+   "answer": 3,
+   "explanation": "Configuration parsing first registers definitions for the processor `@Bean` methods. The factory callback then edits the queue definition, and Spring installs the instance processor chain before creating the eager queue."
+  },
+  {
+   "q": "Why does declaring the reporter factory method as `static InvoiceQueueReporter invoiceQueueReporter()` matter to processor discovery and registration?",
+   "options": [
+    "It makes Spring register the reporter before factory callbacks without resolving any method parameters.",
+    "It makes the reporter's type discoverable and avoids creating the configuration instance to invoke the method.",
+    "It places the reporter ahead of ordered processors and keeps it out of singleton initialization.",
+    "It delays reporter creation until the first queue lookup without changing the queue's eager scope."
+   ],
+   "answer": 1,
+   "explanation": "The specific return type lets Spring identify the method's result as a `BeanPostProcessor` without calling it to learn its type. The static method can run without instantiating its declaring configuration class."
+  },
+  {
+   "q": "The factory override remains unchanged, but the reporter's static `@Bean` method now takes `InvoiceQueue` as a parameter. With no other changes, what can happen?",
+   "options": [
+    "The queue uses two workers but misses the reporter because resolving the parameter creates the queue first.",
+    "The queue uses four workers but reaches the reporter because resolving the parameter bypasses definition metadata.",
+    "The queue uses two workers and reaches the reporter because static method parameters resolve after registration.",
+    "The queue uses four workers and misses the reporter because parameter resolution precedes the factory override."
+   ],
+   "answer": 0,
+   "explanation": "The override has already changed the constructor argument when Spring starts registering instance processors. Resolving the factory method parameter can create the queue before the reporter itself is installed."
+  },
+  {
+   "q": "The application uses `PrematureInvoiceConfig` instead of `InvoiceLifecycleConfig`. After a successful refresh, what does `main` observe before its assertion throws?",
+   "options": [
+    "A two-worker singleton; the reporter logged it during eager creation.",
+    "A four-worker singleton; the reporter logged it when registration finished.",
+    "A four-worker singleton; the reporter did not log it during creation.",
+    "A two-worker singleton; the reporter did not log it during creation."
+   ],
+   "answer": 2,
+   "explanation": "The factory callback calls `getBean()` before editing the definition and before the reporter is installed. The later metadata change neither replaces the cached four-worker singleton nor replays instance callbacks."
+  },
+  {
+   "q": "A queue has injected properties, `@PostConstruct`, `afterPropertiesSet()`, and a distinct custom initialization method. Which order applies on the normal creation path?",
+   "options": [
+    "Injection → `afterPropertiesSet()` → `@PostConstruct` → custom init → after-init callbacks.",
+    "Injection → `@PostConstruct` → `afterPropertiesSet()` → custom init → after-init callbacks.",
+    "Injection → `@PostConstruct` → custom init → `afterPropertiesSet()` → after-init callbacks.",
+    "Injection → `@PostConstruct` → `afterPropertiesSet()` → after-init callbacks → custom init."
+   ],
+   "answer": 1,
+   "explanation": "When the common annotation processor is registered, it invokes `@PostConstruct` in the before-initialization chain after injection. Spring then calls `afterPropertiesSet()` and the distinct custom init method before the after-initialization chain."
+  },
+  {
+   "q": "In the after-initialization chain, one processor returns a wrapper and the next returns `null`. What happens on the normal creation path?",
+   "options": [
+    "The chain continues with the wrapper, skipping the processor's `null` result.",
+    "The chain stops and discards the object rather than exposing a result.",
+    "The chain stops and restores the original object from before the wrapper.",
+    "The chain stops and keeps the wrapper as the last non-null result."
+   ],
+   "answer": 3,
+   "explanation": "Each processor receives the previous result. Returning `null` stops the current chain and preserves the last non-null object, which is the wrapper in this case."
+  },
+  {
+   "q": "Two ordinary instance processors implement `Ordered`. One has order 10 and the other order 20. How does their relative order differ between auto-detection and adding them directly with `addBeanPostProcessor()`, order 20 first?",
+   "options": [
+    "Auto-detection and direct registration both run 10 before 20.",
+    "Auto-detection runs 10 before 20; direct registration runs 20 before 10.",
+    "Auto-detection runs 20 before 10; direct registration runs 10 before 20.",
+    "Auto-detection and direct registration both run 20 before 10."
+   ],
+   "answer": 1,
+   "explanation": "Among auto-detected processors in the same ordered group, lower values come first. Processors added directly follow registration order instead of their `Ordered` values."
+  },
+  {
+   "q": "A service variant of the queue implements a public interface. A processor ahead of the reporter returns an interface-based proxy that is not an `InvoiceQueue`. The bean name stays `invoiceQueue`. What does the lesson's reporter do?",
+   "options": [
+    "It logs the target's state because Spring unwraps proxies before after-init callbacks.",
+    "It logs the proxy's state because the matching bean name makes the type check optional.",
+    "It skips logging because the name matches but the current object fails the type check.",
+    "It defers reporting until lookup because the definition still names the target class."
+   ],
+   "answer": 2,
+   "explanation": "The reporter requires both the bean name and the concrete type to match. It receives the object returned by the preceding processor, not an automatically unwrapped target."
+  }
+ ]
+}

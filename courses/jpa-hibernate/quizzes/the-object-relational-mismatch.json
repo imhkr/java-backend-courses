@@ -2,114 +2,114 @@
  "title": "The Object-Relational Mismatch Quiz",
  "questions": [
   {
-   "q": "Which statement best describes the object-relational mismatch?",
+   "q": "Two independent transactions load order `4201`. Both objects remain available after the transactions close. Which comparison establishes that they represent the same stored order?",
    "options": [
-    "The inability of SQL databases to represent class hierarchies, which forces developers to abandon object-oriented designs",
-    "A defect in Java's object model that stops objects from being stored in relational tables without hand-written SQL",
-    "The differences between an in-memory object model and a relational data model, which an ORM must bridge through explicit mapping choices",
-    "The performance gap between in-memory collections and disk-based tables that only a second-level cache can close"
+    "Test reference equality because Hibernate preserves one instance per row across transactions.",
+    "Compare their line lists because persisted identity is derived from collection membership.",
+    "Compare their assigned IDs because both objects are known to represent purchase orders.",
+    "Compare their Java classes because matching mapped types identify the same stored row."
    ],
    "answer": 2,
-   "explanation": "The mismatch is the set of structural differences between objects and tables, such as granularity, identity, associations, inheritance, and navigation. It is not a defect in either model, and it is not solved by caching alone."
+   "explanation": "The persistence context can reuse an entity instance within its own scope, not across independent transactions. For two known purchase orders, the same assigned ID identifies the same row."
   },
   {
-   "q": "A developer adds a new Loan only to Member.loans, where loans is mapped with mappedBy = \"member\", and then flushes the transaction without setting the loan's member. What happens to the loan row?",
+   "q": "A report joins an order to its three lines and independently joins it to its four notes. Before grouping or deduplication, how many result rows does that order contribute, and why?",
    "options": [
-    "The member_id column stays empty, because the owning side Loan.member was never assigned",
-    "A new join table is created to link the member and the loan",
-    "The member_id column is set automatically because the collection is annotated with @OneToMany",
-    "The insert fails because the database cannot store a loan without a member and no default is allowed"
+    "Twelve rows, because each line is paired with each note for that order.",
+    "Seven rows, because the line matches and note matches are appended together.",
+    "Four rows, because the larger collection determines the number of result rows.",
+    "Three rows, because the first collection join determines the number of result rows."
    ],
    "answer": 0,
-   "explanation": "With mappedBy, the inverse side does not control the foreign key. Only the owning side, Loan.member, writes member_id, so the application must set that reference, typically through a helper method that keeps both sides in sync."
+   "explanation": "Both joins contribute to the same flat result. Each of the three line matches is combined with each of the four note matches."
   },
   {
-   "q": "Customer embeds Address twice, once as billingAddress and once as shippingAddress. Why does Customer use @AttributeOverrides for each embedded field?",
+   "q": "A developer removes `@OrderBy(\"position ASC\")` from `PurchaseOrder.lines` but keeps `UNIQUE (order_id, line_position)`. What happens to the ordering guarantee?",
    "options": [
-    "Without overrides, the embeddable would need its own table with a separate primary key",
-    "Overrides turn the embedded values into separate entities with their own identity",
-    "Overrides are required for every embeddable, because JPA cannot map value types without them",
-    "Without overrides, both embedded copies would map to the same column names such as street, city, and zip"
+    "Both reads retain position order because each line position is unique within its order.",
+    "The navigating read retains position order, but the projection loses its position ordering.",
+    "Both reads lose position order because JPQL cannot sort an unmapped collection order.",
+    "The navigating read loses its position-order guarantee, but the projection still sorts explicitly."
    ],
    "answer": 3,
-   "explanation": "Both embedded copies would otherwise use the same default column names on the same row. AttributeOverride gives each copy distinct column names, such as billing_street and shipping_street, while the values remain columns in the Customer table."
+   "explanation": "The unique constraint prevents duplicate positions within an order; it does not sort rows. The projection still has its own `ORDER BY` on order ID and line position."
   },
   {
-   "q": "Which statement correctly distinguishes Java reference identity, Java equality, and database primary keys?",
+   "q": "Inside a transaction, the first call to `purchase.getLines()` issues SQL before the caller invokes `.stream()`. Which line explains why?",
    "options": [
-    "== compares the contents of two objects, equals compares references, and the primary key compares row order",
-    "== compares references, equals follows the class's equality rule, and a primary key identifies a database row",
-    "== and equals are always identical for entities, and the primary key is only used during query optimisation",
-    "== compares database rows, equals compares persistence contexts, and the primary key identifies the class"
+    "`return List.copyOf(lines);` promotes the association to eager loading for later queries.",
+    "`return List.copyOf(lines);` reads the collection contents to build the defensive copy.",
+    "`@OrderBy(\"position ASC\")` runs a separate query to sort the collection on each access.",
+    "`@OneToMany(mappedBy = \"order\")` loads the collection before the getter body can run."
    ],
    "answer": 1,
-   "explanation": "Reference identity, value-style equality defined by the class, and a database primary key are distinct ideas. Two Java objects can represent the same database row without being the same instance."
+   "explanation": "An uninitialized Hibernate collection must load its elements when `List.copyOf` reads them. The stream is not the first operation that needs the contents."
   },
   {
-   "q": "An application maps Item as a SINGLE_TABLE hierarchy with discriminator column item_kind, and Book and Dvd as subclasses. Which description of the resulting schema is correct?",
+   "q": "The navigating read returns 20 orders with three lines each. Across all 60 lines there are only five distinct products. With a fresh persistence context and no extra fetching or caching, how many SQL statements does the read issue?",
    "options": [
-    "All rows share one table, item_kind identifies each row's concrete type, and Dvd-only columns are null for Book rows",
-    "Book and Dvd each get separate tables, and Item is stored only as a view over them",
-    "Only Book rows are stored, because the abstract Item class cannot be persisted and Dvd is ignored",
-    "Each subclass has its own table with a copy of the title column, and item_kind is used only in queries"
+    "26 statements: one for orders, 20 for collections, and five for products.",
+    "81 statements: one for orders, 20 for collections, and 60 for products.",
+    "66 statements: one for orders, 60 for collections, and five for products.",
+    "41 statements: one for orders, 20 for collections, and 20 for products."
    ],
    "answer": 0,
-   "explanation": "Single-table inheritance stores the hierarchy in one table with a discriminator value identifying the concrete type. Subclass-specific columns are nullable for rows of other types, which is one of the trade-offs of this strategy."
+   "explanation": "The first query loads the orders. Each order needs one collection load, and each distinct product needs one load because later references can reuse its state in the same persistence context."
   },
   {
-   "q": "Code loads all members, then for each member reads its loans, and for each loan reads its lazily loaded book. What is the best description of how the number of queries behaves?",
+   "q": "The warehouse screen now needs to show orders with no lines. For the same ID range, what do the two existing read methods return for an empty order?",
    "options": [
-    "It stays constant at two queries regardless of the data size, because the ORM caches every association",
-    "It is always exactly one query, because the ORM combines all associations into a single statement",
-    "It grows with the number of members and loans, because lazy access inside loops can issue a query per step",
-    "It depends only on the number of books, because loans and members are loaded without queries"
+    "Both return a placeholder row because both queries preserve the parent order.",
+    "Only the navigating read returns a placeholder because it starts from `PurchaseOrder`.",
+    "Neither returns a row because both produce pick rows from existing order lines.",
+    "Only the projected read returns a placeholder because it sorts by order ID."
    ],
    "answer": 2,
-   "explanation": "Following an object graph with lazy associations can trigger database work at each access inside a loop, so the query count can grow with the amount of data traversed. Checking the SQL that actually runs reveals this."
+   "explanation": "The navigating read flattens the line collections, so an empty collection contributes nothing. The projection starts at `OrderLine`, so it has no source row for an empty order."
   },
   {
-   "q": "Loan declares @ManyToOne with a field named member, but Member declares @OneToMany(mappedBy = \"owner\") on its loans collection. What problem does this cause?",
+   "q": "For the sample data, `ProjectedPickList.read(4201, 4201)` returns two records. What does Hibernate need to construct from the query result?",
    "options": [
-    "The loans collection becomes read-only, but the schema is still created correctly",
-    "The JPA provider cannot resolve the mappedBy target, so the mapping configuration fails",
-    "Both sides become owning sides, and the database creates two foreign key columns",
-    "The mismatch is ignored at runtime, and member_id is filled from the collection"
+    "One managed order with two managed lines, then one record from each line.",
+    "Two records from selected column values, without managing the related entities.",
+    "Two managed products with one line each, then one record from each product.",
+    "Two records that keep product proxies, without initializing the order's line collection."
    ],
    "answer": 1,
-   "explanation": "mappedBy must name the owning field on the other entity. Because no field called owner exists on Loan, the provider cannot resolve the relationship, and the mapping is invalid."
+   "explanation": "The JPQL constructor expression selects scalar values and passes them to the `PickRow` constructor. It does not select entity instances or put lazy associations into the records."
   },
   {
-   "q": "A Book has a Set<Author> mapped as a many-to-many association with no extra attributes. What does the generated join table typically hold?",
+   "q": "A team wants to change only the quantity on line `9002` while preserving the validation in `changeQuantity`. Which approach avoids unrelated loads and still persists the change?",
    "options": [
-    "A copy of each author's name and the book's ISBN, so lookups do not need foreign keys",
-    "The full author and book records, duplicated so that each link is self-contained",
-    "A single row per book containing a comma-separated list of author identifiers",
-    "Foreign keys to the book and author tables that together identify each linked pair"
+    "Fetch the line and product, invoke the rule, and wait for the product to flush.",
+    "Read a `PickRow`, replace its quantity, and let Hibernate flush the replacement record.",
+    "Find the line in a completed read transaction, then invoke the rule on the returned entity.",
+    "Find the managed line in a write transaction, invoke the rule, and let Hibernate flush."
    ],
    "answer": 3,
-   "explanation": "The lesson describes the join table as holding foreign keys to both tables. Each row records one link between a book and an author."
+   "explanation": "The rule needs only the managed line. Hibernate detects the changed quantity at flush without needing to initialize the order or product."
   },
   {
-   "q": "What is a main cost of using SINGLE_TABLE inheritance for Item, Book, and Dvd?",
+   "q": "During a write transaction, Hibernate flushes an `UPDATE` for the new quantity. The transaction then rolls back. What does a fresh read see, assuming no other writer changes the row?",
    "options": [
-    "Each subclass must have its own table, so queries across the hierarchy need joins",
-    "Subclass-specific columns share one table and may be null for rows of other subclasses",
-    "The discriminator column must be duplicated in every subclass table, increasing storage",
-    "Subclass instances cannot be loaded through a query on the superclass type"
+    "The new quantity, because sending the `UPDATE` makes the change durable.",
+    "The old quantity, because rollback cancels the database change made during flush.",
+    "The old quantity only if the `UPDATE` was still queued when rollback began.",
+    "The new quantity, because rollback restores Java state but not flushed SQL."
    ],
    "answer": 1,
-   "explanation": "A single table holds fields for the whole hierarchy, so columns that belong to one subclass can be empty for rows of other subclasses. The lesson names this nullable-column trade-off."
+   "explanation": "Flush sends SQL within the current transaction; it does not commit that transaction. A rollback undoes the flushed update."
   },
   {
-   "q": "Which statement about the object-relational mismatch is NOT correct?",
+   "q": "A developer changes `OrderLine.product` to eager loading to fix N+1 on the pick screen. What can the team safely conclude from that mapping change alone?",
    "options": [
-    "It means each model organises data differently, so mappings require explicit choices",
-    "It appears in areas such as granularity, identity, associations, inheritance, and navigation",
-    "It shows that Java or SQL is defective and that one of them should be abandoned for persistence",
-    "It is not removed by annotations, since mapping still decides keys, tables, and loading behaviour"
+    "Product names now come from one join, but line collections may still load separately.",
+    "Products initialize on the first `getName()` call, but the context can reuse them afterward.",
+    "Products must be available when lines load, but Hibernate may still use separate selects.",
+    "Products remain lazy for entity queries, but constructor projections now load them eagerly."
    ],
    "answer": 2,
-   "explanation": "The lesson states that neither model is wrong. The mismatch comes from the two models serving different purposes and organising data differently."
+   "explanation": "Eager loading requires the associated data to be available when the entity is loaded. It does not prescribe a SQL join, and a mapping change can affect reads beyond the pick screen."
   }
  ]
 }

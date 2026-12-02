@@ -1,0 +1,115 @@
+{
+ "title": "Grafana Dashboards Quiz",
+ "questions": [
+  {
+   "q": "The checkout dashboard shows a higher p95 with steady traffic and failure share. The instance panel shows that only one target's p95 rose. What is the strongest conclusion?",
+   "options": [
+    "A shared dependency is the likeliest cause because the service-wide estimate also rose.",
+    "The affected target is handling fewer attempts because the service failure share stayed steady.",
+    "The slowdown is localized in the measurements; investigate that target without assuming a cause.",
+    "The service-wide estimate is misleading because a real slowdown would raise every target's p95."
+   ],
+   "answer": 2,
+   "explanation": "The instance breakdown narrows where to investigate. A slowdown on one target can move the pooled p95, but the panels do not establish whether the cause is local or shared."
+  },
+  {
+   "q": "Three POST requests supply, in turn, quantity=2, quantity=0, and quantity=abc. Which timer increments does the demo record?",
+   "options": [
+    "One success and one failure; the nonnumeric quantity fails before the controller body runs.",
+    "Two successes and one failure; only the rejected numeric quantity counts as a failure.",
+    "One success and no failures; neither request that returns an error reaches the timer.",
+    "One success and two failures; both invalid quantities produce failed attempts."
+   ],
+   "answer": 0,
+   "explanation": "Binding converts the request parameter to an int before invoking the controller. Zero reaches the body and triggers the failure timer in finally; the nonnumeric value never reaches that block."
+  },
+  {
+   "q": "Measurements show that a checkout response spends much longer in serialization after the controller returns, with no change inside the controller body. What should happen to the demo metric?",
+   "options": [
+    "The attempt counts as a failure if serialization outlasts the controller body, but its duration is unchanged.",
+    "The attempt still counts as a success, and its recorded duration includes the serialization delay.",
+    "The attempt counts as a success only after serialization finishes, but its duration excludes serialization.",
+    "The attempt still counts as a success, and its recorded duration excludes the serialization delay."
+   ],
+   "answer": 3,
+   "explanation": "The controller selects the success timer before returning and stops the sample in finally. The web stack serializes the response afterward, outside the measured interval."
+  },
+  {
+   "q": "An attempt finishes after a successful scrape and before the next one. An operator refreshes Grafana in that gap. Which statement describes what the refresh can see?",
+   "options": [
+    "Prometheus can return the attempt at its completion time because Grafana supplies a new query end time.",
+    "Actuator can expose the update already, but Grafana cannot see it through Prometheus before a new scrape.",
+    "Grafana can read the updated timer directly while Prometheus waits for its next scheduled scrape.",
+    "The timer update becomes visible to Actuator and Prometheus together when Grafana issues a range query."
+   ],
+   "answer": 1,
+   "explanation": "The request updates the application registry immediately, but Grafana queries samples Prometheus has already collected. A dashboard refresh does not trigger a scrape of the application."
+  },
+  {
+   "q": "Two targets serve checkout traffic. One restarts while the other continues serving. Which computation best protects the throughput estimate from that restart?",
+   "options": [
+    "Apply the rate to each counter, then sum the resulting rates across outcomes and instances.",
+    "Sum counters by instance, apply the rate to each instance total, then average the resulting rates.",
+    "Sum counters by outcome, apply the rate to each outcome total, then sum the resulting rates.",
+    "Sum counters across outcomes and instances, then apply the rate to that one service total."
+   ],
+   "answer": 0,
+   "explanation": "Calculating the rate per counter lets Prometheus account for resets in that series. Summing across targets first can hide a reset behind growth on another target."
+  },
+  {
+   "q": "A target records a 70 ms attempt. Its classic histogram has buckets labeled le=\"0.05\", le=\"0.1\", le=\"0.2\", and le=\"+Inf\", with bounds in seconds. Which bucket counters increase?",
+   "options": [
+    "le=\"0.2\" and le=\"+Inf\" increase; le=\"0.05\" and le=\"0.1\" do not.",
+    "le=\"0.1\" and le=\"+Inf\" increase; le=\"0.05\" and le=\"0.2\" do not.",
+    "le=\"0.1\", le=\"0.2\", and le=\"+Inf\" increase; le=\"0.05\" does not.",
+    "Only le=\"0.1\" increases; the observation belongs exclusively to its first matching bucket."
+   ],
+   "answer": 2,
+   "explanation": "A classic histogram's bucket counts are cumulative. A duration of 0.07 seconds contributes to every bucket whose upper bound is at least 0.07 seconds."
+  },
+  {
+   "q": "An engineer copies the service p95 panel to show one line per instance, still combining outcomes. The engineer replaces sum by (le) with sum by (instance). What fixes the query?",
+   "options": [
+    "Group by (outcome, le) so each outcome retains the bounds needed to estimate instance latency.",
+    "Group by (instance, le) so each target retains its bucket bounds while outcomes are combined.",
+    "Keep grouping by (instance) and set the legend to show the bucket boundary for each target.",
+    "Group by (instance, outcome, le) so each instance retains a single estimate across its outcomes."
+   ],
+   "answer": 1,
+   "explanation": "The quantile calculation needs le to identify each bucket boundary and instance to keep targets separate. Omitting outcome from the grouping combines the outcomes."
+  },
+  {
+   "q": "One checkout instance handles ten times as many attempts as another. The dashboard calculates a traffic-weighted average of their p95 values. Why can this still differ from the service p95?",
+   "options": [
+    "The weighted average works only if both instances use the same histogram bucket boundaries.",
+    "The weighted average uses the wrong weights because latency must be weighted by total time, not traffic.",
+    "The weighted average works only if the throughput and latency queries both group by outcome.",
+    "Each p95 discards distribution detail that traffic weights cannot restore before the populations are pooled."
+   ],
+   "answer": 3,
+   "explanation": "One percentile per instance does not tell you how all its observations are distributed. Combine compatible bucket rates first, then estimate p95 for the pooled distribution."
+  },
+  {
+   "q": "Scrapes continue successfully, but no checkout attempts remain in the five-minute window. How should the overview represent that interval?",
+   "options": [
+    "Throughput and failure share are zero, while p95 has no meaningful value for the window.",
+    "Throughput is zero, while failure share and p95 have no meaningful value for the window.",
+    "Throughput is missing, while failure share is zero and p95 keeps its last measured value.",
+    "Throughput, failure share, and p95 are all zero because the counters did not change."
+   ],
+   "answer": 1,
+   "explanation": "Unchanged counters yield zero throughput, but zero attempts gives the failure ratio a zero denominator and leaves the histogram with no observations for estimating p95."
+  },
+  {
+   "q": "A panel evaluates rate(...[5m]) every 30 seconds. An operator changes the query step to 10 seconds without changing the expression or scrape schedule. What does that change?",
+   "options": [
+    "It evaluates at the original spacing but reduces the lookback window to 10 seconds.",
+    "It evaluates every 10 seconds and asks Prometheus to collect new samples at that cadence.",
+    "It evaluates every 10 seconds but still uses a five-minute lookback over the stored samples.",
+    "It evaluates every 10 seconds and limits each calculation to the samples since the previous evaluation."
+   ],
+   "answer": 2,
+   "explanation": "The step controls the spacing between evaluations. The range selector controls how far each evaluation looks back, and neither setting changes the scrape schedule."
+  }
+ ]
+}

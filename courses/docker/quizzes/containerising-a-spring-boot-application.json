@@ -1,0 +1,115 @@
+{
+ "title": "Containerising a Spring Boot Application Quiz",
+ "questions": [
+  {
+   "q": "The build host has Docker but no host Java or Maven. The deployment host must run the API without a checkout or access to Maven repositories. Which design satisfies both requirements?",
+   "options": [
+    "Compile in the JDK stage, then copy the compiled classes into the JRE stage and start the application class directly.",
+    "Compile in the Maven stage, then copy the project and Maven cache into the final stage and run spring-boot:run.",
+    "Package in the Maven stage, then copy the repackaged Boot JAR into the JRE stage and start it with java -jar.",
+    "Package in the Maven stage, then mount its target directory into a JRE container on the deployment host."
+   ],
+   "answer": 2,
+   "explanation": "The Maven stage supplies the build tools without relying on the host. The repackaged Boot JAR contains the application classes, dependencies, and launcher, so the runtime stage needs only that artifact and Java."
+  },
+  {
+   "q": "You change the status returned by OrderLookup and rebuild on the same builder. The Maven instruction runs again, but almost no dependencies are downloaded. What explains both observations?",
+   "options": [
+    "The source copy invalidates the Maven step result, while the cache mount can still hold the previously downloaded dependencies.",
+    "The source copy invalidates the Maven cache mount, while the previous runtime image supplies the downloaded dependencies.",
+    "The Maven step result is reused, while the final copy recompiles the changed source using the existing dependencies.",
+    "The Maven step reruns to refresh the runtime base, while the source copy preserves dependencies in the final image."
+   ],
+   "answer": 0,
+   "explanation": "Changing the copied source invalidates the cached result of the Maven instruction. The cache mount is separate from that result and can retain dependencies across runs without including them in the final image."
+  },
+  {
+   "q": "You change only the Maven project version from 1.0.0 to 1.1.0 and rebuild with the same Dockerfile and docker build tag. What happens to the artifact path and image tag?",
+   "options": [
+    "Maven writes target/orders-1.1.0.jar, and Docker keeps the explicitly supplied orders-api:1.0.0 tag.",
+    "Maven writes target/orders.jar, and Docker reads the archive version to apply the orders-api:1.1.0 tag.",
+    "Maven writes target/orders-1.1.0.jar, and the final copy resolves the new name from the project version.",
+    "Maven writes target/orders.jar, and Docker assigns the explicitly supplied orders-api:1.0.0 tag."
+   ],
+   "answer": 3,
+   "explanation": "The Maven finalName fixes the artifact name at orders.jar. Docker takes the image tag from the build command, not from the Maven project version."
+  },
+  {
+   "q": "A container was created from orders-api:1.0.0 before you changed the fixed status from PAID to SHIPPED. You rebuild the same tag, but requests to the old container still return PAID. How do you test the rebuilt image?",
+   "options": [
+    "Restart the existing container so Docker resolves its original tag against the newly built image.",
+    "Create a new container from the rebuilt tag, using another host port or freeing the original port.",
+    "Stop and start the existing container so Docker replaces its application files with the new image layers.",
+    "Assign the rebuilt image a new tag and restart the existing container without changing its port mapping."
+   ],
+   "answer": 1,
+   "explanation": "Rebuilding changes what the tag points to, not the image already associated with a container. A new container uses the rebuilt image and needs an available host port."
+  },
+  {
+   "q": "Tomcat logs that it started on port 8080. The container was launched with --publish 127.0.0.1:18080:18080, and no SERVER_PORT override is set. Which change restores host access at port 18080 without changing the application port?",
+   "options": [
+    "Recreate the container with --publish 127.0.0.1:18080:8080 and keep the packaged port setting.",
+    "Recreate the container with --publish 127.0.0.1:8080:18080 and keep the packaged port setting.",
+    "Change EXPOSE to 18080, rebuild the image, and recreate the container with the original mapping.",
+    "Keep the existing container and send the host request to port 8080 instead of port 18080."
+   ],
+   "answer": 0,
+   "explanation": "The publish argument specifies the host address, host port, and container port in that order. Tomcat listens on container port 8080, so the mapping must forward host port 18080 there."
+  },
+  {
+   "q": "You must keep using the same image and host URL at http://127.0.0.1:18080, but the application must listen on container port 9090. Which runtime configuration works?",
+   "options": [
+    "Set SERVER_PORT=9090 and publish 127.0.0.1:9090:18080.",
+    "Set SERVER_PORT=18080 and publish 127.0.0.1:18080:9090.",
+    "Set SERVER_PORT=9090 and publish 127.0.0.1:18080:9090.",
+    "Set SERVER_PORT=9090 and publish 127.0.0.1:18080:8080."
+   ],
+   "answer": 2,
+   "explanation": "SERVER_PORT overrides the application's packaged port, while the publish mapping controls where host traffic is forwarded. The host port remains 18080 and the destination becomes 9090, regardless of EXPOSE."
+  },
+  {
+   "q": "Why does the executable JAR launch JarLauncher rather than declaring OrdersApplication directly as its manifest main class?",
+   "options": [
+    "JarLauncher loads Tomcat from the JRE base before starting the application with the other dependencies in the archive.",
+    "JarLauncher makes the application classes and nested dependency JARs visible before invoking the application's main method.",
+    "JarLauncher retrieves the required runtime dependencies through Maven before passing control to the application main method.",
+    "JarLauncher converts the JVM's ordinary class path into separate dependency files stored alongside the executable JAR."
+   ],
+   "answer": 1,
+   "explanation": "An ordinary class path pointing at the outer JAR does not automatically include the dependencies nested under BOOT-INF/lib. JarLauncher uses a class loader that understands the archive layout and then invokes the application's main method."
+  },
+  {
+   "q": "Imagine OrderLookup fails during singleton creation after Boot has constructed the embedded Tomcat server. What should you expect from this startup attempt?",
+   "options": [
+    "Tomcat's connector accepts connections, but lookups fail once the dispatcher tries to construct OrderLookup for a request.",
+    "Docker opens the application socket through the published mapping, but Spring MVC responds with 404 until startup completes.",
+    "Spring finishes startup because an injected singleton is initialized only after the first request reaches its controller.",
+    "The server object can already exist, but startup fails before Boot puts the application connector into service."
+   ],
+   "answer": 3,
+   "explanation": "Boot creates Tomcat during onRefresh() but starts the application connector later, during finishRefresh(). A failure while creating an application singleton prevents startup from reaching that later step."
+  },
+  {
+   "q": "In the unchanged example, requests to /orders/42 and /orders/99 reach the same running container. What accounts for their different responses?",
+   "options": [
+    "Spring MVC maps only the known order ID to the controller, so the other ID returns 404 before service lookup.",
+    "The same service handles both IDs, and ResponseEntity.of maps a present Optional to 200 and an empty one to 404.",
+    "The same service returns an empty Optional for the missing order, and Jackson serializes it as a 200 response.",
+    "The controller handles both IDs, but Spring creates a separate OrderLookup for each request to choose its response."
+   ],
+   "answer": 1,
+   "explanation": "Both paths match /orders/{id} and reach the same singleton controller and service. ResponseEntity.of turns the result for order 42 into a response with a body and the empty result for order 99 into a not-found response."
+  },
+  {
+   "q": "The team adds a database to the API, but its probe still calls an endpoint that returns the same fixed order without querying the database. The probe passes while the database is unavailable. What conclusion is justified?",
+   "options": [
+    "The successful probe establishes database connectivity, but it cannot establish whether the expected order exists in the database.",
+    "The fixed response establishes database readiness because Tomcat starts only after the application's singleton beans are created.",
+    "The checked HTTP path works, but its success does not establish readiness for traffic that requires the database.",
+    "The published port is reachable, but using fixed data means the probe cannot verify that Spring MVC processed the request."
+   ],
+   "answer": 2,
+   "explanation": "A readiness check proves only what it exercises. The fixed lookup verifies that a request reaches the application and receives a response, but it never tests database access."
+  }
+ ]
+}

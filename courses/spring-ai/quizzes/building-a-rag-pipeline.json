@@ -1,0 +1,115 @@
+{
+ "title": "Building a RAG Pipeline Quiz",
+ "questions": [
+  {
+   "q": "A supervisor authorized only for North asks the service to use the South manual, edition 2026-10. North's approved edition is 2026-11. If the service proceeds with a search, which eligibility rule should it apply before ranking?",
+   "options": [
+    "Use North from the supervisor's identity and 2026-10 from the question.",
+    "Use South from the question and look up South's approved edition.",
+    "Use North from the supervisor's identity and 2026-11 from approval records.",
+    "Use North from the supervisor's identity and rank across all North editions."
+   ],
+   "answer": 2,
+   "explanation": "The question supplies search text, not authorization or edition selection. The server resolves both warehouse and approved edition from trusted records before ranking eligible chunks."
+  },
+  {
+   "q": "After a migration to an advisor, the model runs even when no citable passages remain, and citation validation runs a second search to reconstruct the labels. What change restores both guarantees of the original service?",
+   "options": [
+    "Gate the chat call on the final evidence and reuse the label map from the prompt.",
+    "Gate answer publication on the final evidence and reuse the label map from the prompt.",
+    "Gate the chat call on raw search hits and reuse the label map from the prompt.",
+    "Gate the chat call on the final evidence and rebuild the label map with a fresh search."
+   ],
+   "answer": 0,
+   "explanation": "The no-chat decision must happen after evidence selection but before model invocation. Citation validation must use the exact map built for the prompt, not a new search that could return different passages or ordering."
+  },
+  {
+   "q": "Maven resolves the target Boot and Spring AI versions, but the Spring AI release documentation does not support that Boot line. What should the team do before using the example?",
+   "options": [
+    "Keep the target pair once a startup smoke test confirms the model and store beans load.",
+    "Keep the Boot target and override individual Spring Framework jars to match the AI release.",
+    "Keep the target pair once Maven resolves the AI BOM and both AI starter dependencies.",
+    "Use a published, supported Boot and Spring AI pair and import that AI release's BOM."
+   ],
+   "answer": 3,
+   "explanation": "Dependency resolution and a successful startup do not establish release compatibility. Use a supported pair and consult its reference for API differences rather than overriding Framework jars."
+  },
+  {
+   "q": "A replacement embedding model produces vectors with the same number of dimensions as the old model. Which migration preserves a meaningful comparison between query and passage vectors?",
+   "options": [
+    "Keep the stored vectors and recalibrate the similarity cutoff using the new query model.",
+    "Re-embed the passages and switch query embeddings to the same model and configuration.",
+    "Embed only newly published passages with the replacement and rank both sets together.",
+    "Re-embed all passages with the replacement but keep the old model for query embeddings."
+   ],
+   "answer": 1,
+   "explanation": "Equal dimensions make the vectors structurally compatible, not comparable. The query and indexed passages must use the same embedding model and configuration."
+  },
+  {
+   "q": "Consider three calls to the sample service: a search yields no usable passages, a search throws QueryTimeoutException, and a provider authentication exception escapes from similaritySearch. What happens, respectively?",
+   "options": [
+    "Return NO_EVIDENCE; return RETRIEVAL_UNAVAILABLE; propagate the exception.",
+    "Return NO_EVIDENCE; propagate the exception; return RETRIEVAL_UNAVAILABLE.",
+    "Return RETRIEVAL_UNAVAILABLE; return NO_EVIDENCE; propagate the exception.",
+    "Return NO_EVIDENCE; return RETRIEVAL_UNAVAILABLE; return UNUSABLE_ANSWER."
+   ],
+   "answer": 0,
+   "explanation": "The service returns NO_EVIDENCE after a completed search with no citable passages. It catches QueryTimeoutException specifically; an authentication failure keeps its own error path."
+  },
+  {
+   "q": "Search returns four hits in order: a passage without a source, usable §4.2, a passage with blank text, and usable §7.1. An otherwise valid draft cites P2, P1, and P2 in that order. What does the service return?",
+   "options": [
+    "ANSWERED, with sources ordered as §4.2, then §7.1.",
+    "ANSWERED, with sources ordered as §7.1, §4.2, then §7.1.",
+    "ANSWERED, with sources ordered as §7.1, then §4.2.",
+    "UNUSABLE_ANSWER, with no text and no sources."
+   ],
+   "answer": 2,
+   "explanation": "Skipped hits do not consume labels, so P1 maps to §4.2 and P2 to §7.1. The linked set removes duplicate source references while preserving the order in which the draft first cites them."
+  },
+  {
+   "q": "P1 is present in the request's label map. Which raw reply produces ANSWERED in the sample validator?",
+   "options": [
+    "{\"decision\":\"answer\",\"text\":\"Only the shift lead may approve a restart.\"}",
+    "{\"decision\":\"answer\",\"text\":\"Ask the shift lead.\",\"labels\":[\"P1\"]}",
+    "{\"decision\":\"answer\",\"text\":\"Shift lead.\",\"labels\":[\"P1\"],\"ok\":true}",
+    "{\"decision\":\"answer\",\"text\":\"The shift lead.\",\"labels\":[\"P1\"]} {}"
+   ],
+   "answer": 1,
+   "explanation": "The reader requires all record fields and rejects unknown fields and trailing JSON tokens. The validator then requires nonblank answer text and at least one known citation label."
+  },
+  {
+   "q": "The only supplied passage says only the shift lead can approve a restart. A well-formed draft says any operator can approve one and cites that passage's valid label. What does the sample service do?",
+   "options": [
+    "Returns UNUSABLE_ANSWER because the draft contradicts its cited passage.",
+    "Returns NO_EVIDENCE because the cited passage does not support the draft.",
+    "Returns ANSWERED after replacing the contradicted claim with the cited passage.",
+    "Returns ANSWERED even though the draft contradicts its cited passage."
+   ],
+   "answer": 3,
+   "explanation": "The validator checks structure and citation membership. It neither judges whether the cited text supports the draft nor rewrites claims to match the evidence."
+  },
+  {
+   "q": "A team wraps retrieval and chat in one database transaction. When chat slows down, the connection pool saturates even though SQL remains fast. Which change directly addresses the problem described in the lesson?",
+   "options": [
+    "Move chat to a bounded executor but await it before ending the transaction.",
+    "End the database work and its transaction before making the chat call.",
+    "Shorten the JDBC query timeout but keep chat inside the same transaction.",
+    "Mark the whole transaction read-only and keep it open until validation finishes."
+   ],
+   "answer": 1,
+   "explanation": "A transaction spanning both stages can keep a pooled JDBC connection checked out while chat waits on the provider. Ending the transaction first allows the connection to return to the pool."
+  },
+  {
+   "q": "The service switches to streaming model output. Clients must never see generated text from a draft that later fails citation validation. Which response policy preserves that requirement?",
+   "options": [
+    "Forward text fragments as they arrive and withhold only the invalid references.",
+    "Hold fragments until a recognized label appears and then forward the remaining text.",
+    "Buffer the complete draft, validate it, and release generated text only on success.",
+    "Publish fragments as provisional text and retract them if final validation fails."
+   ],
+   "answer": 2,
+   "explanation": "A later fragment can introduce an invalid label or make the reply malformed. Retraction cannot undo disclosure, so validation must finish before any generated text is released."
+  }
+ ]
+}

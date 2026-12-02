@@ -1,0 +1,115 @@
+{
+ "title": "Pub/Sub and Streams Quiz",
+ "questions": [
+  {
+   "q": "Two catalog instances are subscribed when Redis processes PUBLISH. A third reconnects afterward. The publisher sees a receiver count of 2. What can it conclude?",
+   "options": [
+    "Two local evictions completed, and the third instance must wait for cache expiry.",
+    "Two callbacks began running, and the third instance can request the last missed signal.",
+    "Two subscribers were counted, but neither eviction is confirmed and there is no replay.",
+    "Two signals remain buffered until eviction, and the third instance can read its copy on reconnect."
+   ],
+   "answer": 2,
+   "explanation": "The receiver count describes delivery to subscribers, not execution of their Java callbacks. Redis does not keep a channel history for disconnected clients."
+  },
+  {
+   "q": "A stream already contains ten entries. The search group is created at 0-0 and the audit group at $. One more entry is appended before either group reads. If both groups read with > until caught up, what can they receive?",
+   "options": [
+    "Search receives all eleven entries; audit receives only the new entry.",
+    "Search receives only the new entry; audit receives all eleven entries.",
+    "Whichever group reads first receives all eleven entries; the other receives none.",
+    "Search receives the ten original entries; audit receives only the new entry."
+   ],
+   "answer": 0,
+   "explanation": "The search group starts before the existing history. The audit group starts at the end as it stood when the group was created. Their delivery positions are independent, so both can receive the new entry."
+  },
+  {
+   "q": "In the worker shown, Redis delivers four entries in one batch. The first entry's SQL and acknowledgment succeed, but parsing the second entry throws. What is left in the group's pending entries list from that batch?",
+   "options": [
+    "Only the third and fourth entries are pending because attempting the second entry clears its delivery.",
+    "Only the second entry is pending; the third and fourth become eligible for the next read with >.",
+    "All four entries are pending because the loop failed before the batch could complete.",
+    "The second, third, and fourth entries are pending, even though the last two never reached the handler."
+   ],
+   "answer": 3,
+   "explanation": "Redis marks all four deliveries pending before Java iterates over the batch. The first acknowledgment clears one entry; the exception leaves the other three pending."
+  },
+  {
+   "q": "A developer wraps applyAndAcknowledge in a PostgreSQL transaction, so the database commit occurs only after the method returns. XACK succeeds, but the database commit fails. What is the resulting failure?",
+   "options": [
+    "The rollback restores the pending record, so recovery can retry the failed write.",
+    "The write is not committed, but normal pending recovery can no longer find the delivery.",
+    "The group rewinds its delivery position, so a read with > returns the entry again.",
+    "The write is not committed, but XAUTOCLAIM recovers the entry once its idle time expires."
+   ],
+   "answer": 1,
+   "explanation": "PostgreSQL rollback cannot undo a Redis acknowledgment. The entry may still exist in the stream, but it is no longer pending for that group. The handler must acknowledge after the actual commit."
+  },
+  {
+   "q": "Versions 17 and 18 of the same SKU are delivered to different workers. Version 18 commits first. Another worker then applies version 17 using the lesson's upsert. What should it do?",
+   "options": [
+    "Leave version 18 unchanged and acknowledge version 17 as already superseded.",
+    "Store version 17 and acknowledge it because both deliveries belong to the same group.",
+    "Leave version 18 unchanged and keep version 17 pending for a later retry.",
+    "Store version 17 only if its stream ID is greater, then acknowledge it."
+   ],
+   "answer": 0,
+   "explanation": "The upsert compares business versions, not stream IDs. A zero-row update is successful handling when the projection already contains a newer version."
+  },
+  {
+   "q": "Worker A receives a batch of 16 entries. While it is still processing earlier entries, Worker B successfully claims the last entry after it crosses the idle threshold. What has Redis established?",
+   "options": [
+    "The entry exceeded the threshold while A was actively running that entry's SQL statement.",
+    "The pending entry is now owned by B, and A's original copy can no longer be applied.",
+    "The pending entry is now owned by B, but A can still reach its original copy.",
+    "The entry exceeded the threshold because A stopped issuing reads for new group deliveries."
+   ],
+   "answer": 2,
+   "explanation": "Idle time is measured from delivery or claim and includes time spent waiting in the batch. Claiming transfers pending ownership without cancelling code on the previous worker."
+  },
+  {
+   "q": "Worker A exits without acknowledging its last delivery. Worker B issues XREADGROUP with the same group, its own consumer name, and offset 0. What does this read ask for?",
+   "options": [
+    "Any pending entries in the group, without changing their current ownership.",
+    "Entries already pending for B, without taking over A's unfinished work.",
+    "Any idle entries owned by A, with ownership transferred to B on delivery.",
+    "Retained entries from the start of the stream, regardless of delivery history."
+   ],
+   "answer": 1,
+   "explanation": "A group read with offset 0 reads the named consumer's own pending history. To take over another consumer's sufficiently idle deliveries, use a claim operation."
+  },
+  {
+   "q": "An XAUTOCLAIM call with COUNT 16 returns no entries but gives the recovery loop a scan cursor other than 0-0. What should the loop do to finish this pass?",
+   "options": [
+    "Restart at 0-0 immediately; an empty batch means the scan lost its position.",
+    "Stop this pass; a nonzero cursor only matters when the call claims an entry.",
+    "Use the cursor with XREADGROUP to fetch entries the claim scan skipped.",
+    "Call XAUTOCLAIM with the returned cursor and continue until it returns 0-0."
+   ],
+   "answer": 3,
+   "explanation": "A scan can traverse pending records without finding one that qualifies for claiming. The returned cursor, not the number of claimed entries, tells the loop whether this pass is complete."
+  },
+  {
+   "q": "An entry is trimmed under the default KEEPREF behavior. XPENDING still lists its ID, but a range read confirms its payload is gone. What can the team rely on to recover the missing effect?",
+   "options": [
+    "A claim after the idle threshold, using the pending reference to recover the original fields.",
+    "A rebuild from authoritative data or a replay from another retained copy of the event.",
+    "A read with offset 0 by the original consumer, using its private copy of the payload.",
+    "A new group created at 0-0, using a fresh delivery position to retrieve the entry."
+   ],
+   "answer": 1,
+   "explanation": "KEEPREF can preserve pending bookkeeping after removing the stream entry. Neither a claim nor a different reader can reconstruct the fields from that bookkeeping."
+  },
+  {
+   "q": "A request reads version 17 before version 18 commits, then pauses. The commit completes and a healthy subscriber evicts the SKU. The paused request now resumes and caches version 17. What does a finite cache lifetime accomplish?",
+   "options": [
+    "It starts at the database read, so the delayed cache fill expires on the commit's schedule.",
+    "It makes the eviction cover the in-flight read because the subscriber received it before the fill.",
+    "It limits how long that stale fill remains after insertion, but does not prevent the fill.",
+    "It prevents the stale fill from being used because eviction invalidates all older reads."
+   ],
+   "answer": 2,
+   "explanation": "An eviction removes the value currently in the cache; it does not cancel an in-flight read. Expiry limits the lifetime of the stale entry once it is inserted."
+  }
+ ]
+}

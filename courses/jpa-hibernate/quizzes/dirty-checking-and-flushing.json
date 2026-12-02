@@ -1,0 +1,115 @@
+{
+ "title": "Dirty Checking and Flushing Quiz",
+ "questions": [
+  {
+   "q": "A service loads MUG-001 at 24, changes the managed quantity to 17, and runs the low-stock JPQL count with FlushModeType.COMMIT. What can the service safely assume before commit?",
+   "options": [
+    "The managed object reports 24 until synchronization, but the count may use either quantity.",
+    "The managed object reports 17, and the count must use 24 because COMMIT excludes earlier synchronization.",
+    "The managed object reports 17, but Jakarta Persistence leaves the count's treatment of the pending change unspecified.",
+    "The managed object reports 17, and the count must use 17 because the query reads the mapped table."
+   ],
+   "answer": 2,
+   "explanation": "The Java assignment takes effect immediately. Under COMMIT, Jakarta Persistence does not specify how pending changes affect queries run before commit."
+  },
+  {
+   "q": "Run readTooSoon(\"MUG-001\", 17) from a committed quantity of 24, in a fresh transaction with no other work. What does the method return, and what does a separate read see after the call succeeds?",
+   "options": [
+    "It returns 24, and the separate read sees 17 because the update is flushed after the JDBC read.",
+    "It returns 17, and the separate read sees 17 because both reads follow synchronization.",
+    "It returns 24, and the separate read sees 24 because the JDBC read prevents synchronization.",
+    "It returns 17, and the separate read sees 24 because the update remains uncommitted."
+   ],
+   "answer": 0,
+   "explanation": "JdbcTemplate does not trigger a Hibernate flush, so its SELECT reads 24. The still-managed entity is flushed during normal transaction completion, and the committed row then contains 17."
+  },
+  {
+   "q": "A write service changes a managed stock item and must read the new value through JdbcTemplate before deciding what else to do. Under the lesson's single-data-source setup, which change meets that requirement without committing early?",
+   "options": [
+    "Flush the entity manager, then read through a separate PostgreSQL connection before commit.",
+    "Set the flush mode to AUTO, then read with JdbcTemplate in the same transaction.",
+    "Clear the entity manager, then read with JdbcTemplate in the same transaction.",
+    "Flush the entity manager, then read with JdbcTemplate in the same transaction."
+   ],
+   "answer": 3,
+   "explanation": "An explicit flush sends the update without ending the transaction. JdbcTemplate participates in that transaction and can read the write; a separate connection cannot be used to read it before commit."
+  },
+  {
+   "q": "A service has two pending stock updates. The current recount is valid, but the database will reject the other update when it is executed. What can happen when the service calls entityManager.flush() immediately after the valid recount?",
+   "options": [
+    "The call can leave the invalid update for commit because flushing selects changes read by the next query.",
+    "The call can fail on the other update because flushing synchronizes pending work across the persistence context.",
+    "The call can succeed on the current update because flushing selects the entity changed most recently.",
+    "The call can skip the invalid update because flush sends only changes that pass database constraints."
+   ],
+   "answer": 1,
+   "explanation": "The position of a flush call does not limit it to the nearest mutation. Another pending write in the same persistence context can cause the flush to fail."
+  },
+  {
+   "q": "A service calls flush() before returning, and the call succeeds. Which conclusion can the service draw about database constraint checks?",
+   "options": [
+    "Checks performed during statement execution have passed, but a deferred constraint can still fail at commit.",
+    "Checks for flushed rows are complete, so a commit-time constraint failure must involve a later write.",
+    "Checks still wait until commit because executing statements and evaluating their constraints happen separately.",
+    "All checks are complete for the transaction, though the service could still throw an exception before returning."
+   ],
+   "answer": 0,
+   "explanation": "Flushing executes pending SQL and can expose statement-time violations. It does not force every deferred constraint to be checked or guarantee that commit will succeed."
+  },
+  {
+   "q": "A new write transaction starts with quantity 24. The service changes it to 17, successfully flushes, and throws an IllegalStateException that leaves the transactional method. Under Spring's default rules, what does a new transaction see after the failed call?",
+   "options": [
+    "It sees 17 because the update reached PostgreSQL before the exception escaped.",
+    "It sees 17 because exceptions thrown after flushing do not affect the writes already sent.",
+    "It sees 24 because the unchecked exception triggers rollback even though the update ran.",
+    "It sees 24 because Hibernate postpones a flushed update until the service returns normally."
+   ],
+   "answer": 2,
+   "explanation": "IllegalStateException is unchecked and triggers rollback by default. PostgreSQL received the update at flush time, but rollback undoes it."
+  },
+  {
+   "q": "An outer write transaction calls recountAndCountLowStock through the Spring bean. The method joins that transaction, flushes before the count, and returns 1 to the outer method. The outer method then throws an unchecked exception that escapes its transaction boundary. What happens?",
+   "options": [
+    "The count correctly included the mug, and the inner method's return committed the quantity change.",
+    "The count correctly included the mug, but the outer rollback undoes the quantity change.",
+    "The count could not have included the mug because the outer transaction had not yet committed.",
+    "The outer rollback undoes only writes performed after the inner method returned its count."
+   ],
+   "answer": 1,
+   "explanation": "The count reads the transaction's own flushed update. The inner method does not own the commit, so the outer rollback still undoes that update."
+  },
+  {
+   "q": "A service loads a stock item at 24, detaches it, changes it to 17, and explicitly flushes. No other code changes the row. The Java reference reports 17, but the committed row still shows 24. Which fix restores the update using dirty checking?",
+   "options": [
+    "Flush before detaching, then recount on the original reference and let the transaction commit.",
+    "Recount after detaching, then call find again and leave the returned managed instance unchanged.",
+    "Recount after detaching, then run an overlapping JPQL query before the transaction commits.",
+    "Load the item in a writable transaction and recount on the instance that remains managed."
+   ],
+   "answer": 3,
+   "explanation": "Detaching stops Hibernate from tracking the original instance. Mutating the managed instance in a write transaction lets dirty checking detect the change."
+  },
+  {
+   "q": "A Spring service starts a read-only transaction and calls a different bean's plain @Transactional recount method. The recount joins the existing transaction, changes a field, and returns normally. What is the appropriate fix if the recount is part of the same unit of work?",
+   "options": [
+    "Keep the outer transaction read-only and add flush() to make the inner method writable.",
+    "Make the outer transaction writable so the joined recount runs under the intended write policy.",
+    "Set the inner entity manager to COMMIT mode so the inner annotation overrides the outer setting.",
+    "Add a JDBC read after recounting so the connection recognizes that the transaction includes a write."
+   ],
+   "answer": 1,
+   "explanation": "Joining an existing read-only transaction does not upgrade it. Hibernate can suppress automatic flushing, and PostgreSQL can reject writes in an actual read-only transaction. The write policy belongs at the boundary that starts the transaction."
+  },
+  {
+   "q": "In the lesson's snapshot-based path, a debugger stops just after recount changes 24 to 17 and before a flush check begins. Where are the values and the update action at that point?",
+   "options": [
+    "The entity holds 17, the loaded state holds 17, and the action queue retains 24 for dirty checking.",
+    "The entity holds 17, the loaded state holds 24, and the field assignment has already queued an update action.",
+    "The entity holds 17, the loaded state holds 24, and the field assignment has not queued an update action.",
+    "The entity holds 24, the loaded state holds 24, and the action queue retains 17 until synchronization."
+   ],
+   "answer": 2,
+   "explanation": "The live entity and its loaded snapshot hold different values. On the snapshot-based path, Hibernate detects the difference and prepares an update action during flush processing, not during the assignment."
+  }
+ ]
+}

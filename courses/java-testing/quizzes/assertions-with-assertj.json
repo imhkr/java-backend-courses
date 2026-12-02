@@ -1,0 +1,115 @@
+{
+ "title": "Assertions with AssertJ Quiz",
+ "questions": [
+  {
+   "q": "The only test for free shipping uses a subtotal of 6,000 cents and expects zero. Which additional test detects a change from `>= 5_000` to `> 5_000`?",
+   "options": [
+    "Quote 4,999 cents and expect a 400-cent fee.",
+    "Quote 5,001 cents and expect a zero-cent fee.",
+    "Quote 5,000 cents and expect a zero-cent fee.",
+    "Quote 4,998 cents and expect a 400-cent fee."
+   ],
+   "answer": 2,
+   "explanation": "The two comparisons disagree only at exactly 5,000 cents. The requirement waives the fee at that subtotal."
+  },
+  {
+   "q": "A test uses `assertThat(promisedDate.equals(actualDate)).as(\"Monday order\").isTrue()`. The failure must show the promised and actual dates as separate values. Which replacement does that?",
+   "options": [
+    "`assertThat(actualDate).as(\"Monday order\").isEqualTo(promisedDate)`",
+    "`assertThat(promisedDate).as(\"Monday order\").isEqualTo(actualDate)`",
+    "`assertThat(actualDate.equals(promisedDate)).as(\"Monday order\").isEqualTo(true)`",
+    "`assertThat(promisedDate.equals(actualDate)).as(\"Monday order\").isEqualTo(true)`"
+   ],
+   "answer": 0,
+   "explanation": "Pass the observed date to `assertThat` and the promised date to `isEqualTo`. This preserves both dates and labels them correctly as actual and expected."
+  },
+  {
+   "q": "`assertThat(actualDate).isEqualTo(promisedDate).as(\"ship date\")` compiles, but the failure report lacks the description. Why?",
+   "options": [
+    "AssertJ discards descriptions when a date comparison uses default equality.",
+    "JUnit reads descriptions only from the first assertion in a test.",
+    "AssertJ stores descriptions only when the actual and expected values match.",
+    "The failed comparison throws before Java can call `as(...)`."
+   ],
+   "answer": 3,
+   "explanation": "The calls execute in order. Set the description before `isEqualTo` so AssertJ has it when the comparison fails."
+  },
+  {
+   "q": "After extracting SKUs, a warehouse result must contain two `MUG` entries and one `FILTER` entry. Order is unspecified. Which check rejects `[MUG, FILTER, FILTER]` while allowing every valid ordering?",
+   "options": [
+    "Check size three and require both distinct SKUs to be present.",
+    "Use `containsExactlyInAnyOrder(\"MUG\", \"MUG\", \"FILTER\")` on the extracted SKUs.",
+    "Use `containsExactly(\"MUG\", \"MUG\", \"FILTER\")` on the extracted SKUs.",
+    "Compare the distinct SKU sets after checking the total size."
+   ],
+   "answer": 1,
+   "explanation": "`containsExactlyInAnyOrder` requires the correct occurrence count for each SKU without treating order as part of the contract."
+  },
+  {
+   "q": "A cart test extracts `CartLine::sku` and checks the result with `containsExactly(...)`. One line's quantity changes from two to one, but the list still has the same SKUs in the same order. What happens?",
+   "options": [
+    "The check passes because it compares only the projected SKU sequence.",
+    "The check fails because extraction retains each line's record equality.",
+    "The check fails because exact matching counts each line's quantity.",
+    "The check passes because exact matching ignores repeated projected values."
+   ],
+   "answer": 0,
+   "explanation": "Extraction produces one SKU per cart line. The resulting assertion checks SKU occurrences and order, but it does not read any line's quantity."
+  },
+  {
+   "q": "An exception test puts both `parseOrderDate(input)` and `shippingQuotes.quote(orderDate, -1)` inside the same lambda. Either operation can throw `IllegalArgumentException`. What change makes the test isolate subtotal validation?",
+   "options": [
+    "Keep both calls inside and check the exact exception class.",
+    "Keep both calls inside and assert that the exception has a message.",
+    "Prepare the valid date outside and wrap only the quote call.",
+    "Create the quote outside and pass its returned value into the lambda."
+   ],
+   "answer": 2,
+   "explanation": "If date parsing throws inside the lambda, the exception assertion can pass without calling the quote service. Preparing the date first isolates the operation expected to reject the subtotal."
+  },
+  {
+   "q": "The checkout contract promises an `IllegalArgumentException`, but says nothing about its exact class beyond that type or about its message. Which check matches that contract without adding a requirement?",
+   "options": [
+    "Require the exact `IllegalArgumentException` class and ignore the message.",
+    "Require an instance of `IllegalArgumentException` and ignore the message.",
+    "Require an instance of `RuntimeException` and ignore the message.",
+    "Require an instance of `IllegalArgumentException` with the current message."
+   ],
+   "answer": 1,
+   "explanation": "`isInstanceOf(IllegalArgumentException.class)` accepts subclasses but rejects unrelated runtime exceptions. Leaving the message unchecked avoids locking down wording the contract does not promise."
+  },
+  {
+   "q": "A test changes `LocalDate actualDate` to `Object actualDate` without changing the value it holds. What changes when the test calls `assertThat(actualDate)`?",
+   "options": [
+    "AssertJ still selects the date overload by inspecting the value at runtime.",
+    "JUnit selects the date overload when it discovers the test method.",
+    "The expected value in `isEqualTo(...)` restores the date overload.",
+    "Java selects an overload using `Object`, so date-specific checks are not exposed."
+   ],
+   "answer": 3,
+   "explanation": "Java resolves overloads at compile time using the argument expression's type. The value is still a `LocalDate` at runtime, but the selected assertion API no longer exposes date-specific methods."
+  },
+  {
+   "q": "In `assertThat(lines).extracting(CartLine::sku).containsExactly(...)`, the extractor throws on the second line. When does the exception surface?",
+   "options": [
+    "When `containsExactly(...)` starts comparing the second projected element.",
+    "During `extracting(...)`, before the call to `containsExactly(...)` begins.",
+    "When JUnit formats the mismatch after the test method returns.",
+    "During `assertThat(lines)`, when the assertion first receives the list."
+   ],
+   "answer": 1,
+   "explanation": "`extracting` invokes the function while traversing the list. An exception interrupts that call before the chain reaches `containsExactly`."
+  },
+  {
+   "q": "A test checks the ship date with an ordinary `assertThat(...)` and then checks the fee with another. Both fields are wrong, and nothing catches the first failure. What does this run report?",
+   "options": [
+    "The fee mismatch, because the last check determines the test result.",
+    "Both mismatches, because each ordinary check records its own failure.",
+    "The date mismatch, because the first failure exits the test method.",
+    "Both mismatches, because JUnit resumes the method after the first failure."
+   ],
+   "answer": 2,
+   "explanation": "The date assertion throws an `AssertionError`. It leaves the test method before execution reaches the fee check."
+  }
+ ]
+}

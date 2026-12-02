@@ -1,0 +1,115 @@
+{
+ "title": "Derived Queries and @Query Quiz",
+ "questions": [
+  {
+   "q": "The queue method is findTop50ByWarehouseCodeAndStatusAndCreatedAtGreaterThanEqualOrderByCreatedAtAscIdAsc. The cutoff is 09:00:00. For these four rows, which IDs does a call for BLR-01 and READY return, in order? ID 12: BLR-01, READY, 09:00:00; ID 8: BLR-01, READY, 09:00:00; ID 5: BLR-01, READY, 08:59:59; ID 3: DEL-02, READY, 09:00:00.",
+   "options": [
+    "IDs 12 and 8, in that order",
+    "IDs 5, 8, and 12, in that order",
+    "IDs 8 and 12, in that order",
+    "IDs 3, 8, and 12, in that order"
+   ],
+   "answer": 2,
+   "explanation": "Both equality conditions must hold, and GreaterThanEqual includes the exact cutoff. The two qualifying rows have the same timestamp, so ascending ID puts 8 before 12."
+  },
+  {
+   "q": "A repository method should take exactly two arguments: a warehouse code and an upper timestamp bound. It must return only orders from that warehouse created strictly before the bound. Which name meets the contract?",
+   "options": [
+    "findByWarehouseCodeAndCreatedAtLessThan",
+    "findByWarehouseCodeOrCreatedAtLessThan",
+    "findByWarehouseCodeAndCreatedAtGreaterThanEqual",
+    "findByWarehouseCodeAndCreatedAtLessThanEqual"
+   ],
+   "answer": 0,
+   "explanation": "And requires both the warehouse match and the timestamp comparison. LessThan excludes rows at the bound; LessThanEqual includes them."
+  },
+  {
+   "q": "A caller passes BLR-01, READY, and SHIPPED to findByWarehouseCodeAndStatusOrStatus. It gets a SHIPPED order from DEL-02. Which change fixes the scope while preserving both allowed statuses?",
+   "options": [
+    "Move WarehouseCode after the second Status and keep the two separate status arguments.",
+    "Replace the Or between the statuses with And and keep the two separate status arguments.",
+    "Keep the method name and pass the more restrictive status as the second argument.",
+    "Use findByWarehouseCodeAndStatusIn and pass both statuses in a single collection argument."
+   ],
+   "answer": 3,
+   "explanation": "The original name means `(warehouseCode = ? AND status = ?) OR status = ?`, so the second branch has no warehouse condition. Using In makes the warehouse condition apply to every allowed status."
+  },
+  {
+   "q": "IDs 1 through 49 are the 49 oldest matching orders. IDs 50 and 51 share the next timestamp. What can happen if the queue keeps Top50 but drops IdAsc from its sort?",
+   "options": [
+    "Both tied orders can be returned because the timestamp at the boundary qualifies both.",
+    "Either tied order can fill the final slot because their relative order is unspecified.",
+    "Only ID 50 can fill the final slot because the primary key breaks ties implicitly.",
+    "Neither tied order can be returned because the limit excludes an ambiguous last slot."
+   ],
+   "answer": 1,
+   "explanation": "Top50 limits the result to 50 rows. Sorting only by timestamp does not specify which tied row fills the last slot, even if the underlying rows have not changed."
+  },
+  {
+   "q": "For the READY totals report, BLR-01 has ready orders worth 12.00 and 8.50 plus a shipped order worth 90.00. DEL-02 has only a shipped order worth 4.00. What does totalByWarehouse(READY) return?",
+   "options": [
+    "One WarehouseTotal for BLR-01 with a BigDecimal total of 20.50.",
+    "Two WarehouseTotal records with BigDecimal totals of 20.50 and 0.00.",
+    "Two WarehouseTotal records for BLR-01 with totals of 12.00 and 8.50.",
+    "One WarehouseTotal for BLR-01 with a BigDecimal total of 110.50."
+   ],
+   "answer": 0,
+   "explanation": "The status filter removes shipped rows before grouping. The sum of the two qualifying amounts is a BigDecimal, and DEL-02 produces no group because it has no qualifying rows."
+  },
+  {
+   "q": "A JPQL report uses `from dispatch_orders d`, `d.warehouse_code`, and `d.status = :status`. The Java parameter is `@Param(\"status\") OrderStatus status`. Which edit fixes the naming problem without switching to native SQL or changing how the argument is bound?",
+   "options": [
+    "Use `DispatchOrder` and `d.warehouse_code`; keep the named status parameter.",
+    "Use `dispatch_orders` and `d.warehouseCode`; keep the named status parameter.",
+    "Use `DispatchOrder` and `d.warehouseCode`; keep the named status parameter.",
+    "Use `DispatchOrder` and `d.warehouseCode`; compare against the fixed literal `'READY'`."
+   ],
+   "answer": 2,
+   "explanation": "JPQL uses the mapped entity name and Java property names, not the physical table and column names. The enum argument can still be bound through `:status`."
+  },
+  {
+   "q": "The native report uses `distinct on (warehouse_code)` to get the latest READY order per warehouse. Which ORDER BY meets that requirement and chooses the larger ID when timestamps tie?",
+   "options": [
+    "`order by warehouse_code, created_at asc, id desc`",
+    "`order by warehouse_code, created_at desc, id desc`",
+    "`order by warehouse_code, id desc, created_at desc`",
+    "`order by warehouse_code, created_at desc, id asc`"
+   ],
+   "answer": 1,
+   "explanation": "PostgreSQL keeps the first row in each warehouse group. Descending creation time puts the latest order first, and descending ID chooses the larger ID only when timestamps tie."
+  },
+  {
+   "q": "A repository method declares a JPQL DELETE using @Query. A service calls it without an active transaction. What two changes make the method execute as a bulk write at the service boundary?",
+   "options": [
+    "Add @Modifying to the query and have the proxied service start a read-only transaction.",
+    "Add @Modifying to the query and have the service keep running without a transaction.",
+    "Keep only @Query on the method and have the proxied service start a write transaction.",
+    "Add @Modifying to the query and have the proxied service start a write transaction."
+   ],
+   "answer": 3,
+   "explanation": "@Modifying tells Spring Data to execute the declared query as a write. It does not start a transaction; the proxied service must supply an active write transaction."
+  },
+  {
+   "q": "In a write transaction, code changes a managed SHIPPED order in memory and then calls purgeInBulk to delete unrelated EXPIRED orders. Both automatic flags are enabled. What happens to the SHIPPED order on successful execution?",
+   "options": [
+    "Its pending change stays queued until commit, and the object stays managed after the delete.",
+    "Its pending change is flushed before the delete, then the object is detached afterward.",
+    "Its pending change is flushed before the delete, and the object stays managed afterward.",
+    "Its pending change is discarded by clearing the context before the bulk delete runs."
+   ],
+   "answer": 1,
+   "explanation": "Automatic flushing synchronizes pending changes before the statement, not just changes to matching orders. Automatic clearing then detaches every managed entity in the context. Flushing is not a commit."
+  },
+  {
+   "q": "With eager repository initialization and the default CREATE_IF_NOT_FOUND strategy, a method has a valid derivable name, a valid matching named query, and an invalid JPQL string in @Query. What should you expect?",
+   "options": [
+    "Spring Data uses the named query because it validates and has the same method name.",
+    "Spring Data derives a query because the invalid JPQL cannot serve as a declared query.",
+    "Spring Data selects the annotated JPQL and fails validation during repository initialization.",
+    "Spring Data starts normally and validates the JPQL only when the method is first called."
+   ],
+   "answer": 2,
+   "explanation": "An explicit @Query takes precedence over a matching named query. Under eager initialization, invalid declared JPQL fails validation rather than triggering a fallback."
+  }
+ ]
+}

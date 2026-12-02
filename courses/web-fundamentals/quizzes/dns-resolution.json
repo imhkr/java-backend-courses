@@ -1,0 +1,115 @@
+{
+ "title": "DNS Resolution Quiz",
+ "questions": [
+  {
+   "q": "A developer passes `https://inventory.example.com:8443/v1/stock/SKU-42` to `ResolveInventory`. Which replacement argument tests the exact name the HTTPS client needs to resolve?",
+   "options": [
+    "`inventory.example.com:8443`",
+    "`https://inventory.example.com`",
+    "`inventory.example.com`",
+    "`/v1/stock/SKU-42`"
+   ],
+   "answer": 2,
+   "explanation": "`InetAddress.getAllByName` takes the host name. The explicit port matters when opening the connection, not when looking up the address."
+  },
+  {
+   "q": "A recursive resolver refreshes inventory's `CNAME` and sees the expected target, but still returns the target's old IPv4 address. The target's authoritative server already serves the new address. What explains both observations?",
+   "options": [
+    "The resolver can refresh the alias while an older target `A` record is still valid in its cache.",
+    "The resolver can refresh the alias but must wait for its new TTL to expire before following it.",
+    "The resolver can extend the old target `A` record's TTL by refreshing just the alias.",
+    "The resolver can keep the old IPv4 address inside the alias until the target name changes."
+   ],
+   "answer": 0,
+   "explanation": "The alias and the target address are separate records. Refreshing the `CNAME` does not invalidate an unexpired `A` record for its target."
+  },
+  {
+   "q": "A Java lookup misses both the JVM cache and local platform sources. The recursive resolver has a usable cached delegation to the zone but no cached address. With the built-in JDK resolver, what can happen next?",
+   "options": [
+    "Java can bypass the platform and ask the recursive resolver to query the zone server.",
+    "The platform can read the recursive resolver's cache and query the zone server itself.",
+    "The recursive resolver must check the parent zone before using the cached delegation.",
+    "The platform can ask the recursive resolver, which can query the zone server directly."
+   ],
+   "answer": 3,
+   "explanation": "The built-in JDK resolver hands the lookup to the platform. The recursive resolver can use its cached delegation to skip the root and parent referrals."
+  },
+  {
+   "q": "After the inventory DNS record is removed, a test builds `NamedInventoryRequest.stockRequest()` and sends it successfully over an existing HTTPS connection. What does that success tell you about lookup?",
+   "options": [
+    "Building the request resolved the name, and sending it reused that lookup result.",
+    "Neither step needed a fresh lookup, so the test does not show whether the name still resolves.",
+    "Building the request skipped lookup, but sending it proves the recursive resolver still answers.",
+    "Sending the request skipped lookup, but building it proves the JVM cached a working address."
+   ],
+   "answer": 1,
+   "explanation": "Building an `HttpRequest` does not resolve its host. Reusing an established connection can also avoid address lookup, even if a fresh connection would fail."
+  },
+  {
+   "q": "A JVM obtains the old inventory address just before the recursive resolver's cached `A` record expires. The resolver now returns the new address. Why might `InetAddress.getAllByName` in the same JVM still return the old one?",
+   "options": [
+    "The JVM can reuse the address while its own successful lookup entry is still valid.",
+    "The JVM can reuse the address only if the resolver extends the old record's TTL.",
+    "The JVM can get the address back from an open connection in the HTTP pool.",
+    "The JVM treats the old record as current until an HTTP request to that address fails."
+   ],
+   "answer": 0,
+   "explanation": "The JVM caches successful lookups according to its own policy. Expiring a DNS record at the recursive resolver does not expire a lookup entry inside Java."
+  },
+  {
+   "q": "Immediately after the inventory record is restored, a fresh Java probe in the checkout environment resolves the name. The running checkout JVM still throws `UnknownHostException` for that same name. What should you investigate first?",
+   "options": [
+    "Whether checkout's open connections are retaining the authoritative server's old DNS reply.",
+    "Whether checkout's successful lookup cache is still returning the old inventory address.",
+    "Whether the running JVM still has a cached failure from before the record was restored.",
+    "Whether the fresh probe updated a successful lookup entry shared with the running JVM."
+   ],
+   "answer": 2,
+   "explanation": "Java can cache failed lookups inside a process. A fresh probe starts with a separate JVM cache, so its success does not show that checkout's cached failure has expired."
+  },
+  {
+   "q": "For one host, `dig` returns `NOERROR` with no answer for `A` and `SERVFAIL` for `AAAA`. What do those two replies establish?",
+   "options": [
+    "The IPv4 query established that the name is absent, and the IPv6 query confirmed it.",
+    "The IPv4 query returned no address, and the resolver could not complete the IPv6 query.",
+    "The IPv4 query established that the name exists, and the IPv6 query ruled out an address.",
+    "The IPv4 query timed out without a reply, and the IPv6 query found no matching record."
+   ],
+   "answer": 1,
+   "explanation": "An empty `NOERROR` reply supplies no record of the requested type. `SERVFAIL` reports that the query could not be completed; it does not establish whether an `AAAA` record exists."
+  },
+  {
+   "q": "Two successive `InetAddress.getAllByName` calls succeed in one JShell session. The recursive resolver logs a query for the earlier call but none for the later call. What can you infer from the resolver logs?",
+   "options": [
+    "The later call used the JVM cache because both calls ran in the same process.",
+    "The later call used the operating-system cache because the earlier query reached the resolver.",
+    "The later call used the recursive resolver's cache because the earlier query populated it.",
+    "The later call is consistent with caching, but the logs cannot identify which local layer answered."
+   ],
+   "answer": 3,
+   "explanation": "A cached answer in either Java or the operating system can prevent another query from reaching the recursive resolver. Its logs cannot distinguish those paths."
+  },
+  {
+   "q": "The team can schedule the inventory address change in advance. Which plan accounts for both previously cached DNS records and connections that checkout may keep open?",
+   "options": [
+    "Lower the TTL during the switch, wait out the new TTL, and retire the old endpoint once a fresh probe succeeds.",
+    "Lower the TTL early, let the old TTL elapse before switching, and retain the old endpoint until its traffic subsides.",
+    "Lower the TTL early, let the old TTL elapse before switching, and retire the old endpoint once DNS probes agree.",
+    "Keep the TTL unchanged, verify one fresh checkout connection after switching, and retire the old endpoint when it succeeds."
+   ],
+   "answer": 1,
+   "explanation": "Lowering the TTL in advance gives earlier DNS cache entries time to expire. Watching traffic to the old endpoint catches clients that still use cached addresses or established connections."
+  },
+  {
+   "q": "An engineer changes the HTTPS URL's host from `inventory.example.com` to `192.0.2.40` but leaves the path unchanged. The server accepts the TCP connection and presents a certificate valid only for `inventory.example.com`. Why can the request still fail?",
+   "options": [
+    "The client uses the resource path to decide which server name the certificate must identify.",
+    "The client uses a reverse lookup to recover the original service name before checking the certificate.",
+    "The client checks the certificate against the IP address in the URL, which the certificate does not identify.",
+    "The client uses the resolver's cached mapping to decide which name to check against the certificate."
+   ],
+   "answer": 2,
+   "explanation": "HTTPS verifies the server against the host in the URL. Substituting an IP literal changes that identity even if the connection reaches the intended server."
+  }
+ ]
+}

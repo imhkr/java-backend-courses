@@ -2,114 +2,114 @@
  "title": "Dependency Injection Fundamentals Quiz",
  "questions": [
   {
-   "q": "Which statement best defines dependency injection?",
+   "q": "A plain Java test constructs `new OrderService(recordedNotices::add)` and calls `markReady(\"A-1042\")`. What makes the list a valid stand-in for the sender?",
    "options": [
-    "Generating implementation classes for every interface at compile time",
-    "Letting an object look up its collaborators from a central registry whenever it needs them",
-    "Supplying an object's collaborators from outside the object, usually through its constructor",
-    "Storing request-specific values in shared singleton fields for efficient access"
+    "The service detects that the argument is backed by a collection and appends to it directly.",
+    "Java treats the boolean return value as a delivery result that the service reads after sending.",
+    "Java adapts `add` to the `NoticeSender` contract and discards the boolean return value.",
+    "The method reference gives Spring enough type information to register the list as a sender bean."
    ],
    "answer": 2,
-   "explanation": "The lesson defines dependency injection as supplying collaborators from outside the object, usually through its constructor. Looking up collaborators from a registry describes a service locator, and the other choices describe unrelated ideas."
+   "explanation": "`NoticeSender.send` accepts a string and returns `void`. Java can adapt `recordedNotices::add` to that contract by discarding the return value. Spring is not involved."
   },
   {
-   "q": "In the order example, what is OrderRepository relative to OrderService?",
+   "q": "An order service must have a sender before anyone can use it, and it must keep that sender for its entire lifetime. Which design best expresses both requirements?",
    "options": [
-    "The dependency or collaborator the service needs",
-    "The dependent that consumes the service",
-    "The assembler that creates the service",
-    "The application context that resolves beans"
+    "Require a non-null sender in the constructor and assign it to a `final` field.",
+    "Inject a private field and check that it is non-null in a `@PostConstruct` callback.",
+    "Accept the sender through a setter and reject requests until the setter has been called.",
+    "Initialize the sender to a no-op and allow assembly code to replace it through a setter."
    ],
    "answer": 0,
-   "explanation": "OrderService is the dependent, and OrderRepository is its dependency or collaborator, which the service needs to do its work. The assembler creates and connects objects, and the context is the container that resolves beans."
+   "explanation": "The constructor exposes the requirement to every caller and rejects a missing sender before construction succeeds. The `final` field prevents later reassignment."
   },
   {
-   "q": "What does this code print?\n\nvar fake = new FakeOrderRepository();\nvar service = new OrderService(fake);\nservice.placeOrder(new Order(\"X\", BigDecimal.ONE));\nservice.placeOrder(new Order(\"Y\", BigDecimal.TEN));\nSystem.out.println(fake.savedOrders().size());",
+   "q": "Spring manages `AuditedOrderService` and can resolve its required `OrderService`, but there are no `ReadinessAudit` beans. What happens to the audit behavior?",
    "options": [
-    "0",
-    "1",
-    "An exception is thrown",
-    "2"
+    "Spring registers the service's no-op audit as a separate bean before calling the setter.",
+    "Spring calls the optional setter with `null`, replacing the no-op audit.",
+    "Spring treats the missing audit as a wiring error and rejects the service.",
+    "Spring skips the optional setter, so the service keeps its no-op audit."
    ],
    "answer": 3,
-   "explanation": "Each call to placeOrder delegates to repository.save, and the fake records every saved order. Two orders are saved, so the size is 2."
+   "explanation": "With no matching audit bean, `@Autowired(required = false)` causes Spring to skip the setter. The existing no-op remains in place. This does not mean that optional injection resolves ambiguity between multiple candidates."
   },
   {
-   "q": "What does this code print?\n\ntry (var ctx = new AnnotationConfigApplicationContext(AppConfig.class)) {\n    OrderService a = ctx.getBean(OrderService.class);\n    OrderService b = ctx.getBean(OrderService.class);\n    System.out.println(a == b);\n}",
+   "q": "When is field injection a pragmatic choice under the lesson's guidelines?",
    "options": [
-    "false",
-    "true",
-    "A compile error occurs",
-    "A NullPointerException is thrown at runtime"
+    "When business code has a required collaborator but callers should see a no-argument constructor.",
+    "When a framework-managed test fixture receives collaborators and other code does not construct it.",
+    "When a constructor must call a collaborator before the object is made available to callers.",
+    "When an application service must behave identically after container creation and after plain `new`."
    ],
    "answer": 1,
-   "explanation": "Spring's default bean scope is singleton, so both lookups within the same context return the same instance, and the comparison is true."
+   "explanation": "A framework-managed test fixture can reasonably rely on the framework to populate its fields. In application code, a constructor is a clearer way to expose a required dependency."
   },
   {
-   "q": "In the lesson's terms, what is the assembler?",
+   "q": "For a Spring-managed `FieldInjectedOrderService`, how does the private `sender` field receive its value?",
    "options": [
-    "The code that creates the collaborators and connects them to the objects that need them",
-    "The interface that every repository implementation must implement to be injectable",
-    "The annotation that marks a class as a Spring-managed service bean",
-    "The method that runs the business logic after all objects are already connected"
+    "Spring resolves the sender during population and writes the field reflectively after construction.",
+    "Spring resolves the sender during initialization and invokes a setter synthesized from the field name.",
+    "Spring resolves the sender at the first method call and retains it in a proxy outside the service.",
+    "Spring resolves the sender before construction and supplies it as an implicit constructor argument."
    ],
    "answer": 0,
-   "explanation": "The lesson defines the assembler as the code that creates and connects objects. In a small program this is often a main method, and in Spring the container plays this role."
+   "explanation": "`AutowiredAnnotationBeanPostProcessor` resolves the dependency, makes the field accessible where Java permits it, and assigns it with `Field.set`. It does not invoke a setter."
   },
   {
-   "q": "A notification collaborator is genuinely optional and may need to be replaced after the object is created. Which injection style fits best according to the lesson?",
+   "q": "Spring supplies `customerSender` to the constructor of `TwiceWiredOrderService` and `operationsSender` to its injected setter. Both write the same field. Which sender handles the first call after refresh?",
    "options": [
-    "Constructor injection with a null value allowed for the collaborator",
-    "Field injection using @Autowired on a non-final field",
-    "Setter injection",
-    "Looking up the collaborator from a registry inside the method that uses it"
+    "The customer sender, because a required constructor binding takes precedence over member injection.",
+    "The customer sender, because Spring restores the constructor's field values after initialization.",
+    "The operations sender, because the setter writes the field after the constructor has returned.",
+    "Both senders, because Spring retains one collaborator for each injection point on the bean."
    ],
    "answer": 2,
-   "explanation": "The lesson says setter injection can suit a genuinely optional or replaceable setting. Constructor injection is preferred for required dependencies, which this case does not describe."
+   "explanation": "The constructor assigns the customer sender first. During property population, the setter assigns the operations sender to the same field. The result follows ordinary Java assignment order, not annotation precedence."
   },
   {
-   "q": "Which statement about the default Spring bean scope is correct?",
+   "q": "A developer adds `sender.send(\"Starting\")` to the no-argument constructor of `FieldInjectedOrderService`. A matching sender bean exists. Why can startup still fail?",
    "options": [
-    "Each injection point receives a new instance, so the default scope is prototype",
-    "The default is singleton: one instance is shared within its application context",
-    "The default is one instance per thread, so mutable fields are safe for concurrent use",
-    "The default is one instance per call to the @Bean method, so every caller gets its own service"
+    "Spring cannot make a private field accessible until the bean has completed initialization.",
+    "The constructor dereferences `sender` before Spring reaches the field population step.",
+    "Spring injects the sender before construction, but Java clears the field on constructor entry.",
+    "The constructor receives a sender reference that cannot be used until refresh has returned."
    ],
    "answer": 1,
-   "explanation": "The lesson states that Spring's default scope is singleton, meaning one bean instance is shared within the application context. It also warns that this does not make mutable shared fields safe for concurrent requests."
+   "explanation": "Field injection happens after the constructor returns. A matching bean can be available in the container while the service's own field is still `null`."
   },
   {
-   "q": "Which statement about dependency injection without Spring is correct?",
+   "q": "Compare the `OrdersConfiguration` factory method with the direct registration of `OrderService.class` in `SpringWiringDemo`. Who invokes the service constructor?",
    "options": [
-    "It requires a Spring context because plain Java constructors cannot receive arguments",
-    "It is impossible unless every dependency is declared as an interface",
-    "It only works in test code and cannot be used in production programs",
-    "A main method can create the repository and pass it to the service constructor"
+    "The factory method body invokes it in the first case; the final lookup invokes it in the second.",
+    "Spring invokes it in both cases; the factory method only declares which constructor to use.",
+    "Spring invokes it in the first case; the registration call invokes it in the second.",
+    "The factory method body invokes it in the first case; Spring invokes it in the second."
    ],
    "answer": 3,
-   "explanation": "The lesson's ManualDiDemo shows a main method creating an InMemoryOrderRepository and passing it to OrderService. It states that the design works without Spring and does not require a framework."
+   "explanation": "With `@Bean`, Spring resolves the factory method parameter, then the method body executes `new OrderService(...)`. With direct class registration, Spring resolves the sole constructor's parameter and invokes the constructor during refresh."
   },
   {
-   "q": "In the orderService @Bean method, what does the OrderRepository parameter do?",
+   "q": "In `SpringWiringDemo`, immediately after `context.register(...)` and before `context.refresh()`, what already exists?",
    "options": [
-    "It stores the repository in a static field shared across all configuration classes",
-    "It tells Spring which dependency to supply when creating the service bean",
-    "It makes the repository bean lazy so it is created after the service",
-    "It registers a second bean of type OrderRepository in the context"
+    "The service definition and singleton exist, but refresh will add the sender definition.",
+    "The bean factory holds the service definition, but the service singleton has not been created.",
+    "The service definition exists, but refresh still needs to create the factory that holds it.",
+    "The bean factory holds the service singleton, but refresh will generate its bean definition."
    ],
    "answer": 1,
-   "explanation": "The lesson explains that the parameter of orderService tells Spring which dependency to provide. Spring resolves the parameter from the beans available in the context."
+   "explanation": "`GenericApplicationContext` creates its bean factory in its constructor. Registration records the service definition in that existing factory; refresh normally creates the non-lazy singleton later."
   },
   {
-   "q": "What does this code print?\n\nvar fake = new FakeOrderRepository();\nvar service = new OrderService(fake);\nservice.placeOrder(new Order(\"X\", BigDecimal.ONE));\nvar snapshot = fake.savedOrders();\nservice.placeOrder(new Order(\"Y\", BigDecimal.TEN));\nSystem.out.println(snapshot.size());",
+   "q": "A Spring-managed bean has a constructor, an injected setter, a Jakarta `@PostConstruct` method, and `afterPropertiesSet`. With the relevant processors registered, what is the order?",
    "options": [
-    "It prints 0 because the snapshot starts out empty",
-    "It prints 2 because the snapshot tracks later saves",
-    "It prints 1 because the snapshot holds one saved order",
-    "It fails to compile because the snapshot is a copy"
+    "Constructor, injected setter, `afterPropertiesSet`, then `@PostConstruct`.",
+    "Constructor, `@PostConstruct`, injected setter, then `afterPropertiesSet`.",
+    "Constructor, injected setter, `@PostConstruct`, then `afterPropertiesSet`.",
+    "Injected setter, constructor, `@PostConstruct`, then `afterPropertiesSet`."
    ],
    "answer": 2,
-   "explanation": "The fake's savedOrders method returns List.copyOf of its internal list. The snapshot is taken after the first save, so it holds only order X. The later save adds order Y to the fake's internal list, not to the snapshot."
+   "explanation": "Spring populates the bean after construction and before initialization callbacks. `CommonAnnotationBeanPostProcessor` invokes `@PostConstruct` before `InitializingBean.afterPropertiesSet`."
   }
  ]
 }

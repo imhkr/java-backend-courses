@@ -1,0 +1,115 @@
+{
+ "title": "Enums, Dates, and Converters Quiz",
+ "questions": [
+  {
+   "q": "With the lesson's VARCHAR status column and its existing CHECK constraint unchanged, which Java enum edit preserves the stored tokens and keeps every resulting status writable?",
+   "options": [
+    "Rename PAID to SETTLED and make its toString() return PAID.",
+    "Add CANCELLED while retaining the three existing constant names.",
+    "Move SHIPPED before PLACED without changing any constant names.",
+    "Rename PLACED to RECEIVED and leave its enum position unchanged."
+   ],
+   "answer": 2,
+   "explanation": "String enumeration stores constant names, so reordering changes neither the stored tokens nor the set accepted by the constraint. A new name is not accepted by the unchanged constraint."
+  },
+  {
+   "q": "An order has placedAt = 2026-12-01T00:15:00Z and promisedOn = 2026-12-03. A report derives the placement day in America/Los_Angeles. Which pair should it display for placement day and promised day?",
+   "options": [
+    "Placement day 2026-11-30; promised day 2026-12-03.",
+    "Placement day 2026-11-30; promised day 2026-12-02.",
+    "Placement day 2026-12-01; promised day 2026-12-02.",
+    "Placement day 2026-12-01; promised day 2026-12-03."
+   ],
+   "answer": 0,
+   "explanation": "The placement instant falls on November 30 in Los Angeles. The promised day is a LocalDate, so there is no time or offset to convert."
+  },
+  {
+   "q": "Two PostgreSQL sessions display the same placed_at value with different offsets. What can you conclude about the offset originally supplied by a writer?",
+   "options": [
+    "The column preserved it, but only the insertion session can display it.",
+    "The displayed offset closest to UTC is the one the writer supplied.",
+    "The UTC projection reveals whether the writer originally supplied UTC.",
+    "The column preserved the instant, not the writer's original offset."
+   ],
+   "answer": 3,
+   "explanation": "PostgreSQL's timestamp with time zone preserves the moment and renders it in the current session's time zone. Neither display recovers the originally supplied offset."
+  },
+  {
+   "q": "A developer keeps the explicit @Convert on returnReason and adds @Enumerated(EnumType.STRING) to the same field. The column must still store D or W. What is the portable fix?",
+   "options": [
+    "Keep both annotations and set the column length explicitly to one.",
+    "Keep @Convert and remove @Enumerated from the returnReason field.",
+    "Keep @Enumerated and override toString() to return the warehouse code.",
+    "Keep both annotations and set autoApply to false on the converter."
+   ],
+   "answer": 1,
+   "explanation": "An explicitly enumerated attribute is not a portable target for an attribute converter. The converter alone supplies the warehouse code; a string enum mapping does not use toString()."
+  },
+  {
+   "q": "Before the return-reason CHECK constraint was installed, a legacy writer stored one row with NULL and another with X. What does the lesson's converter do when Hibernate loads them separately?",
+   "options": [
+    "It loads NULL as null and causes the load of X to fail.",
+    "It loads both rows with null because neither code can be resolved.",
+    "It rejects both rows because neither contains a recognized reason code.",
+    "It rejects the NULL row but loads the row with X as null."
+   ],
+   "answer": 0,
+   "explanation": "The converter deliberately preserves absence. It passes any non-null code to the decoder, which throws for an unrecognized value."
+  },
+  {
+   "q": "ReturnReasonConverter declares String as its second AttributeConverter type argument. What does that declaration establish?",
+   "options": [
+    "The database column must use the SQL type VARCHAR with width one.",
+    "The converter alone chooses the SQL type and validates its length.",
+    "The JDBC mapping receives a Java String as the relational value.",
+    "The entity stores a String internally and converts it in the accessor."
+   ],
+   "answer": 2,
+   "explanation": "The second type argument defines the Java representation on the database side of the conversion. It does not specify a SQL type or width, and the entity field remains a ReturnReason."
+  },
+  {
+   "q": "A developer changes PurchaseOrder.status() to always return SHIPPED. The constructor still assigns PAID to the field, and the annotations stay where they are. What happens if the probe persists the order, flushes, clears, reloads, and calls status()?",
+   "options": [
+    "The row stores SHIPPED, but status() on the loaded object returns PAID.",
+    "The row stores PAID, but status() on the loaded object returns SHIPPED.",
+    "The row stores PAID, and status() on the loaded object returns PAID.",
+    "The row stores SHIPPED, and status() on the loaded object returns SHIPPED."
+   ],
+   "answer": 1,
+   "explanation": "With @Id on a field, Hibernate uses field access and persists PAID. Calling the edited method still returns SHIPPED, so the probe's Java comparison fails."
+  },
+  {
+   "q": "The probe flushes its insert but omits clear() before calling find() with the same ID. What important assertion can now pass without exercising the read side of the mapping?",
+   "options": [
+    "The INSERT reached PostgreSQL before the comparison was evaluated.",
+    "The database accepted the row under its current write constraints.",
+    "The pending INSERT used the caller's assigned order identifier.",
+    "The loaded reason was reconstructed from the stored warehouse code."
+   ],
+   "answer": 3,
+   "explanation": "The persistence context can return the managed instance already holding DAMAGED_ITEM. A passing comparison therefore does not show that Hibernate read D and decoded it."
+  },
+  {
+   "q": "After flush() successfully writes a new order, the probe throws IllegalStateException and the transaction rolls back. What does another SQL session see after rollback?",
+   "options": [
+    "It sees the new order because flush made the INSERT permanent.",
+    "It sees no new order because flush executed SQL without committing.",
+    "It sees the new order unless clear() ran before the exception.",
+    "It sees the new order if PostgreSQL accepted every column value."
+   ],
+   "answer": 1,
+   "explanation": "Flush sends pending changes to the database within the current transaction. It is not a commit, and rollback undoes the insert regardless of whether the persistence context was cleared."
+  },
+  {
+   "q": "A compatibility converter reads W and I as WRONG_ITEM but still encodes WRONG_ITEM as W. A report uses equality against a parameter bound through that converter. Which change makes the report include both stored representations?",
+   "options": [
+    "Switch the converter to emit I and leave the equality predicate unchanged.",
+    "Expand the database CHECK constraint and leave the equality predicate unchanged.",
+    "Use a SQL predicate that explicitly accepts both W and I.",
+    "Clear the persistence context before running the unchanged equality query."
+   ],
+   "answer": 2,
+   "explanation": "The converter binds one value for equality. Accepting both codes when loading entities does not expand the SQL predicate, so the report must explicitly match both stored tokens."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "GraphQL with Spring Quiz",
+ "questions": [
+  {
+   "q": "A client sends `{ orders(limit: 4) { id state: status } }`. What happens for order `1001`?",
+   "options": [
+    "The response uses `status: \"PACKED\"`, and the alias is used only during field resolution.",
+    "The response uses `state: \"PACKED\"`, and the engine invokes the `Order.state` fetcher.",
+    "The response uses `state: \"PACKED\"`, and the engine resolves the `Order.status` field.",
+    "The response omits the status value because `state` is not declared on `Order`."
+   ],
+   "answer": 2,
+   "explanation": "An alias changes the response key, not the schema coordinate. The engine still reads `Order.status` through the record accessor."
+  },
+  {
+   "q": "What is the result of `{ order(id: \"1001\") { status } orders(limit: 51) { id } }` in the lesson application?",
+   "options": [
+    "The response has `data: null` and an execution error at `orders`.",
+    "The response preserves `order`, sets `orders` to `null`, and reports an execution error.",
+    "The response omits `data` and reports a request error before either fetcher runs.",
+    "The response preserves `order`, returns an empty `orders` list, and reports an execution error."
+   ],
+   "answer": 0,
+   "explanation": "The value `51` is a valid GraphQL integer, so the controller receives it. The controller returns an error with no list value, and the non-null `Query.orders` field causes the failure to propagate to the root."
+  },
+  {
+   "q": "Suppose the catalog returns a `Customer` whose `name` accessor returns `null` for order `1001`. What happens to `{ order(id: \"1001\") { status customer { name } } }`?",
+   "options": [
+    "`order` becomes `null`, and the response reports an error at `order.customer.name`.",
+    "`order.status` remains `PACKED`, and `customer.name` is `null` with an error.",
+    "`data` becomes `null`, and the response reports an error at `order.customer`.",
+    "`order.status` remains `PACKED`, and `customer` is `null` with an error."
+   ],
+   "answer": 3,
+   "explanation": "`Customer.name` is non-null, so the error propagates to the nearest nullable field, `Order.customer`. The order and its status survive."
+  },
+  {
+   "q": "For `{ orders(limit: 4) { id customer { name } } }`, what accounts for the single lookup of customer `501` within the batch?",
+   "options": [
+    "The data loader coalesces orders `1001` and `1002` because their customer IDs match.",
+    "The data loader queues distinct order keys, and the catalog deduplicates the customer IDs.",
+    "The controller removes duplicate customer IDs before passing the ID list to the catalog.",
+    "The controller puts just one order in the result map and lets GraphQL reuse its customer."
+   ],
+   "answer": 1,
+   "explanation": "The loader is keyed by `Order`, so `1001` and `1002` are separate keys. `findCustomers` applies `distinct()` to the customer IDs, and the controller maps the fetched customer back to both orders."
+  },
+  {
+   "q": "A developer changes the batch method to return `Map<String, Customer>` keyed by customer ID. Why does that break the existing mapping?",
+   "options": [
+    "The requested keys are parent `Order` objects, so the returned map must associate values with those keys.",
+    "The results must use the same iteration order as the input list so they can be matched by position.",
+    "The results must be keyed by order ID because `Order.id` is declared as a GraphQL `ID`.",
+    "The requested keys are `Customer` objects, so the returned map must use the fetched objects as keys."
+   ],
+   "answer": 0,
+   "explanation": "The fetcher queues each parent `Order` as the loader key. Customer IDs can key an intermediate lookup map, but the batch result must map each parent order to its customer."
+  },
+  {
+   "q": "A status-only list never reaches the customer resolver, yet database traces show that its order query still reads every order column. What best explains this?",
+   "options": [
+    "The property fetcher narrows SQL only when each scalar has an explicit controller mapping.",
+    "GraphQL narrows SQL only when the selected fields include the order's schema identifier.",
+    "The order fetcher controls the storage query; the selection controls which fields GraphQL resolves.",
+    "The batch loader triggers SQL projection only when a relationship appears in the selection."
+   ],
+   "answer": 2,
+   "explanation": "Omitting `customer` avoids that field's resolver, but selection sets do not rewrite repository queries. Fetching fewer columns requires an explicit storage projection."
+  },
+  {
+   "q": "Before the first HTTP request, where does the executable association between `Query.order` and the controller method come from?",
+   "options": [
+    "`TypeDefinitionRegistry` matches SDL field names to controller methods while parsing the schema.",
+    "`AnnotatedControllerConfigurer` contributes runtime wiring that registers a fetcher for the schema coordinate.",
+    "`PropertyDataFetcher` binds root query fields by matching their names to Spring bean methods.",
+    "`DefaultExecutionGraphQlService` scans controller methods while constructing each execution input."
+   ],
+   "answer": 1,
+   "explanation": "The SDL supplies the type and field declarations. At startup, `AnnotatedControllerConfigurer` contributes the runtime wiring that connects annotated methods to executable schema fields."
+  },
+  {
+   "q": "Compare `{ orders(limit: 4) { customer { fullName } } }` with `{ orders(limit: 0) { id } }`. Which request reaches `OrderController.orders`?",
+   "options": [
+    "Only the first, because nested fields are validated after the root fetcher returns.",
+    "Neither, because the schema rejects an unknown field and a nonpositive `Int!` value.",
+    "Both, because unknown fields and out-of-range integers are handled during field resolution.",
+    "Only the second, because `0` passes type validation but fails the controller's range check."
+   ],
+   "answer": 3,
+   "explanation": "Schema validation rejects the unknown `fullName` field before execution. Zero is a valid `Int!` value; the controller rejects it before calling the catalog."
+  },
+  {
+   "q": "Two separate HTTP requests both select the customer for order `1001`. What can the second execution reuse through the loader setup described in the lesson?",
+   "options": [
+    "The first execution's completed customer result, because both executions use the same order key.",
+    "The shared batch function registration, but not the first execution's queued keys or cached results.",
+    "The first execution's loader instance, with queued keys cleared but completed results retained.",
+    "The first execution's pending future, but only if the requests overlap before batch dispatch."
+   ],
+   "answer": 1,
+   "explanation": "The batch function registration is shared. The execution service registers loaders for each execution, so queued keys, pending futures, and cached results are not reused across requests."
+  },
+  {
+   "q": "A resolver executes a blocking JDBC call and then returns `CompletableFuture.completedFuture(result)`. What does that change about the database work?",
+   "options": [
+    "It moves the database call off the invoking thread because GraphQL executes asynchronously.",
+    "It defers the database call until field completion because the fetcher returns a future.",
+    "It leaves the database call blocking the invoking thread and holding a connection while it runs.",
+    "It allows the connection to return to the pool before the database finishes producing the result."
+   ],
+   "answer": 2,
+   "explanation": "The database call has already run by the time the completed future is created. A future can represent a result without moving the work to another thread or making JDBC nonblocking."
+  }
+ ]
+}

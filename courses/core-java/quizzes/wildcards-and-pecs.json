@@ -1,0 +1,115 @@
+{
+ "title": "Wildcards and PECS Quiz",
+ "questions": [
+  {
+   "q": "A method is declared `double total(List<Number> values)`. Given `List<Integer> ints = List.of(1, 2);`, why does `total(List.of(1, 2))` compile while `total(ints)` does not?",
+   "options": [
+    "The direct call converts `List<Integer>` to `List<Number>` because the list is unmodifiable.",
+    "The direct call boxes its arguments as `Number`; the variable boxes its elements as `Integer`.",
+    "The direct call infers `Number` for `List.of`; the variable already has type `List<Integer>`.",
+    "The direct call is checked against erased `List`; a named variable is checked before erasure."
+   ],
+   "answer": 2,
+   "explanation": "The parameter supplies a target type for the nested `List.of` call, so its type argument can be inferred as `Number`. The declared type of `ints` is already fixed, and invariance prevents the conversion."
+  },
+  {
+   "q": "Given `Number[] slots = new Integer[1];`, what happens when the code executes `slots[0] = 3.5;`?",
+   "options": [
+    "Both assignments compile, but the element store throws `ArrayStoreException` before changing the array.",
+    "The compiler rejects the element assignment because the array was created with component type `Integer`.",
+    "The store succeeds, but reading the element through an `Integer[]` reference throws `ClassCastException`.",
+    "The compiler rejects the array assignment because array component types are invariant."
+   ],
+   "answer": 0,
+   "explanation": "Array covariance permits the `Number[]` reference. The JVM checks the store against the actual `Integer[]` component type and rejects the boxed `Double`."
+  },
+  {
+   "q": "A method takes `List<? extends Number> values`. Which pair of statements is type-correct, regardless of whether the particular list supports mutation?",
+   "options": [
+    "`Object first = values.get(0); values.add(first);`",
+    "`Number first = values.get(0); values.add(first);`",
+    "`Integer first = values.get(0); values.add(null);`",
+    "`Number first = values.get(0); values.add(null);`"
+   ],
+   "answer": 3,
+   "explanation": "The upper bound makes each element readable as `Number`, but the actual element type is unknown. `null` fits any reference element type; a non-null `Number` is not guaranteed to fit."
+  },
+  {
+   "q": "Given `List<Number> numbers = new ArrayList<>(List.of(2.5));` and `List<? super Integer> sink = numbers;`, which statement is correct?",
+   "options": [
+    "`sink.add(3)` compiles, and `sink.get(0)` can be assigned directly to an `Integer`.",
+    "`sink.add(3)` compiles, and reading index zero as `Object` yields the original `Double`.",
+    "`sink.add(3.5)` compiles, and `sink.get(0)` can be assigned directly to a `Number`.",
+    "`sink.add(3.5)` compiles, and reading index zero as `Object` yields the original `Double`."
+   ],
+   "answer": 1,
+   "explanation": "The lower bound guarantees that an `Integer` can be added. It does not guarantee that existing elements are integers or even numbers, so the only guaranteed read type is `Object`."
+  },
+  {
+   "q": "Which signature lets `copy(destination, source)` append every source element without casts, accepts `List<Integer>` into `List<Number>`, and rejects `List<Double>` into `List<Integer>`?",
+   "options": [
+    "`<T> void copy(List<? super T> destination, List<? extends T> source)`",
+    "`<T> void copy(List<? extends T> destination, List<? super T> source)`",
+    "`<T> void copy(List<T> destination, List<T> source)`",
+    "`<T> void copy(List<? extends T> destination, List<? extends T> source)`"
+   ],
+   "answer": 0,
+   "explanation": "The source produces values readable as `T`, and the destination consumes those values. The shared `T` allows a widening transfer but cannot make a `Double` safe to add to an integer list."
+  },
+  {
+   "q": "For `<T> void copy(List<? super T> destination, List<? extends T> source)`, the arguments are a `List<Integer>` destination and a `List<Number>` source. Why is the call rejected?",
+   "options": [
+    "Both arguments must use the same concrete element type whenever they share a named type parameter.",
+    "The source requires `T` to be a subtype of `Number`, while the destination requires `Integer` to be a subtype of `T`.",
+    "The source requires `Number` to be a subtype of `T`, while the destination requires `T` to be a subtype of `Integer`.",
+    "The bounds allow `T` to be `Integer`, but inference cannot choose it without an explicit type argument."
+   ],
+   "answer": 2,
+   "explanation": "The source must produce values usable as `T`, and the destination must accept every `T`. No type meets both constraints: choosing `Integer` rejects the source, and choosing `Number` rejects the destination."
+  },
+  {
+   "q": "A method declares `<T> T max(List<? extends T> values, Comparator<? super T> order)`. Given `List<String> words` and `Comparator<Object> order`, why does `String longest = max(words, order);` compile?",
+   "options": [
+    "The comparator forces `T` to be `Object`, and the assignment inserts an implicit downcast to `String`.",
+    "The constraints allow `T` to be `String`, and a comparator of objects can consume two strings.",
+    "The assignment forces `T` to be `String`, and an erased comparator parameter bypasses generic checks.",
+    "The list forces `T` to be `String`, and `Comparator<Object>` is a subtype of `Comparator<String>`."
+   ],
+   "answer": 1,
+   "explanation": "With `T` as `String`, the list supplies strings, the comparator's lower bound admits `Comparator<Object>`, and the result is assignable to `String`. No conversion from `Comparator<Object>` to `Comparator<String>` is involved."
+  },
+  {
+   "q": "In `void swap(List<?> values)`, `values.set(0, values.get(1))` is rejected. Why can the same expression compile inside a helper declared `<T> void swapCaptured(List<T> values)`?",
+   "options": [
+    "The helper infers `T` as `Object`, making `List<?>` interchangeable with `List<Object>`.",
+    "The helper changes the wildcard to a lower bound, so any value read can be written back.",
+    "The helper checks the element's runtime class before allowing it to be written back.",
+    "The helper binds `T` to one capture, so the read and write use the same element type."
+   ],
+   "answer": 3,
+   "explanation": "Separate uses of a wildcard reference can produce distinct captures. Passing the list to the helper binds `T` to a single captured type, which becomes both the return type of `get` and the element parameter type of `set`."
+  },
+  {
+   "q": "A reporting method receives `List<? extends Number>` but owns its result. The result must mix integers and doubles, and callers must be able to append either through the returned reference. Which return design meets those requirements?",
+   "options": [
+    "Return a fresh, mutable `List<? extends Number>` containing the copied elements.",
+    "Return a fresh, mutable `List<Number>` containing the copied elements.",
+    "Return a fresh, mutable `List<Integer>` after converting the copied elements.",
+    "Return a fresh, unmodifiable `List<Number>` containing the copied elements."
+   ],
+   "answer": 1,
+   "explanation": "A mutable `List<Number>` preserves the mixed values and lets callers append either numeric subtype. An upper-bounded wildcard prevents those writes through the returned reference, even if the list itself is mutable."
+  },
+  {
+   "q": "Assume `fillWithRange(List<? super Integer> sink, int from, int to)` calls `sink.add` once per integer in the range. What happens for `fillWithRange(List.<Number>of(9), 0, 2)`?",
+   "options": [
+    "Compilation fails because `List<Number>` is not a subtype of `List<Integer>`.",
+    "Compilation succeeds, but the first insertion throws `ArrayStoreException`.",
+    "Compilation succeeds, but the first insertion throws `UnsupportedOperationException`.",
+    "Compilation succeeds, and both insertions succeed because the element type is `Number`."
+   ],
+   "answer": 2,
+   "explanation": "`List<Number>` satisfies `List<? super Integer>`. That bound establishes which values are safe to pass to `add`, not whether the list supports `add`; `List.of` returns an unmodifiable list."
+  }
+ ]
+}

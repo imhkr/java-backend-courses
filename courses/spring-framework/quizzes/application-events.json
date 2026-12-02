@@ -1,0 +1,115 @@
+{
+ "title": "Application Events Quiz",
+ "questions": [
+  {
+   "q": "With `premature-log` enabled and `async-order-log` disabled, what does the demo show if both service calls reach `publishEvent`?",
+   "options": [
+    "The rollback ID has zero rows and no confirmation; the commit ID has one row and both confirmations.",
+    "The rollback ID has zero rows and only an early confirmation; the commit ID has one row and only a committed confirmation.",
+    "The rollback ID has zero rows and only an early confirmation; the commit ID has one row and both confirmations.",
+    "The rollback ID has zero rows and both confirmations; the commit ID has one row and both confirmations."
+   ],
+   "answer": 2,
+   "explanation": "The regular listener logs during publication in both calls. Only the second transaction commits, so only its row survives and triggers the committed listener."
+  },
+  {
+   "q": "A caller starts a transaction, calls `placeOrder`, and does more database work after `placeOrder` returns. When can the synchronous `CommittedOrderLog` run?",
+   "options": [
+    "After the caller's transaction commits, once its outcome is known.",
+    "After publication finishes, before `placeOrder` returns to the caller.",
+    "After the service proxy returns, before the caller finishes its work.",
+    "After the insert succeeds, before `placeOrder` publishes the event."
+   ],
+   "answer": 0,
+   "explanation": "By default, `placeOrder` joins the caller's transaction. Returning from the service does not commit that transaction, so the listener waits for the caller's commit."
+  },
+  {
+   "q": "An observer must report the order total as it was when `OrderPlaced` was published, even if the total changes before the observer reads it. What should the event carry?",
+   "options": [
+    "The order ID alone, with the total queried when the listener runs.",
+    "The order ID and a callback that queries the total when invoked.",
+    "The order ID and the publisher's mutable order object for later inspection.",
+    "The order ID and an immutable snapshot of the total at publication."
+   ],
+   "answer": 3,
+   "explanation": "An immutable snapshot preserves the publication-time value. A later query reports the state visible when it runs, and a mutable object can change before the observer uses it."
+  },
+  {
+   "q": "A bean publishes `OrderPlaced` from `@PostConstruct`, but its annotated observer never sees it. Which startup detail explains why this publication is unsafe?",
+   "options": [
+    "The context waits for the first publication to discover and register annotated methods.",
+    "The event listener processor registers annotated methods after eager singleton creation.",
+    "The transaction manager registers annotated methods only when the first transaction commits.",
+    "The multicaster registers annotated methods only when an application runner first executes."
+   ],
+   "answer": 1,
+   "explanation": "`EventListenerMethodProcessor` registers annotated methods in `afterSingletonsInstantiated()`. A bean's `@PostConstruct` runs during its initialization, so publication there can happen before the method adapters are registered."
+  },
+  {
+   "q": "In the default setup, how does a plain `OrderPlaced` record reach a regular `@EventListener` method that accepts `OrderPlaced`?",
+   "options": [
+    "The context wraps the record, and the matching method adapter extracts it and invokes the bean.",
+    "The multicaster wraps the record, and the method adapter passes the wrapper to the listener.",
+    "The context sends the record directly, and the multicaster invokes the bean method without an adapter.",
+    "The context wraps the record, and the method processor rescans beans to invoke the matching method."
+   ],
+   "answer": 0,
+   "explanation": "The context wraps the record in a `PayloadApplicationEvent`. The multicaster matches a registered adapter, which extracts the record and calls the listener bean with it."
+  },
+  {
+   "q": "A new regular listener is registered after an `OrderPlaced` publication has finished. What can the multicaster's matching cache do for that listener?",
+   "options": [
+    "It can replay the latest matching payload the next time that event type is published.",
+    "It can replay the earlier notification if its publishing transaction committed successfully.",
+    "It can speed later listener selection, but it cannot replay the earlier notification.",
+    "It can recover the earlier payload if the new listener uses the same payload type."
+   ],
+   "answer": 2,
+   "explanation": "The cache stores listener-selection results, not event payloads or a publication history. A listener registered later can receive future events but does not receive a replay."
+  },
+  {
+   "q": "A regular listener throws an `IllegalStateException` during publication. The default multicaster is in use, and the exception escapes `placeOrder`, which owns the transaction. What happens?",
+   "options": [
+    "Dispatch continues, publication records the failure, and rollback waits for the committed listener.",
+    "Dispatch can stop, publication propagates the failure, and the transaction rolls back.",
+    "Dispatch can stop, publication propagates the failure, and the successful insert still commits.",
+    "Dispatch continues, publication returns normally, and the transaction commits the insert."
+   ],
+   "answer": 1,
+   "explanation": "The regular listener runs synchronously, so its unchecked failure can escape `publishEvent`. When that failure leaves the transactional method, Spring's default rollback rules apply."
+  },
+  {
+   "q": "A debugger stops in the transaction-bound listener adapter during `publishEvent`. What does the adapter do at this point for the JDBC transaction in the lesson?",
+   "options": [
+    "It calls the listener immediately and registers a hook to report the database outcome afterward.",
+    "It queues the method on a worker and lets the worker determine the current transaction's outcome.",
+    "It stores the event in PostgreSQL and registers a hook to retrieve it after the transaction ends.",
+    "It registers a hook holding the event and returns without invoking the listener body."
+   ],
+   "answer": 3,
+   "explanation": "The adapter registers a transaction synchronization on the publishing thread. The hook retains the event in memory and invokes the `AFTER_COMMIT` listener only when completion reports a successful commit."
+  },
+  {
+   "q": "A developer claims the synchronous `AFTER_COMMIT` listener cannot run until Spring finishes cleaning up the JDBC connection. Which description matches the lesson?",
+   "options": [
+    "The listener runs after resource cleanup, on the thread that made the service call.",
+    "The listener runs after the database commit, during completion, before cleanup necessarily finishes.",
+    "The listener runs before the database commit, once Spring decides the transaction can commit.",
+    "The listener runs after resource cleanup, on a worker selected by the multicaster."
+   ],
+   "answer": 1,
+   "explanation": "Spring delivers this phase on the after-completion path when the status is committed. The database commit is already over, but Spring may still have transaction resources bound for cleanup."
+  },
+  {
+   "q": "A listener takes 250 ms. What changes if you move it from a regular synchronous listener to a synchronous `AFTER_COMMIT` listener?",
+   "options": [
+    "Its work no longer holds the database transaction open or delays the caller's return.",
+    "Its work still holds the database transaction open, but it no longer delays the caller's return.",
+    "Its work no longer holds the database transaction open, but it can still delay the caller's return.",
+    "Its work still holds the database transaction open and delays the caller's return in the same way."
+   ],
+   "answer": 2,
+   "explanation": "The database commit finishes before the `AFTER_COMMIT` listener runs. The listener still runs synchronously during completion, so the caller can wait for it even though the database transaction is over."
+  }
+ ]
+}

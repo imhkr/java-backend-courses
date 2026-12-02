@@ -1,0 +1,115 @@
+{
+ "title": "Testing and Evaluating AI Features Quiz",
+ "questions": [
+  {
+   "q": "A prompt edit changes a correct explanation without changing the decision or the supporting policy passage. Which release assertion accepts the rewrite without also accepting an unsupported approval?",
+   "options": [
+    "Require a successful response and a decision from the recognized enum.",
+    "Require the original explanation after normalizing case and whitespace.",
+    "Require the reviewed decision and evidence from the accepted passage set.",
+    "Require the reviewed decision and any substring of the supplied policy."
+   ],
+   "answer": 2,
+   "explanation": "The reviewed decision and case-specific evidence set test what must stay true without freezing the explanation. A passage can appear in the policy without supporting the decision for this case."
+  },
+  {
+   "q": "You discover that a held-out question and two tuning questions are paraphrases of the same customer incident. What should you do before using the release score?",
+   "options": [
+    "Group all three in tuning and replace the held-out case with an independently reviewed case.",
+    "Keep the split and give each paraphrase half the weight of an unrelated question.",
+    "Keep the split and require both scheduled attempts to pass for the held-out paraphrase.",
+    "Move the tuning paraphrases to held-out and count the three variants as one case."
+   ],
+   "answer": 0,
+   "explanation": "The candidate has already been tuned on that incident. Moving its paraphrases into held-out cannot undo that exposure. Keep the incident family together in tuning, version the replacement set, and rerun the baseline before comparing."
+  },
+  {
+   "q": "A team examines a detailed held-out failure and edits its prompt to fix that case. How should it use the case in future evaluations?",
+   "options": [
+    "Keep it held-out, but count its evidence result separately from its decision result.",
+    "Keep it held-out, but evaluate it only after the candidate clears the slice gate.",
+    "Retire it from testing and keep comparing candidates against the original baseline report.",
+    "Move it to tuning, version the replacement held-out set, and rerun the baseline."
+   ],
+   "answer": 3,
+   "explanation": "Once a failure guides a prompt edit, that case no longer tests unseen behavior. It remains useful for tuning, and rerunning the current release on the replacement set preserves a fair comparison."
+  },
+  {
+   "q": "You want a fast test to catch a regression that swaps the system and user messages. Which test setup exercises the relevant Java behavior without calling a provider?",
+   "options": [
+    "Mock the fluent ChatClient chain and verify that the two input strings were used.",
+    "Keep the real ChatClient, mock ChatModel, and inspect the Prompt passed to call.",
+    "Keep the live ChatModel, run it at zero temperature, and assert the final recommendation.",
+    "Mock ReturnPolicy, invoke its caller, and inspect the two arguments supplied to recommend."
+   ],
+   "answer": 1,
+   "explanation": "Capturing the Prompt sent to a mock ChatModel lets the test inspect the actual role-bearing messages built by the real ChatClient, without making a network request."
+  },
+  {
+   "q": "The policy is `Opened headphones are not returnable.` The model replies `DECISION: ELIGIBLE\\nEVIDENCE: Opened headphones are not returnable.` How does the lesson's implementation handle this reply for the opened-item case?",
+   "options": [
+    "The parser accepts it, and the evaluator records a quality failure and blocks promotion.",
+    "The parser accepts it, and the evaluator passes it because the evidence matches.",
+    "The parser rejects it because the quoted sentence contradicts the declared decision.",
+    "The parser changes it to `REVIEW`, and the evaluator records a decision mismatch."
+   ],
+   "answer": 0,
+   "explanation": "The parser checks the label and whether the evidence occurs in the policy; it does not decide what the evidence means. The decision fails the reviewed expectation and also triggers the hard rule against approving an opened item."
+  },
+  {
+   "q": "The policy contains `Opened headphones are not returnable.` without quotation marks. Which reply does `ReturnPolicy.recommend` accept? Here `\\n` denotes a line break.",
+   "options": [
+    "`DECISION: INELIGIBLE  \\nEVIDENCE: \"Opened headphones are not returnable.\"`",
+    "`DECISION: INELIGIBLE  \\n  EVIDENCE: NONE  `",
+    "`DECISION: REVIEW  \\n  EVIDENCE: NONE  `",
+    "`DECISION: INELIGIBLE\\n\\nEVIDENCE: Opened headphones are not returnable.`"
+   ],
+   "answer": 2,
+   "explanation": "The parser strips surrounding whitespace and allows `NONE` with `REVIEW`. It does not remove added quotation marks or ignore an internal blank line, and `NONE` is not valid with `INELIGIBLE`."
+  },
+  {
+   "q": "During `.call().content()`, the model path throws a `RuntimeException` before supplying any reply. How does the sample release harness classify the attempt?",
+   "options": [
+    "It records `INVALID` because no assistant text reached the reply parser.",
+    "It records `INVOCATION` and marks the evaluation incomplete for that case.",
+    "It records `PASS` if the reviewed case expects a `REVIEW` recommendation.",
+    "It records `QUALITY` because neither reviewed expectation could be satisfied."
+   ],
+   "answer": 1,
+   "explanation": "`ReturnPolicy` wraps a runtime exception from the call in `InvocationFailure`. The harness records `INVOCATION` and treats the case as incomplete rather than turning the exception into a business decision."
+  },
+  {
+   "q": "You need assistant text and provider metadata from the same synchronous model sample. How should you use the ChatClient API shown in the lesson?",
+   "options": [
+    "Call `.content()` first, then call `.chatResponse()` on the same call spec for its metadata.",
+    "Make one call for text and another for metadata, using the same prompt and zero temperature.",
+    "Call `.chatResponse()` first, then call `.content()` on the same call spec for its cached text.",
+    "Call `.chatResponse()` once and read both the generation text and metadata from the result."
+   ],
+   "answer": 3,
+   "explanation": "Use `.chatResponse()` instead of `.content()` when metadata matters. Reading both from one response keeps them tied to the same sample rather than treating a second terminal operation as a cached read."
+  },
+  {
+   "q": "Which pairing matches the `EvaluationRequest` inputs used by `AnswerJudges`?",
+   "options": [
+    "Relevance receives the question and answer; fact checking receives the question, context, and answer.",
+    "Relevance receives the question, context, and answer; fact checking receives the context and answer.",
+    "Relevance receives the context and answer; fact checking receives the question, context, and answer.",
+    "Relevance receives the question and context; fact checking receives the context and answer."
+   ],
+   "answer": 1,
+   "explanation": "The relevance request includes the question so the judge can assess whether the answer addresses it in context. The fact-checking request supplies the context and answer to assess whether the claims are supported."
+  },
+  {
+   "q": "Relevant chunk IDs are `window`, `opened`, and `exceptions`. At cutoff 5, the model receives four chunks in order: `window`, `shipping`, `window`, `exceptions`. What are recall@5 and context precision@5?",
+   "options": [
+    "Recall is `2/3`; precision is `2/4`.",
+    "Recall is `3/3`; precision is `3/5`.",
+    "Recall is `2/3`; precision is `2/5`.",
+    "Recall is `2/5`; precision is `2/3`."
+   ],
+   "answer": 2,
+   "explanation": "Two distinct relevant IDs were served out of three labeled IDs. Precision uses all five cutoff slots, so the duplicate and the unfilled slot do not increase the hit count."
+  }
+ ]
+}

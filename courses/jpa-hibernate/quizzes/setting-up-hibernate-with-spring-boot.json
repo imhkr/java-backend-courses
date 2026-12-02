@@ -2,114 +2,114 @@
  "title": "Setting Up Hibernate with Spring Boot Quiz",
  "questions": [
   {
-   "q": "Which statement correctly distinguishes JPA, Hibernate, and Spring Data JPA?",
+   "q": "Which description correctly assigns responsibilities when the inventory probe calls findById?",
    "options": [
-    "Spring Data JPA is the persistence API, Hibernate is the database driver, and JPA is the repository layer that Boot generates automatically.",
-    "Hibernate is the persistence API, JPA is the provider that implements it, and Spring Data JPA is the connection pool used by Boot.",
-    "JPA is the persistence API, Hibernate implements that API as a provider, and Spring Data JPA adds repository abstractions on top of JPA.",
-    "JPA, Hibernate, and Spring Data JPA are all interchangeable names for the same provider, and each one can replace the others freely."
+    "Spring Data generates SQL, Hibernate lends connections, HikariCP implements JPA, and the driver contacts PostgreSQL.",
+    "Hibernate supplies the repository, Spring Data implements JPA, HikariCP lends connections, and the driver contacts PostgreSQL.",
+    "Spring Data supplies the repository, Hibernate implements JPA, HikariCP lends connections, and the driver contacts PostgreSQL.",
+    "Spring Data supplies the repository, Hibernate implements JPA, the driver lends connections, and HikariCP contacts PostgreSQL."
    ],
    "answer": 2,
-   "explanation": "JPA defines the persistence API, Hibernate implements it, and Spring Data JPA provides repository abstractions. Hibernate can be used without Spring Data repositories."
+   "explanation": "Spring Data supplies the repository implementation, while Hibernate handles the JPA operation and generates SQL. HikariCP manages reusable JDBC connections, and the PostgreSQL driver communicates with the server."
   },
   {
-   "q": "In the @DataJpaTest example, why does the test call flush() and then clear() before calling find()?",
+   "q": "Maven reports that it cannot resolve the Spring Boot parent, before it compiles any source. What should you check first?",
    "options": [
-    "flush() sends pending changes to the database, and clear() detaches managed instances so find() reads from the database instead of the context.",
-    "flush() creates the schema for the Product table, and clear() resets the auto-increment counter so that the generated id is predictable.",
-    "flush() commits the test transaction permanently, and clear() deletes the row so that find() must return null for the test to pass.",
-    "flush() validates the entity mappings against the schema, and clear() closes the EntityManager so that find() opens a new one."
+    "Check whether the configured Maven repositories can resolve the declared Spring Boot parent version.",
+    "Check whether the Hibernate dependency declares the dialect required by the server version.",
+    "Check whether the PostgreSQL driver uses compile scope rather than the declared runtime scope.",
+    "Check whether the PostgreSQL image tag matches the JDBC driver version selected by the project."
    ],
    "answer": 0,
-   "explanation": "Flushing writes pending changes to the database, and clearing the persistence context ensures the subsequent find performs a real database read rather than returning the same managed instance."
+   "explanation": "Maven must resolve the parent before it can use the parent's dependency management or build the application. Changing the JDBC settings or pinning Hibernate does not fix parent resolution."
   },
   {
-   "q": "A developer places the application class in com.example.inventory.app and the entities in com.example.inventory.model. On startup, persistence fails because the Product entity is not managed. What is the best fix?",
+   "q": "PostgreSQL is healthy in Compose, but Maven runs Java directly on the host. Which JDBC URL matches the exercise's port mapping?",
    "options": [
-    "Rename the Product class to match the app package, since Boot scans for entities by matching class names against the application class name.",
-    "Set spring.jpa.hibernate.ddl-auto to create so that Hibernate discovers unmapped classes and generates the missing table at startup.",
-    "Add the @Entity annotation to the application class, which causes Boot to scan the model package for other entity classes automatically.",
-    "Move the application class to com.example.inventory, or add @EntityScan with the model package, so the scan includes the entity package."
+    "jdbc:postgresql://db:5432/inventory",
+    "jdbc:postgresql://127.0.0.1:5432/inventory",
+    "jdbc:postgresql://db:55432/inventory",
+    "jdbc:postgresql://127.0.0.1:55432/inventory"
    ],
    "answer": 3,
-   "explanation": "Default entity discovery starts from the package of the @SpringBootApplication class. Moving that class to a common parent or declaring the entity package with @EntityScan fixes the scan."
+   "explanation": "The host connects to the published port 55432 on its loopback address. The service name db and container port 5432 are for clients on the Compose network."
   },
   {
-   "q": "Which approach best reflects the lesson's guidance for managing schema changes in a deployed production database?",
+   "q": "You edit the seed SQL so it inserts 20 units, run docker compose down, then start the service again without deleting the volume. What does an otherwise unchanged probe log?",
    "options": [
-    "Set ddl-auto to update so Hibernate adjusts the schema to match each new mapping during every deployment without further review.",
-    "Use a migration tool such as Flyway or Liquibase for versioned changes, and set Hibernate's DDL behaviour to validate or none.",
-    "Set ddl-auto to create-drop in production so that each deployment starts from a clean schema matching the current entities.",
-    "Rely on entity annotations as the complete history of schema changes, and keep ddl-auto set to create so the database stays current."
+    "It logs 20 units because recreating the container reruns the initialization script.",
+    "It logs 12 units because PostgreSQL starts with the existing initialized data directory.",
+    "It logs 20 units because Hibernate validation reconciles the seed row at startup.",
+    "It logs no quantity because PostgreSQL attempts a duplicate seed insert and fails startup."
    ],
    "answer": 1,
-   "explanation": "Production schema changes need a versioned migration process. Hibernate's automatic DDL should be validated or disabled rather than used to mutate deployed schemas."
+   "explanation": "Plain docker compose down preserves the named volume. The PostgreSQL image runs initialization scripts only for an empty data directory, and Hibernate validation does not modify rows."
   },
   {
-   "q": "A team copies the local application.yml into production unchanged. It sets ddl-auto to create-drop and enables TRACE logging for org.hibernate.orm.jdbc.bind. Which problem does this configuration present?",
+   "q": "After you change DB_PASSWORD and recreate the database container with its existing volume, the health check passes but Java reports an authentication failure. Which explanation fits?",
    "options": [
-    "The create-drop setting can drop production tables at shutdown, and bind logging may expose sensitive values, so both settings are unsafe here.",
-    "The bind logging cannot run in production because TRACE is valid only for H2, so the application will fail to start on the production database.",
-    "The format_sql property will slow queries significantly, so the only issue is performance and the schema setting is harmless in production.",
-    "The H2 in-memory URL prevents Hibernate from connecting to the production database, so the schema and logging settings do not matter."
+    "The existing role keeps its original password, and pg_isready does not verify the application's credentials.",
+    "The image resets the role password, but Hibernate validation still authenticates with the original password.",
+    "The existing role adopts the new password, but the Compose health check verifies only the original password.",
+    "The existing role keeps its original password, and Hibernate reports the resulting missing seed row as a login failure."
    ],
    "answer": 0,
-   "explanation": "create-drop is designed for disposable databases and can remove schema objects at shutdown. Bind logging may reveal sensitive data, so it needs assessment before production use."
+   "explanation": "Changing POSTGRES_PASSWORD for a container with an initialized data directory does not reset the database role's password. A passing pg_isready check means the server accepts connections, not that the application's login succeeds."
   },
   {
-   "q": "Why does the lesson's web application guidance recommend setting spring.jpa.open-in-view to false?",
+   "q": "StockItem has @Id on the stockCode field, and @Column does not specify a name. What does the mapping in the exercise imply?",
    "options": [
-    "It stops Hibernate from creating a persistence context, which makes all entity objects detached and forces every query to run in the controller.",
-    "It disables transaction management, so @Transactional annotations have no effect and each repository call commits immediately.",
-    "It keeps the persistence context from spanning request processing, which encourages loading required data inside the service transaction.",
-    "It prevents lazy loading from being used anywhere, so every relationship must be mapped as eager to avoid errors during requests."
+    "Hibernate reads the fields directly and keeps stockCode as the physical column name.",
+    "Hibernate reads through the getters and keeps stockCode as the physical column name.",
+    "Hibernate reads the fields directly and converts stockCode to the physical name stock_code.",
+    "Hibernate reads through the getters and converts stockCode to the physical name stock_code."
    ],
    "answer": 2,
-   "explanation": "Open Session in View keeps the persistence context open through the request, which can hide where queries occur. Disabling it encourages loading the needed data within the service boundary."
+   "explanation": "Putting @Id on a field selects field access. Boot's default physical naming strategy turns the inferred logical name stockCode into stock_code."
   },
   {
-   "q": "A JPA slice test using @DataJpaTest persists a Product and then finishes. What is the normal outcome for that data?",
+   "q": "You move the only application class to com.example.launcher. The probe, entity, and repository remain in com.example.inventory. What configuration makes all three discoverable?",
    "options": [
-    "The row remains in the database, so later tests may see it unless they delete it manually before running.",
-    "The test transaction is normally rolled back afterward, so the persisted data is not kept after the test completes.",
-    "The row is committed and visible to other test classes, but the schema is dropped after the test context closes.",
-    "The row is written to a production database because the slice test uses the same datasource as the running application."
+    "Set the component scan package with InventoryProbe and StockItem; add @EnableJpaRepositories for StockItemRepository.",
+    "Set the component scan package with InventoryProbe; add @EntityScan for StockItem and @EnableJpaRepositories for StockItemRepository.",
+    "Set the component scan package with InventoryProbe and StockItemRepository; add @EntityScan for StockItem.",
+    "Set @EntityScan for InventoryProbe and StockItem; add @EnableJpaRepositories for StockItemRepository."
    ],
    "answer": 1,
-   "explanation": "@DataJpaTest runs each test in a transaction that is normally rolled back, so the persisted data does not remain afterward."
+   "explanation": "Component scanning, entity scanning, and repository scanning are separate. Because the inventory package is a sibling of the launcher package, each search needs to include it explicitly."
   },
   {
-   "q": "Why does the lesson advise against setting a Hibernate SQL dialect without a specific reason?",
+   "q": "The probe is discovered, and repository creation fails with a message that StockItem is not a managed type. Which diagnosis fits this failure?",
    "options": [
-    "The dialect controls only the logging format of SQL statements, so setting it changes nothing about the queries sent to the database.",
-    "Setting a dialect disables the connection pool, so the application falls back to opening a new physical connection for each query.",
-    "Hibernate requires the dialect to be set to the JDBC driver class name, so omitting it always causes startup failure.",
-    "Hibernate can usually determine the dialect from the database connection, so an explicit setting risks conflicting with the actual database."
+    "The entity was discovered, but the table contains no row for the requested stock code.",
+    "The entity was discovered, but the runner cannot inject a bean for the repository interface.",
+    "The probe was discovered, but its constructor requires an explicit injection annotation for one dependency.",
+    "The repository was discovered, but StockItem was not included in the managed entity mappings."
    ],
    "answer": 3,
-   "explanation": "Hibernate usually detects the appropriate dialect from the connection, so setting one manually is generally unnecessary unless there is a specific need."
+   "explanation": "Spring Data found the repository and tried to create it. Its domain class must be managed by the entity manager factory; an entity scanning mistake can leave that class out even when repository scanning works."
   },
   {
-   "q": "Which statement about connection pool settings is consistent with the lesson?",
+   "q": "The application connects successfully and the stock_item table matches the mapping, but the table does not contain PEN-01. Where does the run fail?",
    "options": [
-    "Boot's pool defaults are a capacity plan for any workload, so changing them is needed only when the application adds more entities.",
-    "Connection limits should reflect database capacity and concurrency, and pool usage and wait time should be monitored before changes.",
-    "A larger pool automatically improves throughput, so increasing the maximum pool size is the first step when requests slow down.",
-    "Connection pools are unnecessary when Hibernate is used, because the persistence context keeps one connection open per entity."
+    "Hibernate fails schema validation while checking whether the primary key contains the seed value.",
+    "The runner fails after findById returns an empty Optional for the missing seed row.",
+    "Spring Data fails repository creation while checking whether the runner's lookup has a result.",
+    "The transaction manager fails to begin a transaction because the table has no matching identifier."
    ],
    "answer": 1,
-   "explanation": "Pool defaults are not a capacity plan. Limits should match database capacity and concurrency, and monitoring usage and wait time should inform any change."
+   "explanation": "Schema validation checks the mapped database structure, not its contents. The lookup returns an empty Optional, and the runner's orElseThrow raises the missing-row error."
   },
   {
-   "q": "Which entity mapping choice for a product price best follows the lesson's example?",
+   "q": "The table still uses an intentional legacy identifier column named sku, but startup reports that stock_code is missing. What fix preserves both the database schema and startup validation?",
    "options": [
-    "Map the price as a double so that arithmetic is fast, and rely on the database to round values to two decimal places automatically.",
-    "Map the price as a float with no precision specified, because the entity only needs approximate values for display purposes.",
-    "Map the price as BigDecimal with explicit precision and scale, rather than a floating-point type, to keep monetary values exact.",
-    "Map the price as a String so that the currency symbol can be stored alongside the numeric value without a separate column."
+    "Keep the inferred identifier mapping and set ddl-auto to none so the lookup can use sku.",
+    "Keep the inferred identifier mapping and change the repository identifier type to match sku.",
+    "Map the identifier field with @Column(name = \"sku\") and keep ddl-auto set to validate.",
+    "Map the entity to a table named sku and keep the inferred identifier column mapping."
    ],
    "answer": 2,
-   "explanation": "The lesson uses BigDecimal rather than a floating-point type for price, with explicit precision and scale in the column mapping."
+   "explanation": "Explicitly naming the column sku aligns the identifier mapping with the existing table. Disabling validation would only postpone the mismatch until Hibernate issued SQL."
   }
  ]
 }

@@ -1,0 +1,115 @@
+{
+ "title": "SELECT, WHERE and Ordering Quiz",
+ "questions": [
+  {
+   "q": "On the unchanged sample, the dashboard cutoff moves to 2026-06-02 10:00:00+00 and the limit drops to 2. Which IDs does the query return, in order?",
+   "options": [
+    "208, 204",
+    "206, 208",
+    "208, 205",
+    "208 only"
+   ],
+   "answer": 2,
+   "explanation": "The inclusive cutoff keeps both orders created at 10:00. Order 208 is the newest paid order, and order 205 wins the tie with order 204."
+  },
+  {
+   "q": "The dashboard query changes its limit to 3 and drops id from ORDER BY. What does it guarantee on the unchanged sample?",
+   "options": [
+    "208 comes first, followed by 204 and 205 in either order.",
+    "208 comes first, followed by 205 and 204 in that order.",
+    "208 comes first, followed by 204 and 205 in that order.",
+    "208 comes first, followed by either tied order and then 202."
+   ],
+   "answer": 0,
+   "explanation": "Orders 204 and 205 are both newer than 202, so both make the top three. Sorting only by creation time leaves their relative order unspecified."
+  },
+  {
+   "q": "What changes if the dashboard query selects id instead of id AS order_id, while the Java code still calls rows.getLong(\"order_id\")?",
+   "options": [
+    "PostgreSQL rejects the query because ORDER BY still uses id.",
+    "PostgreSQL returns the rows, and JDBC resolves the former label.",
+    "PostgreSQL returns the rows, but JDBC supplies zero for the missing label.",
+    "PostgreSQL returns the rows, but JDBC reports the missing label."
+   ],
+   "answer": 3,
+   "explanation": "The alias controls the result column label, not the table column or the ordering. Without it, the label is id, so looking up order_id raises a SQLException."
+  },
+  {
+   "q": "An operator needs every paid order with no recorded shipment time, regardless of when it was created. Which WHERE condition matches that rule?",
+   "options": [
+    "status = 'PAID' OR shipped_at IS NULL",
+    "status = 'PAID' AND shipped_at IS NULL",
+    "status = 'PAID' AND shipped_at = NULL",
+    "status = 'PAID' AND shipped_at IS NOT NULL"
+   ],
+   "answer": 1,
+   "explanation": "Both conditions must hold: the status must be PAID and the shipment timestamp must be missing. Comparing a value to NULL with = produces unknown, which WHERE does not retain."
+  },
+  {
+   "q": "Suppose two paid orders are added, one at exactly midnight UTC on June 2 and one at exactly midnight UTC on June 3. Which predicate includes the first but excludes the second without losing any fractional-second timestamps on June 2?",
+   "options": [
+    "Use created_at >= the June 2 start and created_at < the June 3 start.",
+    "Use created_at > the June 2 start and created_at < the June 3 start.",
+    "Use created_at >= the June 2 start and created_at <= the June 3 start.",
+    "Use created_at >= the June 2 start and created_at <= 23:59:59 on June 2."
+   ],
+   "answer": 0,
+   "explanation": "An inclusive start admits the first instant of June 2, and an exclusive end stops just before June 3. This avoids guessing the precision of the last timestamp in the day."
+  },
+  {
+   "q": "A warehouse asks for a single local calendar day that includes a daylight-saving clock change. Which two instants should Java bind as an inclusive start and exclusive end?",
+   "options": [
+    "The selected date's UTC start and the following date's UTC start.",
+    "The selected date's local start and the instant 24 hours later.",
+    "The selected date's local start and the following date's local start.",
+    "The instant 24 hours before the following local start and that local start."
+   ],
+   "answer": 2,
+   "explanation": "Resolve both calendar boundaries in the warehouse's time zone. A clock change can make the elapsed time between those boundaries shorter or longer than 24 hours."
+  },
+  {
+   "q": "The endpoint adds an oldest-first mode while keeping a bound status, cutoff, and row limit. Which design gives PostgreSQL the intended sort and retains value binding?",
+   "options": [
+    "Bind the direction to a placeholder after created_at and keep the ID clause fixed.",
+    "Choose between two fixed ORDER BY clauses and keep binding the three values.",
+    "Bind the complete ORDER BY clause to one placeholder and keep the filters fixed.",
+    "Keep the newest-first SQL and reverse the five returned rows for oldest-first mode."
+   ],
+   "answer": 1,
+   "explanation": "JDBC placeholders bind data values, not SQL keywords or clauses. Reversing an already limited newest-first result would show the newest five in reverse, not select the oldest five."
+  },
+  {
+   "q": "A refactor moves LIMIT ? out of the SQL and stops the Java loop after five rows instead. With the PostgreSQL JDBC driver's default behavior described in the lesson, what changes?",
+   "options": [
+    "The database receives the five-row cap when Java stops calling rows.next().",
+    "The driver collects matching rows in batches until Java has mapped five.",
+    "The driver fetches five rows individually and leaves the remaining rows on the server.",
+    "The driver collects all matching rows even though Java maps only five."
+   ],
+   "answer": 3,
+   "explanation": "The driver collects the result by default. Stopping the Java loop limits how many rows are mapped, but it does not put a limit on the result PostgreSQL sends."
+  },
+  {
+   "q": "A call to findRecent supplies a valid status, a cutoff after every row in the table, and maxRows = 5. The query succeeds. What does the caller receive?",
+   "options": [
+    "An empty list, with the connection held for a later call.",
+    "An empty list, with all three JDBC resources closed.",
+    "A SQLException raised when the first rows.next() returns false.",
+    "A null result, with all three JDBC resources closed."
+   ],
+   "answer": 1,
+   "explanation": "The first rows.next() returns false, so the method adds no summaries. The try-with-resources blocks close the result set, statement, and connection before the method returns."
+  },
+  {
+   "q": "The team replaces SELECT id AS order_id, status, created_at with SELECT * AS order data in its design notes, then implements it as SELECT * FROM customer_order with the same WHERE, ORDER BY, and LIMIT. It also updates the Java lookup to use id. What is the remaining drawback?",
+   "options": [
+    "The database no longer applies the cutoff because all columns are selected.",
+    "The database no longer uses id to break ties because the alias is gone.",
+    "The result includes unused columns and grows wider when columns are added.",
+    "The result includes extra rows whenever several orders have the same status."
+   ],
+   "answer": 2,
+   "explanation": "The filtering, ordering, and row limit still apply. The wildcard changes the result shape: it returns columns Java does not read, including columns added to the table later."
+  }
+ ]
+}

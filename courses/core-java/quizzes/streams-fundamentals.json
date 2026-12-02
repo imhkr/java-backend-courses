@@ -1,0 +1,115 @@
+{
+ "title": "Streams Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "Using the lesson's five-payment fixture, which payments reach isEligible during firstTwoIds, and which IDs does the method return?",
+   "options": [
+    "Checks p-101 through p-103; returns [p-103].",
+    "Checks p-101 through p-105; returns [p-103, p-104].",
+    "Checks p-101 through p-104; returns [p-103, p-104].",
+    "Checks p-103 through p-105; returns [p-104, p-105]."
+   ],
+   "answer": 2,
+   "explanation": "The sequential pipeline checks payments in page order. The first two fail, p-103 qualifies at exactly 10,000 cents, and p-104 fills the second slot, so the pipeline never requests p-105."
+  },
+  {
+   "q": "A developer changes the pipeline to limit(2).filter(ReviewQueue::isEligible).map(Payment::id).toList(). Why does it return an empty list on the lesson's fixture?",
+   "options": [
+    "The limit admits two input payments, and both fail the eligibility check.",
+    "The filter changes encounter order, so the limit sees the wrong pair.",
+    "The limit sets an output target, so traversal stops before eligibility runs.",
+    "The limit counts only mapped IDs, so neither payment reaches the mapper."
+   ],
+   "answer": 0,
+   "explanation": "With limit before filter, the cap applies to input payments rather than matches. The first payment is pending and the second is one cent below the threshold."
+  },
+  {
+   "q": "Why do filter(...).map(Payment::id).limit(2) and filter(...).limit(2).map(Payment::id) produce the same IDs in the same order?",
+   "options": [
+    "The terminal operation applies the limit after mapping, regardless of where the stages appear.",
+    "The mapper preserves the original page size, so both limits apply to the same source positions.",
+    "The limit preserves encounter order by passing two inputs, regardless of what the filter removes.",
+    "The mapper emits one ID per payment in encounter order, and both limits follow the filter."
+   ],
+   "answer": 3,
+   "explanation": "The same eligible payments reach the cap in either arrangement. Reading one ID per payment neither removes elements nor changes their order."
+  },
+  {
+   "q": "A nonempty page has exactly one eligible payment, at its first position. How much input do firstTwoIds and hasEligiblePayment need to inspect?",
+   "options": [
+    "firstTwoIds checks only the first payment; hasEligiblePayment checks the whole page.",
+    "firstTwoIds checks the whole page; hasEligiblePayment checks only the first payment.",
+    "firstTwoIds checks only the first payment; hasEligiblePayment also checks only that payment.",
+    "firstTwoIds checks the whole page; hasEligiblePayment also checks the whole page."
+   ],
+   "answer": 1,
+   "explanation": "Building the list requires looking for a second match until the source is exhausted. The boolean query has its answer as soon as it finds the first match."
+  },
+  {
+   "q": "Request code assembles a sequential stream pipeline but delays calling toList(). The filter blocks on its first invocation. When and where does that block occur?",
+   "options": [
+    "During evaluation, on the thread that calls the terminal operation.",
+    "During evaluation, on a worker thread assigned to the source spliterator.",
+    "During assembly, on the thread that attaches the filter stage.",
+    "During assembly, on a worker thread assigned to the filter stage."
+   ],
+   "answer": 0,
+   "explanation": "Attaching intermediate operations does not run the filter. The sequential terminal operation drives traversal on its calling thread, so a blocking predicate blocks that thread."
+  },
+  {
+   "q": "In the OpenJDK trace for firstTwoIds, what happens immediately after p-104 fills the second slot?",
+   "options": [
+    "The sink chain waits for source exhaustion before returning the two collected IDs.",
+    "The spliterator advances to p-105, and the filter drops it before mapping.",
+    "The sink chain reports cancellation before the spliterator advances again.",
+    "The spliterator advances to p-105, and the limit discards its mapped ID."
+   ],
+   "answer": 2,
+   "explanation": "The traversal checks the sink chain for cancellation before asking the source for another element. The limit is full, so there is no source advance for p-105."
+  },
+  {
+   "q": "The page contains five payments and its spliterator knows that exact size. Why can't result collection allocate storage for exactly two IDs based on the pipeline's size information?",
+   "options": [
+    "The mapper hides the surviving count because string IDs can have different lengths.",
+    "The filter makes the surviving count unknown, and the limit supplies only an upper bound.",
+    "The limit clears the source size even though the filter preserves the surviving count.",
+    "The terminal operation ignores exact size information because the result is unmodifiable."
+   ],
+   "answer": 1,
+   "explanation": "A known page size does not reveal how many payments qualify. The pipeline can produce zero, one, or two IDs, so the lesson's trace uses a growable result buffer."
+  },
+  {
+   "q": "A developer moves count() before toList() to log the number of eligible IDs, then calls both operations on the same stream. What fixes the bug without evaluating eligibility twice?",
+   "options": [
+    "Keep count() first and append a fresh map stage before calling toList().",
+    "Call count() on the existing stream and toList() on a fresh stream.",
+    "Call toList() first, then call count() on the original stream.",
+    "Call toList() once, then log the size of the returned list."
+   ],
+   "answer": 3,
+   "explanation": "A terminal operation consumes the stream, so a second terminal call on it is invalid. Materializing once gives the caller both the IDs and their count without another source traversal."
+  },
+  {
+   "q": "A method opens a stream with Files.lines, finds a match on the first line, and returns it. Which change keeps file ownership inside the method on both normal and exceptional exits?",
+   "options": [
+    "Close the stream immediately after findFirst() returns, then return the Optional.",
+    "Open the stream in try-with-resources and return the Optional from inside the block.",
+    "Collect matching lines inside the method, then return the first collected value.",
+    "Catch UncheckedIOException around findFirst() and return an empty Optional instead."
+   ],
+   "answer": 1,
+   "explanation": "Short-circuiting ends traversal but does not close the file. Try-with-resources closes the stream whether evaluation returns normally or throws."
+  },
+  {
+   "q": "A reviewer wants to append a manual ID to a draft while keeping the original response unchanged. Taking the existing Stream.toList() result as input, what should the draft builder do?",
+   "options": [
+    "Assign the result to a second List variable and append through that alias.",
+    "Stream the result into another toList() call and append to that list.",
+    "Construct an ArrayList from the result and append to that mutable copy.",
+    "Catch UnsupportedOperationException and return the original list as the draft."
+   ],
+   "answer": 2,
+   "explanation": "The stream result is unmodifiable. A new ArrayList gives the draft its own editable membership without changing the original response."
+  }
+ ]
+}

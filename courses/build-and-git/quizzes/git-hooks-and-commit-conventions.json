@@ -1,0 +1,115 @@
+{
+ "title": "Git Hooks and Commit Conventions Quiz",
+ "questions": [
+  {
+   "q": "Which subject passes the lesson's checker exactly as written?",
+   "options": [
+    "fix(payment-api)!: reject duplicate refunds",
+    "fix(payment_api): reject duplicate refunds",
+    "fix(payment-2): reject duplicate refunds",
+    "fix(2-payment): reject duplicate refunds"
+   ],
+   "answer": 2,
+   "explanation": "A scope must start with a lowercase letter, but a segment after a hyphen may start with a digit. The checker does not allow underscores or a breaking-change marker."
+  },
+  {
+   "q": "The checker receives one argument containing `fix(refunds): reject duplicate requests`, a newline, and `extra text`. What would happen if the `case` block were removed but the `grep` check stayed unchanged?",
+   "options": [
+    "It would accept the argument because the first line matches.",
+    "It would reject the argument because the extra line does not match.",
+    "It would reject the argument because the anchors span both lines.",
+    "It would accept the argument because `printf` removes the newline."
+   ],
+   "answer": 0,
+   "explanation": "`grep` looks for a match on any input line, even when the shell passed a single quoted argument to the checker. The separate newline check prevents one valid line from making the entire argument pass."
+  },
+  {
+   "q": "The hook reads a message file containing, in order, a whitespace-only line, `# Draft subject`, `fix(refunds): reject duplicates`, a blank line, and `Caller retries after a timeout.` What does it pass to the checker?",
+   "options": [
+    "The draft line, including its initial `#` marker.",
+    "The draft line, with its initial `#` marker removed.",
+    "The formatted subject followed by the explanatory body.",
+    "The formatted subject alone, without the explanatory body."
+   ],
+   "answer": 3,
+   "explanation": "The `awk` command skips whitespace-only lines and lines beginning with `#`. It prints the first remaining line and exits before reading the body."
+  },
+  {
+   "q": "A contributor clones the repository, confirms both scripts have mode `100755`, and commits with the subject `updates`. The commit succeeds without running the checker. Which setup step most likely went missing?",
+   "options": [
+    "Stage the two executable files again in the new clone.",
+    "Set `core.hooksPath` to `.githooks` in the new clone.",
+    "Set `core.fileMode` to `true` in the new clone.",
+    "Set the upstream branch before committing in the new clone."
+   ],
+   "answer": 1,
+   "explanation": "The clone contains the tracked scripts and their executable bits, but it does not inherit the team's local Git configuration. Setting `core.hooksPath` tells Git where to find the hooks."
+  },
+  {
+   "q": "A team wants to insert a suggested subject before Git opens the editor, then check the message after the author finishes editing. Which hook pair fits those two jobs?",
+   "options": [
+    "Use `prepare-commit-msg` to suggest and `commit-msg` to check.",
+    "Use `pre-commit` to suggest and `prepare-commit-msg` to check.",
+    "Use `commit-msg` to suggest and `post-commit` to check.",
+    "Use `prepare-commit-msg` to suggest and `post-commit` to check."
+   ],
+   "answer": 0,
+   "explanation": "`prepare-commit-msg` receives the proposed message file before editing. `commit-msg` runs after the editor closes and can still stop Git from creating the commit."
+  },
+  {
+   "q": "A valid `commit-msg` hook prints nothing. An engineer wants to distinguish a silent pass from Git not launching the hook at all. What should they inspect during a test commit?",
+   "options": [
+    "The configured `core.hooksPath` and the file it points to.",
+    "The staged mode reported for the tracked `commit-msg` file.",
+    "The child-process invocation printed with `GIT_TRACE=1` enabled.",
+    "The last commit subject printed by `git log --format='%s'`."
+   ],
+   "answer": 2,
+   "explanation": "The trace shows whether Git actually launched `.githooks/commit-msg` and which message-file path it supplied. Configuration, file mode, and the resulting subject do not establish that the hook ran."
+  },
+  {
+   "q": "Assume all four lesson hooks are installed and succeed if run. Which pair still runs when the author makes an otherwise successful `git commit --no-verify -m 'updates'`?",
+   "options": [
+    "`pre-commit` and `prepare-commit-msg` still run.",
+    "`prepare-commit-msg` and `post-commit` still run.",
+    "`prepare-commit-msg` and `commit-msg` still run.",
+    "`pre-commit` and `post-commit` still run."
+   ],
+   "answer": 1,
+   "explanation": "`--no-verify` skips `pre-commit` and `commit-msg` for `git commit`. It does not skip `prepare-commit-msg`, and a successful commit still triggers `post-commit`."
+  },
+  {
+   "q": "The checker exits with status 1, but a modified hook calls it as `./scripts/check-commit-subject \"$subject\" || printf '%s\\n' 'Invalid subject'`. That is the last line of the hook, and `printf` succeeds. What happens?",
+   "options": [
+    "Git stops because `set -e` exits before `printf` runs.",
+    "Git stops because the hook retains the checker's exit status.",
+    "Git continues because it ignores failures from `commit-msg` hooks.",
+    "Git continues because the hook returns the successful `printf` status."
+   ],
+   "answer": 3,
+   "explanation": "The checker is on the left of `||`, so its failure triggers `printf` rather than an immediate exit under `set -e`. The successful print then determines the hook's exit status, hiding the failed check from Git."
+  },
+  {
+   "q": "A pull request's latest branch commit is `test(refunds): cover repeated requests`, but its title is `Refund changes`. The repository defaults squash subjects to pull request titles. What happens if CI checks only the subject of the branch tip?",
+   "options": [
+    "The check fails because Git reads the title as the branch subject.",
+    "The check passes even though the default squash subject is invalid.",
+    "The check fails because a test commit cannot lead a squash merge.",
+    "The check passes and Git uses the checked subject for the squash."
+   ],
+   "answer": 1,
+   "explanation": "The branch tip has a valid subject, so that check passes. The hosting service creates a separate squash commit and defaults its subject to the unchecked title."
+  },
+  {
+   "q": "A pull request proposes changing the checker to accept `updates`. Which checkout should the `pull_request_target` policy job use so the proposed change cannot make its own pull request pass?",
+   "options": [
+    "The pull request head SHA, with credentials not persisted.",
+    "The synthetic merge SHA, with credentials not persisted.",
+    "The pull request base SHA, with credentials not persisted.",
+    "The head repository's default branch, with credentials not persisted."
+   ],
+   "answer": 2,
+   "explanation": "The pull request's base SHA supplies the trusted version of the checker. Not persisting credentials is useful, but it does not make code from the proposed branch or merge revision trustworthy."
+  }
+ ]
+}

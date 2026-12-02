@@ -1,0 +1,115 @@
+{
+ "title": "Kafka Streams Basics Quiz",
+ "questions": [
+  {
+   "q": "On fresh topics, the producer sends O-17 quantities 1 and 2. A read_committed consumer sees only O-17 → 3. Which explanation fits the topology?",
+   "options": [
+    "The reducer applied only the second addition because a KStream replaces values by key.",
+    "The consumer combined two committed totals because read_committed merges records by key.",
+    "The reducer applied both additions, but the store cache forwarded only the final total.",
+    "The broker summed the additions because the totals topic uses log compaction."
+   ],
+   "answer": 2,
+   "explanation": "Both source records contribute to the running total. The store cache can coalesce updates for the same key before forwarding them, even if compaction has not run."
+  },
+  {
+   "q": "A producer uses a String serializer for the value and sends the text \"2\" under a valid order ID. Why does the sample's rejects branch not capture it?",
+   "options": [
+    "The Long deserializer fails before either validation filter can inspect the record.",
+    "The validation filter accepts numeric text, so the failure happens inside the reducer.",
+    "The grouping step drops malformed values before the rejects branch can inspect them.",
+    "The rejects producer cannot serialize a decoded String using the configured Long serde."
+   ],
+   "answer": 0,
+   "explanation": "The input serde expects a binary Long. The validation branches run only after decoding succeeds, so this failure never reaches the predicate."
+  },
+  {
+   "q": "A reviewer replaces groupByKey with groupBy((orderId, quantity) -> orderId) and keeps the same serdes. What changes in the sample topology?",
+   "options": [
+    "The aggregation now groups by quantity because the selector receives both record fields.",
+    "The graph stays unchanged because the DSL proves that the selector returns the original key.",
+    "The input topic gains new partitions automatically so the selected keys can be redistributed.",
+    "An internal repartition step is added even though the selector returns the original key."
+   ],
+   "answer": 3,
+   "explanation": "The DSL treats groupBy as a key selection that requires repartitioning before this aggregation. The sample can use groupByKey because the producer already routes records by order ID."
+  },
+  {
+   "q": "Upstream starts keying additions by customer ID and puts the order ID in the value. The calculator still needs one total per order. What should change?",
+   "options": [
+    "Keep the customer key and extract the order ID only when writing the totals topic.",
+    "Extract the order ID as the new key and repartition before aggregating quantities.",
+    "Map the value to its order ID and quantity, then group by the existing customer key.",
+    "Aggregate by customer first, then repartition the customer totals using the latest order ID."
+   ],
+   "answer": 1,
+   "explanation": "Records for an order must reach the same task before the reducer updates its state. Changing the output key after aggregation cannot repair totals already grouped by customer."
+  },
+  {
+   "q": "The input has three partitions. Six calculator replicas run with the same application ID and one stream thread each. What is the maximum number of replicas that can actively process input at once?",
+   "options": [
+    "Three, because this topology has one active processing task per input partition.",
+    "Six, because each stream thread can take a separate share of an input partition.",
+    "Six, because the three broker replicas provide enough independent processing copies.",
+    "One, because the common application ID elects a single replica to run the topology."
+   ],
+   "answer": 0,
+   "explanation": "Each input partition is assigned to one active task in this topology. More replicas or threads cannot split that task, and broker replication does not add processing parallelism."
+  },
+  {
+   "q": "An operator increases the input partition count from three to six without moving old records or migrating state. What can happen to an existing order's total?",
+   "options": [
+    "Old records move to the new partition on the next commit, but the local store stays behind.",
+    "New records stay on the old partition because the existing store pins the producer's routing.",
+    "New additions can land on a different partition, leaving two tasks with partial totals.",
+    "New additions can land on a different partition, but output compaction merges the partial totals."
+   ],
+   "answer": 2,
+   "explanation": "Changing the partition count can change the producer's mapping for an existing key without moving its old records. The tasks do not share a store, and compaction retains values rather than adding them."
+  },
+  {
+   "q": "O-17 has a committed total of 1. The calculator processes +2 and sends state and output writes, then dies before the transaction commits. What should happen after recovery?",
+   "options": [
+    "The replacement resumes after +2 because sending the output also commits the input offset.",
+    "The replacement reapplies +2 to committed state, and the committed reader can then see 3.",
+    "The replacement restores the uncommitted total of 3, then reapplies +2 and publishes 5.",
+    "The replacement keeps the total at 1 because aborting also discards the original input record."
+   ],
+   "answer": 1,
+   "explanation": "The transaction did not commit the new state, output, or processed offset. The replacement can recover the committed total and reprocess +2, while a read_committed consumer does not see the aborted write."
+  },
+  {
+   "q": "A debugger shows O-17 → 3 in the local store, but a caught-up read_committed consumer still sees 1. What does the local observation establish?",
+   "options": [
+    "The transaction committed, but compaction is delaying the consumer's view of the new value.",
+    "The changelog committed, but the public totals sink must commit in a separate transaction.",
+    "The input offset committed, but store restoration must finish before output becomes visible.",
+    "The task updated its local state, but that does not prove the Kafka transaction committed."
+   ],
+   "answer": 3,
+   "explanation": "Local store bytes can change before the broker transaction commits. A local value therefore does not establish that the corresponding output is visible to a committed reader."
+  },
+  {
+   "q": "After observing a committed total of 3 for O-17, you stop the calculator. Which restart test checks that it recovers state rather than reusing its old local files?",
+   "options": [
+    "Keep the application ID and state directory, then publish +5 and look for a committed total of 8.",
+    "Keep the application ID, use an empty state directory, then publish +5 and look for a total of 8.",
+    "Change the application ID and state directory, then replay retained input and look for a total of 8.",
+    "Keep the application ID, use an empty state directory, then publish +5 and look for a total of 5."
+   ],
+   "answer": 1,
+   "explanation": "The same application ID retains access to the existing changelog and committed input offsets. An empty directory removes local reuse from the test, and the result of 8 confirms that the prior total was recovered."
+  },
+  {
+   "q": "Historical additions for some orders have expired, but the current calculator is healthy. What is the risk of deploying its replacement under a new application ID?",
+   "options": [
+    "It inherits the old offsets by input topic but starts with empty stores for unfinished orders.",
+    "It inherits the old state by store name but cannot publish until the previous offsets expire.",
+    "It inherits neither the old state nor the old offsets, and the retained additions may be insufficient.",
+    "It rebuilds from the compacted totals topic automatically because that topic has the latest values."
+   ],
+   "answer": 2,
+   "explanation": "The application ID identifies the application's state and progress. The topology reads additions, not its totals output, so a fresh application cannot reconstruct expired history without a separate migration."
+  }
+ ]
+}

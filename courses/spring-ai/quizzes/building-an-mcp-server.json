@@ -1,0 +1,115 @@
+{
+ "title": "Building an MCP Server Quiz",
+ "questions": [
+  {
+   "q": "A warehouse UI and several assistant hosts need the same shipment lookup. Which dependency direction keeps the business rules reusable without coupling the UI to MCP?",
+   "options": [
+    "The shipment service calls the MCP adapter, and the warehouse UI calls the shipment service.",
+    "The warehouse UI and MCP adapter each implement the lookup rules against the order store.",
+    "The warehouse UI and MCP adapter both call the shipment service, which queries the order store.",
+    "The warehouse UI calls the tool callback provider, which dispatches through the MCP adapter."
+   ],
+   "answer": 2,
+   "explanation": "The shipment service owns the lookup rules. Both entry points can call it directly without making the rules or the UI depend on MCP."
+  },
+  {
+   "q": "Production returns NOT_FOUND for a well-formed order ID whenever the order-store query times out. What should the team change?",
+   "options": [
+    "Reserve NOT_FOUND for a completed lookup with no match, and report a timeout as a lookup failure.",
+    "Keep NOT_FOUND for timeouts, but leave the carrier empty so the host can identify failed lookups.",
+    "Return an invalid-argument error for timeouts, so the host knows the order ID was not accepted.",
+    "Keep NOT_FOUND for timeouts, but ask the host to repeat the lookup before reporting it."
+   ],
+   "answer": 0,
+   "explanation": "A timeout leaves the shipment status unknown. NOT_FOUND means the store answered and had no matching record; a null carrier does not distinguish those cases."
+  },
+  {
+   "q": "A refactor renames the Java parameter orderId to id without changing the tool name, description, or lookup logic. What breaks for an existing client?",
+   "options": [
+    "The advertised tool name changes to id, so calls to shipment_status no longer select a handler.",
+    "The result record switches to an id field, so clients lose the orderId field in the response.",
+    "The input schema drops its string type, so callers must now submit the argument as a number.",
+    "The input schema uses id as the key, so callers still sending orderId no longer match the contract."
+   ],
+   "answer": 3,
+   "explanation": "The callback provider uses retained Java parameter names when generating the input schema. A description that still mentions the public order ID does not preserve the old argument key."
+  },
+  {
+   "q": "The application starts, but tools/list does not include shipment_status. ShipmentTools is still a Spring bean with its @Tool annotation. The team removed ShipmentToolConfiguration. What should it restore?",
+   "options": [
+    "A transport configuration that maps each annotated method to its own HTTP endpoint.",
+    "A ToolCallbackProvider bean that builds callbacks from the ShipmentTools adapter.",
+    "A second @Tool annotation on the lookup method inside the ShipmentService bean.",
+    "A model starter that supplies the client responsible for discovering annotated methods."
+   ],
+   "answer": 1,
+   "explanation": "In this example, the provider explicitly exports the annotated adapter to the MCP server. Component scanning makes the adapter a Spring bean but does not register it as a remote tool."
+  },
+  {
+   "q": "Which sequence explains why the example does not depend on the first HTTP request to register its shipment tool?",
+   "options": [
+    "Tomcat is created during onRefresh without active connectors; singleton initialization supplies the tool callbacks before the web server starts during finishRefresh.",
+    "Tomcat is created during onRefresh and opens its connectors immediately; the first initialize request supplies the tool callbacks before discovery.",
+    "Singleton initialization builds the shipment service before onRefresh; Tomcat then creates the tool callbacks when it opens its connectors.",
+    "Tomcat starts during finishRefresh after singletons are built; the first tools/list request scans the adapter and registers its tool callbacks."
+   ],
+   "answer": 0,
+   "explanation": "Boot creates embedded Tomcat during onRefresh but removes its connectors at that stage. The tool callback registration happens during startup, before WebServerStartStopLifecycle opens the port in finishRefresh."
+  },
+  {
+   "q": "A client has received a successful initialize response. It wants to discover shipment_status without executing the warehouse lookup. Which sequence should it use?",
+   "options": [
+    "Send tools/list, then send notifications/initialized after checking the definition.",
+    "Send notifications/initialized, wait for its JSON-RPC result, then send tools/list.",
+    "Send notifications/initialized, then request the registered definitions with tools/list.",
+    "Send notifications/initialized, then request the definition with tools/call and no arguments."
+   ],
+   "answer": 2,
+   "explanation": "The initialized notification completes the client's side of the handshake and has no JSON-RPC result. A subsequent tools/list reads the registry without invoking the shipment service."
+  },
+  {
+   "q": "A client's first request uses shipment_status as the JSON-RPC method. Its second uses tools/call as the method but names shipment_lookup in the parameters. Where do the two requests go wrong?",
+   "options": [
+    "The first fails argument binding; the second reaches the adapter and fails its order ID check.",
+    "The first fails protocol method dispatch; the second fails lookup of the registered tool name.",
+    "The first fails lookup of the registered tool name; the second fails protocol method dispatch.",
+    "Both fail lookup of the registered tool name because neither request advertises the input schema."
+   ],
+   "answer": 1,
+   "explanation": "The server first dispatches the JSON-RPC method. Only after dispatching tools/call does it look up the business operation named in the parameters."
+  },
+  {
+   "q": "An initialized client calls shipment_status with {\"orderId\":\"1042\"}. Which breakpoint trace matches the example?",
+   "options": [
+    "The callback is entered but the adapter is not, because its generated schema enforces the order ID pattern.",
+    "Neither the callback nor the adapter is entered, because the registered schema rejects the JSON string.",
+    "Both the adapter and the service are entered, because the store distinguishes malformed IDs from missing ones.",
+    "The callback and adapter are entered, but the service is not, because the adapter rejects the ID."
+   ],
+   "answer": 3,
+   "explanation": "The JSON string can bind to the Java String parameter. The regex check runs inside the adapter and throws before ShipmentService.lookup is called."
+  },
+  {
+   "q": "An integration test assumes that returning ShipmentStatus publishes an MCP output schema and puts the record in structured result content. How should the test change?",
+   "options": [
+    "Assert the exact text serialization, because the Java record makes its wire formatting part of the contract.",
+    "Assert the returned status and carrier without assuming an output schema or structured content from the record alone.",
+    "Assert the output schema but ignore the content, because the SDK derives that schema from record components.",
+    "Assert structured content but ignore the schema, because the callback always maps Java records to structured content."
+   ],
+   "answer": 1,
+   "explanation": "The callback converts the Java return value, and the MCP adapter turns that output into call-result content. The record type alone does not guarantee an MCP output schema or structured content."
+  },
+  {
+   "q": "A developer adds a mutable currentOrderId field to ShipmentTools and has the remaining lookup logic read it. Why is this a bug even with the server set to SYNC?",
+   "options": [
+    "SYNC serializes calls in each process, but the field is automatically shared among processes serving the same session.",
+    "SYNC serializes calls on the adapter, but tools/list reads the field while building a response for each client.",
+    "SYNC makes each invocation wait for its own result; concurrent invocations can still overwrite the field on the shared adapter.",
+    "SYNC switches each invocation to a new adapter instance, so the field is lost before the service reads it."
+   ],
+   "answer": 2,
+   "explanation": "Synchronous invocation describes when a call returns, not whether other calls can run at the same time. Keeping the order ID in a local variable avoids sharing it across invocations."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "DTOs, Mappers and Boundaries Quiz",
+ "questions": [
+  {
+   "q": "An internal read endpoint uses one record for both its query result and its JSON response. Which new requirement most strongly justifies splitting that record into two types?",
+   "options": [
+    "The query must cap the result at fifty rows without returning a total count.",
+    "The query must select only rows belonging to the customer identified by authentication.",
+    "The query result must retain an internal state that can change independently of the public status.",
+    "The query must use the order identifier to break ties between equal creation timestamps."
+   ],
+   "answer": 2,
+   "explanation": "The query result and the response now have different reasons to change. A mapper can preserve the public status while the internal state evolves. Limits, filters, and ordering do not by themselves require different record shapes."
+  },
+  {
+   "q": "Three authenticated `POST /orders` requests reach Spring MVC. Their bodies are a truncated JSON object, `{\"currency\":\"usd\"}`, and `{\"currency\":\"GBP\"}`. At which stages do they first fail, respectively?",
+   "options": [
+    "JSON conversion, MVC validation, application rules.",
+    "JSON conversion, application rules, MVC validation.",
+    "Application rules, MVC validation, JSON conversion.",
+    "MVC validation, JSON conversion, application rules."
+   ],
+   "answer": 0,
+   "explanation": "Malformed JSON fails before MVC can validate the record. Lowercase `usd` converts to a string but fails the uppercase pattern. `GBP` passes that pattern and reaches the service, which does not support it."
+  },
+  {
+   "q": "The JSON reader ignores unknown properties. An authenticated customer posts `USD` along with someone else's `customerId` and a `status` of `cancelled`. If the write commits, which owner and state are stored?",
+   "options": [
+    "The customer named in the body owns the order, and its state is `CANCELLED`.",
+    "The authenticated customer owns the order, and its state is `CANCELLED`.",
+    "The customer named in the body owns the order, and its state is `RECEIVED`.",
+    "The authenticated customer owns the order, and its state is `RECEIVED`."
+   ],
+   "answer": 3,
+   "explanation": "`CreateOrderRequest` can carry only the currency. The controller gets the customer ID from authentication, and `CustomerOrder.open` sets the initial state to `RECEIVED`."
+  },
+  {
+   "q": "An unannotated `OrdersService` method returns `this.recentFor(customerId)`. The controller calls that method through the injected service proxy, with no transaction already open. Does the annotation on `recentFor` start a service transaction?",
+   "options": [
+    "Yes, because the controller entered the service through its injected proxy.",
+    "No, because the call to `this.recentFor` bypasses the service proxy.",
+    "Yes, because the declared query is executed through the repository proxy.",
+    "Only if Open EntityManager in View is disabled for the current request."
+   ],
+   "answer": 1,
+   "explanation": "The external call crosses the proxy, but it targets the unannotated method. The subsequent call on `this` does not cross the proxy, so the transaction advice for `recentFor` does not run."
+  },
+  {
+   "q": "`CustomerOrder.open` assigns a UUID before `save`. The entity has no version attribute or custom new-entity detection. What does `save` do, and which object does the service read for its summary?",
+   "options": [
+    "`save` calls `merge` and returns the managed result rather than the original argument.",
+    "`save` calls `persist` and returns a separate managed copy of the argument.",
+    "`save` calls `merge` and returns the original argument after making it managed.",
+    "`save` calls `persist` and returns the original argument after making it managed."
+   ],
+   "answer": 0,
+   "explanation": "With no version attribute or custom newness check, the non-null ID leads Spring Data JPA to call `merge`. The service reads the managed result returned by `save`; Hibernate may also issue an identity lookup."
+  },
+  {
+   "q": "`OrdersService.place` constructs an `OrderSummaryRow`, but the database rejects the transaction at commit. What does the controller receive from its call to `place`?",
+   "options": [
+    "A summary to map, with the transaction failure logged instead of propagated.",
+    "A summary to map, followed by an exception when MVC starts writing JSON.",
+    "An exception from the service call before the controller can map the summary.",
+    "A currency rejection that the controller translates into a `400 Bad Request` response."
+   ],
+   "answer": 2,
+   "explanation": "The service method can return a value to the transaction interceptor, but the proxy completes the transaction before returning to the controller. A commit failure prevents the summary from reaching the controller and is not a currency rejection."
+  },
+  {
+   "q": "A refactor changes the JPQL constructor expression to select `id`, `createdAt`, `currency`, and `state`, in that order. Why is it incompatible with the unchanged `OrderSummaryRow`?",
+   "options": [
+    "Filtering by `customerId` requires passing that attribute as an additional constructor argument.",
+    "The constructor expects the enum before the currency string, not after it.",
+    "Selecting `id` requires naming the corresponding record component `id` rather than `orderId`.",
+    "Storing the enum as text requires declaring its record component as a `String`."
+   ],
+   "answer": 1,
+   "explanation": "A JPQL constructor expression matches arguments by position and type. `OrderSummaryRow` expects `CustomerOrder.State` followed by `String`; the refactored expression supplies those types in the opposite order."
+  },
+  {
+   "q": "A customer has eighty orders and calls the unchanged `GET /orders` with Open EntityManager in View disabled. What order-related SQL should the trace show?",
+   "options": [
+    "One unbounded summary query, no count query, and no SQL during JSON writing.",
+    "One bounded summary query, a count query, and no SQL during JSON writing.",
+    "One bounded summary query, no count query, and extra SQL during JSON writing.",
+    "One bounded summary query, no count query, and no SQL during JSON writing."
+   ],
+   "answer": 3,
+   "explanation": "`PageRequest.of(0, 50)` limits the query, and the repository returns a `List` without requesting a total count. The projected values and response records have no lazy associations for serialization to initialize."
+  },
+  {
+   "q": "A developer adds `UNDER_REVIEW` to `CustomerOrder.State` and rebuilds the application without editing `OrderMapper`. When does the missing mapping surface?",
+   "options": [
+    "At startup, when Hibernate validates the enum used by the summary projection.",
+    "At compilation, when the switch expression no longer covers every enum constant.",
+    "At query execution, when Hibernate passes the new enum value to the record constructor.",
+    "At response mapping, when a row in the new state first reaches the switch."
+   ],
+   "answer": 1,
+   "explanation": "The switch expression explicitly handles the existing enum constants and has no default. Adding a constant makes the expression nonexhaustive, so the compiler requires a mapping decision."
+  },
+  {
+   "q": "A team moves a mapper that reads lazy order items from the controller into the service transaction. The endpoint no longer fails with a closed persistence context, but item queries still grow with the number of orders. What explains both observations?",
+   "options": [
+    "Jackson can now initialize the items because the transaction stays open through response serialization.",
+    "The parent query now initializes every collection, but the mapper repeats the parent query for each order.",
+    "The mapper can now initialize the items, but each order can still trigger a separate query.",
+    "The service can now return uninitialized items because mapping them to DTOs defers the queries until commit."
+   ],
+   "answer": 2,
+   "explanation": "Mapping inside the transaction gives Hibernate a persistence context in which to initialize the collections. It does not change the fetch plan, so separate collection loads can still produce an N+1 query pattern before the service returns."
+  }
+ ]
+}

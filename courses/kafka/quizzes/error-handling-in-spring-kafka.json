@@ -1,0 +1,115 @@
+{
+ "title": "Error Handling in Spring Kafka Quiz",
+ "questions": [
+  {
+   "q": "The warehouse call throws at offset 18. The listener logs the exception and returns normally. With auto-commit disabled and record acknowledgment mode, what can happen?",
+   "options": [
+    "The container commits 18, so the group resumes by retrying the failed record.",
+    "The container leaves the offset unchanged and retries because auto-commit is disabled.",
+    "The container commits 19, so the group can resume without retrying the failed record.",
+    "The container leaves the offset unchanged and sends the record to the DLT."
+   ],
+   "answer": 2,
+   "explanation": "A normal return signals completion to the container. Record acknowledgment can advance the committed position to 19 even though the warehouse call failed."
+  },
+  {
+   "q": "A temporary failure gets one initial delivery and one retry. The worker then restarts before recovery or an offset commit, and the same record is redelivered. What budget can apply after restart?",
+   "options": [
+    "The redelivery can start a fresh cycle with an initial attempt and two retries.",
+    "The redelivery must go directly to the DLT because a retry already ran.",
+    "The redelivery can run once but cannot trigger another retry or recovery.",
+    "The redelivery can use only the one retry left in the original budget."
+   ],
+   "answer": 0,
+   "explanation": "The retry tracker holds its state in memory. Kafka stores the group's committed position, not the number of attempts made at that position."
+  },
+  {
+   "q": "One record contains malformed JSON. Another decodes into an OrderEvent with a blank eventId. How do they reach recovery in this worker?",
+   "options": [
+    "Malformed JSON exhausts the retry budget; the blank event ID bypasses the listener.",
+    "Both bypass the listener because the JSON deserializer checks the event ID before returning.",
+    "Both invoke the listener once because failed deserialization passes a null value to it.",
+    "Malformed JSON bypasses the listener; the blank event ID fails on its first listener call."
+   ],
+   "answer": 3,
+   "explanation": "The container recognizes the deserialization failure header before invoking the listener. A blank event ID is rejected by OrderProcessor with a non-retryable InvalidOrderException."
+  },
+  {
+   "q": "You replace the DLT producer's delegating value serializer with ByteArraySerializer. The consumer configuration is unchanged. Which recovery path breaks?",
+   "options": [
+    "Malformed values fail because the recoverer passes a DeserializationException as the producer value.",
+    "Decoded orders fail because the recoverer passes an OrderEvent rather than a byte array.",
+    "Both paths fail because the recoverer passes a ConsumerRecord as the producer value.",
+    "Neither path fails because the recoverer passes the original Kafka bytes in both cases."
+   ],
+   "answer": 1,
+   "explanation": "The recoverer supplies original bytes for a deserialization failure, but it supplies the decoded OrderEvent for a listener failure. ByteArraySerializer cannot serialize the latter."
+  },
+  {
+   "q": "A poll returns offsets 41, 42, and 43 from partition 1 and offset 9 from partition 2. Offset 41 is processed and its next position is committed. Offset 42 fails with a retry available, and partition 2 has not been dispatched. What happens next?",
+   "options": [
+    "Seek partition 1 to 42 and partition 2 to 9; leave partition 1 committed at 42.",
+    "Seek partition 1 to 43 and partition 2 to 9; leave partition 1 committed at 42.",
+    "Seek partition 1 to 42 and partition 2 to 10; leave partition 1 committed at 42.",
+    "Seek partition 1 to 42 and partition 2 to 9; advance partition 1's commit to 43."
+   ],
+   "answer": 0,
+   "explanation": "The failed record and the undispatched remainder must still be read. Seeking puts them back in the consumer's path without committing past the failed record."
+  },
+  {
+   "q": "Partition 1's offset 42 is recovered after Kafka confirms the DLT send. Offset 43 from partition 1 and offset 9 from partition 2 are still undispatched from the same poll. What does the configured worker do?",
+   "options": [
+    "Seek to 42 and 9 respectively; commit next position 43 for partition 1 only.",
+    "Seek to 43 and 9 respectively; commit next positions 43 and 10 for both partitions.",
+    "Seek to 43 and 9 respectively; commit next position 43 for partition 1 only.",
+    "Seek to 43 and 9 respectively; leave partition 1 committed at next position 42."
+   ],
+   "answer": 2,
+   "explanation": "Successful recovery removes offset 42 from the records to seek back to. With ackAfterHandle and record acknowledgment enabled, the container commits past 42, but fetching partition 2's record does not complete it."
+  },
+  {
+   "q": "The source topic has partitions 0, 1, and 2, but the DLT has only partitions 0 and 1. What happens when the configured recoverer tries to hand off a failed record from source partition 2?",
+   "options": [
+    "The recoverer detects the missing partition and asks the producer to pick an existing one.",
+    "The send targets partition 2, and failed confirmation leaves the source record unresolved.",
+    "The send targets partition 2, but completing the send attempt allows the source commit.",
+    "The recoverer selects an existing partition using the record key and confirms the send there."
+   ],
+   "answer": 1,
+   "explanation": "The resolver selects the original partition number, and disabling partition verification prevents the recoverer from falling back to producer partition selection. The handler cannot acknowledge recovery without a confirmed send."
+  },
+  {
+   "q": "The recoverer times out waiting for the DLT send result. The record is recovered again later. Which outcome is possible without any change to the configuration?",
+   "options": [
+    "Only the second send can create a DLT copy because the timeout cancels the first broker write.",
+    "Only the first send can create a DLT copy because attempting recovery advances the source offset.",
+    "Neither send can create a DLT copy because the DLT write waits for the source commit.",
+    "Both sends can create DLT copies because the first write may have succeeded without confirmation."
+   ],
+   "answer": 3,
+   "explanation": "A timeout means the worker did not obtain confirmation, not that the broker wrote nothing. The unresolved source record can be recovered again, producing a duplicate."
+  },
+  {
+   "q": "Kafka confirms a DLT write, then the process crashes before the source offset commit. What can a replacement consumer observe?",
+   "options": [
+    "The DLT copy can already exist, but it prevents the source record from being delivered again.",
+    "The DLT copy can already exist, and the source record can still be delivered again.",
+    "The source record can be delivered again, but Kafka must discard the uncommitted DLT copy.",
+    "The source record cannot be delivered again because confirmation advances both topic positions."
+   ],
+   "answer": 1,
+   "explanation": "In this nontransactional worker, the DLT write and source commit are separate operations. A crash between them leaves a durable handoff without a corresponding advance in the source group position."
+  },
+  {
+   "q": "The worker can process 100 fetched records at four seconds each before its next poll. Its poll allowance is 300 seconds. Someone proposes removing the retry delay. Which assessment follows from the lesson?",
+   "options": [
+    "Removing the delay is enough because only time spent handling failures counts against the allowance.",
+    "Removing the delay is enough because committing each record restarts the poll interval timer.",
+    "Removing the delay is not enough because successful listener calls alone can take 400 seconds.",
+    "Removing the delay is enough because the interval excludes time spent inside successful listener calls."
+   ],
+   "answer": 2,
+   "explanation": "The poll interval is measured between polls, not between commits or errors. Bounding call time or reducing the number of records per poll addresses the 400 seconds of listener work."
+  }
+ ]
+}

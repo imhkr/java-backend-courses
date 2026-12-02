@@ -1,0 +1,115 @@
+{
+ "title": "The JIT Compiler Quiz",
+ "questions": [
+  {
+   "q": "A fresh checkout JVM reaches C2 for quote later than another JVM did at the same quote invocation count. Which observation best explains why that count alone cannot predict the transition?",
+   "options": [
+    "Loop backedges matter only to interpreted methods, so both JVMs must have reached the same compiled tier.",
+    "C2 uses a fixed invocation threshold, so the later transition means one JVM lost its receiver profile.",
+    "Loop activity, profile data, and compiler backlog can differ even when both JVMs have served the same number of quotes.",
+    "A method must finish running at every lower tier, so the later JVM necessarily spent longer at level 2."
+   ],
+   "answer": 2,
+   "explanation": "Invocation count is one input to HotSpot's tiered policy. Loop activity and available profile data affect compilation decisions, queued work affects when code is ready, and a method need not visit every tier."
+  },
+  {
+   "q": "An engineer adds quotePartner, which contains its own rule.fee(...) instruction, and routes every partner request through it. What flaw does this introduce in an experiment meant to change the receiver mix inside quote?",
+   "options": [
+    "The two instructions have separate receiver profiles, so the site inside quote can still see only StandardFee.",
+    "Both instructions name FeeRule.fee, so HotSpot merges their receiver profiles before either method can be compiled.",
+    "Loading PartnerFee changes the receiver counts inside quote even if no PartnerFee object ever reaches that instruction.",
+    "Separate outer methods prevent HotSpot from profiling either interface instruction until both outer methods reach C2."
+   ],
+   "answer": 0,
+   "explanation": "A receiver profile belongs to a particular bytecode call site. Routing partner requests through a different instruction does not expose the site inside quote to PartnerFee."
+  },
+  {
+   "q": "javap shows invokeinterface in quote, while PrintInlining reports that StandardFee.fee was inlined into a compiled caller. How can both observations be true?",
+   "options": [
+    "HotSpot rewrites invokeinterface after profiling, but javap displays a cached copy of the original class file.",
+    "Interface resolution permanently binds the instruction to StandardFee, allowing every compiled version to omit receiver checks.",
+    "PrintInlining reports the method the interpreter selects, even when the compiled caller still performs ordinary interface dispatch.",
+    "The class file names the interface method, while a compiled version can inline StandardFee behind a receiver check."
+   ],
+   "answer": 3,
+   "explanation": "The bytecode still describes interface dispatch. A compiled version can take a guarded fast path for StandardFee without rewriting the class file or changing which implementation Java requires for other receivers."
+  },
+  {
+   "q": "In one 1,024-iteration subtotal cycle of the mixed run, what happens at indexes 499 and 500?",
+   "options": [
+    "Index 499 uses StandardFee and adds 29 cents; index 500 uses PartnerFee and adds 15 cents.",
+    "Index 499 uses PartnerFee and adds 14 cents; index 500 uses StandardFee and adds 30 cents.",
+    "Index 499 uses PartnerFee and adds 15 cents; index 500 uses StandardFee and adds 30 cents.",
+    "Index 499 uses StandardFee and adds 29 cents; index 500 uses StandardFee and adds 30 cents."
+   ],
+   "answer": 1,
+   "explanation": "Odd indexes select PartnerFee and even indexes select StandardFee. The subtotals are 1,499 and 1,500 cents, so integer division gives 1,499 / 100 = 14 and 1,500 / 50 = 30."
+  },
+  {
+   "q": "A compilation log shows a standalone C2 entry for quote. Why might that entry tell you little about the calls that dominate the standard run?",
+   "options": [
+    "A compiled runQuotes can inline quote, so its hot loop may never enter quote's standalone compiled code.",
+    "A C2 entry takes over only when the caller's invocation count exceeds the callee's loop backedge count.",
+    "A published C2 entry is reserved for invocations made before the caller has collected any receiver data.",
+    "A standalone C2 entry cannot use receiver profiles when the declared method parameter is an interface."
+   ],
+   "answer": 0,
+   "explanation": "HotSpot can compile quote on its own and also inline it into runQuotes. Inspect the hot caller to see which code its loop actually executes."
+  },
+  {
+   "q": "During the first runQuotes invocation, the compilation log shows a level 4 entry for runQuotes marked with % and an @ followed by a number. What can HotSpot do with that entry?",
+   "options": [
+    "Retain the compiled code until runQuotes returns, then use it only for the next invocation's normal entry.",
+    "Restart the active invocation at the normal C2 entry and rebuild the checksum from its initial value.",
+    "Transfer the active loop into C2 code at the indicated bytecode position, carrying forward its index and checksum.",
+    "Reconstruct interpreter frames at the indicated bytecode position because an optimized receiver guard has failed."
+   ],
+   "answer": 2,
+   "explanation": "The percent sign marks on-stack replacement, and the number identifies a bytecode position. An OSR entry can accept an invocation already inside the loop without discarding work it has done."
+  },
+  {
+   "q": "C2 eliminates the FeeInput allocation on a hot path. Which code change would most directly undermine that optimization while leaving the returned fee formula unchanged?",
+   "options": [
+    "Read subtotalCents twice inside the inlined rule and choose which read to use based on parity.",
+    "Append each FeeInput to a collection that the service retains and exposes to other code.",
+    "Return the computed fee to a caller that adds it to a long instead of an int.",
+    "Move the same division into a small helper that C2 also inlines into the compiled caller."
+   ],
+   "answer": 1,
+   "explanation": "An input retained in an externally visible collection escapes the computation. Its object reference must remain available to other code, so C2 cannot represent it solely as a scalar local to the fee calculation."
+  },
+  {
+   "q": "The first PartnerFee reaches a StandardFee guard in a compiled loop. This version uses an uncommon trap, and the resumed execution needs a scalar-replaced FeeInput. What can HotSpot do?",
+   "options": [
+    "Restart runQuotes from its normal entry and replay earlier iterations to recover the inputs and checksum.",
+    "Block the request until C2 publishes a mixed-receiver version, then resume at that version's normal entry.",
+    "Change the guard to accept PartnerFee and continue executing the same inlined StandardFee operations.",
+    "Reconstruct the necessary Java frames, materialize FeeInput, and continue at the appropriate bytecode position."
+   ],
+   "answer": 3,
+   "explanation": "Deoptimization metadata lets HotSpot recover the state of inlined Java calls and materialize an object when resumed execution needs it. The request does not have to start over or wait for recompilation."
+  },
+  {
+   "q": "The mixed run prints the expected checksum, and an older runQuotes version is marked made not entrant. Which conclusion is justified by those observations?",
+   "options": [
+    "The sum matched because PartnerFee triggered a guard failure and HotSpot resumed in the interpreter.",
+    "The sum matched and new calls no longer enter that version, but the log message alone does not identify why.",
+    "The version was replaced, which proves C2 emitted a new body that inlines both implementations.",
+    "The old version stopped accepting calls because the mixed profile disabled scalar replacement for FeeInput."
+   ],
+   "answer": 1,
+   "explanation": "The checksum checks the aggregate result. The log status says that new calls no longer enter a compiled version, but ordinary replacement by a higher tier can also produce it."
+  },
+  {
+   "q": "The level 4 compilation of quote is queued but not yet installed. What normally happens if a request reaches quote during that interval?",
+   "options": [
+    "The request waits for the compiler thread to publish the native entry before executing the calculation.",
+    "The request joins the compiler queue so the compiler thread can execute the fee calculation itself.",
+    "The request executes an eligible existing version on its own thread without waiting for the queued compilation.",
+    "The request runs the partially compiled native code, falling back to the interpreter for unfinished instructions."
+   ],
+   "answer": 2,
+   "explanation": "Normal background compilation is separate from request execution. The request can continue in the interpreter or an eligible earlier compiled version while a compiler thread builds the new one."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Docker Compose Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "Compose replaces the PostgreSQL container after its image changes. The project name, service name, and named volume declaration stay unchanged. What can the application continue to rely on?",
+   "options": [
+    "The old container IP and the files in its writable layer.",
+    "The old container ID and the files on the named volume.",
+    "The service DNS name and the files on the named volume.",
+    "The service DNS name and the files in the old writable layer."
+   ],
+   "answer": 2,
+   "explanation": "The service name still resolves on the project network even if the replacement gets a new IP. PostgreSQL's files live on a named volume that is separate from the container's writable layer."
+  },
+  {
+   "q": "The laptop override publishes PostgreSQL on host port 15432 and leaves the base HTTP binding unchanged. Which destination belongs to each caller?",
+   "options": [
+    "Host HTTP client: 127.0.0.1:8080; containerized JDBC client: db:5432.",
+    "Host HTTP client: 127.0.0.1:8080; containerized JDBC client: db:15432.",
+    "Host HTTP client: app:8080; containerized JDBC client: db:5432.",
+    "Host HTTP client: 127.0.0.1:15432; containerized JDBC client: db:5432."
+   ],
+   "answer": 0,
+   "explanation": "The host HTTP client uses the published port. The app container reaches PostgreSQL directly over the project network using the service name and PostgreSQL's container port."
+  },
+  {
+   "q": "From the project directory, you run `CHECKOUT_HTTP_PORT=8083 docker compose --env-file ci.env -f compose.yaml config`. The `ci.env` file specifies 8082 and `.env` specifies 8080. What does the rendered configuration publish?",
+   "options": [
+    "HTTP on loopback port 8082 and PostgreSQL on loopback port 15432.",
+    "HTTP on loopback port 8083 and PostgreSQL on loopback port 15432.",
+    "HTTP on loopback port 8080 and no PostgreSQL port on the host.",
+    "HTTP on loopback port 8083 and no PostgreSQL port on the host."
+   ],
+   "answer": 3,
+   "explanation": "The shell value wins over the selected interpolation file. Explicitly selecting only `compose.yaml` excludes the automatic override that publishes PostgreSQL."
+  },
+  {
+   "q": "On an empty volume, the PostgreSQL image starts a temporary socket-only server during initialization. Why does the lab's `pg_isready -h 127.0.0.1` probe not mark that server healthy?",
+   "options": [
+    "It checks whether the server accepts queries from the app container.",
+    "It checks a TCP listener that the temporary server does not open.",
+    "It checks whether the checkout schema has already been created.",
+    "It checks the published host port rather than the container port."
+   ],
+   "answer": 1,
+   "explanation": "The loopback address forces the probe to use TCP inside the database container. The initialization server only listens on a Unix socket."
+  },
+  {
+   "q": "An initialized volume contains the old PostgreSQL role password. You replace the local secret file with a different value and recreate both containers without changing the role. What happens?",
+   "options": [
+    "The database becomes healthy but the app fails to authenticate with the new password.",
+    "The database becomes healthy and the app authenticates with the new password.",
+    "The database stays unhealthy because the existing role rejects the mounted password.",
+    "The database stays unhealthy until Boot recreates the table with the new password."
+   ],
+   "answer": 0,
+   "explanation": "The PostgreSQL entrypoint does not change a role password on an initialized volume. The database probe can still report that the server accepts connections, but Boot cannot authenticate to run its startup SQL."
+  },
+  {
+   "q": "`docker compose up --wait` returns successfully, but the next `curl` from the host fails. Assuming the services remain healthy and the host uses the correct URL, what did the wait leave unverified?",
+   "options": [
+    "Whether the controller can query the table after Boot finishes startup.",
+    "Whether the JDBC driver can resolve `db` from the application container.",
+    "Whether the host can reach the app through the published port.",
+    "Whether Boot can authenticate using the mounted database password."
+   ],
+   "answer": 2,
+   "explanation": "The app probe calls container loopback and queries the database. It never traverses the host port binding; the separate host request tests that path."
+  },
+  {
+   "q": "While Compose waits for PostgreSQL to become healthy, what is actually running the probe and deciding when to start Java?",
+   "options": [
+    "Compose runs the probe and records health; Engine observes it and starts the app.",
+    "Engine runs the probe and records health; Compose observes it and requests app startup.",
+    "Engine runs the probe and starts the app; Compose only resolves its network address.",
+    "Compose runs the probe and starts Java; Engine only records the container status."
+   ],
+   "answer": 1,
+   "explanation": "Engine executes the health check and records the result. Compose inspects that result and requests app startup once the dependency condition is met."
+  },
+  {
+   "q": "You run `docker compose stop db` after both services become healthy, then immediately call `/orders/count`. Which behavior should you expect before bringing the database back?",
+   "options": [
+    "Engine restarts `db` because its restart policy overrides a manual stop.",
+    "Compose pauses the app until the dependency passes its health check again.",
+    "The pool returns the last successful count until a new connection is available.",
+    "The app stays up, but the request cannot obtain a fresh database count."
+   ],
+   "answer": 3,
+   "explanation": "The startup dependency does not pause the application, and `unless-stopped` respects a deliberate stop. Hikari pools connections, not query results."
+  },
+  {
+   "q": "An endpoint has a three-second request budget, and Hikari is configured with a two-second connection acquisition timeout. Which retry design best preserves that budget for the order count?",
+   "options": [
+    "Apply the three-second budget to each attempt and retry only transient failures.",
+    "Share one deadline across acquisition, SQL, and delays, retrying transient failures only.",
+    "Use the pool timeout as the request deadline and retry after either kind of timeout.",
+    "Apply the three-second budget to SQL and let acquisition and delays run separately."
+   ],
+   "answer": 1,
+   "explanation": "The pool timeout limits how long a caller can wait to borrow a connection. A request-level deadline must also cover query execution, retry delays, and any additional attempts."
+  },
+  {
+   "q": "An order insert loses its connection before the app receives the result. The client must be able to resubmit without creating a duplicate. Which design addresses the uncertainty?",
+   "options": [
+    "Look up the total order count before retrying the insert on a new connection.",
+    "Generate a fresh request key and enforce its uniqueness in PostgreSQL.",
+    "Reuse the original request key and enforce its uniqueness in PostgreSQL.",
+    "Wait for PostgreSQL to become healthy before retrying the unkeyed insert."
+   ],
+   "answer": 2,
+   "explanation": "The database may have committed before the connection broke. Reusing a request key protected by a uniqueness constraint lets the database recognize a duplicate attempt."
+  }
+ ]
+}

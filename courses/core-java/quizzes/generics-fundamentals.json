@@ -1,0 +1,115 @@
+{
+ "title": "Generics Fundamentals Quiz",
+ "questions": [
+  {
+   "q": "Why do the distinct ID records and the parameterized lookup solve different parts of the original problem?",
+   "options": [
+    "The records check whether IDs exist; the lookup checks whether callers can access them.",
+    "The records enforce key and value agreement; the lookup checks whether an entry exists.",
+    "The records distinguish ID categories; the lookup ties one category to its result type.",
+    "The records distinguish stored value types; the lookup checks which request field supplied an ID."
+   ],
+   "answer": 2,
+   "explanation": "`OrderId` and `CustomerId` remain different types even when they wrap the same string. `IndexedLookup<OrderId, Order>` then connects the accepted key type to the stored and returned value type."
+  },
+  {
+   "q": "An order handler has both `Map<OrderId, Order> map` and `IndexedLookup<OrderId, Order> orders`. What happens if it calls `map.get(customerId)` and `orders.find(customerId)` with a `CustomerId`?",
+   "options": [
+    "The map call compiles, but the lookup call fails at compilation.",
+    "The lookup call compiles, but the map call fails at compilation.",
+    "Both calls compile, and each represents the miss differently.",
+    "Both calls fail at compilation because their key argument is `OrderId`."
+   ],
+   "answer": 0,
+   "explanation": "`Map.get` accepts `Object`. The wrapper's `find(K)` instead requires an `OrderId` on the parameterized receiver, so it rejects a `CustomerId` before execution."
+  },
+  {
+   "q": "A developer removes the class type parameters and declares `put` and `get` separately as `public <K, V> void put(K key, V value)` and `public <K, V> V get(K key)`. Why do those signatures fail to preserve the original contract?",
+   "options": [
+    "The first call fixes both method types, but later calls lose them after erasure.",
+    "The method types follow the instance, but only while calls share the same thread.",
+    "The two methods share their key type by name, but infer their value types separately.",
+    "Each call infers its own types, so a read has no type relationship to an earlier write."
+   ],
+   "answer": 3,
+   "explanation": "Each method declares its own independent type parameters. Reusing the names `K` and `V` does not connect the declarations, whereas class parameters fix the same types across operations on a parameterized receiver."
+  },
+  {
+   "q": "Given `IndexedLookup<OrderId, Order> orders = new IndexedLookup<>();` and `Order order = requireFound(orders.find(orderId), \"Missing\");`, what guides inference at the two call sites?",
+   "options": [
+    "The assignment supplies the diamond arguments; the declared type of `orderId` fixes `T` as `OrderId`.",
+    "The assignment supplies the diamond arguments; the `Optional<Order>` argument fixes `T` as `Order`.",
+    "The first `put` supplies the diamond arguments; the `Optional<Order>` argument fixes `T` as `Order`.",
+    "The first `put` supplies the diamond arguments; the contained object fixes `T` when the call runs."
+   ],
+   "answer": 1,
+   "explanation": "The constructor expression gets its type arguments from the assignment target. The compiler sees `orders.find(orderId)` as `Optional<Order>` and infers `T` as `Order` without inspecting the runtime result."
+  },
+  {
+   "q": "A caller tries `KeyOrder.earlier(new OrderId(\"417\"), new OrderId(\"420\"))` using the lesson's unchanged record. Why does the call fail to compile?",
+   "options": [
+    "The record wraps a comparable `String`, but does not itself implement `Comparable<OrderId>`.",
+    "The record implements `Comparable<OrderId>`, but inference uses the type of its component.",
+    "The record has value-based equality, but the bound requires both arguments to be the same instance.",
+    "The record is valid for the bound, but a call with two constructed keys needs explicit type arguments."
+   ],
+   "answer": 0,
+   "explanation": "The bound applies to the type passed to `earlier`, not to one of its fields. A record does not acquire its component's ordering, and the lesson's `OrderId` does not declare an implementation of `Comparable<OrderId>`."
+  },
+  {
+   "q": "When `LookupTrace.read` compiles `return orders.get(orderId);`, what does the caller's bytecode do?",
+   "options": [
+    "It calls a method that takes `OrderId` and returns `Order`, with no cast needed.",
+    "It calls a method that takes `OrderId` and returns `Object`, then casts the result.",
+    "It calls a method that takes `Object` and returns `Object`, then casts the result.",
+    "It calls a method that takes `Object` and returns `Object`, then checks the key type."
+   ],
+   "answer": 2,
+   "explanation": "Both unbounded type parameters erase to `Object`. The caller invokes that erased method and then executes `checkcast` for `Order`, the result type required at this call site."
+  },
+  {
+   "q": "Suppose `LookupTrace.read` is called with a non-null `OrderId` that was never stored. What happens in the method that returns `orders.get(orderId)`?",
+   "options": [
+    "The map returns `null`, and the caller's `checkcast` throws `ClassCastException`.",
+    "The map returns `null`, and the caller's `checkcast` allows it to be returned.",
+    "The map throws `NoSuchElementException` before the caller reaches `checkcast`.",
+    "The lookup converts the miss to an empty `Optional` before the caller reaches `checkcast`."
+   ],
+   "answer": 1,
+   "explanation": "`get` returns `null` for a missing key, and a JVM reference cast accepts `null`. The separate `find` method is the one that represents a miss as an empty `Optional`."
+  },
+  {
+   "q": "A library ships a compiled `IndexedLookup` class. What does its generic `Signature` attribute let a downstream Java compiler do?",
+   "options": [
+    "Read the concrete type arguments carried by each lookup and verify them on every read.",
+    "Select a different executable `get` descriptor for each key and value combination.",
+    "Verify entries already stored in each lookup before accepting a typed method call.",
+    "Recover the declared type parameters while linking calls to the same erased descriptor."
+   ],
+   "answer": 3,
+   "explanation": "The `Signature` attribute preserves declaration information for tools such as the Java compiler. It neither changes the erased descriptor nor gives each object runtime key and value type arguments."
+  },
+  {
+   "q": "In `RawLookupDemo`, why can `legacy.put` store a `Customer` under an `OrderId`, while `Order order = orders.get(orderId)` fails?",
+   "options": [
+    "The raw assignment creates a second map that merges back into the typed map during the read.",
+    "The raw write bypasses the value type check, and the typed read casts the stored reference.",
+    "The write checks the value against the key type, but the read checks it against the result type.",
+    "The typed read restores the generic contract by scanning every entry and finding the bad value."
+   ],
+   "answer": 1,
+   "explanation": "The raw and parameterized references point to the same lookup. The unchecked write stores the non-null customer reference, and the later typed read fails when `checkcast` checks that reference against `Order`."
+  },
+  {
+   "q": "What does `CheckedOrderWriter.accept(new OrderId(\"417\"), new Order(new OrderId(\"999\")))` do, and why?",
+   "options": [
+    "It rejects the payload at the pattern match because the two ID strings are not equal.",
+    "It stores the order under `417` because both references have the required generic types.",
+    "It rejects the payload after the pattern match because the order carries a different ID.",
+    "It stores the order under `999` because the writer derives the key from the payload."
+   ],
+   "answer": 2,
+   "explanation": "The payload is an `Order`, so the pattern match succeeds. The separate equality check fails before the write: matching Java types do not imply matching domain values."
+  }
+ ]
+}

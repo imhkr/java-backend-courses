@@ -1,0 +1,115 @@
+{
+ "title": "Refreshing Configuration at Runtime Quiz",
+ "questions": [
+  {
+   "q": "Config Server serves `1200ms` and `quote-002`. A higher-precedence local source still sets the timeout to `800ms` but does not set the revision. What does Checkout A's diagnostic GET show after a successful refresh?",
+   "options": [
+    "`timeoutMs: 1200`, `revision: quote-002`, `startupTimeoutMs: 800`",
+    "`timeoutMs: 800`, `revision: quote-001`, `startupTimeoutMs: 800`",
+    "`timeoutMs: 800`, `revision: quote-002`, `startupTimeoutMs: 800`",
+    "`timeoutMs: 800`, `revision: quote-002`, `startupTimeoutMs: 1200`"
+   ],
+   "answer": 2,
+   "explanation": "Spring resolves each key independently. The local timeout still wins, the remote revision changes, and the startup singleton keeps the duration it captured at construction."
+  },
+  {
+   "q": "A quote operation has captured `quote-001` and is waiting for the provider. The refresh POST then finishes successfully. A second operation captures its settings after the POST. Which outcome follows?",
+   "options": [
+    "The first uses `quote-001`; the second uses `quote-002`.",
+    "Both use `quote-001` until the first operation finishes.",
+    "Both use `quote-002` once the refresh POST finishes.",
+    "The first switches to `quote-002` when the provider responds."
+   ],
+   "answer": 0,
+   "explanation": "Each operation keeps the immutable record it captured. The first record remains usable after invalidation, while the second operation obtains a record from the rebuilt target."
+  },
+  {
+   "q": "A singleton quote client calls `liveSettings.snapshot()` in its constructor and stores the returned record. The diagnostic controller reads `liveSettings.snapshot()` per request. After refresh, the controller shows `quote-002`, but the client still uses 800 milliseconds. Which fix preserves the singleton and keeps settings stable within each quote?",
+   "options": [
+    "Store the proxy, but read its timeout and revision through separate calls.",
+    "Read both fields from the environment whenever the operation needs them.",
+    "Keep the cached record until the next outbound connection is created.",
+    "Store the proxy and capture one record at the start of each quote."
+   ],
+   "answer": 3,
+   "explanation": "The cached record is a snapshot, not a live reference. Calling the proxy once per quote picks up a replacement target without letting later reads switch revisions mid-operation."
+  },
+  {
+   "q": "With the default class-based `@RefreshScope` proxy, a developer considers making either `RefreshableQuoteSettings` or its `snapshot()` method final. What is the difference?",
+   "options": [
+    "A final class prevents method advice; a final method prevents startup.",
+    "A final class prevents startup; a final method is not advised.",
+    "A final class prevents startup; a final method prevents proxy creation.",
+    "A final class keeps the original target; a final method does too."
+   ],
+   "answer": 1,
+   "explanation": "A class-based proxy must subclass the target type and override the methods it intercepts. It cannot subclass a final class, and it cannot intercept calls to a final method."
+  },
+  {
+   "q": "A warmed instance refreshes against unchanged configuration. The POST returns an empty list of changed keys. No application request runs until the next diagnostic GET. What happens on that GET?",
+   "options": [
+    "The proxy creates a target from the current values despite the empty list.",
+    "The proxy uses a replacement target that the POST constructed before returning.",
+    "The proxy returns the original target because no changed key matched it.",
+    "The controller obtains a new proxy that still wraps the original target."
+   ],
+   "answer": 0,
+   "explanation": "`ContextRefresher` clears the refresh scope even when the environment comparison finds no changes. The proxy survives, and the next access recreates the target."
+  },
+  {
+   "q": "Which sequence describes a successful refresh of a warmed instance when there is no concurrent application traffic and the next GET arrives after the POST completes?",
+   "options": [
+    "Publish `EnvironmentChangeEvent`, update property sources, clear the scope, then rebuild on the GET.",
+    "Update property sources, clear the scope, publish `EnvironmentChangeEvent`, then rebuild on the GET.",
+    "Update property sources, publish `EnvironmentChangeEvent`, clear the scope, then rebuild on the GET.",
+    "Clear the scope, update property sources, rebuild the target, then publish `EnvironmentChangeEvent`."
+   ],
+   "answer": 2,
+   "explanation": "The environment phase updates the sources and publishes the event before `refreshAll()` clears cached targets. In this sequence, the later GET triggers target creation."
+  },
+  {
+   "q": "A property lookup now returns `1200ms`, but the old refresh-scoped target is still cached. A quote request calls `snapshot()` and returns before invalidation begins. Which observation is consistent with the lesson?",
+   "options": [
+    "The proxy must wait for the refresh POST before returning a snapshot.",
+    "The request can still capture the old 800-millisecond snapshot.",
+    "The proxy rebuilds the target as soon as it detects the changed lookup.",
+    "The cached record changes to 1200 milliseconds when the lookup changes."
+   ],
+   "answer": 1,
+   "explanation": "Updating property sources and invalidating the target are separate steps. Until invalidation, the proxy can forward the call to the cached target, which still holds the old immutable record."
+  },
+  {
+   "q": "The remote timeout changes to `12s`. Config Server returns it, the refresh POST succeeds, and the next quote fails while creating the settings target. Why did the POST succeed?",
+   "options": [
+    "The POST parsed the duration but deferred range validation to the outbound client.",
+    "The POST published the event before trying to fetch the candidate values.",
+    "The POST retained the old target and queued validation for the next quote.",
+    "The POST reloaded the values and cleared the cache without building the replacement."
+   ],
+   "answer": 3,
+   "explanation": "This target is rebuilt on access. Its factory constructs the `QuoteSettings` record, whose range check rejects `12s`; successful property reload does not prove that construction will succeed."
+  },
+  {
+   "q": "Checkout must keep quoting with the last known-good settings if a candidate revision is missing a field or contains an out-of-range timeout. Which design satisfies that requirement?",
+   "options": [
+    "Clear the scoped target, then rely on its factory to preserve the previous record if validation fails.",
+    "Load and validate the full candidate, then atomically replace the published record only on success.",
+    "Publish the new revision first, then keep the previous timeout if the candidate fails its range check.",
+    "Apply the candidate to the environment, then let each request validate values as it reads them."
+   ],
+   "answer": 1,
+   "explanation": "Validating before publication keeps a rejected candidate from displacing the last good record. An atomic replacement also prevents readers from seeing a timeout and revision from different records."
+  },
+  {
+   "q": "A singleton copies the timeout from an eligible `@ConfigurationProperties` bean into a final field in its constructor. After an environment change, the properties bean reports the new timeout but the singleton reports the old one. What explains the difference?",
+   "options": [
+    "The properties bean gets a new proxy, but the singleton still points to its old proxy.",
+    "The binder delays updates to dependent singletons until the next configuration lookup.",
+    "The properties bean can be rebound without rerunning the singleton's constructor.",
+    "Rebinding refreshes the revision first and leaves durations unchanged until scope invalidation."
+   ],
+   "answer": 2,
+   "explanation": "Rebinding updates the eligible properties bean, not values another object already copied from it. That singleton must read at the operation boundary if it needs current settings."
+  }
+ ]
+}

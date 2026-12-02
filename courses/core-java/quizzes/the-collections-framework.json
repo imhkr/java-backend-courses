@@ -1,0 +1,115 @@
+{
+ "title": "The Collections Framework Quiz",
+ "questions": [
+  {
+   "q": "Support needs every arrival in arrival order. Packing needs the next distinct order in first-arrival order. Which design satisfies both requirements?",
+   "options": [
+    "Record every ID in an ArrayList; use a HashSet to enqueue new IDs into a PriorityQueue.",
+    "Record every ID in a LinkedHashSet; use a HashSet to enqueue new IDs into an ArrayDeque.",
+    "Record every ID in an ArrayList; use a HashSet to enqueue new IDs into an ArrayDeque.",
+    "Record every ID in an ArrayList; enqueue every ID into an ArrayDeque after updating a HashSet."
+   ],
+   "answer": 2,
+   "explanation": "The list keeps retries at their original positions. The set admits only first arrivals to the deque, which hands them out in FIFO order. A priority queue does not generally preserve insertion order."
+  },
+  {
+   "q": "After `receive(\"O-104\")`, `takeNext()`, `receive(\"O-104\")`, and `receive(\"O-105\")`, what are the arrival snapshot, the status of `O-104`, and the result of the next `takeNext()`, in that order?",
+   "options": [
+    "[O-104, O-104, O-105]; HANDED_OUT; O-105",
+    "[O-104, O-105]; HANDED_OUT; O-105",
+    "[O-104, O-104, O-105]; HANDED_OUT; O-104",
+    "[O-104, O-104, O-105]; ACCEPTED; O-105"
+   ],
+   "answer": 0,
+   "explanation": "The second receipt of O-104 appends to the history but neither resets its status nor queues it again. O-105 is the only pending ID."
+  },
+  {
+   "q": "A caller passes `OrderIntake.arrivalSnapshot()` to a helper declared as `summarize(List<String> arrivals)`. The snapshot is nonempty. Which claim about the helper is justified by the `List` contract rather than by a particular implementation?",
+   "options": [
+    "It can assume future intake calls will appear in the same list, because it received a reference.",
+    "It can append a marker after reading the first element, because `add` is part of the interface.",
+    "It can assume traversal follows insertion order, even if elements were inserted at arbitrary positions.",
+    "It can read the first element by index, but indexed access has no uniform cost guarantee."
+   ],
+   "answer": 3,
+   "explanation": "A list supports positional reads, but the interface does not prescribe their cost. Adding an element is optional, traversal follows current positions, and whether a result reflects future writes depends on how it was produced."
+  },
+  {
+   "q": "A reviewer proposes removing `seen` and using `statuses.putIfAbsent(orderId, ACCEPTED) == null` to decide whether to enqueue. Under what condition does that preserve the original duplicate rule?",
+   "options": [
+    "Statuses may be null after handout, provided the arrival list still contains the ID.",
+    "Each accepted ID keeps a non-null status for as long as its retries must be suppressed.",
+    "Entries may be removed after handout, provided the queue never contains the ID twice at once.",
+    "Each status is non-null while pending, but the entry can be removed before the retry window ends."
+   ],
+   "answer": 1,
+   "explanation": "`putIfAbsent` treats a missing key or a key mapped to null as available for insertion. A retained non-null status makes the map carry the same membership information as the set."
+  },
+  {
+   "q": "The linear implementation receives only new IDs and retains all arrivals. If the number of arrivals in a run doubles, roughly how does the total number of element comparisons made by `contains` change for large runs?",
+   "options": [
+    "It roughly quadruples, because each new ID scans the history accumulated so far.",
+    "It roughly doubles, because there is one membership call for each arriving ID.",
+    "It roughly doubles, because amortised append cost also covers the preceding search.",
+    "It roughly quadruples, because each append copies the entire accumulated history."
+   ],
+   "answer": 0,
+   "explanation": "The searches examine 0, 1, 2, and so on up to one fewer than the number of arrivals. That sum grows quadratically. Occasional array growth is separate from the comparisons made by `contains`."
+  },
+  {
+   "q": "Two distinct order IDs select the same bucket in the `HashMap` backing a `HashSet`. What determines whether adding the second ID produces a new member?",
+   "options": [
+    "The selected bucket determines membership; an occupied bucket makes the second ID a duplicate.",
+    "The stored hash determines membership; a matching hash makes the second ID a duplicate.",
+    "Matching hashes identify candidates; key identity or equality determines whether a candidate matches.",
+    "The key reference determines membership; a different object always becomes a new member."
+   ],
+   "answer": 2,
+   "explanation": "A bucket collision is not a duplicate. Even equal hashes can belong to unequal keys, while distinct object instances can represent equal keys."
+  },
+  {
+   "q": "One call to `receive` takes much longer than adjacent calls even though every ID is new and hashes are well distributed. Which explanation fits the OpenJDK 25 implementation in the lesson?",
+   "options": [
+    "HashSet scans the entire arrival list whenever it needs to confirm that an ID is new.",
+    "A backing array or hash table can grow on that call, and several can grow together.",
+    "ArrayDeque shifts every pending reference on each enqueue, so the newest item goes at the tail.",
+    "ArrayList copies the String objects on append, so longer IDs can trigger a larger copy."
+   ],
+   "answer": 1,
+   "explanation": "Array growth copies references, and hash table growth redistributes entries. These operations run on the caller's thread and can coincide even when hashes are well distributed."
+  },
+  {
+   "q": "A pending queue is at capacity. A rejected ID must not get a status or be marked as seen, but support must still see the attempt. Where should the capacity decision go?",
+   "options": [
+    "Check capacity before appending to history, then update all structures only if there is room.",
+    "Append to history and mark the ID seen, then check capacity before writing status or queueing.",
+    "Append to history and write the accepted status, then check capacity before queueing the ID.",
+    "Append to history, then check capacity before marking the new ID seen or writing its status."
+   ],
+   "answer": 3,
+   "explanation": "The attempt belongs in history whether or not the service admits it. Recording membership or status before the capacity decision would make a rejected order look accepted or cause a later retry to be skipped."
+  },
+  {
+   "q": "The pending queue is almost always empty, but heap usage grows as the service runs. The support screen needs only recent arrivals, and retries must still be suppressed for a defined period. Which change addresses both requirements?",
+   "options": [
+    "Clear history and membership together whenever the last pending order is handed out.",
+    "Bound arrival history separately and retain membership for the full retry-suppression period.",
+    "Cap the pending queue more tightly, but leave arrival and membership retention unchanged.",
+    "Expire membership at handout, but retain all arrivals to explain later duplicate decisions."
+   ],
+   "answer": 1,
+   "explanation": "Queue depth measures pending work, not what the history or membership structures retain. History can be pruned for reporting without expiring an ID while its retry must still be recognised."
+  },
+  {
+   "q": "A key's ID changes in place after insertion into a `HashMap`. Its `equals` and `hashCode` both use the ID. Which change prevents the lookup problem while keeping the map indexed by the current ID?",
+   "options": [
+    "Keep mutating the key and change its hash code to depend only on object identity.",
+    "Wrap the mutable key in a record and continue changing the enclosed ID in place.",
+    "Remove the entry by its old ID, then insert the value under a new stable key.",
+    "Change the ID in place, then remove the entry with that key before reinserting it."
+   ],
+   "answer": 2,
+   "explanation": "Remove the entry while the old key can still be found. Inserting under a new stable key places the association according to the new ID; mutation does not relocate the original entry."
+  }
+ ]
+}

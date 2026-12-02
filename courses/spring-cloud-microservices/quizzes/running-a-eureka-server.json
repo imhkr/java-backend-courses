@@ -2,114 +2,114 @@
  "title": "Running a Eureka Server Quiz",
  "questions": [
   {
-   "q": "The server starter is on the classpath but there is no dashboard and no /eureka endpoints. What is the likely omission?",
+   "q": "Two inventory processes share the same application name and run on ports 8081 and 8082. Which arrangement lets the order service discover both and call either one?",
    "options": [
-    "@EnableDiscoveryClient on the main class",
-    "A spring-boot-starter-data-jpa dependency",
-    "@EnableEurekaServer on a configuration class",
-    "A fetch-registry property set to true"
+    "Use distinct application names and one shared instance ID; have orders look up the shared ID.",
+    "Use one application name and one shared instance ID; have orders distinguish the records by advertised port.",
+    "Use one application name and distinct instance IDs; have orders call the selected instance's advertised address.",
+    "Use distinct application names and distinct instance IDs; have Eureka forward calls sent to the original service name."
    ],
    "answer": 2,
-   "explanation": "The annotation activates the server. The starter alone does not."
+   "explanation": "The application name groups instances, and the instance ID identifies a lease within that group. The caller uses the selected record's advertised address to make the business request directly."
   },
   {
-   "q": "Why set register-with-eureka to false on a single standalone server?",
+   "q": "The order service must discover inventory instances without appearing in the registry itself. Which pair of settings belongs in the order service?",
    "options": [
-    "There is no peer, and the server need not list itself",
-    "Other services are otherwise blocked from registering",
-    "The dashboard is only served when this flag is false",
-    "It makes the registry persist to disk between restarts"
+    "Set `register-with-eureka` to `false` and `fetch-registry` to `true`.",
+    "Set `register-with-eureka` to `false` and `fetch-registry` to `false`.",
+    "Set `register-with-eureka` to `true` and `fetch-registry` to `true`.",
+    "Set `register-with-eureka` to `true` and `fetch-registry` to `false`."
    ],
    "answer": 0,
-   "explanation": "The client side of the server is for peer replication."
+   "explanation": "Registration advertises the order service's own instance. Fetching obtains records for other instances. The two client jobs can be enabled independently."
   },
   {
-   "q": "A client sets service-url.default-zone to a remote server but still tries localhost. Why?",
+   "q": "A standalone discovery server sets `register-with-eureka: false` and `fetch-registry: false`. What can a separately configured inventory client still do?",
    "options": [
-    "Remote URLs are only read from the system environment",
-    "The service URL is ignored unless fetch-registry is false",
-    "Port 8761 is fixed and any other address is discarded",
-    "The map key must be written defaultZone, in camel case"
+    "Renew an existing lease and fetch registry records, but not register a new instance.",
+    "Fetch registry records, but neither register its instance nor renew a lease.",
+    "Register its instance and renew its lease, but not fetch registry records.",
+    "Register its instance, renew its lease, and fetch records from the server."
    ],
    "answer": 3,
-   "explanation": "service-url is a map, and relaxed binding does not rename its keys."
+   "explanation": "Both flags govern the discovery server application's own outbound client behavior. They do not disable the server's HTTP endpoints for registrations, renewals, or reads."
   },
   {
-   "q": "What happens to registrations when a standalone server restarts?",
+   "q": "Eureka moves to port 8871. An inventory client sets `eureka.client.service-url.default-zone` to the new URL but still attempts to connect to port 8761. Which edit addresses the bug?",
    "options": [
-    "It reloads them from an embedded database on startup",
-    "It starts empty and fills again as clients re-register",
-    "Clients must be restarted before they can appear again",
-    "It restores them from the dashboard's browser storage"
+    "Keep `default-zone`, but move the URL from `eureka.client.service-url` to `eureka.instance.service-url`.",
+    "Keep `service-url` and the new URL, but rename the map entry to `defaultZone`.",
+    "Keep `default-zone`, but replace the hostname in the URL with the loopback IP address.",
+    "Keep `default-zone` and the new URL, but set the inventory application's `server.port` to 8871."
    ],
    "answer": 1,
-   "explanation": "The registry is in memory. An unrecognised heartbeat leads to a new registration."
+   "explanation": "Relaxed property binding does not turn `default-zone` into the map key `defaultZone` that Eureka looks up. The misnamed entry can leave the client using the default URL on port 8761."
   },
   {
-   "q": "Which property controls how often a client sends a heartbeat, and where is it set?",
+   "q": "The standalone server has just started, and no client has ever registered. With `Accept: application/json` on both requests, which result confirms the expected empty state?",
    "options": [
-    "eureka.server.eviction-interval-timer-in-ms, in the server",
-    "eureka.client.registry-fetch-interval-seconds, in the server",
-    "eureka.instance.lease-renewal-interval-in-seconds, in the client",
-    "eureka.server.response-cache-update-interval-ms, in the client"
+    "`GET /eureka/apps` returns `200` with no applications; `GET /eureka/apps/INVENTORY-SERVICE` returns `404`.",
+    "`GET /eureka/apps` returns `404`; `GET /eureka/apps/INVENTORY-SERVICE` returns `200` with no instances.",
+    "`GET /eureka/apps` returns `204`; `GET /eureka/apps/INVENTORY-SERVICE` returns `404`.",
+    "`GET /eureka/apps` returns `200` with no applications; `GET /eureka/apps/INVENTORY-SERVICE` returns `204`."
+   ],
+   "answer": 0,
+   "explanation": "The full-list endpoint can successfully return an empty registry. The application-specific endpoint returns `404` because the registry has no record for that application."
+  },
+  {
+   "q": "A project already imports the Spring Cloud BOM and declares the Eureka server starter. What makes its Boot application opt in to running a Eureka server?",
+   "options": [
+    "The BOM adds a marker bean when Maven resolves matching versions of the Eureka libraries.",
+    "The server starter adds a marker bean as soon as its library classes are on the classpath.",
+    "`@EnableEurekaServer` imports the configuration that supplies the marker bean for server auto-configuration.",
+    "The `defaultZone` property adds a marker bean when it resolves to the application's own address."
    ],
    "answer": 2,
-   "explanation": "eureka.instance.* values describe the registering instance. The default is 30 seconds."
+   "explanation": "The BOM aligns dependency versions, and the starter provides the server libraries. `@EnableEurekaServer` imports `EurekaServerMarkerConfiguration`, whose marker bean signals that the application opted in."
   },
   {
-   "q": "Why can a newly registered instance take close to a minute to be seen by a caller?",
+   "q": "A debugger shows that Boot has created embedded Tomcat and later opened port 8761. Which interpretation matches the startup sequence?",
    "options": [
-    "Registration is only accepted after ninety seconds of uptime",
-    "The eviction task must run before a new entry is made visible",
-    "The dashboard has to be opened to publish the new instance",
-    "The server response cache and the caller's fetch interval add up"
-   ],
-   "answer": 3,
-   "explanation": "Both the server cache and the client fetch default to 30 seconds."
-  },
-  {
-   "q": "What does self-preservation do when heartbeats fall below the threshold?",
-   "options": [
-    "It removes all instances and waits for them to return",
-    "It stops expiring leases, so listed instances are kept",
-    "It refuses new registrations until the count recovers",
-    "It restarts the server to clear out the stale entries"
+    "Tomcat opens the port during `onRefresh()`; singleton creation and Eureka bootstrap both follow on the refresh thread.",
+    "Tomcat is created during `onRefresh()`; the port opens after singleton creation, while Eureka's separate bootstrap may still be running.",
+    "Tomcat is created after singleton creation; the port opens only after Eureka's bootstrap thread has finished.",
+    "Tomcat is created during `onRefresh()`; the port opens after singleton creation and therefore confirms Eureka's bootstrap has finished."
    ],
    "answer": 1,
-   "explanation": "A mass loss of heartbeats suggests a network problem, so the server keeps the data."
+   "explanation": "Boot temporarily removes Tomcat's connectors during `onRefresh()`. `WebServerStartStopLifecycle` opens the port during `finishRefresh()`, after singleton creation. Eureka initializes on a separate thread, so use the registry API to verify readiness."
   },
   {
-   "q": "You kill one of three instances on a standalone server with default settings. It stays listed and a red banner shows. Why?",
+   "q": "An inventory client receives `204` for its registration. An immediate `GET /eureka/apps` returns `200` but omits the instance. No cancellation happened. What explains both responses?",
    "options": [
-    "Heartbeats are not above the threshold, so nothing expires",
-    "The lease of a killed process is renewed by its host machine",
-    "Eviction is disabled by default on every Eureka server",
-    "The dashboard never updates until the server is restarted"
-   ],
-   "answer": 0,
-   "explanation": "With so few instances the protection stays active."
-  },
-  {
-   "q": "What is the effect of requests from order-service to inventory-service on the Eureka server?",
-   "options": [
-    "Each one is proxied through the server to a free instance",
-    "Each one renews the lease of the instance that answers",
-    "Each one is logged in the registry for later replay",
-    "None, because those requests do not pass through it"
+    "The registration is staged until the first heartbeat, so the registry still has no lease to report.",
+    "The lease is accepted, but self-preservation keeps new instances out of registry reads until renewals recover.",
+    "The lease is written, but the full-list endpoint waits for the inventory client's next registry fetch.",
+    "The lease is written, but the API can still serve an older response from its read-only cache."
    ],
    "answer": 3,
-   "explanation": "The server only provides addresses."
+   "explanation": "Registration updates the in-memory registry and invalidates affected entries in the underlying cache. An existing read-only cached response can remain visible until the periodic refresh replaces it."
   },
   {
-   "q": "Where is enable-self-preservation: false appropriate according to the lesson?",
+   "q": "The standalone server restarts while an inventory process keeps running. Its next heartbeat reaches the ready server before it has re-registered. How does the client recover?",
    "options": [
-    "In every environment, to keep the list accurate",
-    "In a development profile used on a laptop",
-    "In each client's configuration, not the server's",
-    "In production, whenever the banner first appears"
+    "The heartbeat returns `200`, and the server reconstructs the missing instance from the heartbeat alone.",
+    "The heartbeat returns `404`, and the client sends a full registration to recreate the missing lease.",
+    "The heartbeat returns `204`, and the server restores the lease when its response cache next refreshes.",
+    "The heartbeat returns `404`, and the client waits for a registry fetch to recreate the missing lease."
    ],
    "answer": 1,
-   "explanation": "In production the protection should stay on unless you accept the risk knowingly."
+   "explanation": "A standalone restart loses the in-memory leases. A heartbeat renews an existing lease, so a missing record produces `404` and prompts the client to register again."
+  },
+  {
+   "q": "An inventory instance crashes immediately after a successful heartbeat. Self-preservation is off, and the advertised lease duration is 90 seconds. When can eviction remove the record?",
+   "options": [
+    "On the first eviction pass after about 30 seconds, because the first missed heartbeat expires the lease.",
+    "On the first eviction pass after about 90 seconds, because the advertised duration is measured once from renewal.",
+    "On an eviction pass after about 180 seconds, because renewal and the expiry check each add the duration.",
+    "At about 180 seconds after renewal, because the lease expires and removes itself without an eviction pass."
+   ],
+   "answer": 2,
+   "explanation": "Renewal stores a timestamp already advanced by the lease duration, and the expiry check adds the duration again. Becoming eligible for eviction does not remove the record; a scheduled pass must do that."
   }
  ]
 }

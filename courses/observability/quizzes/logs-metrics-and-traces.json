@@ -1,0 +1,115 @@
+{
+ "title": "Logs, Metrics and Traces Quiz",
+ "questions": [
+  {
+   "q": "The shipping service returns HTTP 200 with a whitespace-only body. What does the example record for checkout.quote?",
+   "options": [
+    "A failed timer sample, a WARN event, and a blank quote returned.",
+    "A successful timer sample, an INFO event, and a blank quote returned.",
+    "A failed timer sample, a WARN event, and an exception that propagates.",
+    "A successful timer sample, a WARN event, and an exception that propagates."
+   ],
+   "answer": 2,
+   "explanation": "The client rejects a blank body even when the HTTP status is successful. The controller tags the business operation as failed, logs a warning, and rethrows; the observation still records the duration."
+  },
+  {
+   "q": "Actuator is configured as shown, and checkout.quote appears at the metrics endpoint. No tracing implementation or exporter has been configured. What does this result establish?",
+   "options": [
+    "The timer is recording, but its presence does not establish span creation.",
+    "The timer is recording and the metrics endpoint retains a request timeline.",
+    "The timer is recording and request sampling controls which durations it counts.",
+    "The timer is recording and a checkout span is waiting for export."
+   ],
+   "answer": 0,
+   "explanation": "A metrics handler can record a timer without a tracing handler creating a span. Sending spans to a remote viewer also requires an exporter."
+  },
+  {
+   "q": "A refactor replaces the injected RestClient.Builder with a fresh builder and still sets the same base URL. Why might quotes continue to work while outbound observations disappear?",
+   "options": [
+    "The fresh builder loses the servlet filter that wraps inbound requests.",
+    "The fresh builder changes when the business timer registers its outcome tags.",
+    "The fresh builder prevents the controller from opening the business observation scope.",
+    "The fresh builder does not inherit Boot’s observation configuration for the client."
+   ],
+   "answer": 3,
+   "explanation": "Setting the base URL is enough to direct the HTTP request, but it does not restore Boot’s client observation configuration. The inbound and explicit business observations are configured separately."
+  },
+  {
+   "q": "During a successful quote request, RestClient finishes its nested observation before fetchQuote returns. Which observation does recordOutcome find as current?",
+   "options": [
+    "The outbound client observation, because it was the last operation to start.",
+    "The checkout.quote observation, because closing the client scope restores it.",
+    "The inbound server observation, because it started before the controller.",
+    "No observation, because closing the client scope clears the request thread."
+   ],
+   "answer": 1,
+   "explanation": "The client observation runs in a nested scope. Closing that scope restores the enclosing checkout.quote scope, so recordOutcome tags the business operation."
+  },
+  {
+   "q": "A refactor submits recordOutcome to a separate executor. The request thread waits for it to finish before the observation stops. What can still go wrong?",
+   "options": [
+    "The worker may not see the checkout observation, so the outcome tag may be absent.",
+    "The worker may see the checkout observation, so the timer may record the duration twice.",
+    "The worker may restore the client observation, so the outbound HTTP call may run twice.",
+    "The worker may close the checkout observation, so the controller may skip its return value."
+   ],
+   "answer": 0,
+   "explanation": "Waiting for a worker does not propagate the request thread’s observation scope. Without explicit propagation, the worker may have no current observation, and the null check can leave the outcome unset."
+  },
+  {
+   "q": "A developer adds order.id as a low-cardinality key-value beside outcome. Under sustained traffic with new order IDs, what makes this a bug?",
+   "options": [
+    "The order ID replaces the outcome tag whenever the observation records an error.",
+    "The order ID splits log records by order while leaving the metric identity unchanged.",
+    "The order ID creates new meter identities even when the outcome values stay bounded.",
+    "The order ID changes a duration timer into a counter for distinct checkout requests."
+   ],
+   "answer": 2,
+   "explanation": "The meter identity includes its tag set. Marking an unbounded value as low cardinality does not limit its values, so distinct orders can create distinct meters and time series."
+  },
+  {
+   "q": "While keeping order IDs out of the business timer, a developer builds the outbound URI by concatenating each order ID into '/quotes/'. What telemetry risk does the original URI template help avoid?",
+   "options": [
+    "The client may group successful and failed HTTP requests under one status value.",
+    "The client may label HTTP measurements with a distinct path for each order.",
+    "The client may attach the shipping server’s internal spans to the wrong timer.",
+    "The client may count each HTTP exchange once for every checkout outcome tag."
+   ],
+   "answer": 1,
+   "explanation": "The template provides one stable route value for many requests. Using expanded paths as labels can create unbounded cardinality in HTTP metrics even when the business timer has bounded tags."
+  },
+  {
+   "q": "For comparable checkout traffic, inbound HTTP durations rise while the checkout.quote distribution stays steady. What is the best next move?",
+   "options": [
+    "Treat shipping as the leading suspect because the quote call is synchronous.",
+    "Conclude the extra time occurs after the controller returns the quote.",
+    "Estimate browser latency by subtracting quote duration from inbound duration.",
+    "Inspect request work outside the quote timer before attributing the increase."
+   ],
+   "answer": 3,
+   "explanation": "The inbound observation covers work outside the business operation. The difference gives you a reason to inspect that work, but it does not show whether the extra time occurs before or after the controller."
+  },
+  {
+   "q": "A checkout trace shows a 1.8-second shipping client span and a corresponding 250-millisecond shipping server span. What can you safely conclude?",
+   "options": [
+    "The two spans account for 2.05 seconds because they describe separate services.",
+    "Checkout waited at the shipping boundary; the gap alone does not explain why.",
+    "Shipping completed quickly enough to rule out its dependencies as contributors.",
+    "The remaining 1.55 seconds measure network transit between the two services."
+   ],
+   "answer": 1,
+   "explanation": "The spans describe different boundaries and can overlap. Their durations can guide further investigation, but the difference does not isolate network transit, connection wait, or another source of delay."
+  },
+  {
+   "q": "You stop the local shipping service and repeat the request with tracing enabled. The retained trace shows a failed client span but no shipping server span. What is a reasonable interpretation?",
+   "options": [
+    "The failed client span means shipping accepted the request and then rejected it.",
+    "The missing server span means checkout failed before attempting the HTTP exchange.",
+    "Checkout can record the attempted exchange even if shipping never receives a request.",
+    "The missing server span shows the exporter lost that part of the request timeline."
+   ],
+   "answer": 2,
+   "explanation": "The client can start an observation and fail to establish a connection. In that case there is an attempted exchange on the checkout side, but no inbound request for shipping to observe."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Logs, Metrics and Debugging in a Cluster Quiz",
+ "questions": [
+  {
+   "q": "All three checkout Pods are ready, CPU looks normal, and the Deployment-wide average latency barely moves. Which comparison best tests whether one replica is missing the checkout deadline?",
+   "options": [
+    "Compare CPU and memory by container on each Pod during the incident.",
+    "Compare the deadline-miss fraction and request count for the Deployment before and after the incident.",
+    "Compare the deadline-miss fraction and checkout request count by Pod during the incident.",
+    "Compare readiness transitions and container restart counts by Pod during the incident."
+   ],
+   "answer": 2,
+   "explanation": "A per-Pod breakdown can reveal a slow replica hidden by the Deployment average. Request counts distinguish a sustained problem from a high fraction based on only a few requests."
+  },
+  {
+   "q": "An operator runs `kubectl logs deployment/checkout-api -c app --since=15m --tail=200` against a three-replica Deployment. Why can this return ordinary requests while another replica reports many timeouts?",
+   "options": [
+    "The command selects one Pod by default, and its time and line limits apply to that selection.",
+    "The command reads all ready replicas but skips any replica with a restarted container.",
+    "The command reads one container execution per node rather than one execution per Pod.",
+    "The command reads all replicas but returns only the newest 200 records across them."
+   ],
+   "answer": 0,
+   "explanation": "A Deployment reference selects one Pod by default. A selector-based read can cover the matching Pods, and `--prefix` identifies which Pod and container produced each line."
+  },
+  {
+   "q": "The `app` container restarted once without changing its Pod name. Before the restart, its log rotated twice. What does `kubectl logs \"$POD\" -c app --previous` read if the relevant log is still retained?",
+   "options": [
+    "The latest log file from the Pod that preceded this Pod in the rollout.",
+    "The most recently rotated log file from the current container execution.",
+    "All retained log files from the previous container execution.",
+    "The latest log file from the previous container execution."
+   ],
+   "answer": 3,
+   "explanation": "`--previous` selects the prior container execution within the same Pod. `kubectl logs` exposes only the latest log file for the selected execution, not its rotation history."
+  },
+  {
+   "q": "Two JSON console events from different nodes appear in opposite order when sorted by the JSON timestamp versus the timestamp added by `kubectl logs --timestamps`. Which conclusion is justified?",
+   "options": [
+    "The runtime timestamps establish call order because they come from the Kubernetes logging layer.",
+    "The timestamps mark different stages, and neither ordering alone establishes which call ran first.",
+    "The JSON timestamps establish call order because the Java logger creates them before output is captured.",
+    "The disagreement establishes that the collector forwarded the events out of order."
+   ],
+   "answer": 1,
+   "explanation": "The JSON timestamp marks event creation, while the outer timestamp comes from the runtime log record. Buffering, scheduling, and clock skew can affect the apparent order."
+  },
+  {
+   "q": "Prometheus scrapes Actuator through one load-balanced Service address. The target stays the same, but request counters sometimes drop even though no JVM restarted. Which change fixes the measurement setup?",
+   "options": [
+    "Discover and scrape each Pod separately, preserving the Pod identity on the stored series.",
+    "Keep the Service target and shorten the scrape interval so counter drops are easier to detect.",
+    "Keep the Service target and use a longer rate window to smooth the drops between scrapes.",
+    "Discover each Pod but assign every scrape the same target identity so the counters form one series."
+   ],
+   "answer": 0,
+   "explanation": "Successive scrapes through a load-balanced address can read different JVM counters under one target identity. Scraping each replica separately keeps those counter histories distinct."
+  },
+  {
+   "q": "For one Pod and route, the five-minute rate of the `le=\"2.0\"` bucket is 18 requests per second, and the count rate is 20 requests per second. Several requests have been waiting for six seconds and have not completed. What does `1 - bucket_rate / count_rate` report?",
+   "options": [
+    "10% of arrivals missed the deadline, including the requests that are still waiting.",
+    "90% of arrivals met the deadline, counting the requests still waiting as misses.",
+    "10% of completed requests took longer than two seconds, excluding requests still waiting.",
+    "90% of completed requests took longer than two seconds, excluding requests still waiting."
+   ],
+   "answer": 2,
+   "explanation": "The bucket counts completions at or below two seconds. Subtracting 18 divided by 20 from one gives 10%. A request still in flight has not contributed to either rate."
+  },
+  {
+   "q": "A developer changes the checkout timer's `uri` label from `/api/checkout/{orderId}` to the actual request path. The fixed route-template query stops returning checkout data, and the number of series grows. What change addresses both problems while preserving per-request investigation?",
+   "options": [
+    "Keep actual paths as labels and use a prefix matcher to aggregate all checkout series in the query.",
+    "Restore the route template as the metric label and keep permitted request identifiers in structured logs.",
+    "Restore the route template and add order ID as a separate metric label for request-level filtering.",
+    "Keep actual paths as labels and drop the Pod label to reduce the number of label combinations."
+   ],
+   "answer": 1,
+   "explanation": "The route template gives the query a stable value and bounds the number of series. Moving order IDs to a separate metric label or grouping paths at query time does not prevent high-cardinality series from being created."
+  },
+  {
+   "q": "`kubectl top` returns fresh CPU and memory values for checkout, but Prometheus has no samples from the application's management endpoint. What does the working `top` command establish?",
+   "options": [
+    "The Pod's management port works, so the missing samples point to an incorrect Prometheus label filter.",
+    "Boot's registry is publishing metrics, but its request timer may not yet have recorded a checkout request.",
+    "The application is free of resource contention, but Prometheus may be missing its completed-request data.",
+    "The Kubernetes resource metrics path works, but Actuator exposure and Prometheus scraping remain unverified."
+   ],
+   "answer": 3,
+   "explanation": "`kubectl top` uses the Kubernetes resource metrics API, not Actuator. Its success does not establish that the management endpoint is exposed, reachable, or being scraped."
+  },
+  {
+   "q": "Checkout uses virtual threads, and the first `jcmd Thread.print -l` output does not show the request stacks you need. The JVM is attachable. What is the best next collection step?",
+   "options": [
+    "Run `Thread.print -l` twice and redirect both outputs locally to capture virtual threads between scheduling changes.",
+    "Run `Thread.dump_to_file` with a writable container path, then retrieve the artifact to the workstation.",
+    "Run `Thread.dump_to_file` against the `jcmd` process so it can capture the request threads without JVM-side writes.",
+    "Run `Thread.dump_to_file` with a workstation path and use `kubectl exec` redirection to place the dump there."
+   ],
+   "answer": 1,
+   "explanation": "`Thread.dump_to_file` captures virtual-thread stacks, and the target JVM writes the file inside the container. Retrieving that file is a separate step from creating it."
+  },
+  {
+   "q": "An ephemeral container in the affected Pod uses `curl` successfully against inventory's internal HTTP health endpoint. What has the test established?",
+   "options": [
+    "Checkout's client can acquire a pooled connection, although the real inventory operation may still be slow.",
+    "Checkout's configured TLS and HTTP client settings work, although its request deadline may be too short.",
+    "The debug client resolved the name and reached the health endpoint from the Pod at that moment.",
+    "The inventory operation used by checkout was reachable from the application when the earlier timeouts occurred."
+   ],
+   "answer": 2,
+   "explanation": "The debug client shares the Pod's network namespace, not checkout's connection pool or client configuration. A successful health request describes one destination, client, and moment."
+  }
+ ]
+}

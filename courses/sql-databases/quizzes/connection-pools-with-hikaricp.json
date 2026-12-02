@@ -1,0 +1,115 @@
+{
+ "title": "Connection Pools with HikariCP Quiz",
+ "questions": [
+  {
+   "q": "Twelve order requests arrive. Eight have checked out connections and are blocked on the table lock. The lock stays held until the other four exhaust their acquisition budgets. What happened to those four?",
+   "options": [
+    "They sent their SELECTs, which PostgreSQL canceled when the pool wait expired.",
+    "They acquired connections, but HikariCP closed them while PostgreSQL held the lock.",
+    "They failed before sending SQL because no connection became available in time.",
+    "They borrowed temporary connections but timed out before reading any result rows."
+   ],
+   "answer": 2,
+   "explanation": "The eight blocked reads keep their checkouts. The other four time out in getConnection(), before they can prepare or execute a statement."
+  },
+  {
+   "q": "In OrderQueries.findStatus(), getConnection() succeeds but prepareStatement() throws. What does Java do before the exception leaves the method?",
+   "options": [
+    "It closes the connection handle even though the statement was never initialized.",
+    "It leaves the connection open because the resource list did not finish initializing.",
+    "It closes a statement handle but leaves the connection cleanup to HikariCP maintenance.",
+    "It keeps the connection checked out until Spring finishes handling the exception."
+   ],
+   "answer": 0,
+   "explanation": "Try-with-resources closes resources that initialized successfully even if a later initializer fails. Closing the connection handle ends the checkout."
+  },
+  {
+   "q": "A developer substitutes LeakyOrderQueries for OrderQueries. The first few requests succeed, and PostgreSQL reports their sessions as idle. Why do subsequent requests eventually fail to acquire a connection?",
+   "options": [
+    "PostgreSQL still counts the finished SELECTs as running until another query uses each session.",
+    "Closing each statement retires its physical connection without freeing its slot in the pool.",
+    "An idle PostgreSQL session cannot serve another SELECT without opening a new physical connection.",
+    "The queries finish, but their connection handles never close, so the checkouts remain in use."
+   ],
+   "answer": 3,
+   "explanation": "PostgreSQL's idle state says it is waiting for another command, not that HikariCP can lend the connection again. Closing the statement and result set does not return the checkout."
+  },
+  {
+   "q": "With the usual no-argument HikariDataSource construction path, the Spring bean is configured but nothing has called getConnection(). What can you conclude?",
+   "options": [
+    "The pool exists, but it delays opening its first physical connection until the first checkout.",
+    "The data source exists, but the underlying pool has not started or tested database access.",
+    "The pool has opened minimum-idle sessions but has not yet made them available to callers.",
+    "The data source has validated the credentials but has not yet constructed the underlying pool."
+   ],
+   "answer": 1,
+   "explanation": "The no-argument path defers pool creation until getConnection() is first called. A configured bean alone proves neither database reachability nor readiness to lend a connection."
+  },
+  {
+   "q": "One caller finds a pool entry through a thread-local reference while another sees the same idle entry in the shared list. What prevents both from borrowing it?",
+   "options": [
+    "Only one caller can atomically change the entry from idle to in use.",
+    "The thread-local reference reserves the entry before the shared scan can claim it.",
+    "The handoff queue checks arrival order before allowing either caller to claim it.",
+    "The JDBC proxy blocks the second caller when it tries to execute a statement."
+   ],
+   "answer": 0,
+   "explanation": "A thread-local reference is a lookup shortcut, not a reservation. A caller must win the atomic state change before HikariCP can give it a proxy."
+  },
+  {
+   "q": "HikariCP claims an older entry, but JDBC validation says the connection is unusable. No test query is configured. What can HikariCP do next?",
+   "options": [
+    "Return the handle with a warning and let the application's first statement test it.",
+    "Put the entry back into the idle list and give the borrower a fresh wait budget.",
+    "Discard the entry and keep trying to acquire a usable one within the remaining budget.",
+    "Throw an acquisition timeout immediately, even if another usable entry is already idle."
+   ],
+   "answer": 2,
+   "explanation": "Without a configured test query, HikariCP can validate with Connection.isValid(). A failed check can lead to discarding the connection and retrying acquisition without resetting the wait budget."
+  },
+  {
+   "q": "A borrower disables auto-commit, runs an update that the proxy tracks as uncommitted, and closes the handle on the normal return path. What does HikariCP do?",
+   "options": [
+    "Commit the update and restore auto-commit so the entry can be reused.",
+    "Roll back the pending work and reset tracked settings before recycling the entry.",
+    "Reset the tracked settings and let the next borrower decide whether to commit.",
+    "Close the tracked statements and retire the physical connection without trying to reuse it."
+   ],
+   "answer": 1,
+   "explanation": "On the normal return path, the proxy rolls back tracked uncommitted work when auto-commit is off. It resets changed JDBC settings before recycling; returning a handle is not a commit."
+  },
+  {
+   "q": "The service has a budget of 100 database sessions, and as many as ten application copies can coexist during a rollout. Each copy has a second pool capped at two connections to the same server. What is the largest primary pool maximum that fits the budget?",
+   "options": [
+    "Six per copy, for a total configured ceiling of 80 sessions.",
+    "Seven per copy, for a total configured ceiling of 90 sessions.",
+    "Nine per copy, for a total configured ceiling of 110 sessions.",
+    "Eight per copy, for a total configured ceiling of 100 sessions."
+   ],
+   "answer": 3,
+   "explanation": "The secondary pools account for up to 20 sessions. The remaining 80 allow eight primary connections per copy across the ten copies that can coexist."
+  },
+  {
+   "q": "Traffic calls for 300 checkouts per second, average hold time is 80 milliseconds, and the pool limit is eight. What does this tell you?",
+   "options": [
+    "Demand averages about six checkouts, so eight slots can sustain the rate outside bursts.",
+    "Demand averages about 24 checkouts, so eight slots cannot sustain the rate at that hold time.",
+    "Demand averages about 24 checkouts, so raising the cap to 24 guarantees the target rate.",
+    "Demand averages about eight checkouts because the pool limit sets the workload's concurrency needs."
+   ],
+   "answer": 1,
+   "explanation": "At the target rate, 300 × 0.080 gives about 24 simultaneous checkouts on average. That exposes a capacity mismatch without proving PostgreSQL can handle a larger pool."
+  },
+  {
+   "q": "A request spends 900 ms acquiring a connection, then sends a SELECT under a transaction-local statement_timeout of 750 ms. It waits on a lock. With connection-timeout set to 1000 ms, which budget applies to that lock wait?",
+   "options": [
+    "The remaining 100 ms of the acquisition budget limits the SELECT's lock wait.",
+    "The configured 1000 ms acquisition budget starts again when PostgreSQL receives the SELECT.",
+    "The statement's 750 ms server-side budget covers the lock wait after acquisition succeeds.",
+    "The 750 ms statement budget starts only after PostgreSQL grants the required lock."
+   ],
+   "answer": 2,
+   "explanation": "Acquisition completed within its own budget. PostgreSQL's statement timeout applies separately to the SELECT and includes time spent waiting for a lock."
+  }
+ ]
+}

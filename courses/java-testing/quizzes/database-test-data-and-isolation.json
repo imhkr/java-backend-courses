@@ -1,0 +1,115 @@
+{
+ "title": "Database Test Data and Isolation Quiz",
+ "questions": [
+  {
+   "q": "In cacheOnlyExample(), save() assigns a UUID and findById() returns the exact same Java object before any explicit flush. What does the identity assertion establish?",
+   "options": [
+    "PostgreSQL accepted the insert but has not yet committed the row.",
+    "Hibernate read the stored row and matched it to the assigned UUID.",
+    "The lookup returned the managed instance without proving that SQL ran.",
+    "PostgreSQL generated the UUID when it executed the pending insert."
+   ],
+   "answer": 2,
+   "explanation": "Hibernate can assign the UUID and satisfy findById() from the persistence context while the insert is still queued. Object identity is not evidence of a database write or read."
+  },
+  {
+   "q": "A rollback test saves a new reservation, clears the persistence context, flushes, and then finds no row. Which change makes the lookup test database storage without committing?",
+   "options": [
+    "Flush before clearing, then look up the reservation by ID.",
+    "Look up the reservation before clearing, then flush after clearing.",
+    "Keep the order, but replace the final lookup with a JDBC query.",
+    "Clear after saving, then force the final lookup to use a new transaction."
+   ],
+   "answer": 0,
+   "explanation": "Clearing can discard an insert Hibernate has not sent. Flushing first executes the insert; clearing afterward makes the lookup read the row without ending the transaction."
+  },
+  {
+   "q": "A migration accidentally makes request_key unique by itself. Which observation distinguishes that regression from the intended uniqueness rule?",
+   "options": [
+    "A second insert with the same key at the same store fails.",
+    "Two inserts with different keys at the same store both succeed.",
+    "Two inserts with different keys at different stores both succeed.",
+    "A second insert with the same key at a different store fails."
+   ],
+   "answer": 3,
+   "explanation": "The intended constraint covers the store and key together. Rejecting a repeated key across stores exposes the overly strict rule; rejecting it within one store does not distinguish the two rules."
+  },
+  {
+   "q": "The duplicate test receives DataIntegrityViolationException with SQLSTATE 23505, but PostgreSQL names the primary-key constraint. What should the test conclude?",
+   "options": [
+    "The expected rule was verified because PostgreSQL reported a unique violation.",
+    "A different rule failed, so scoped request uniqueness remains unverified.",
+    "The expected rule was verified because both inserts used the same store.",
+    "The named failure is provisional because the scoped rule runs at commit."
+   ],
+   "answer": 1,
+   "explanation": "SQLSTATE 23505 identifies the kind of violation, not the rule that caused it. The named constraint must be reservations_scope_request_unique to verify the intended rejection."
+  },
+  {
+   "q": "Two test methods reuse the same Boot context and its PostgreSQL container. The first commits a reservation and leaves it behind. The second generates a fresh store ID. What happens to the first row?",
+   "options": [
+    "It remains stored even though the second method uses another store ID.",
+    "It is gone because Boot starts a new container for each method.",
+    "It is rolled back by Spring before the second method begins.",
+    "It is removed when Boot reruns the schema initializer for the second method."
+   ],
+   "answer": 0,
+   "explanation": "Reusing the context reuses the container and its tables. A fresh store ID keeps fixtures from colliding on the scoped key, but it does not remove committed data."
+  },
+  {
+   "q": "A JPA slice has the PostgreSQL dependencies and a container configuration, but its behavior looks like H2. Which check best establishes what the slice actually uses and why?",
+   "options": [
+    "Check the current schema and whether Hibernate is running in validate mode.",
+    "Inspect the classpath for the PostgreSQL driver and the Testcontainers module.",
+    "Read the active JDBC URL, then check the configuration import and database replacement.",
+    "Check that the container started and that its database port is exposed."
+   ],
+   "answer": 2,
+   "explanation": "The JDBC URL identifies the database backing the running slice. Importing the container configuration supplies the connection details, and replace = NONE prevents the slice from substituting another data source."
+  },
+  {
+   "q": "A default rollback slice test writes a fixture in @BeforeEach and updates it through the repository in @AfterEach. Both callbacks run on the test thread. When does Spring's test-managed transaction begin and end?",
+   "options": [
+    "It begins after fixture setup and rolls back before teardown.",
+    "It begins before fixture setup and rolls back after teardown.",
+    "It begins before fixture setup and rolls back before teardown.",
+    "It begins after fixture setup and rolls back after teardown."
+   ],
+   "answer": 1,
+   "explanation": "Spring starts the test-managed transaction before @BeforeEach and ends it after @AfterEach. The repository calls in both callbacks can join that thread-bound transaction."
+  },
+  {
+   "q": "After catching the expected duplicate error from saveAndFlush(), a test tries to query the first fixture in the same PostgreSQL transaction. What should change?",
+   "options": [
+    "Clear the entity manager before querying in the same transaction.",
+    "Switch to JdbcTemplate for the query in the same transaction.",
+    "Mark the transaction rollback-only before querying in the same transaction.",
+    "Skip the follow-up query and let Spring roll back the failed transaction."
+   ],
+   "answer": 3,
+   "explanation": "The rejected statement leaves the PostgreSQL transaction failed. Clearing managed state, changing query APIs, or marking the transaction rollback-only does not make it usable again."
+  },
+  {
+   "q": "A receipt references a missing reservation, and the foreign key is initially deferred. The test must assert the failure from an actual commit attempt. Which call belongs inside the exception assertion?",
+   "options": [
+    "saveAndFlush(), before the test transaction is marked for commit.",
+    "TestTransaction.end(), after the test transaction is marked for commit.",
+    "entityManager.clear(), after the receipt insert has been flushed.",
+    "flagForCommit(), after the receipt insert has been flushed."
+   ],
+   "answer": 1,
+   "explanation": "The flush can succeed because the foreign key check is deferred. flagForCommit() sets the outcome Spring should attempt; end() attempts the commit, so the test can inspect its exception chain for SQLSTATE 23503 and the foreign key name."
+  },
+  {
+   "q": "Production already uses versioned migrations. The team wants its JPA slice to catch mismatches between those migrations and the entity mappings. Which setup best supports that goal?",
+   "options": [
+    "Generate the schema from the entities, then check that the migration files are present.",
+    "Maintain a separate test schema script, then let Hibernate validate against that script.",
+    "Run the production migrations on test PostgreSQL, then let Hibernate validate the mappings.",
+    "Load a hand-written latest schema, then reserve migration execution for production."
+   ],
+   "answer": 2,
+   "explanation": "Using the production migrations makes the slice exercise the schema those migrations actually produce. A separate script or Hibernate-generated schema can agree with the mappings while hiding drift in the migrations."
+  }
+ ]
+}

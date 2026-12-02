@@ -1,0 +1,115 @@
+{
+ "title": "Local and Self-Hosted Models Quiz",
+ "questions": [
+  {
+   "q": "The team moves Ollama from a developer's laptop to a private machine it operates. Java still sends the same chat request. What changed?",
+   "options": [
+    "Inference is now managed because Java reaches the model over a network.",
+    "Inference remains laptop-local because Java uses the same client interface.",
+    "Inference is now self-hosted on a separate machine the team operates.",
+    "Inference now runs inside Java because the remote server stores the weights."
+   ],
+   "answer": 2,
+   "explanation": "The placement of inference depends on where the model computation runs and who operates that infrastructure, not on whether the Java client code changes."
+  },
+  {
+   "q": "The Spring application starts successfully, but its first valid ticket request fails because the configured model is missing. Why did startup succeed?",
+   "options": [
+    "The bean method builds the client and stores the model name without probing Ollama.",
+    "Spring AI downloads the weights lazily, so startup can succeed before the download finishes.",
+    "The configured chat model checks for the tag at startup but treats a missing tag as a warning.",
+    "MVC verifies the inference port at startup but checks the model tag on each request."
+   ],
+   "answer": 0,
+   "explanation": "Constructing the chat model bean does not contact Ollama or generate text. A successful startup therefore establishes neither server reachability nor model availability."
+  },
+  {
+   "q": "One request holds the only permit while waiting for Ollama. A second request reaches the summarizer with an empty ticket string. What happens to the second request?",
+   "options": [
+    "It waits for the permit, then sends the empty ticket and gets a 502.",
+    "It gets a 503 because the permit is requested before the ticket is checked.",
+    "It waits for the permit, then gets a 400 without making a model call.",
+    "It gets a 400 because the ticket is checked before the permit is requested."
+   ],
+   "answer": 3,
+   "explanation": "The summarizer rejects blank input before calling `tryAcquire()`. An occupied permit affects admission for valid tickets, not validation for invalid tickets."
+  },
+  {
+   "q": "A valid request takes the only permit, then the HTTP call to Ollama times out and throws. Which statement describes what happens next?",
+   "options": [
+    "The permit stays occupied until Ollama acknowledges that generation has stopped.",
+    "The permit is released, but Ollama may still be generating the original summary.",
+    "The permit is released, and the timeout proves that generation was canceled.",
+    "The permit stays occupied because only a successful model response releases it."
+   ],
+   "answer": 1,
+   "explanation": "The `finally` block releases the Java permit when the call throws. A client-side timeout does not establish that work stopped on the inference host."
+  },
+  {
+   "q": "A reviewer says that setting `num_predict` and the read timeout bounds both ticket upload size and total request duration. Which correction is accurate?",
+   "options": [
+    "`num_predict` caps generated tokens, and the read timeout bounds a blocking read.",
+    "`num_predict` caps generated tokens, and the read timeout caps the full HTTP exchange.",
+    "`num_predict` caps prompt tokens, and the read timeout bounds a blocking read.",
+    "`num_predict` caps prompt tokens, and the read timeout caps the full HTTP exchange."
+   ],
+   "answer": 0,
+   "explanation": "The output cap limits generated tokens, not input size. The read timeout limits a blocking read, not end-to-end duration. An ingress byte limit addresses oversized request bodies."
+  },
+  {
+   "q": "An engineer wants to distinguish the time spent loading weights from the overall response time. Which laptop experiment provides the most direct evidence?",
+   "options": [
+    "Leave the model resident, repeat a direct request, and compare the two token counts.",
+    "Stop the model, send two MVC requests, and attribute their timing difference to loading.",
+    "Stop the model, repeat the same direct request, and compare the returned `load_duration` values.",
+    "Restart the Spring application, repeat a direct request, and compare total request times."
+   ],
+   "answer": 2,
+   "explanation": "Ollama reports `load_duration` separately. Comparing that field on the first request after unloading and on an immediate repeat avoids attributing every latency difference to loading."
+  },
+  {
+   "q": "The model is warm and `num_predict` is unchanged. Why can several long tickets still put more pressure on inference memory than several short ones?",
+   "options": [
+    "Longer prompts make the runner load a fresh copy of the weights for each request.",
+    "Longer prompts can enlarge the attention cache, and concurrent sequences add working memory.",
+    "Longer prompts expand the model files on disk, and the runner maps those changes into memory.",
+    "Longer prompts raise the configured output cap, so the runner reserves more decoding memory."
+   ],
+   "answer": 1,
+   "explanation": "Requests can share resident weights, but active sequences need working memory of their own. A longer prompt can require a larger key-value cache even when the output cap stays fixed."
+  },
+  {
+   "q": "Java and Ollama work together on the host. After moving them into separate Compose containers, Java cannot connect to `http://localhost:11434`. What is the minimal configuration fix?",
+   "options": [
+    "Set `OLLAMA_BASE_URL` to `http://localhost:8080` and keep the application port published.",
+    "Set `OLLAMA_BASE_URL` to `http://127.0.0.1:11434` and bind the application to all interfaces.",
+    "Set `OLLAMA_BASE_URL` to `http://0.0.0.0:11434` and publish Ollama's port on the host.",
+    "Set `OLLAMA_BASE_URL` to `http://ollama:11434` and keep Ollama's port unpublished."
+   ],
+   "answer": 3,
+   "explanation": "Loopback in the application container points back to that container. Compose resolves the `ollama` service name on the shared network without requiring a published host port."
+  },
+  {
+   "q": "One Spring replica becomes three, each with one permit. All three use the same Ollama server with execution parallelism set to one. What changes when valid tickets arrive together, one at each replica?",
+   "options": [
+    "Only one call can leave Java because the replicas share the permit for the model.",
+    "Three calls can leave Java, but Ollama's execution parallelism remains one.",
+    "Three calls can execute at once because each Java permit reserves server capacity.",
+    "Only one call can leave Java because Ollama's execution limit controls local admission."
+   ],
+   "answer": 1,
+   "explanation": "Each Spring instance has its own semaphore. Adding app replicas increases how much work can reach the shared server, not how much work that server can execute at once."
+  },
+  {
+   "q": "An operator proposes enlarging Ollama's queue and immediately retrying any timed-out request during a traffic burst. What is the main risk?",
+   "options": [
+    "Queued calls release their Java permits immediately, allowing the same servlet threads to start another call.",
+    "Timed-out calls retain their Java permits until decoding ends, so retries cannot reach the inference server.",
+    "Queued calls may run after callers leave, and retries can add work while the originals are still pending.",
+    "Queued calls switch to streaming responses, making the summarizer treat partial results as complete drafts."
+   ],
+   "answer": 2,
+   "explanation": "A caller can reach its deadline before queued work starts. Retrying without knowing whether the original work is still pending or running can deepen overload."
+  }
+ ]
+}

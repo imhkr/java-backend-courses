@@ -1,0 +1,103 @@
+{
+ "slug": "observability",
+ "title": "Observability and Production",
+ "description": "Logs, metrics, traces, alerting and incident debugging for Java services.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Foundations",
+   "lessons": [
+    {
+     "slug": "logs-metrics-and-traces",
+     "title": "Logs, Metrics and Traces",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "structured-logging-and-correlation-ids",
+     "title": "Structured Logging and Correlation Ids",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Metrics",
+   "lessons": [
+    {
+     "slug": "micrometer-fundamentals",
+     "title": "Micrometer Fundamentals",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "prometheus-and-promql",
+     "title": "Prometheus and PromQL",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "grafana-dashboards",
+     "title": "Grafana Dashboards",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Tracing",
+   "lessons": [
+    {
+     "slug": "distributed-tracing",
+     "title": "Distributed Tracing",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "opentelemetry-with-java",
+     "title": "OpenTelemetry with Java",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Operating",
+   "lessons": [
+    {
+     "slug": "slos-and-alerting",
+     "title": "SLOs and Alerting",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "health-endpoints-and-actuator-in-production",
+     "title": "Health Endpoints and Actuator in Production",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "centralised-logging",
+     "title": "Centralised Logging",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "debugging-latency",
+     "title": "Debugging Latency",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "debugging-memory-and-cpu-in-production",
+     "title": "Debugging Memory and CPU in Production",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Containerizing a Microservice System Quiz",
+ "questions": [
+  {
+   "q": "Staging and production were configured with the same commit-SHA tag but pulled it on different days. Which change makes both deployments select the same image artifact?",
+   "options": [
+    "Require both deployments to pull the commit tag at every restart.",
+    "Preserve each node's first local copy of the commit-tagged image.",
+    "Record the registry digest and configure both deployments to pull it.",
+    "Use a release tag and rebuild it from the same source commit."
+   ],
+   "answer": 2,
+   "explanation": "A digest pins the published image artifact. A tag named after a commit is useful for humans, but it can still be reassigned to another image unless the registry enforces immutability."
+  },
+  {
+   "q": "You edit one controller without changing the build definition. On the same builder, with the earlier cache entries intact, what happens to the Dockerfile's Maven steps?",
+   "options": [
+    "The dependency step stays cached, but packaging and extraction rerun.",
+    "Both Maven steps rerun because source changes invalidate the entire stage.",
+    "The dependency step reruns, but packaging reuses the previously built jar.",
+    "Both Maven steps stay cached because the dependency graph is unchanged."
+   ],
+   "answer": 0,
+   "explanation": "The dependency step precedes the source copy, so its inputs did not change. The controller edit changes the source copy and invalidates the downstream steps that package and extract the jar."
+  },
+  {
+   "q": "Your persistent builder reruns packaging after a source edit, but Maven avoids downloading most dependencies again. Where did those downloads survive?",
+   "options": [
+    "In the previous application's extracted layer, reused by the Maven wrapper.",
+    "In the builder's dependency-step layer, committed when Maven exited.",
+    "In the runtime image's dependency layer, mounted back during packaging.",
+    "In the builder's Maven cache mount, outside the exported image layers."
+   ],
+   "answer": 3,
+   "explanation": "The two Maven steps share the cache mount at `/root/.m2`. Its contents can survive between builds on the same builder without becoming part of an image layer."
+  },
+  {
+   "q": "A controller change produces a new image for the same platform. What can the registry reuse if the extracted dependency and loader layer blobs are byte-for-byte unchanged?",
+   "options": [
+    "The previous manifest, because the declared dependencies did not change.",
+    "The existing dependency and loader blobs, even though the image digest changes.",
+    "The previous application layer, because the entrypoint did not change.",
+    "The existing dependency blobs only if the new image uses the same tag."
+   ],
+   "answer": 1,
+   "explanation": "A new manifest can reference layer blobs that the registry already stores by digest. Changing the application layer changes the image identity without requiring new copies of unchanged dependency or loader blobs."
+  },
+  {
+   "q": "The runtime stage uses `COPY --chown=app:app`, but a teammate removes `USER 10001:10001`. What happens if the image starts without a runtime user override?",
+   "options": [
+    "Java runs as root even though the copied application files belong to `app`.",
+    "Java runs as `app` because `COPY --chown` sets the image's default user.",
+    "Java runs as `app` because it executes from an application-owned directory.",
+    "Java fails to start because the copied files belong to a different user."
+   ],
+   "answer": 0,
+   "explanation": "`COPY --chown` sets ownership on the copied files. It does not set the process identity; `USER` is what makes the shown runtime image start Java as UID and GID 10001."
+  },
+  {
+   "q": "A deployment engineer replaces `JAVA_TOOL_OPTIONS` with `-Xmx256m -XX:MaxRAMPercentage=75` and starts the container with `--memory=512m`. What sets the maximum Java heap?",
+   "options": [
+    "The container limit sets the heap maximum to about 512 MiB.",
+    "The percentage sets the heap maximum to about 384 MiB.",
+    "The explicit `-Xmx256m` sets the heap maximum to 256 MiB.",
+    "The JVM default sets the heap maximum to about 128 MiB."
+   ],
+   "answer": 2,
+   "explanation": "`MaxRAMPercentage` sizes the heap only when no explicit `-Xmx` is set. The 512 MiB container limit still applies to total memory, not just the Java heap."
+  },
+  {
+   "q": "Inside a container limited to 512 MiB, `java -XshowSettings:vm -version` reports a maximum heap near 384 MiB. Later the service dies and Docker reports `OOMKilled=true`. Which interpretation fits both observations?",
+   "options": [
+    "The JVM exhausted its 384 MiB heap, and Docker flagged the Java exception.",
+    "The heap estimate fits the limit, but total charged memory can still exceed it.",
+    "The kernel kill proves the JVM sized its heap using the host's total RAM.",
+    "The reported 384 MiB covered heap and native memory, so the limit could not apply."
+   ],
+   "answer": 1,
+   "explanation": "A 384 MiB heap is consistent with a 75% heap setting under a 512 MiB limit. Metaspace, stacks, direct buffers, and other memory also count toward the container's budget. `OOMKilled=true` indicates a kernel kill, not just a Java heap exception."
+  },
+  {
+   "q": "A teammate changes the entrypoint to `/bin/sh -c 'java org.springframework.boot.loader.launch.JarLauncher'`, leaving a shell as PID 1. Which change restores direct signal delivery to Java without adding a signal-forwarding script?",
+   "options": [
+    "Keep the shell entrypoint and extend the container's stop grace period.",
+    "Keep the shell entrypoint and increase Spring's shutdown phase timeout.",
+    "Keep the shell entrypoint and set the container's stop signal to SIGTERM.",
+    "Use an exec-form entrypoint that invokes the Java executable directly."
+   ],
+   "answer": 3,
+   "explanation": "An exec-form entrypoint makes Java PID 1 in this image. Docker then sends SIGTERM directly to the JVM, which can run the Spring shutdown hook without relying on a shell to forward the signal."
+  },
+  {
+   "q": "Tomcat is created during `onRefresh()`, but a probe that runs before singleton initialization finishes gets a connection refusal. What explains the result?",
+   "options": [
+    "Tomcat binds during `onRefresh()`, but Actuator hides the socket until readiness.",
+    "Tomcat is created earlier, but its connectors start during `finishRefresh()`.",
+    "Tomcat delays binding until the readiness group confirms database access.",
+    "Tomcat binds on the first readiness request once the health group is configured."
+   ],
+   "answer": 1,
+   "explanation": "Creating the embedded server is not the same as opening the port. Boot starts the connectors through `WebServerStartStopLifecycle` during `finishRefresh()`, after singleton initialization."
+  },
+  {
+   "q": "An in-flight request needs another 15 seconds when Docker sends SIGTERM. Spring allows 20 seconds for that shutdown phase, but Docker's stop grace period is 10 seconds. What should you change to let Spring use its configured drain budget?",
+   "options": [
+    "Set Docker's stop grace period to 10 seconds and extend the healthcheck start period.",
+    "Raise Spring's phase timeout above 20 seconds and keep Docker's 10-second grace period.",
+    "Set Docker's stop grace period above the drain budget, with time for cleanup.",
+    "Keep both timeouts and configure Docker to send SIGKILL instead of SIGTERM."
+   ],
+   "answer": 2,
+   "explanation": "Docker can send SIGKILL when its grace period expires even if Spring is still draining requests. The outer stop budget must leave enough time for the drain and the rest of shutdown."
+  }
+ ]
+}

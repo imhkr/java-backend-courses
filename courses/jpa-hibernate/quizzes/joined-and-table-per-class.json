@@ -1,0 +1,115 @@
+{
+ "title": "Joined and Table-per-Class Quiz",
+ "questions": [
+  {
+   "q": "In the joined schema, `payment` contains IDs 41, 42, 43, and 44. `card_payment` contains 41 and 42, and `wire_payment` contains 42 and 43. Which IDs does the lesson's subtype integrity audit return?",
+   "options": [
+    "Only IDs 41 and 43.",
+    "Only IDs 42 and 43.",
+    "Only IDs 42 and 44.",
+    "Only IDs 41 and 44."
+   ],
+   "answer": 2,
+   "explanation": "The audit finds root rows with either no subtype or both subtypes. ID 42 has both, and ID 44 has neither. Every child row still has a matching parent, so the foreign keys alone do not catch either problem."
+  },
+  {
+   "q": "A manual import puts ID 900 into `card_payment_flat` without advancing the shared sequence. Later, an otherwise valid SQL insert into `wire_payment_flat` gets 900 from that sequence. No wire has that ID yet. What happens with the schema shown?",
+   "options": [
+    "Both inserts can succeed, but the duplicate ID violates the hierarchy-wide identity rule Hibernate expects.",
+    "Both inserts can succeed, and Hibernate treats the IDs as distinct because they occupy different tables.",
+    "The wire insert fails because the shared sequence checks for duplicates in every table that uses it.",
+    "The card insert fails because the generated identifier mapping forbids SQL writers from supplying explicit IDs."
+   ],
+   "answer": 0,
+   "explanation": "Each primary key enforces uniqueness only within its own table. The sequence issues numbers; it does not check IDs supplied by other writers. Hibernate expects an ID to identify one entity across the hierarchy."
+  },
+  {
+   "q": "A refund table has two foreign keys on the same non-null `payment_id`: one to `card_payment_flat` and one to `wire_payment_flat`. A wire exists for the given ID, but no card does. Why does PostgreSQL reject the refund?",
+   "options": [
+    "A foreign key can target an inheritance root, but it cannot target a concrete subtype table.",
+    "PostgreSQL can match either table, but it needs a discriminator before it can select the wire reference.",
+    "The shared payment sequence must issue the refund's reference before PostgreSQL can validate the target row.",
+    "PostgreSQL checks the two foreign keys independently, so the missing card row violates one of them."
+   ],
+   "answer": 3,
+   "explanation": "Two foreign keys require both references to be valid; they do not express an either-or relationship. The `JOINED` root table provides a single target for a reference to any payment."
+  },
+  {
+   "q": "A transactional service persists a new `CardPayment` and explicitly flushes. Immediately after the flush, the transaction is still open. Which statement describes the two inserts?",
+   "options": [
+    "Hibernate sends the child insert first, then the root insert; commit is still required for durability.",
+    "Hibernate sends the root insert first, then the child insert; commit is still required for durability.",
+    "Hibernate sends the root insert first, then the child insert; a successful flush makes both rows durable.",
+    "Hibernate sends the root insert at flush but holds the child insert until the transaction commits."
+   ],
+   "answer": 1,
+   "explanation": "The root row is inserted first so the child row's foreign key can find it. Flush sends the writes to PostgreSQL within the current transaction; it does not commit them."
+  },
+  {
+   "q": "A reconciliation job calls `newestFlat()` and filters the returned list to cards. Some cards fall outside the global page. Which change guarantees the newest 20 cards in the lesson's order, or all cards if fewer exist?",
+   "options": [
+    "Query `FlatCardPayment` ordered by `createdAt` and `id` descending, then apply the limit to that query.",
+    "Query `FlatCardPayment` with a limit of 20, then sort the returned cards by timestamp and ID in Java.",
+    "Raise the ordered root query's limit to 40, then filter by subtype and retain the first 20 cards.",
+    "Keep the capped root query, then sort the surviving cards by timestamp and ID after filtering in Java."
+   ],
+   "answer": 0,
+   "explanation": "The database must restrict the candidates to cards and order them before applying the limit. A larger root page can still be dominated by wires, and sorting an already capped, unordered result cannot recover omitted cards."
+  },
+  {
+   "q": "A maintainer calls `EntityManager.remove(card)` on a managed `CardPayment`. Assume no external references block deletion and the transaction commits. What does the joined mapping require?",
+   "options": [
+    "Remove the payment row only, letting the child foreign key automatically delete the card row.",
+    "Remove the card row only, leaving behind an independently managed `Payment` instance.",
+    "Remove the one entity represented by both rows, without needing a one-to-one cascade.",
+    "Remove both rows by cascading from the managed card entity to its managed parent entity."
+   ],
+   "answer": 2,
+   "explanation": "A joined card is one entity whose state spans two tables. Deleting it removes its mapped rows; it does not traverse an association to another entity."
+  },
+  {
+   "q": "The team replaces the `FlatPayment` entity root with a `@MappedSuperclass`, removing its entity inheritance annotation but keeping the inherited field mappings. What changes for the existing JPQL queries?",
+   "options": [
+    "Both root and leaf queries still work because the inherited field mappings have not changed.",
+    "The root query becomes invalid, but leaf queries can still reference attributes inherited from the superclass.",
+    "The leaf queries become invalid, but the root query can still expand into a union.",
+    "Both root and leaf queries become invalid because inherited attributes now require a separate root table."
+   ],
+   "answer": 1,
+   "explanation": "A mapped superclass supplies mappings to its entity subclasses but is not itself a queryable entity. The abstract `FlatPayment` entity was queryable even though it had no table."
+  },
+  {
+   "q": "In a hand-written flat `UNION ALL` query, the first branch names its last three columns `processor_reference`, `bank_reference`, and `payment_kind`. A wire branch mistakenly puts its non-null bank reference first, then a typed null, then the marker 2. What appears in the result for a wire row?",
+   "options": [
+    "The bank reference appears under `bank_reference`, and the marker remains 2.",
+    "Both reference columns contain null, and the type marker remains 2.",
+    "The union fails because the two reference expressions have different names.",
+    "The bank reference appears under `processor_reference`, and the marker remains 2."
+   ],
+   "answer": 3,
+   "explanation": "The union aligns columns by position, not by name. The two reference slots have compatible types, so the swapped expressions can produce valid SQL with incorrect results."
+  },
+  {
+   "q": "In the illustrated joined root SQL, an engineer replaces only the `LEFT JOIN` to `card_payment` with an `INNER JOIN`. The join to `wire_payment` and the discriminator expression are unchanged. For valid joined data, which payments remain eligible for the result?",
+   "options": [
+    "Only wires, because the unchanged outer join still retains rows with wire details.",
+    "Only cards, because each surviving root row must now match a card row.",
+    "Both types, because the discriminator expression still tests for both subtype rows.",
+    "Neither type, because the mixed joins require a match in both subtype tables."
+   ],
+   "answer": 1,
+   "explanation": "The inner join removes a wire's root row because it has no matching card row. The discriminator classifies rows that survive the joins; it cannot restore rows the joins removed."
+  },
+  {
+   "q": "Both flat tables have the suggested ordering indexes. The measured `EXPLAIN (ANALYZE, BUFFERS)` plan for the flat feed still shows two sequential scans feeding a sort, followed by a limit that returns 20 rows. What follows from this plan?",
+   "options": [
+    "The limit stops each sequential scan after 20 rows, so the sort sees at most 40 candidates.",
+    "The indexes supply the requested ordering, so the sort only arranges the 20 rows that survive.",
+    "The limit caps the output, but the scans can feed far more than 20 rows into the sort.",
+    "The scans read heap rows only for the 20 winners, because the limit is above the sort."
+   ],
+   "answer": 2,
+   "explanation": "An index gives PostgreSQL an option, not an obligation. When scans feed a sort, even a top-N sort can consume many candidates before it knows which 20 rows to return."
+  }
+ ]
+}

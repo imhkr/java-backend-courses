@@ -1,0 +1,115 @@
+{
+ "title": "Document Ingestion and Chunking Quiz",
+ "questions": [
+  {
+   "q": "A search evaluation returns “stop after 15 minutes” at rank 1 and “if the queue is still growing” at rank 2. How should the split policy score on the lesson’s replay evidence check?",
+   "options": [
+    "Pass, because the top result gives the time limit and the next result supplies the condition.",
+    "Pass, provided both results identify the same source revision and have consecutive chunk ordinals.",
+    "Fail, because no single returned passage contains both the time limit and its qualifying condition.",
+    "Fail, because a conditional instruction must occupy the highest-ranked result without any adjacent fragments."
+   ],
+   "answer": 2,
+   "explanation": "The check requires one returned passage to contain both facts. Adjacent results do not guarantee that the consumer will connect the condition to the correct instruction."
+  },
+  {
+   "q": "The Markdown reader emits a command in one document and its warning in the next. The importer raises the split target from 400 to 800 tokens. What does that change do?",
+   "options": [
+    "It changes splitting within each reader document but cannot reunite the command and warning.",
+    "It combines neighboring reader documents when their joint text fits within the new target.",
+    "It combines the documents if their reader metadata identifies the same Markdown section.",
+    "It lets the splitter reconstruct the original Markdown tree before choosing a new boundary."
+   ],
+   "answer": 0,
+   "explanation": "The importer calls the splitter separately for each reader document. To keep text from two reader documents together, change the reader output or combine the relevant text before splitting."
+  },
+  {
+   "q": "A developer starts prefixing known headings to fragments during preparation but leaves `CHUNK_FORMAT` unchanged. For the same source key, revision, and chunk ordinals, what happens on the next write?",
+   "options": [
+    "The changed fragment text produces new IDs, leaving the previous rows available for rollback.",
+    "Only fragments with added headings receive new IDs, because their text changes before the write.",
+    "The IDs stay the same, and the store skips embedding because those IDs already exist.",
+    "The IDs stay the same, so the store can overwrite rows with differently prepared passages."
+   ],
+   "answer": 3,
+   "explanation": "The ID depends on the source key, revision, chunk format, and ordinal, not the passage text. A transformation change needs a new format version to avoid making an existing ID refer to different text."
+  },
+  {
+   "q": "The splitter uses a 400-token target. After headings are prefixed, the embedding provider rejects some command-heavy fragments for exceeding its input limit. What is the most direct fix?",
+   "options": [
+    "Lower the write batch size and leave the fragment target and heading policy unchanged.",
+    "Reserve room for heading prefixes and validate representative final passages against the provider’s limit.",
+    "Replace token counting with a fixed character limit based on the application tokenizer’s average ratio.",
+    "Keep the split target and retry the same rejected inputs with a longer capped delay."
+   ],
+   "answer": 1,
+   "explanation": "The split target is not a provider guarantee, and adding a heading changes the submitted text. Check representative final passages, including commands, because the provider and application may count tokens differently."
+  },
+  {
+   "q": "A database inspector finds the correct heading in a fragment’s metadata, but the answer generator receives only the fragment text, which starts with “if the queue is still growing.” What fixes the missing operation context?",
+   "options": [
+    "Pass the parser’s known heading with the passage text so the generator receives the operation context.",
+    "Copy the nearest earlier chunk’s opening phrase into the fragment without checking its section.",
+    "Preserve the heading in metadata through the vector-store write and leave the returned text unchanged.",
+    "Increase the retrieval result count so the generator can infer which earlier instruction the fragment qualifies."
+   ],
+   "answer": 0,
+   "explanation": "Metadata that is never passed to the generator cannot clarify the fragment. A heading supplied by the parser can travel with the passage without relying on inference from neighboring results."
+  },
+  {
+   "q": "Preparation runs out of memory on a very large local Markdown file before the first call to `write`. Which change addresses the failure at the stage where it occurs?",
+   "options": [
+    "Lower `WRITE_BATCH_SIZE` so the store receives fewer documents on each synchronous call.",
+    "Throttle the embedding provider so fewer vectors accumulate while the reader parses the source.",
+    "Impose an input size limit or use a reader that emits smaller units without retaining the whole source.",
+    "Move each `VectorStore.add` call into its own JDBC transaction to release memory sooner."
+   ],
+   "answer": 2,
+   "explanation": "Preparation materializes the reader documents and the prepared chunks before writing begins. Changing the write batch size cannot reduce the memory required at that earlier stage."
+  },
+  {
+   "q": "The fourth `VectorStore.add` call fails, and the job retries the unchanged revision from its first batch. What can the job rely on?",
+   "options": [
+    "Previously written IDs let the store skip provider requests, but the retry can still add duplicate rows.",
+    "Committed rows with the same IDs can be updated without adding duplicate rows, but embedding work can repeat.",
+    "The failure rolls back the first three batches because they belong to the same source revision.",
+    "The first three batches must be deleted before retry because their IDs cannot be reused after failure."
+   ],
+   "answer": 1,
+   "explanation": "Deterministic IDs let the JDBC upsert update existing rows on retry. That upsert does not cache embeddings or undo earlier committed batches."
+  },
+  {
+   "q": "Revision `r18` is still being staged, yet the assistant already quotes it. The publication table still selects `r17`. Which change closes the visibility gap?",
+   "options": [
+    "Keep selecting by source key, but order matching passages by descending revision before applying the result limit.",
+    "Delay updating the publication table until every staged chunk has passed the expected-ID verification.",
+    "Retrieve the nearest passages across both revisions, then label each result with the currently active revision.",
+    "Filter search candidates by source key and by the active revision and chunk format from the publication table."
+   ],
+   "answer": 3,
+   "explanation": "The publication pointer only controls visibility if retrieval uses it to restrict eligible records. Filtering by both revision and format also keeps alternate preparations of the same source revision out of active results."
+  },
+  {
+   "q": "A job tries to activate `r18` with a compare-and-set update that expects `r17`. The update returns zero rows. What should the job conclude?",
+   "options": [
+    "The update succeeded without returning a row because `r18` was already written to the vector store.",
+    "The job did not activate `r18`; it should check the current pointer and release ordering before proceeding.",
+    "The pointer is stale, so the job should retry the activation without the expected-revision condition.",
+    "The expected chunk count was wrong, so the job should re-embed the staged revision before retrying."
+   ],
+   "answer": 1,
+   "explanation": "Zero returned rows means this update did not perform the switch. Checking current state and release ordering prevents an older job from overwriting a newer publication."
+  },
+  {
+   "q": "An `r18` staging query returns the expected number of rows. A cleanup bug could still have left an unexpected row in place of a missing chunk. What should verification do before activation?",
+   "options": [
+    "Confirm that ordinals start at zero and that all rows identify the intended source revision.",
+    "Compare the average passage length with preparation and verify that every row has an embedding.",
+    "Compare the exact stored ID set with the prepared ID set and inspect decision-critical passages for intact evidence.",
+    "Check that each application batch returned normally and record the row count in the release manifest."
+   ],
+   "answer": 2,
+   "explanation": "The same row count can hide a missing expected ID and an unexpected replacement. Exact ID comparison checks completeness, while inspecting the passages checks that the right evidence survived preparation."
+  }
+ ]
+}

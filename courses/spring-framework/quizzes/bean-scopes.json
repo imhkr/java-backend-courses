@@ -1,0 +1,115 @@
+{
+ "title": "Bean Scopes Quiz",
+ "questions": [
+  {
+   "q": "One application context has singleton definitions named domesticRates and internationalRates. Both use the same Java class, and each factory method constructs a new object. What do repeated lookups by name return?",
+   "options": [
+    "One shared object across both names, because the definitions use the same class.",
+    "One fresh object per lookup, because each factory method constructs an object.",
+    "One shared object per name, with a different object for each definition.",
+    "One shared object for the first name, with fresh objects for the second."
+   ],
+   "answer": 2,
+   "explanation": "Singleton reuse is keyed by bean name in the owning container. Each definition creates its own object once and reuses it for later lookups of that name."
+  },
+  {
+   "q": "In ScopeProbe, suppose ProviderNotesCheckout also directly requires the lazy ShippingLabels bean in its constructor. What changes about ShippingLabels creation?",
+   "options": [
+    "It is created during context refresh and reused at both explicit lookups.",
+    "It is created at the first checkout and reused on the second.",
+    "It is created during context refresh and recreated at the first explicit lookup.",
+    "It is created at the first explicit lookup and reused on the second."
+   ],
+   "answer": 0,
+   "explanation": "The eager service cannot be constructed without its direct dependency, so Spring creates ShippingLabels during refresh despite its lazy definition. Laziness does not change singleton reuse."
+  },
+  {
+   "q": "With ScopeProbe unchanged, when does checkoutNotes() run?",
+   "options": [
+    "Once during startup for direct injection, then once for the provider's first checkout.",
+    "Twice during startup for both constructors, then never during either checkout.",
+    "Never during startup, then once per checkout for both service instances.",
+    "Once during startup for direct injection, then once per provider-backed checkout."
+   ],
+   "answer": 3,
+   "explanation": "Constructing SharedNotesCheckout requires a prototype immediately. Constructing ProviderNotesCheckout only requires a lookup handle, and each of its two calls to getObject() creates a new collector."
+  },
+  {
+   "q": "SharedNotesCheckout keeps its directly injected prototype in a final field. A developer serializes all calls to checkout(). The first call adds a warning, and the second adds none. What happens?",
+   "options": [
+    "The calls no longer overlap, and the second call returns an empty snapshot.",
+    "The calls no longer overlap, but the second call still returns the first warning.",
+    "The calls still overlap, but each call now receives a distinct collector.",
+    "The calls no longer overlap, and the second call fails without an active scope."
+   ],
+   "answer": 1,
+   "explanation": "Serializing calls prevents concurrent mutation through that method, but both calls still use the collector captured at construction. The first warning remains in its list."
+  },
+  {
+   "q": "A refactor makes two helpers each call getObject() on the same ObjectProvider<CheckoutNotes>, add one warning, and return their collector. The service returns a snapshot from the second helper's collector. What does it contain?",
+   "options": [
+    "Only the second warning, because each lookup creates a collector.",
+    "Both warnings, because both helpers resolve the same dependency.",
+    "Only the first warning, because the provider retains the initial collector.",
+    "Neither warning, because the snapshot creates another empty collector."
+   ],
+   "answer": 0,
+   "explanation": "The definition is prototype-scoped, so each helper receives a different list holder. To combine warnings, resolve one collector and pass it to both helpers."
+  },
+  {
+   "q": "Two checkouts run inside one HTTP request. Each needs its own warning list, and the collector needs neither injected dependencies nor Spring initialization. Which design gives the simplest correct sharing boundary?",
+   "options": [
+    "Inject request-scoped notes so both checkouts resolve the current target.",
+    "Inject prototype notes directly so the singleton has a collector reference.",
+    "Construct a local collector at the start of each checkout.",
+    "Inject a prototype provider and resolve one collector per checkout."
+   ],
+   "answer": 2,
+   "explanation": "The state belongs to one checkout, not the whole request. A provider lookup per checkout would also isolate the data, but a local object avoids unnecessary container involvement."
+  },
+  {
+   "q": "A singleton receives the default @RequestScope proxy for RequestNotes. Its constructor calls snapshot() during normal application startup, when no request is active. What is the likely result?",
+   "options": [
+    "Constructor injection fails before snapshot() because no target exists yet.",
+    "Target resolution fails when snapshot() is called because no request is bound.",
+    "Snapshot creation succeeds against a temporary target that startup discards.",
+    "Snapshot creation succeeds because the proxy can return an empty list without a target."
+   ],
+   "answer": 1,
+   "explanation": "Spring can inject the proxy without an active request. Calling a forwarded method forces target resolution, which requires request attributes bound to the calling thread."
+  },
+  {
+   "q": "Within one MVC request, a controller calls add() on its injected RequestNotes proxy and a validator calls snapshot() on its own injected RequestNotes reference. A second request in the same session only calls snapshot(). What do the snapshots contain?",
+   "options": [
+    "Neither sees the warning because each injection point selects a different target.",
+    "Both see the warning because the callers hold the same shareable proxy.",
+    "Neither sees the warning because each forwarded call creates a fresh target.",
+    "The first sees the warning; the second is empty despite sharing the session."
+   ],
+   "answer": 3,
+   "explanation": "Both components resolve the same target name against the first request's attributes. The second request has different attributes, even though it belongs to the same session."
+  },
+  {
+   "q": "On the first forwarded call to add() through a request-scoped proxy, where does Spring look for the existing RequestNotes target, and what happens if it is absent?",
+   "options": [
+    "It checks the singleton registry under the internal name and caches a new target there.",
+    "It checks request attributes under the internal name and stores a new target there.",
+    "It checks session attributes under the internal name and stores a new target there.",
+    "It checks the proxy under the internal name and retains a new target in it."
+   ],
+   "answer": 1,
+   "explanation": "The proxy asks the bean factory for the internal target name. The factory delegates to request scope, which reads the current request's attributes and uses a creation callback if the target is missing."
+  },
+  {
+   "q": "A developer makes WebCheckoutScopes.RequestNotes final without changing @RequestScope or its bean method. What problem does that introduce?",
+   "options": [
+    "The target becomes a singleton because the container cannot proxy its methods.",
+    "The proxy still works, but creates a fresh request target for each call.",
+    "Spring cannot build the default class-based proxy because it cannot subclass the type.",
+    "Spring automatically changes the proxy to an interface-based implementation."
+   ],
+   "answer": 2,
+   "explanation": "The default proxy for @RequestScope is class-based. It needs to subclass the bean type, so a final class prevents proxy creation rather than changing the scope or proxy strategy."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Serialization and Its Risks Quiz",
+ "questions": [
+  {
+   "q": "Two fields of a native snapshot refer to the same mutable object. After a successful default round trip, what does native serialization preserve that two equal JSON subobjects do not express on their own?",
+   "options": [
+    "Each field points to a distinct reconstructed object with the same state.",
+    "Both fields point to the original object that the writer held in memory.",
+    "Both fields point to the same reconstructed object within the new graph.",
+    "Each field points to an object whose identity is derived from its values."
+   ],
+   "answer": 2,
+   "explanation": "Native stream handles preserve reference identity within the reconstructed graph. Two equal JSON subobjects do not, by themselves, say whether they represent one object or two."
+  },
+  {
+   "q": "A writer serializes a mutable object, changes one of its fields, and writes the same reference again to the same ObjectOutputStream without resetting it. What can the reader observe on the second read?",
+   "options": [
+    "The same reconstructed object with the original value because the second write sent a handle.",
+    "A distinct reconstructed object with the original field value from the first write.",
+    "A distinct reconstructed object with the updated field value from the second write.",
+    "The same reconstructed object with the field automatically refreshed by the second write."
+   ],
+   "answer": 0,
+   "explanation": "The writer remembers object identities across calls and can emit a back-reference instead of writing the fields again. Resetting between completed writes clears that history on both sides as the reset marker is processed."
+  },
+  {
+   "q": "In the debugger exercise, what sequence should you see when RestrictedDiscountReader successfully restores a valid DiscountSnapshot?",
+   "options": [
+    "The snapshot hook restores fields, the reader checks the root, then the snapshot's constructor validates fields.",
+    "The snapshot's constructor validates fields, the hook restores those fields, then the reader checks the root.",
+    "The reader checks the root, Object's constructor runs, then the snapshot hook restores and validates fields.",
+    "Object's constructor runs, the snapshot hook restores and validates fields, then the reader checks the root."
+   ],
+   "answer": 3,
+   "explanation": "For this ordinary Serializable class, Java runs the first non-serializable superclass's no-argument constructor, not the snapshot constructor. The snapshot's hook finishes before readObject returns a root for the reader to check."
+  },
+  {
+   "q": "A reviewer suggests using only ObjectInputFilter and removing the bounded file read. Why would that weaken the reader's 4,096-byte limit?",
+   "options": [
+    "The filter can measure bytes only after the returned root has passed its type check.",
+    "The filter sees consumed-byte counts only at callbacks, not continuously as bytes are read.",
+    "The filter measures the reconstructed object's heap size rather than bytes from the stream.",
+    "The filter counts object field data but always excludes headers and class descriptions."
+   ],
+   "answer": 1,
+   "explanation": "The filter receives streamBytes at particular callbacks. Reading at most 4,097 bytes outside deserialization lets the reader reject oversized files independently of when those callbacks occur."
+  },
+  {
+   "q": "A team replaces an ordinary serializable class with a serializable record and keeps the same native input boundary. What does the record's canonical constructor actually guarantee?",
+   "options": [
+    "It enforces its own rules after the component values have been deserialized.",
+    "It verifies the constructor's rules before any component value is deserialized.",
+    "It limits component reconstruction to types explicitly allowed by the constructor.",
+    "It runs only for records created with new, leaving native reads to restore fields directly."
+   ],
+   "answer": 0,
+   "explanation": "Native record deserialization invokes the canonical constructor, so its invariant checks run. Component values may already have required reconstruction, so the constructor does not replace filtering or input bounds."
+  },
+  {
+   "q": "A new release adds a boolean approved field to DiscountSnapshot and retains its serialVersionUID. The new recovery code requires approved to be true. What should the team check before rollout?",
+   "options": [
+    "Whether the unchanged ID causes old files to inherit the new producer's approval value.",
+    "Whether old files are rejected because the stream does not list the new boolean field.",
+    "Whether old files restore approval as false and need an explicit rule for recovery.",
+    "Whether the snapshot constructor fills in approval when that field is absent from old files."
+   ],
+   "answer": 2,
+   "explanation": "A compatible field addition can leave a missing boolean at its default of false. An unchanged serialVersionUID does not decide what that value should mean for old snapshots; test recovery with bytes from the previous release."
+  },
+  {
+   "q": "A producer keeps version at 1 and adds a source field to otherwise valid JSON. What happens when it sends that payload to the lesson's unchanged DiscountMessageCodec?",
+   "options": [
+    "The codec accepts the payload because version 1 still passes the constructor's check.",
+    "The codec rejects the payload because source is not part of the target type.",
+    "The codec accepts the payload because the record ignores fields outside its constructor.",
+    "The codec rejects the payload only when source duplicates a declared property name."
+   ],
+   "answer": 1,
+   "explanation": "The codec explicitly enables failure on unknown properties. A supported version does not override that rule, so this additive change requires coordination with existing consumers."
+  },
+  {
+   "q": "The contract now requires percent to be a JSON integer token, never a quoted number. Which change addresses that requirement without changing the discount range?",
+   "options": [
+    "Make the record constructor check the Java int again before accepting any discount.",
+    "Enable trailing-token rejection so quoted values fail before the record is constructed.",
+    "Lower the byte cap so a quoted percentage is rejected before the mapper sees it.",
+    "Configure the mapper's integer coercion and test the quoted value as a rejection case."
+   ],
+   "answer": 3,
+   "explanation": "The constructor sees the Java int after binding and cannot tell whether Jackson converted a string to produce it. Enforce the token rule during parsing or binding, and cover it with a fixture."
+  },
+  {
+   "q": "A valid native stream contains a directly encoded String as its root and fits within the file limit. Which check in RestrictedDiscountReader ultimately rejects it?",
+   "options": [
+    "The class allowlist, when it receives String.class at a normal class callback.",
+    "The root type check, after readObject returns the reconstructed string value.",
+    "The snapshot hook, when it tries to restore an order ID from the string.",
+    "The byte limit, when it recognizes that the string has no snapshot fields."
+   ],
+   "answer": 1,
+   "explanation": "Directly encoded strings do not receive the normal class filter check. The final instanceof check rejects the string even though the read itself succeeded."
+  },
+  {
+   "q": "An HTTP adapter decompresses a request into a byte array, then calls DiscountMessageCodec.decode. Large decompressed bodies cause heap pressure even though the codec rejects them. What fixes the immediate boundary bug?",
+   "options": [
+    "Pass the complete body through a concurrency gate immediately before calling decode.",
+    "Enforce a smaller compressed-body limit while keeping decompression fully buffered.",
+    "Enforce the limit while producing decompressed bytes, before buffering the whole body.",
+    "Move the byte-array size check to the adapter immediately after decompression finishes."
+   ],
+   "answer": 2,
+   "explanation": "The existing check runs after allocation. Capping the decompressed output as it is read prevents the adapter from materializing an oversized body in the first place."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Testing Secured Applications Quiz",
+ "questions": [
+  {
+   "q": "The MVC slice returns 204 for an injected JWT identity and verifies that the mocked service received `approve(42L)`. What has the test established?",
+   "options": [
+    "The decoder accepted a signed token and mapped its scope to the approval authority.",
+    "The service proxy authorized Alice and confirmed that she owns the requested order.",
+    "The HTTP rules allowed the supplied identity, and the controller forwarded the order ID.",
+    "The application verified the issuer and applied an ownership-conditional state update."
+   ],
+   "answer": 2,
+   "explanation": "The request post-processor supplies the identity without invoking the decoder. The service mock records dispatch but does not run method security or check ownership."
+  },
+  {
+   "q": "An MVC slice supplies `jwt().jwt(token -> token.claim(\"scope\", \"orders.approve\")).authorities(new SimpleGrantedAuthority(\"SCOPE_orders.read\"))`. What happens on the approval route?",
+   "options": [
+    "The request gets 403 because the supplied read authority does not permit approval.",
+    "The request gets 204 because the approval scope overrides the supplied read authority.",
+    "The request gets 401 because the read authority conflicts with the JWT scope claim.",
+    "The request gets 204 because the filter merges the scope with the supplied authority."
+   ],
+   "answer": 0,
+   "explanation": "The post-processor uses the explicitly supplied authorities. No bearer token is decoded, so the scope claim does not add the approval authority."
+  },
+  {
+   "q": "A test uses `@WithMockUser` with only the read authority but calls `new OrderApprovalService(orders).approve(42L)`. The store mock returns `true`. Why can the call complete normally?",
+   "options": [
+    "The test listener promotes mock users when no servlet filter chain is active.",
+    "The method interceptor treats a successful store response as an authorization grant.",
+    "The method interceptor checks approval authority only for JWT-authenticated callers.",
+    "The directly constructed service bypasses the Spring proxy that enforces method security."
+   ],
+   "answer": 3,
+   "explanation": "`@WithMockUser` supplies an authenticated identity, but it does not wrap a manually created object in a proxy. The call goes straight to the method body and accepts the stubbed result."
+  },
+  {
+   "q": "In the method test, replace the exact approval authority with `@WithMockUser(username = \"alice\", roles = \"ORDERS_APPROVER\")`. What happens when the managed bean is called?",
+   "options": [
+    "The target runs and passes `alice` to the store because her username is unchanged.",
+    "The proxy denies the call before touching the store because the authority does not match.",
+    "The target runs, but the store denies it because Alice has no JWT subject claim.",
+    "The proxy rejects the identity as unauthenticated because no bearer token entered the method."
+   ],
+   "answer": 1,
+   "explanation": "The `roles` attribute supplies `ROLE_ORDERS_APPROVER`. The method requires `SCOPE_orders.approve`, so the proxy rejects the call before the service body runs."
+  },
+  {
+   "q": "Compare a request with no credentials to a request with a bearer token whose signature fails verification. Where does each 401 originate in the shown application?",
+   "options": [
+    "The missing credential reaches the authentication entry point after HTTP authorization denies it; the bad signature fails in the bearer filter.",
+    "The missing credential fails in the bearer filter; the bad signature reaches the authentication entry point after HTTP authorization denies it.",
+    "Both requests fail in the bearer filter, but only the missing credential skips the decoder.",
+    "Both requests reach HTTP authorization, but only the bad signature has already reached the decoder."
+   ],
+   "answer": 0,
+   "explanation": "Without token text, the bearer filter continues and HTTP authorization encounters an anonymous request. With a bad signature, authentication fails before HTTP authorization runs."
+  },
+  {
+   "q": "Which sequence correctly follows a valid bearer token until the controller is invoked?",
+   "options": [
+    "Extract token text, check route authority, verify signature and claims, convert scopes, then dispatch.",
+    "Extract token text, convert scopes, check route authority, verify signature and claims, then dispatch.",
+    "Extract token text, verify signature and claims, convert scopes, check route authority, then dispatch.",
+    "Extract token text, verify signature and claims, check route authority, convert scopes, then dispatch."
+   ],
+   "answer": 2,
+   "explanation": "The JWT provider calls the decoder before converting claims to authorities. The HTTP authorization filter checks the resulting authorities before MVC dispatch."
+  },
+  {
+   "q": "A rejection test sends a token with a bad signature and the wrong audience. It gets 401. Which change isolates audience validation?",
+   "options": [
+    "Keep the bad signature and compare the wrong audience with the configured audience.",
+    "Sign with the trusted key and vary only the audience from a known-valid request.",
+    "Keep both credential faults and assert that the order remains unapproved after denial.",
+    "Inject a JWT-shaped identity with the wrong audience and the required approval authority."
+   ],
+   "answer": 1,
+   "explanation": "A bad signature can produce 401 even if audience validation is broken. Starting with a valid credential and changing only the audience isolates the check."
+  },
+  {
+   "q": "Why does the signed-token fixture give the trusted and untrusted RSA keys the same key ID?",
+   "options": [
+    "It makes the decoder choose a verification key using the issuer instead of the token header.",
+    "It makes the decoder refresh a cached key before processing the untrusted token’s claims.",
+    "It makes the decoder defer signature verification until after checking the configured audience.",
+    "It makes the untrusted signature fail against a selected key rather than for an unknown key ID."
+   ],
+   "answer": 3,
+   "explanation": "The shared key ID points the decoder to the published public key. The untrusted token was signed with a different private key, so verification fails even though key selection succeeds."
+  },
+  {
+   "q": "The integration test overrides only `jwk-set-uri` to point to a loopback server. What is it still testing with the application’s normal configuration?",
+   "options": [
+    "Issuer and audience validation, with signature verification bypassed by the loopback URL.",
+    "Signature verification against the fixture key, plus validation of the configured issuer and audience.",
+    "Signature and issuer validation, with the audience supplied by the test request.",
+    "Signature and audience validation, with the issuer inferred from the loopback URL."
+   ],
+   "answer": 1,
+   "explanation": "The override changes where the decoder retrieves public keys. It does not replace the decoder or remove the issuer and audience validators."
+  },
+  {
+   "q": "Bob sends a valid token with `orders.approve` for Alice’s unapproved order. Which path and outcome match the lesson’s application?",
+   "options": [
+    "The decoder rejects the subject as invalid for the requested order, yielding 401 without reaching the controller.",
+    "The HTTP authority check passes; the method interceptor rejects the owner mismatch, yielding 403 without reaching the store.",
+    "The HTTP and method authority checks pass; the store rejects the owner mismatch, yielding 403 without a write.",
+    "The HTTP and method authority checks pass; the store skips the mismatched order, yielding 204 without a write."
+   ],
+   "answer": 2,
+   "explanation": "Bob’s token establishes his identity and grants the required authority. The store rejects the write based on ownership, and the service’s `AccessDeniedException` becomes 403."
+  }
+ ]
+}

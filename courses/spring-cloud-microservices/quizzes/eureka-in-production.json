@@ -1,0 +1,115 @@
+{
+ "title": "Eureka in Production Quiz",
+ "questions": [
+  {
+   "q": "Both Eureka peers now serve the replacement inventory instance, but an order request still selects the retired address. Which explanation fits all three observations?",
+   "options": [
+    "The caller reads Eureka's live lease map, which can lag behind the peers' HTTP responses.",
+    "The retired instance must renew once more before Eureka lets the caller choose the replacement.",
+    "The caller still uses a local registry view fetched before the peers published the replacement.",
+    "The replacement's first inventory response must succeed before the caller can cache its address."
+   ],
+   "answer": 2,
+   "explanation": "The peers serving the new record does not mean the caller has fetched it. Address selection can still use the caller's last successful registry refresh."
+  },
+  {
+   "q": "Two inventory replicas share a reachable hostname but listen on different ports. Both register as `inventory-service` with `instance-id: inventory-service`. Why can stopping one replica remove the surviving replica from discovery?",
+   "options": [
+    "The replicas write to the same application-and-instance-ID entry, so either replica can cancel that entry.",
+    "Cancellation operates on the application name alone, so it removes every replica under that name.",
+    "The client cache keys records by hostname, so it discards both ports when either replica cancels.",
+    "The peers merge records with the same hostname, so the different ports don't keep the entries separate."
+   ],
+   "answer": 0,
+   "explanation": "Eureka identifies a record by application name and instance ID. Different ports make the endpoints distinct, but they do not fix a duplicate record identity."
+  },
+  {
+   "q": "An inventory process listens on port 8081 inside its deployment. From the order application's network, the only working route is `inventory-01.internal:18081`. What should the instance publish?",
+   "options": [
+    "Advertise `inventory-01.internal:8081` and configure the registry to forward requests to port 18081.",
+    "Advertise `inventory-01.internal:8081` and put the external port in the instance ID.",
+    "Advertise `localhost:18081` and put the external hostname in the instance ID.",
+    "Advertise `inventory-01.internal:18081` and keep a unique instance ID for the replica."
+   ],
+   "answer": 3,
+   "explanation": "The advertised host and port must work from the caller's network. The instance ID identifies the record; it does not change how the caller connects."
+  },
+  {
+   "q": "A team deploys the same registry artifact twice. The server YAML uses `service-url.defaultzone`, both deployments share one `EUREKA_HOSTNAME`, and both set `EUREKA_PEER_URL` to A. Which configuration matches the lesson's two-peer setup?",
+   "options": [
+    "Keep `defaultzone`, give each peer its own hostname, and point both deployments to A.",
+    "Use `defaultZone`, give each peer its own hostname, and point each deployment to the other peer.",
+    "Use `defaultZone`, keep the shared hostname, and point each deployment to the other peer.",
+    "Use `defaultZone`, give each peer its own hostname, and point each deployment to itself."
+   ],
+   "answer": 1,
+   "explanation": "`defaultZone` is a case-sensitive map key. In the two-peer setup, each server advertises its own stable name and configures the other server's URL."
+  },
+  {
+   "q": "An inventory client lists Eureka A and B in `defaultZone`. A accepts a registration while the link between the peers is down. What does A's acknowledgment establish?",
+   "options": [
+    "A stored the record locally, but B may still lack it because replication is separate.",
+    "Both peers stored the record, but B may still serve an older cached response.",
+    "The client wrote to both peers, but B may not mark the instance `UP` until renewal.",
+    "A queued the record, but neither peer can store it until the link between them recovers."
+   ],
+   "answer": 0,
+   "explanation": "The client can try an alternative server if an operation fails; it does not require both servers to accept the write. Peer replication is separate from local acceptance."
+  },
+  {
+   "q": "After A goes down, a long-running order caller continues to work. Which follow-up best tests that discovery and registration both work through B without A?",
+   "options": [
+    "Keep the existing caller running, make more order requests, and check whether B still lists an old instance.",
+    "Start a fresh caller, call a known inventory address directly, and check whether the HTTP request succeeds.",
+    "Keep A down, register a new inventory replica, and verify a fresh caller discovers it through B.",
+    "Start a new inventory replica, restore A, and check whether both dashboards eventually show the replica."
+   ],
+   "answer": 2,
+   "explanation": "The new record tests registration through the survivor, and the fresh caller tests discovery without relying on a cache populated before the outage."
+  },
+  {
+   "q": "A debugger shows that Eureka B already holds a new instance in its live registry, but an immediate HTTP query to B omits it. What can explain the difference?",
+   "options": [
+    "The order client's local `Applications` view determines what B returns to direct HTTP queries.",
+    "B can serve an older serialized registry response even after updating its live registry.",
+    "B keeps replicated records out of discovery responses until the application sends a direct renewal to B.",
+    "B withholds replicated records from HTTP responses until A and B report identical renewal counts."
+   ],
+   "answer": 1,
+   "explanation": "`ResponseCacheImpl` caches serialized registry responses. An HTTP query shows what the server is serving, which can lag behind its live lease registry."
+  },
+  {
+   "q": "The order client's scheduled fetch receives a delta, but its merged view does not reconcile with the server. What can the discovery client do next?",
+   "options": [
+    "Renew the affected inventory leases so the server rebuilds the caller's local address list.",
+    "Wait for an order request to trigger reconciliation by successfully calling one of the changed addresses.",
+    "Ask both peers for the same delta and apply only changes that appear in both responses.",
+    "Fetch a full registry snapshot instead of continuing with the unreconciled local view."
+   ],
+   "answer": 3,
+   "explanation": "A delta contains recent changes rather than a full snapshot. If applying it does not reconcile the local view, the client can fetch the full registry."
+  },
+  {
+   "q": "A normally renewing inventory process is killed, and an order client still sees its record 100 seconds after the last renewal. Even if self-preservation is not suppressing eviction, why is this unsurprising?",
+   "options": [
+    "The 90-second setting starts when the client first fails to connect to the retired inventory address.",
+    "Effective expiry is roughly twice the configured duration, and eviction and client refresh can add delay.",
+    "The HTTP response cache resets the lease timer each time a caller downloads the inventory record.",
+    "The lease remains valid until both peers independently miss the same number of scheduled registry fetches."
+   ],
+   "answer": 1,
+   "explanation": "For a normally renewed lease, Eureka's bookkeeping makes effective expiry roughly twice the configured duration. Expiry eligibility, actual eviction, and disappearance from the caller's view are separate events."
+  },
+  {
+   "q": "A network break cuts renewals to A below its expected threshold, but some callers can still reach the inventory instances. What should operators expect from A with self-preservation enabled?",
+   "options": [
+    "A can retain records by suspending both lease expiration and explicit cancellation until renewals recover.",
+    "A can retain only records that its own application probes confirm are reachable from every caller.",
+    "A can retain records with missed renewals, while still processing an explicit cancellation that reaches it.",
+    "A can remove records immediately when peers disagree, while preserving those listed on both servers."
+   ],
+   "answer": 2,
+   "explanation": "Self-preservation suppresses lease expiration during a renewal shortfall. It neither verifies that retained addresses work nor blocks explicit cancellation."
+  }
+ ]
+}

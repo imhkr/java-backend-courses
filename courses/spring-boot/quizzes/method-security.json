@@ -1,0 +1,115 @@
+{
+ "title": "Method Security Quiz",
+ "questions": [
+  {
+   "q": "A new support endpoint requires sign-in and calls the injected BillingService. Bob, who has billing:write, sends a valid request targeting acct-100. What happens?",
+   "options": [
+    "The request is rejected before the controller because the HTTP rule checks the account owner.",
+    "The update succeeds because the original controller is the only entry point that checks ownership.",
+    "The request reaches the controller, but the service proxy denies the call before the write.",
+    "The service writes the email, then the ownership check rejects the result before it is returned."
+   ],
+   "answer": 2,
+   "explanation": "The HTTP rule admits authenticated callers. The injected service proxy applies the same pre-invocation rule regardless of which controller calls it, and Bob does not own acct-100."
+  },
+  {
+   "q": "Alice owns acct-100 but has only billing:read. She calls changeEmail through the injected service. Which work does the rule perform?",
+   "options": [
+    "It checks the authority and denies access without looking up the account or invoking the target.",
+    "It checks the authority and looks up the account before denying access without invoking the target.",
+    "It looks up the account first and skips the authority check because Alice is the owner.",
+    "It checks the authority and invokes the target, then prevents the store from applying the change."
+   ],
+   "answer": 0,
+   "explanation": "The left side of SpEL's and expression is false, so evaluation short-circuits before the ownership lookup. The interceptor denies the invocation before the target runs."
+  },
+  {
+   "q": "The build stops retaining Java parameter names with -parameters. Which detail still lets the existing expression bind #accountId to the first service argument?",
+   "options": [
+    "The controller's @PathVariable names the value before forwarding it into the service call.",
+    "The policy's owns method declares a parameter with the same name as the expression variable.",
+    "The service method uses the name accountId in its source and forwards it to the store.",
+    "The service parameter's @P annotation gives the expression an explicit name for the argument."
+   ],
+   "answer": 3,
+   "explanation": "Spring Security uses @P to discover the argument name for the service invocation. Neither the controller's path binding nor the policy method's parameter declaration supplies that name."
+  },
+  {
+   "q": "Alice successfully updates acct-100 and then calls the same proxy method for acct-200. What can Spring Security safely reuse from the first call?",
+   "options": [
+    "The earlier grant and annotation metadata, since the method and caller are unchanged.",
+    "The expression structure and annotation metadata, while evaluating the new invocation separately.",
+    "The earlier ownership result and caller, while reading the new account ID from the invocation.",
+    "The resolved account record and expression result, since both calls use the same interceptor."
+   ],
+   "answer": 1,
+   "explanation": "Spring can reuse annotation metadata and the expression structure. It evaluates the caller, arguments, and ownership for each invocation, so a grant for acct-100 does not carry over to acct-200."
+  },
+  {
+   "q": "The security starter and SecurityFilterChain remain in place, but @EnableMethodSecurity is removed and no other configuration enables method security. What changes?",
+   "options": [
+    "HTTP sign-in still applies, but @PreAuthorize no longer enforces authority or ownership on the service.",
+    "HTTP sign-in still applies, and invoking the annotated service now fails before checking permissions.",
+    "HTTP sign-in and the service rule both remain active because the starter enables them together.",
+    "HTTP sign-in is no longer required, but the proxy continues to enforce the service rule."
+   ],
+   "answer": 0,
+   "explanation": "The filter chain and method-security infrastructure are configured separately. Removing @EnableMethodSecurity leaves the HTTP authentication requirement intact but stops the service annotation from being enforced."
+  },
+  {
+   "q": "An unannotated convenience method calls this.changeEmail on the same service. A caller enters through the injected bean. Which refactor makes the existing changeEmail rule govern this path?",
+   "options": [
+    "Put the convenience method on another Spring bean and give it a newly constructed BillingService.",
+    "Keep the convenience method on BillingService and invoke changeEmail without the explicit this qualifier.",
+    "Put the convenience method on a separate Spring bean and invoke changeEmail on its injected BillingService.",
+    "Keep the convenience method on BillingService and repeat @P on its own email parameter."
+   ],
+   "answer": 2,
+   "explanation": "Delegating from another Spring bean to the injected BillingService crosses the secured proxy. Omitting this does not change a self-invocation, and constructing a service with new does not create a Spring proxy."
+  },
+  {
+   "q": "BillingService is non-final and uses a class-based proxy. A refactor makes only the annotated changeEmail method final. What happens to method security for that operation?",
+   "options": [
+    "Spring rejects the bean at startup because every final method prevents subclass proxy creation.",
+    "The method is silently not advised because the generated subclass cannot override it.",
+    "The method stays advised because the security annotation is inherited by the generated subclass.",
+    "The method stays advised because the HTTP filter evaluates service annotations before controller dispatch."
+   ],
+   "answer": 1,
+   "explanation": "A class-based proxy cannot override a final method, so the method is not advised. A final class is a different case: if Spring needs to subclass it for advice, proxy creation fails."
+  },
+  {
+   "q": "A debugger stops in AuthorizationManagerBeforeMethodInterceptor.invoke for Alice's request to update acct-200. What happens next in the method-security path?",
+   "options": [
+    "The interceptor invokes the target, then asks PreAuthorizeAuthorizationManager to inspect the returned value.",
+    "The interceptor asks the policy to check ownership, then invokes the target to verify the authority.",
+    "The interceptor passes the invocation to ExceptionTranslationFilter, which resolves the account and decides whether to proceed.",
+    "The interceptor asks PreAuthorizeAuthorizationManager to evaluate the invocation and throws when it receives a denial."
+   ],
+   "answer": 3,
+   "explanation": "The before-method interceptor passes the invocation and a supplier of the caller's Authentication to the authorization manager. When the manager denies access, the interceptor throws without entering the target. The filter translates the propagated exception into an HTTP response."
+  },
+  {
+   "q": "A Spring-managed write operation uses @PostAuthorize instead of @PreAuthorize and updates the demo map. Alice invokes it for Bob's account. What can a denial mean?",
+   "options": [
+    "Alice receives a denial, and Spring restores the previous value in the map.",
+    "Alice receives a denial, but the map can already contain the replacement email.",
+    "Alice receives a denial before the map update begins because the expression uses arguments.",
+    "Alice receives no denial because a void method has no result for authorization."
+   ],
+   "answer": 1,
+   "explanation": "@PostAuthorize evaluates its expression after the method body runs. It can deny the call even when the expression does not use a return value, but it does not reverse the map update."
+  },
+  {
+   "q": "In a database-backed version, Alice passes the ownership check just before the account is transferred to Bob. Which design makes the write reject Alice if the transfer has already taken effect?",
+   "options": [
+    "Keep the entry rule, put the target in a transaction, and update by account ID.",
+    "Keep the entry rule, read the owner again in the transaction, and update by account ID.",
+    "Keep the entry rule, update by account ID and caller-derived owner, and check the affected-row count.",
+    "Keep the entry rule, update by account ID, and check the affected-row count for success."
+   ],
+   "answer": 2,
+   "explanation": "The owner predicate makes the update itself conditional on Alice still owning the row. An earlier read, even inside a transaction, does not by itself guarantee that the ownership fact still holds at the write."
+  }
+ ]
+}

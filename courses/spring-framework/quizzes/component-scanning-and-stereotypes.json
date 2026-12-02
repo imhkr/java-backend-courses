@@ -1,0 +1,115 @@
+{
+ "title": "Component Scanning and Stereotypes Quiz",
+ "questions": [
+  {
+   "q": "The only scan root is com.example.orders. Which package is in scope for component discovery?",
+   "options": [
+    "com.example, because it directly contains the scan root.",
+    "com.example.ordersadmin, because it shares the root’s prefix.",
+    "com.example.orders.web.admin, because subpackage scanning is recursive.",
+    "com.example.returns, because both features share the same classpath."
+   ],
+   "answer": 2,
+   "explanation": "Spring searches the base package itself and its descendants. A shared classpath or a matching string prefix does not make a parent or sibling package part of that tree."
+  },
+  {
+   "q": "A teammate moves the returns controller’s source file into the orders source directory but leaves its Java package as com.example.returns. What happens after a clean build?",
+   "options": [
+    "It remains outside the scan because its declared package has not changed.",
+    "It enters the scan because its source directory is now under orders.",
+    "It enters the scan because @RestController adds its package as a root.",
+    "It remains outside the scan because Boot only searches immediate subpackages."
+   ],
+   "answer": 0,
+   "explanation": "Spring scans compiled class resources according to the declared Java package. Moving the source file alone does not put the compiled controller under com.example.orders."
+  },
+  {
+   "q": "OrderQueryService is inside the scan root and has no custom filters or advice. What changes if you replace @Service with @Component?",
+   "options": [
+    "It remains injectable, but its default bean name changes to componentOrderQueryService.",
+    "It remains injectable, but Spring stops resolving its single constructor automatically.",
+    "It remains injectable, but its methods lose the transactions that @Service supplied.",
+    "It remains injectable, but the annotation no longer identifies it as a service."
+   ],
+   "answer": 3,
+   "explanation": "@Service is meta-annotated with @Component, so either annotation makes this class eligible for scanning. @Service communicates the class’s role; it does not establish transactions, change constructor injection, or alter this default bean name."
+  },
+  {
+   "q": "A scanned @Component defines a public method with @GetMapping(\"/orders/status\"). The bean starts successfully, but MVC does not register that method. Which change fixes the mapping while making the returned string body content?",
+   "options": [
+    "Keep @Component and add @ResponseBody to the method.",
+    "Replace @Component with @RestController and keep @GetMapping.",
+    "Replace @Component with @Controller and keep the plain string return.",
+    "Replace @Component with @Service and add @ResponseBody to the method."
+   ],
+   "answer": 1,
+   "explanation": "@RestController combines the controller marker MVC looks for with response-body semantics. @ResponseBody alone does not identify a handler type, and a plain string from a conventional @Controller method can be interpreted as a view name."
+  },
+  {
+   "q": "In the order example, you change OrderController from @RestController to @Controller but keep getOrder returning ResponseEntity<OrderSummary>. What happens to that method’s responses?",
+   "options": [
+    "The route remains, and MVC still applies the ResponseEntity status and body.",
+    "The route remains, but MVC drops the body without @ResponseBody.",
+    "The route disappears because @Controller cannot register a ResponseEntity method.",
+    "The route remains, but MVC interprets OrderSummary as a view name."
+   ],
+   "answer": 0,
+   "explanation": "@Controller still identifies the class as an MVC handler. MVC handles ResponseEntity as a full HTTP response independently of @ResponseBody, so this method retains its status and body behavior."
+  },
+  {
+   "q": "A call goes through a repository’s translation proxy, and the advice attempts translation. What determines whether the caller receives a Spring DataAccessException instead of the original runtime exception?",
+   "options": [
+    "Whether the repository method declared the exception in its throws clause.",
+    "Whether the repository method ran inside a Spring-managed database transaction.",
+    "Whether a configured translator recognizes the exception as a persistence failure.",
+    "Whether the failure originated in a class annotated directly with @Repository."
+   ],
+   "answer": 2,
+   "explanation": "Once translation is attempted, a suitable translator must recognize the persistence failure and supply a Spring exception. If none does, the original exception propagates."
+  },
+  {
+   "q": "A test constructs OrderRepository with new and passes it a real JdbcClient. During statement execution, the JDBC driver throws an SQLException. Why can the caller still see a DataAccessException?",
+   "options": [
+    "The @Repository annotation intercepts method calls even on manually constructed objects.",
+    "Spring JDBC translates SQLExceptions during execution, independently of any repository proxy.",
+    "The repository’s Optional return type converts SQLExceptions into data access exceptions.",
+    "Passing a managed JdbcClient automatically wraps the repository in a translation proxy."
+   ],
+   "answer": 1,
+   "explanation": "The manually constructed repository does not receive Spring’s repository proxy. JdbcClient still uses Spring JDBC, which translates SQLExceptions during statement execution."
+  },
+  {
+   "q": "The controller’s route is registered. A replacement service catches DataAccessException and returns Optional.empty(). What does a database outage now look like to a caller of GET /orders/42?",
+   "options": [
+    "A 500 response, because MVC can still see the original database exception.",
+    "A 503 response, because the repository stereotype marks the database as unavailable.",
+    "A 200 response, because the service returned an Optional without throwing.",
+    "A 404 response, because the controller receives the same result as for no row."
+   ],
+   "answer": 3,
+   "explanation": "Once the service replaces the exception with Optional.empty(), ResponseEntity.of cannot distinguish the outage from a successful query that found no row. Both yield a 404."
+  },
+  {
+   "q": "Consider two independent edits to the example, with no replacement beans: move only OrderQueryService outside the scan root, or move only OrderController outside it. What happens under default eager startup?",
+   "options": [
+    "Moving either class allows startup, but neither case exposes the order route.",
+    "Moving the service fails startup; moving the controller can leave startup healthy but the route absent.",
+    "Moving either class fails startup, because Spring validates every expected MVC route.",
+    "Moving the controller fails startup; moving the service leaves the route registered without a dependency."
+   ],
+   "answer": 1,
+   "explanation": "A discovered controller needs its service when Spring constructs it. If the controller is the missing component and nothing depends on it, Spring can start without registering its route."
+  },
+  {
+   "q": "Two unrelated packages each contain a scanned OrderController, and neither class supplies an explicit bean name. The second package was included by mistake. What is the most direct fix?",
+   "options": [
+    "Give both controllers explicit bean names so the broad scan can continue.",
+    "Change the unintended controller’s URL so its mapping becomes unique.",
+    "Narrow the scan so Spring registers only the intended controller.",
+    "Make the unintended controller lazy so its definition is registered later."
+   ],
+   "answer": 2,
+   "explanation": "The two classes can collide on the default name orderController despite having distinct packages. Narrowing the scan fixes the accidental inclusion itself; changing URLs does not address a bean-definition conflict."
+  }
+ ]
+}

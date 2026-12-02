@@ -1,0 +1,115 @@
+{
+ "title": "Deploying to Kubernetes Quiz",
+ "questions": [
+  {
+   "q": "The live Pod template already references orders-api:main and sets imagePullPolicy: Always. CI pushes new content to main and reapplies the unchanged Deployment. What should the team expect?",
+   "options": [
+    "Reconciliation starts a rollout because the pull policy turns a registry tag change into a template change.",
+    "Reconciliation creates a ReplicaSet because applying the same template increments the Deployment's desired generation.",
+    "Reconciliation can leave the existing Pods in place because the pull policy applies when containers start.",
+    "Reconciliation replaces the Pods once their readiness probes detect that the registry digest has changed."
+   ],
+   "answer": 2,
+   "explanation": "Pushing new content under a tag does not change the Pod template. The pull policy controls image resolution at container start; it does not trigger a container start."
+  },
+  {
+   "q": "The image build deliberately checks out a source commit other than github.sha and embeds it in the application. Which workflow change preserves both exact image selection and accurate smoke verification?",
+   "options": [
+    "Pass the build's digest and embedded commit, then compare the public response with that commit.",
+    "Pass the embedded commit and deploy the image under whichever tag was most recently pushed.",
+    "Pass the build's digest and accept any nonempty commit from the public version endpoint.",
+    "Pass the build's digest and continue comparing the public response with the workflow event's commit."
+   ],
+   "answer": 0,
+   "explanation": "The digest selects the published artifact. The expected commit must be the value actually embedded in that artifact, not necessarily the commit associated with the workflow event."
+  },
+  {
+   "q": "A Git-based reconciler owns the Deployment's image field. CI patches a new digest, the rollout finishes, and moments later the previous image returns. What change addresses the cause?",
+   "options": [
+    "Move the public smoke request before the rollout wait so it can catch the new image before reconciliation.",
+    "Keep patching from CI and extend the rollout wait until the reconciler has completed another pass.",
+    "Keep both writers and disable cancellation so GitHub Actions serializes every change to the live Deployment.",
+    "Update the desired digest in Git and let the reconciler apply it instead of patching the live image from CI."
+   ],
+   "answer": 3,
+   "explanation": "The reconciler restores the digest declared in Git. Changing that desired state, rather than competing with it through direct patches, gives the image field one owner."
+  },
+  {
+   "q": "The startup probe has succeeded, and the new Pod's readiness probe has just succeeded for the first time. What can happen during the next 15 seconds with minReadySeconds: 15?",
+   "options": [
+    "The Deployment can count the Pod as available immediately, but the Service waits the full interval before routing.",
+    "The Service can route to the Pod before the Deployment counts it as an available replacement.",
+    "The Deployment and Service both wait the full interval before treating the Pod as ready for requests.",
+    "The Pod can receive traffic, but the liveness probe stays disabled until the Deployment counts it as available."
+   ],
+   "answer": 1,
+   "explanation": "Service routing can use a ready endpoint once that routing update propagates. Deployment availability is stricter: the Pod must stay ready continuously for 15 seconds."
+  },
+  {
+   "q": "Three old replicas are available. Cluster dashboards show spare CPU and memory in aggregate, but no eligible node can fit the new Pod's requests. With maxSurge: 1 and maxUnavailable: 0, what happens?",
+   "options": [
+    "The surge Pod can remain Pending while the available old replicas stay in service and the rollout stalls.",
+    "The Deployment removes an old Pod after minReadySeconds, even though the replacement has not been scheduled.",
+    "The scheduler combines spare resources across eligible nodes, letting the surge Pod start without reducing old capacity.",
+    "The scheduler places the surge Pod using its memory limit rather than its requests, allowing the rollout to proceed."
+   ],
+   "answer": 0,
+   "explanation": "A Pod must fit on a single eligible node. The surge permits an extra replica but does not create capacity, and zero allowed unavailability keeps the Deployment from freeing space by removing an available old replica first."
+  },
+  {
+   "q": "A startup probe checks the liveness endpoint every five seconds. The container is running, but none of those checks has succeeded and the failure threshold has not been reached. Which probes can run?",
+   "options": [
+    "Startup and liveness both run because they share a path; readiness stays gated.",
+    "Startup and readiness both run; only liveness stays gated until startup succeeds.",
+    "Only the startup probe runs; readiness and liveness stay gated until startup succeeds.",
+    "All three probes run, but their results are ignored until the startup threshold is reached."
+   ],
+   "answer": 2,
+   "explanation": "The startup probe gates both other probes. Using the same HTTP path for startup and liveness does not change when the kubelet runs them."
+  },
+  {
+   "q": "A developer adds a PostgreSQL connectivity check to the liveness health group. During a database outage, every otherwise responsive Pod starts restarting. Which change addresses the underlying mistake?",
+   "options": [
+    "Keep the database in liveness but raise the failure threshold so short outages do not trigger restarts.",
+    "Remove the database from liveness and verify database-dependent behavior separately from process restart decisions.",
+    "Increase minReadySeconds so the Deployment gives each restarted Pod more time to reconnect to PostgreSQL.",
+    "Switch the startup probe to readiness but keep the database check in the liveness health group."
+   ],
+   "answer": 1,
+   "explanation": "Liveness should answer whether restarting the container may help. Restarting healthy Java processes does not repair PostgreSQL, and a longer threshold merely postpones the same response to a sustained outage."
+  },
+  {
+   "q": "kubectl set image succeeds. An immediate read shows metadata.generation ahead of status.observedGeneration, while the old replica counts are unchanged. What does this snapshot establish?",
+   "options": [
+    "The controller has evaluated the new template and decided the old replica counts are already sufficient.",
+    "The API rejected the image change after validating it and retained the previous desired configuration.",
+    "The ReplicaSet controller has created replacements, but the kubelets have not reported their readiness yet.",
+    "The API stored the desired change, but Deployment status does not yet report observing that generation."
+   ],
+   "answer": 3,
+   "explanation": "The newer desired generation reflects stored configuration. The reported observed generation still refers to an earlier state, so the old counts do not establish progress on the new template."
+  },
+  {
+   "q": "A rollout makes intermittent progress and still has replacements outstanding when the eight-minute CLI wait expires. The Deployment has a 360-second progress deadline but has not reported exceeding it. How should the team interpret this?",
+   "options": [
+    "The CLI timeout stops controller reconciliation; the Deployment will resume replacement the next time a client watches it.",
+    "The CLI exhausted its own wait budget; recent progress can keep the controller deadline from firing while replacement continues.",
+    "The controller's deadline caps the entire rollout; the missing failure condition means the CLI watched a different Deployment.",
+    "The controller restores the previous template on timeout; the CLI can fail before that restore appears in status."
+   ],
+   "answer": 1,
+   "explanation": "The controller detects a lack of progress, while the CLI timeout limits how long the client waits. A failed wait does not stop reconciliation or restore the old template."
+  },
+  {
+   "q": "A replacement Pod has been assigned to a node. Its events report ImagePullBackOff, even though CI successfully pushed the image. What should an operator check first?",
+   "options": [
+    "Whether the Pod's resource requests fit on that node when all three old replicas are still available.",
+    "Whether the actuator probe paths allow unauthenticated requests from the kubelet on the application port.",
+    "Whether the runtime can fetch that exact digest using the cluster's registry access rather than CI's push credentials.",
+    "Whether the public gateway forwards the version request to the Service selected by the new Pod's labels."
+   ],
+   "answer": 2,
+   "explanation": "The Pod has already passed scheduling, but the container cannot start until the image is available. CI's permission to push does not prove that the cluster can pull the exact digest."
+  }
+ ]
+}

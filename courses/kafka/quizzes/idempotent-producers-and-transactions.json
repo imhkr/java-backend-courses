@@ -1,0 +1,115 @@
+{
+ "title": "Idempotent Producers and Transactions Quiz",
+ "questions": [
+  {
+   "q": "A service sends one nontransactional Kafka record per request. It needs protection against duplicates caused by the client's own retries. Which configuration meets that requirement?",
+   "options": [
+    "Enable idempotence, set acks to all, disable retries, and cap in-flight requests at five.",
+    "Enable idempotence, set acks to one, allow positive retries, and cap in-flight requests at five.",
+    "Enable idempotence, set acks to all, allow positive retries, and cap in-flight requests at five.",
+    "Enable idempotence, set acks to all, allow positive retries, and cap in-flight requests at six."
+   ],
+   "answer": 2,
+   "explanation": "Idempotence requires acks=all, positive retries, and no more than five in-flight requests per connection. A single publish does not need a transaction to deduplicate internal retries."
+  },
+  {
+   "q": "InvoiceWorker processes offsets 18 and 20 from input partition 0 and offset 7 from input partition 1 in one poll. What offset map does its loop pass to sendOffsetsToTransaction?",
+   "options": [
+    "Partition 0 maps to 21, and partition 1 maps to 8.",
+    "Partition 0 maps to 20, and partition 1 maps to 7.",
+    "Partition 0 maps to 19, and partition 1 maps to 8.",
+    "Partition 0 maps to 21, and partition 1 maps to 21."
+   ],
+   "answer": 0,
+   "explanation": "The loop keeps the latest processed offset plus one for each partition. The entry for offset 20 replaces the earlier entry for partition 0; the gap at offset 19 does not change the calculation."
+  },
+  {
+   "q": "An invoice worker emits exactly one Kafka record for each input. Which operation can it remove while still ensuring that output and input progress share one commit decision?",
+   "options": [
+    "Staging input offsets, because a successful send already records the worker's progress.",
+    "Disabling auto-commit, because read_committed also makes consumer offset commits transactional.",
+    "Committing the transaction, because an acknowledged send has already committed the output.",
+    "Waiting on each send future, because commitTransaction flushes sends and reports irrecoverable send failures."
+   ],
+   "answer": 3,
+   "explanation": "The worker can queue its sends and let commitTransaction flush them and surface irrecoverable send failures. It must still stage offsets and prevent the consumer from committing progress independently."
+  },
+  {
+   "q": "A transactional invoice record at offset 120 has been acknowledged by the partition leader, but its transaction is still open. A nontransactional record at offset 121 has also been replicated. What can a read_committed consumer return from those two offsets now?",
+   "options": [
+    "It can return offset 120 only, because its append was acknowledged first.",
+    "It can return neither record, because the open transaction holds back the partition.",
+    "It can return offset 121 only, because nontransactional records bypass the open transaction.",
+    "It can return both records, because both are replicated on the partition."
+   ],
+   "answer": 1,
+   "explanation": "The open transaction holds the last stable offset at 120, so the consumer cannot return either offset yet. An append acknowledgment is not a commit decision."
+  },
+  {
+   "q": "commitTransaction returns successfully after a worker writes an invoice record and an audit record to different partitions. What may downstream read_committed consumers observe?",
+   "options": [
+    "They may observe the invoice first, even though both records share the same commit decision.",
+    "They must observe the invoice first, because the producer queued that record first.",
+    "They may observe the invoice first, in which case the audit record must have aborted.",
+    "They must observe both together, because commitTransaction waits for all readers to catch up."
+   ],
+   "answer": 0,
+   "explanation": "Commit markers can arrive at different times, and consumers poll partitions independently. A shared outcome does not establish a delivery order or a simultaneous view across partitions."
+  },
+  {
+   "q": "A deployment runs invoice worker slots 0 and 1 concurrently. Slot 0 crashes with an unfinished transaction. Which transactional ID scheme lets its replacement resolve the previous session without fencing slot 1?",
+   "options": [
+    "Use a new process UUID for each start, retaining only the shared consumer group ID.",
+    "Use the consumer group ID as the transactional ID for every live worker.",
+    "Use a distinct transactional ID per slot, reusing slot 0's ID on replacement.",
+    "Use the input topic name as the transactional ID for every live worker."
+   ],
+   "answer": 2,
+   "explanation": "A replacement initializes the same transactional ID to fence the old producer session and resolve its unfinished work. Distinct IDs keep workers in other slots from fencing one another."
+  },
+  {
+   "q": "poll returns offsets 30 through 34 from a partition whose committed offset is 30. The worker hits an abortable error while processing offset 32 and aborts. It retains its assignment. What must it do before polling again?",
+   "options": [
+    "Keep the local position after offset 34, because abort automatically rewinds the next poll.",
+    "Reset the partition to offset 30, because the aborted transaction did not advance committed progress.",
+    "Keep the local position after offset 34, because abort also records successful input progress.",
+    "Reset the partition to offset 32, because only the failing record and those after it need replay."
+   ],
+   "answer": 1,
+   "explanation": "The abort discards the transaction's output and leaves the committed offset unchanged, but it does not rewind the position advanced by poll. Starting at 32 would skip earlier inputs whose output was also aborted."
+  },
+  {
+   "q": "A worker times out in commitTransaction after sending its output and staging its offsets. Which response avoids treating an unknown outcome as a known abort?",
+   "options": [
+    "Start a fresh transaction and replay the poll, because the timeout proves progress did not commit.",
+    "Restart under a new transactional ID and replay the poll, because a new session resolves the old one.",
+    "Commit the next offsets separately, because staging them proves the output commit succeeded.",
+    "Retry the same commit if permitted, or stop and let a same-ID replacement initialize before reading progress."
+   ],
+   "answer": 3,
+   "explanation": "A timeout can occur after Kafka has accepted the commit decision. Retrying the same commit when permitted, or resolving the previous session through the same transactional ID, avoids replaying based on an unverified assumption."
+  },
+  {
+   "q": "An engineer changes SplitCommitWorker to commit the next input offset before sending the invoice request. The process crashes after the offset commit succeeds but before it calls send. What happens on restart?",
+   "options": [
+    "The group replays the input because no output acknowledgment has been recorded.",
+    "The group resumes at the next offset, so the invoice request can be lost.",
+    "The group resets the offset because read_committed detects the missing invoice request.",
+    "The group replays the input because producer idempotence invalidates the offset commit."
+   ],
+   "answer": 1,
+   "explanation": "The offset was committed independently, so the replacement resumes after the input even though no invoice request was sent. Reversing the operations changes the failure from possible duplication to possible loss."
+  },
+  {
+   "q": "A slow dependency makes a batch exceed max.poll.interval.ms, but the Kafka transaction is still within transaction.timeout.ms. What can prevent the worker from staging its offsets?",
+   "options": [
+    "The producer's partition sequence numbers reset when the consumer exceeds its poll interval.",
+    "The output becomes nontransactional when the poll interval expires before the transaction timeout.",
+    "The group can reassign the partitions, making the worker's group metadata stale.",
+    "The consumer automatically commits its local position when the poll interval expires."
+   ],
+   "answer": 2,
+   "explanation": "The poll interval limits how long the consumer can go without polling as an active group member. The coordinator can reject stale group metadata even while the producer's transaction is within its own timeout."
+  }
+ ]
+}

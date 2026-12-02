@@ -1,0 +1,115 @@
+{
+ "title": "Cache Invalidation Quiz",
+ "questions": [
+  {
+   "q": "At 10:01, PostgreSQL commits a new price. At 10:02, a paused reader writes the previous price to Redis with a 60-second TTL. With no further writes, deletes, or evictions, when does that copy become ineligible for Redis reads?",
+   "options": [
+    "At 10:02, one TTL after PostgreSQL committed the new price.",
+    "At 10:01, when PostgreSQL committed a revision newer than the copy.",
+    "At 10:03, one TTL after the reader wrote the old price.",
+    "At 10:02, when Redis received a value read before the commit."
+   ],
+   "answer": 2,
+   "explanation": "The TTL starts when the reader writes the payload to Redis. Redis does not use the PostgreSQL commit time to calculate expiration."
+  },
+  {
+   "q": "A search cache entry contains prices for products 42, 81, and 93. The writer deletes only `catalog:price:42` after changing product 42. Which redesign lets search results use the per-product price invalidation policy?",
+   "options": [
+    "Cache product IDs in the page entry and resolve prices through the per-product read path.",
+    "Keep prices in the page entry and give it the same TTL as each price key.",
+    "Keep prices in the page entry and refresh it only when search membership changes.",
+    "Keep prices in the page entry and include the search filters in its cache key."
+   ],
+   "answer": 0,
+   "explanation": "Caching IDs leaves price copies in the per-product cache rather than embedding them in the search page. Deleting a price key does not change the contents or TTL of a separate page entry."
+  },
+  {
+   "q": "In `PrematurePriceWriter`, the SQL update has run and Redis has processed the delete, but PostgreSQL has not committed. The reader misses Redis and issues an ordinary query. Which sequence leaves the old price cached after commit?",
+   "options": [
+    "The reader loads the old committed price, fills Redis, and then a commit callback deletes it.",
+    "The reader loads the new uncommitted price, fills Redis, and then the writer commits.",
+    "The reader waits for the commit, loads the new price, and then fills Redis.",
+    "The reader loads the old committed price, fills Redis, and then the writer commits."
+   ],
+   "answer": 3,
+   "explanation": "The ordinary query can read the previous committed value while the update is uncommitted. The premature writer has already issued its only delete, so the later commit does not remove the reader's fill."
+  },
+  {
+   "q": "`AfterCommitPrices.change` is called through its proxy from a method that already started a JDBC transaction. The inner call returns normally, but the outer method later rolls back. What happens to the update and the registered delete?",
+   "options": [
+    "The update commits on inner return, and the delete waits for the outer rollback.",
+    "The update rolls back with the outer transaction, and the delete does not run.",
+    "The update rolls back with the outer transaction, but the delete runs on inner return.",
+    "The update commits on inner return, and the delete runs before the outer rollback."
+   ],
+   "answer": 1,
+   "explanation": "The inner method joins the existing transaction. Its return is not a commit; because the outer transaction rolls back, Spring never runs the `afterCommit` callback."
+  },
+  {
+   "q": "PostgreSQL confirms the commit for `AfterCommitPrices.change`, but the synchronous Redis delete then throws. The service does not catch the exception. What can the caller observe?",
+   "options": [
+    "The caller receives an exception even though PostgreSQL already committed the price change.",
+    "The caller receives success because Redis errors cannot escape after a JDBC commit.",
+    "The caller receives an exception because Spring rolls back the completed JDBC commit.",
+    "The caller receives success because Spring runs the Redis delete on a worker thread."
+   ],
+   "answer": 0,
+   "explanation": "Spring runs `afterCommit` on the committing thread after the JDBC commit succeeds. An exception from the callback can reach the caller, but it cannot undo the committed update."
+  },
+  {
+   "q": "A catalog read still manages to repopulate Redis with the old price even though the after-commit delete succeeds. Which ordering explains the result?",
+   "options": [
+    "The reader misses, loads and caches the old price, then the writer commits and deletes it.",
+    "The writer commits and deletes, then the reader misses and loads the new price from the primary.",
+    "The reader misses and loads the old price, then fills after the writer commits and deletes.",
+    "The reader hits the old payload, then returns it after the writer commits and deletes the key."
+   ],
+   "answer": 2,
+   "explanation": "A reader can hold an old database result across the commit and delete, then write it back. Returning an old cache hit after deletion is also possible, but it does not repopulate Redis."
+  },
+  {
+   "q": "A proposed implementation reads the Redis floor into Java and, if the candidate passes, sends a separate `SET` for the payload. What race does this introduce?",
+   "options": [
+    "Invalidation raises the floor before the check, and the reader rejects its older payload.",
+    "Invalidation raises the floor after the check, and the reader writes its previously approved payload.",
+    "The reader writes its payload before invalidation, and invalidation deletes the older copy.",
+    "The payload expires after the check, and the floor remains available for later comparisons."
+   ],
+   "answer": 1,
+   "explanation": "A check performed in Java can become obsolete before the next Redis command. The script prevents invalidation from interleaving between the floor check and the payload write."
+  },
+  {
+   "q": "A reader successfully fills revision 5 before the outbox worker delivers events for revision 5 and then revision 4. Both events arrive before the payload expires. What is the resulting Redis state?",
+   "options": [
+    "The floor stays at 5, but the event for revision 5 removes the payload.",
+    "The floor drops to 4, but the payload remains at revision 5 until expiration.",
+    "The floor drops to 4, and the event for revision 4 removes the payload.",
+    "The floor stays at 5, and the payload remains at revision 5 until expiration."
+   ],
+   "answer": 3,
+   "explanation": "A successful fill sets both the floor and the payload. Invalidation deletes the payload only when its revision is strictly greater than the floor, so neither event changes the cache."
+  },
+  {
+   "q": "A developer replaces the 19-digit strings in the Lua scripts with ordinary, unpadded decimal strings but keeps the string comparisons. What happens when a fill proposes revision 9 and the floor is revision 10?",
+   "options": [
+    "The fill is rejected because Lua orders digit-only strings by their numeric value.",
+    "The fill is accepted because the string `9` sorts after the string `10`.",
+    "The fill is rejected because Lua compares string lengths before comparing the digits.",
+    "The fill errors because Lua does not support relational comparisons between decimal strings."
+   ],
+   "answer": 1,
+   "explanation": "Lexicographic comparison sees `9` as greater than `1` at the first character. Zero-padding revisions to the same width makes lexicographic order match numeric order without converting them to Lua numbers."
+  },
+  {
+   "q": "A teammate wraps `RevisionPriceCache.read` in a transaction that keeps the same PostgreSQL snapshot across both queries. The first query reads revision 1, and Redis rejects the fill because its floor is 2. What can go wrong next?",
+   "options": [
+    "The second query refreshes the snapshot because the Redis script advanced the floor.",
+    "The second query is skipped because a rejected script result rolls back the JDBC transaction.",
+    "The second query can still see revision 1, which the method returns without another floor check.",
+    "The second query inherits revision 2 as a minimum because the script rejected revision 1."
+   ],
+   "answer": 2,
+   "explanation": "The rejection branch reloads from PostgreSQL and returns the cents directly. A fixed snapshot can expose the same old row again; Redis rejection neither refreshes that snapshot nor adds a revision constraint to the query."
+  }
+ ]
+}

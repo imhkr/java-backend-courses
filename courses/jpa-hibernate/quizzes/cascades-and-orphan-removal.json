@@ -1,0 +1,115 @@
+{
+ "title": "Cascades and Orphan Removal Quiz",
+ "questions": [
+  {
+   "q": "In the relationship diagram, `Order.items` cascades `ALL`, but `Order.customer` has no cascade. The order and its shared customer are both managed. What happens to the customer when the service calls `refresh(order)` and then `remove(order)`?",
+   "options": [
+    "It is refreshed with the order but is not removed when the order is deleted.",
+    "It is not refreshed with the order but is removed when the order is deleted.",
+    "It is neither refreshed with the order nor removed when the order is deleted.",
+    "It is both refreshed with the order and removed when the order is deleted."
+   ],
+   "answer": 2,
+   "explanation": "Cascade settings apply to individual associations. `ALL` on `items` propagates both operations to the items, but neither operation propagates to the customer."
+  },
+  {
+   "q": "Persisting a new order must also persist its new items. Dropping an existing item from a managed order must delete it, but merging an order must not cascade `MERGE` to its items. Which declaration meets all three requirements?",
+   "options": [
+    "`cascade = CascadeType.PERSIST, orphanRemoval = true`",
+    "`cascade = CascadeType.PERSIST, orphanRemoval = false`",
+    "`cascade = CascadeType.ALL, orphanRemoval = true`",
+    "`cascade = CascadeType.MERGE, orphanRemoval = true`"
+   ],
+   "answer": 0,
+   "explanation": "`PERSIST` propagates the initial save without enabling `MERGE`. Orphan removal handles deletion when an existing item is taken out of the managed collection."
+  },
+  {
+   "q": "A new helper adds an item to `Order.items` but leaves `OrderItem.order` unset. The collection still uses `mappedBy` and `cascade = ALL`. What fixes the missing `order_id` without changing the mapping?",
+   "options": [
+    "Explicitly persist the new item after saving the parent, without changing either reference.",
+    "Refresh the order after adding the item so Hibernate reloads the association before flushing.",
+    "Flush the parent before adding the item so the generated order ID is already available.",
+    "Set the item's `order` reference in the helper when adding it to the collection."
+   ],
+   "answer": 3,
+   "explanation": "The child-side `order` field supplies the foreign-key value. Cascade makes Hibernate persist the child, but it does not populate that field from the inverse collection."
+  },
+  {
+   "q": "`dropItem` loads an order with two existing items and removes the matching item through `removeIf`. It makes no further changes before the transaction flushes. With the lesson's mapping, what write should appear in the SQL log?",
+   "options": [
+    "One `UPDATE` setting the removed item's `order_id` to `NULL`.",
+    "One `DELETE` targeting the removed item's row in `order_items`.",
+    "One `UPDATE` to the order row to remove its reference to the item.",
+    "No write until the service calls `save` on the changed order."
+   ],
+   "answer": 1,
+   "explanation": "Orphan removal turns the missing collection element into a row deletion at flush. The order is already managed, so no additional `save` is needed."
+  },
+  {
+   "q": "`Order.items` is changed to `cascade = REMOVE, orphanRemoval = false`. One transaction runs `dropItem`, which changes only the inverse list. A separate transaction calls `remove(order)` on another order that has items. When does the mapping delete item rows?",
+   "options": [
+    "Only when the order is removed; the parent removal propagates to its items.",
+    "Only when the list shrinks; the missing element is the target of the cascade.",
+    "In both transactions; shrinking the list and removing the parent trigger the same cascade.",
+    "In neither transaction; the item rows require explicit deletion without orphan removal."
+   ],
+   "answer": 0,
+   "explanation": "`CascadeType.REMOVE` propagates an entity removal, not a collection edit. With orphan removal disabled, taking an item out of the inverse list does not itself delete its row."
+  },
+  {
+   "q": "A form submits one edited line, and its handler merges a detached order whose initialized `items` list contains only that line. Which change applies the edit without treating omitted lines as removals?",
+   "options": [
+    "Merge the partial order and let lazy loading fill in the lines the form omitted.",
+    "Clear the persistence context before merging so omitted lines are treated as unchanged.",
+    "Load the managed order in a transaction and update only the submitted line.",
+    "Flush before merging so the collection snapshot still includes every existing line."
+   ],
+   "answer": 2,
+   "explanation": "Merging a partial collection can make omitted items look like orphans. Editing the submitted line on the managed order leaves the rest of the collection intact."
+  },
+  {
+   "q": "`Order.items` declares only `cascade = MERGE`. A new order has a null ID, and both sides of each new association are set. Why doesn't `orders.save(order)` use that cascade to save the new items?",
+   "options": [
+    "`save` calls `merge`, but merge cascades only after the order has been flushed.",
+    "`save` calls `persist` for this new order, and `MERGE` does not propagate `persist`.",
+    "`save` calls `persist`, but cascade can run only from the side holding the foreign key.",
+    "`save` calls `merge`, but the lazy collection is excluded from cascade traversal."
+   ],
+   "answer": 1,
+   "explanation": "For the new order in this example, Spring Data JPA delegates to `persist`. `MERGE` applies to a different operation, regardless of which side holds the foreign key."
+  },
+  {
+   "q": "A maintenance routine calls `refresh(order)` to reload the order and its managed items from the database. Later it calls `detach(order)` and wants the items detached as well, without clearing the whole context. Which pair declares exactly those cascades?",
+   "options": [
+    "`REFRESH` and `MERGE`",
+    "`PERSIST` and `DETACH`",
+    "`PERSIST` and `MERGE`",
+    "`REFRESH` and `DETACH`"
+   ],
+   "answer": 3,
+   "explanation": "`REFRESH` propagates the reload to the items. `DETACH` propagates their removal from the persistence context without deleting any database rows."
+  },
+  {
+   "q": "After a mapping change, a support tool's `remove(item)` starts scheduling deletion of the parent order and its other items. `Order.items` already cascaded `ALL` before the change. Which change explains the new behavior?",
+   "options": [
+    "Adding `ON DELETE CASCADE` to the foreign key from items to orders.",
+    "Adding `cascade = REMOVE` to the `OrderItem.order` association.",
+    "Changing `OrderItem.order` to eager while leaving its cascade settings unchanged.",
+    "Adding `cascade = MERGE` to the `OrderItem.order` association."
+   ],
+   "answer": 1,
+   "explanation": "The new `REMOVE` cascade lets deletion travel from the item to its order. The order's existing `ALL` cascade then propagates removal to the sibling items."
+  },
+  {
+   "q": "A cleanup job must delete orders and their items by issuing a parent `DELETE` directly in SQL, without loading any item entities. Which change satisfies that requirement?",
+   "options": [
+    "Declare `orphanRemoval = true` on `Order.items` and leave the foreign key unchanged.",
+    "Declare `CascadeType.REMOVE` on `Order.items` and leave the foreign key unchanged.",
+    "Install `ON DELETE CASCADE` on the foreign key from items to orders.",
+    "Install `ON DELETE SET NULL` on the foreign key from items to orders."
+   ],
+   "answer": 2,
+   "explanation": "A database cascade deletes the dependent rows when the parent row is deleted, regardless of which client issued the SQL. ORM cascade settings do not run for a direct SQL statement."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Long Conversations and Detached Entities Quiz",
+ "questions": [
+  {
+   "q": "Leo commits version 8 before Maya submits a changed reference based on version 7. A buggy save method loads the current invoice and changes its reference without reading expectedVersion. No other writer runs. What happens?",
+   "options": [
+    "The write fails because Hibernate compares the row with the version supplied in the request.",
+    "The write commits at version 8 because Hibernate preserves the version it loaded with the row.",
+    "The write commits at version 9 because Hibernate checks against the version it loaded with the row.",
+    "The write fails because Spring requires a submitted version before flushing a versioned entity."
+   ],
+   "answer": 2,
+   "explanation": "Hibernate knows that this transaction loaded version 8, not that Maya reviewed version 7. With no intervening write after the load, the update matches version 8 and advances it to version 9."
+  },
+  {
+   "q": "Maya loads version 7 and passes the Java comparison. Leo then commits version 8 before Maya flushes her changed reference. At PostgreSQL READ COMMITTED, what happens when Hibernate flushes Maya’s change?",
+   "options": [
+    "The update matches no row, so Hibernate reports an optimistic locking failure.",
+    "The update matches by ID, so Hibernate advances the row to version 9.",
+    "PostgreSQL raises a serialization failure instead of returning an affected-row count.",
+    "Hibernate refreshes the invoice and reruns the application’s comparison against version 8."
+   ],
+   "answer": 0,
+   "explanation": "The update still requires version 7 in its WHERE clause. The committed row is now at version 8, so the zero-row result tells Hibernate that the managed invoice became stale."
+  },
+  {
+   "q": "The row is at version 7. A valid PUT supplies expectedVersion 7 and exactly the stored reference. Hibernate detects no dirty state, and there are no concurrent writes. What does the example endpoint do?",
+   "options": [
+    "It returns 200 with version 8 after issuing an invoice update.",
+    "It returns 200 with version 8 without issuing an invoice update.",
+    "It returns 409 for a conflict without issuing an invoice update.",
+    "It returns 200 with version 7 without issuing an invoice update."
+   ],
+   "answer": 3,
+   "explanation": "The submitted version matches, and flushing a clean invoice does not force a write or a version increment. The endpoint treats the replacement as a no-op."
+  },
+  {
+   "q": "A developer removes entities.flush() from InvoiceEdits.replace. A request changes the reference on version 7, and the first flush occurs at commit. What can the client observe after a successful request?",
+   "options": [
+    "The row still holds the old reference at version 7, but the response reports version 8.",
+    "The row holds the new reference at version 8, but the response reports version 7.",
+    "The row holds the new reference at version 7, and the response also reports version 7.",
+    "The row holds the new reference at version 8, but the response reports a conflict."
+   ],
+   "answer": 1,
+   "explanation": "The service constructs the record before the interceptor commits. The commit-time flush advances the managed entity’s version, but it cannot change the version already copied into the record."
+  },
+  {
+   "q": "With Open EntityManager in View disabled, two servlet workers call the same singleton InvoiceEdits bean at once. Why do their service transactions not share one Hibernate Session?",
+   "options": [
+    "The EntityManager proxy delegates to the manager bound to each transaction’s thread.",
+    "The EntityManager proxy selects a persistence context using the editor’s HTTP session.",
+    "The service proxy serializes access to the EntityManager injected into the singleton.",
+    "The EntityManager proxy opens and closes a separate manager for each persistence call."
+   ],
+   "answer": 0,
+   "explanation": "The singleton holds a shared proxy, not a shared mutable session. JpaTransactionManager binds an EntityManager to the current thread, and the proxy uses that manager for calls within the transaction."
+  },
+  {
+   "q": "With Open EntityManager in View disabled, a test retains an Invoice from a completed read transaction. A new transaction loads the same ID, but the test calls changeReference only on the retained object. It never calls merge. What changes?",
+   "options": [
+    "Both objects change because the second lookup reunifies them by primary key.",
+    "Only the managed object changes because Hibernate redirects edits by primary key.",
+    "Only the retained object changes; the managed object and database row stay unchanged.",
+    "The retained object and database row change, but the managed object stays unchanged."
+   ],
+   "answer": 2,
+   "explanation": "The retained invoice is detached. Loading the same ID in a new context does not reattach it, and calling its setter does not change the separately managed instance."
+  },
+  {
+   "q": "The database holds PO-481. In a trusted import, a fully populated detached invoice holds PO-482 and has a matching version. The importer calls merge, discards the result, then sets PO-483 on the detached object. The transaction commits. Which reference is stored?",
+   "options": [
+    "PO-483, because merge started tracking the supplied instance before the setter ran.",
+    "PO-482, because merge copied that value into the instance tracked by the persistence context.",
+    "PO-483, because flush copies the supplied instance’s latest state into the managed instance.",
+    "PO-481, because the copied state is not written without a separate repository save."
+   ],
+   "answer": 1,
+   "explanation": "The managed instance receives PO-482 when merge runs. The supplied object remains detached, so setting PO-483 on it afterward does not affect the managed copy."
+  },
+  {
+   "q": "Maya’s save returns 409 after Leo changes the reference. Which editor behavior preserves both Maya’s work and the meaning of a replacement based on a reviewed revision?",
+   "options": [
+    "Keep the draft, fetch the latest snapshot, and retry immediately using its version.",
+    "Keep the latest snapshot, replace the local draft with it, and ask Maya to edit again.",
+    "Keep the original and draft, ask for confirmation, and resubmit using the original version.",
+    "Keep the original and draft, show the latest snapshot, and resubmit only after review."
+   ],
+   "answer": 3,
+   "explanation": "Showing the original, draft, and current values lets Maya decide whether her replacement still makes sense. A reviewed resubmission uses the version she just reviewed and can still conflict again."
+  },
+  {
+   "q": "Which integration test isolates the version check in the SQL update rather than the Java check for an already-stale draft?",
+   "options": [
+    "Both users read the same snapshot; Leo saves before Maya starts her save transaction.",
+    "Both transactions load and check the same version; Leo commits before Maya flushes her change.",
+    "Both edits load the invoice in one transaction; Leo’s change flushes before Maya applies hers.",
+    "Both save transactions start; Maya delays loading the invoice until after Leo commits."
+   ],
+   "answer": 1,
+   "explanation": "Both transactions must pass the application comparison while the original version is current. Committing Leo’s write before Maya flushes then makes Maya’s SQL version predicate fail."
+  },
+  {
+   "q": "A maintenance job reviews an invoice revision and later writes a replacement reference using direct SQL. The statement already sets reference and filters by invoice ID. Which addition makes the job reject a stale revision and makes existing browser drafts stale after success?",
+   "options": [
+    "Set version to version + 1 without adding a version predicate.",
+    "Set version to the reviewed version and require equality with that version.",
+    "Set version to version + 1 and require equality with the reviewed version.",
+    "Set version to version + 1 and allow versions at least as new as reviewed."
+   ],
+   "answer": 2,
+   "explanation": "The equality predicate checks the revision the job reviewed, and the increment invalidates snapshots of that revision after success. The job must treat zero affected rows as a failed write."
+  }
+ ]
+}

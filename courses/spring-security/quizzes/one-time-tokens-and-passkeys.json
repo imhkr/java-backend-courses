@@ -1,0 +1,115 @@
+{
+ "title": "One-Time Tokens and Passkeys Quiz",
+ "questions": [
+  {
+   "q": "A user has a two-minute-old session established by email. Changing a payout account requires a passkey assertion verified within the last five minutes. What should the portal do?",
+   "options": [
+    "Allow the change if the user has a passkey registered and holds the required permission.",
+    "Send another email link, then allow the change if the user still holds the required permission.",
+    "Verify a fresh assertion for the signed-in account, then check permission for the change.",
+    "Require local verification in the browser, then rely on the current session and permission."
+   ],
+   "answer": 2,
+   "explanation": "Session age is not passkey verification age. The portal must verify a fresh assertion for the current account and separately check whether that account may make the change."
+  },
+  {
+   "q": "The portal intentionally uses one RP ID for two permitted origins. It later removes one origin from its allowlist without changing the RP ID. An assertion from the removed origin has the expected challenge and a valid signature. What should the portal do?",
+   "options": [
+    "Reject the assertion of that origin even though the credential still matches the RP ID.",
+    "Accept the assertion because the unchanged RP ID still identifies the registered credential.",
+    "Accept the assertion if the challenge was issued after the origin allowlist was updated.",
+    "Reject the assertion only if the credential was originally registered at the removed origin."
+   ],
+   "answer": 0,
+   "explanation": "The RP ID scopes the credential, while the origin check identifies the site that invoked WebAuthn. A valid signature and matching RP ID do not make a removed origin trusted."
+  },
+  {
+   "q": "The token generation handler returns the same status and body for eligible and unknown usernames, but it waits for a mail-queue call only for eligible accounts. Which change addresses the resulting enumeration risk?",
+   "options": [
+    "Return a common redirect target while keeping the account lookup and queue call synchronous.",
+    "Replace usernames with verified email addresses while keeping the same conditional queue call.",
+    "Mask queue exceptions with the generic response while preserving the conditional queue call.",
+    "Queue requests uniformly and perform eligibility lookup and mail delivery outside the HTTP request."
+   ],
+   "answer": 3,
+   "explanation": "Identical status codes and bodies do not remove timing or failure differences. Moving lookup and delivery off the request path removes the branch-specific queue call from the browser's response path."
+  },
+  {
+   "q": "An engineer replaces the default token confirmation page with a controller that authenticates on GET as soon as it sees a valid token. Why might a freshly delivered link fail when Nora clicks it?",
+   "options": [
+    "The mail scanner may replace the token's account with the username from its own session.",
+    "The mail scanner may consume the token by following the link before Nora opens it.",
+    "The mail scanner may cause the token to expire by caching the first GET response.",
+    "The mail scanner may use up the session's CSRF token before Nora opens the link."
+   ],
+   "answer": 1,
+   "explanation": "Mail scanners can follow links without user interaction. If GET redeems the token, a scanner can spend it. A non-consuming GET followed by an explicit, CSRF-protected POST preserves the confirmation step."
+  },
+  {
+   "q": "A token was issued for Nora, and a redeeming POST includes the valid secret plus a form field naming another user. In the Spring Security flow described, where does the provider get the username it resolves?",
+   "options": [
+    "From the consumed token, using the username that the token service recorded at issuance.",
+    "From the submission, using the username parsed alongside the token by the authentication filter.",
+    "From the current session, using the principal associated with the browser that opened the link.",
+    "From the delivery handler, using the verified address to look up the mailbox owner again."
+   ],
+   "answer": 0,
+   "explanation": "The submitted secret selects a token record. After consumption, the provider uses that record's username to load the current account and its authorities."
+  },
+  {
+   "q": "A diagnostic log says token generation succeeded. The browser then opens the default confirmation page, but its next request to a protected portal page is still unauthenticated. What best explains this sequence?",
+   "options": [
+    "Opening the form authenticates, but token-based identity cannot be stored in an HTTP session.",
+    "Generation establishes identity, but the confirmation request drops it when the session ID changes.",
+    "Neither generation nor opening the form authenticates; the browser must submit the token for redemption.",
+    "Generation establishes identity only after the mail queue confirms that the message was delivered."
+   ],
+   "answer": 2,
+   "explanation": "Generation issues a credential, and the confirmation GET displays the form. Authentication and security context persistence happen on successful redemption, not on issuance, delivery, or page display."
+  },
+  {
+   "q": "Two replicas share a database. Each reads the same unexpired token, deletes it, ignores the delete count, and signs in using its earlier read. Which change fixes the race?",
+   "options": [
+    "Read the token from the primary database, then compare its expiry again before issuing the session.",
+    "Delete the matching unexpired row with RETURNING, then require a returned row and a committed claim.",
+    "Commit the deletion before issuing the session, but keep using the earlier read as proof of success.",
+    "Serialize the read and delete with an application lock local to each of the two replicas."
+   ],
+   "answer": 1,
+   "explanation": "The conditional delete checks validity and claims the row in one statement. The returned row and successful commit establish that this request consumed the token; an earlier read establishes neither."
+  },
+  {
+   "q": "At PostgreSQL's default isolation level, a redemption's DELETE ... RETURNING gets a row. A second redemption waits on that deletion. The first transaction rolls back, and the token is still unexpired. What can happen next?",
+   "options": [
+    "The first request remains entitled to sign in because the delete returned a row before rollback.",
+    "Both requests can sign in because the returned row remains valid proof after rollback.",
+    "Neither request can claim the token because the first deletion marked it used before rollback.",
+    "The second request can claim the row because the first deletion never committed."
+   ],
+   "answer": 3,
+   "explanation": "A rollback undoes the first deletion. The waiting request can then delete and return the still-valid row. This is why the first request must not establish a session based on an uncommitted result."
+  },
+  {
+   "q": "A team replaces random link secrets with six-digit codes but keeps the same SHA-256 digest column. What does a stolen token table let an attacker do that was impractical with high-entropy link secrets?",
+   "options": [
+    "Read the original codes directly because their digests are stored in a binary column.",
+    "Try the small set of possible codes offline and match their digests against stored values.",
+    "Use each stored digest as the submitted code without finding its corresponding original value.",
+    "Recover the generator's state by comparing the digests of codes issued to different users."
+   ],
+   "answer": 1,
+   "explanation": "A digest does not add entropy. An attacker can hash the million possible six-digit values and compare them offline, where the portal's request throttling does not apply."
+  },
+  {
+   "q": "A browser requests WebAuthn sign-in options from replica A and submits an assertion to replica B. Both replicas can read the credential record, but only A can access the initiating session. What change addresses the verification failure?",
+   "options": [
+    "Have the verifying replica create fresh options when it receives the assertion for validation.",
+    "Let the verifying replica take its expected challenge from the assertion's signed client data.",
+    "Make the initiating session's expected options accessible to the replica verifying the assertion.",
+    "Replicate the public key more frequently so the verifier can derive the earlier challenge."
+   ],
+   "answer": 2,
+   "explanation": "The durable credential record supplies the public key and account relationship, not the expected challenge for this request. The verifier needs trustworthy ceremony state from the options request to verify freshness."
+  }
+ ]
+}

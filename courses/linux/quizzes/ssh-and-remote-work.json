@@ -1,0 +1,115 @@
+{
+ "title": "SSH and Remote Work Quiz",
+ "questions": [
+  {
+   "q": "Your laptop cannot resolve `app01.internal`. The gateway can resolve and reach it, and both host keys are already trusted. How does `ProxyJump` make this connection possible?",
+   "options": [
+    "The gateway opens the target session; the laptop accepts the gateway's verification of `app01`.",
+    "The gateway resolves the target name; the laptop then opens a direct TCP connection to the returned address.",
+    "The gateway opens the target TCP stream; the laptop verifies and authenticates to `app01` over it.",
+    "The gateway verifies `app01`; the laptop forwards its agent so the gateway can authenticate to it."
+   ],
+   "answer": 2,
+   "explanation": "`ProxyJump` uses a TCP stream opened by the gateway for a separate SSH connection between the laptop and `app01`. The laptop verifies the target host key and authenticates without forwarding its agent."
+  },
+  {
+   "q": "An engineer already uses a local agent and proposes enabling `ForwardAgent` on the gateway. What changes if they do?",
+   "options": [
+    "Processes with sufficient access on the gateway can request signatures while the connection is open.",
+    "The target starts verifying its host key against the keys loaded into the local agent.",
+    "The original user login becomes the only request that can use the forwarded agent.",
+    "The gateway receives public keys but still cannot request signatures from the local agent."
+   ],
+   "answer": 0,
+   "explanation": "Forwarding exposes access to the agent's signing service on the remote host without copying the private key. A local agent can help the laptop authenticate without exposing that service to the gateway."
+  },
+  {
+   "q": "The laptop expands `$HOSTNAME` to `laptop-dev`, and `hostname` on `app01` prints `app01`. Which command prints `app01`?",
+   "options": [
+    "`ssh -T checkout-prod \"echo $HOSTNAME\"`",
+    "`ssh -T checkout-prod 'echo hostname'`",
+    "`ssh -T checkout-prod \"echo $(hostname)\"`",
+    "`ssh -T checkout-prod 'hostname'`"
+   ],
+   "answer": 3,
+   "explanation": "The single-quoted command sends `hostname` as literal command text for the remote shell to execute. Double quotes still allow the laptop to expand variables and command substitutions before `ssh` runs."
+  },
+  {
+   "q": "An automation job accepts a caller-supplied search term for a program on `app01`. Which design avoids treating that term as remote shell syntax?",
+   "options": [
+    "Build the remote command from separate local arguments and let SSH preserve their boundaries.",
+    "Invoke a fixed remote program that reads a defined input format and validates the term.",
+    "Single-quote the command template locally, then substitute the caller's term into the command text.",
+    "Disable PTY allocation, then append the caller's term to the remote command string."
+   ],
+   "answer": 1,
+   "explanation": "SSH sends remote command text, not a remote argument array. Keeping the command fixed and supplying the term through a defined input format separates data from shell syntax."
+  },
+  {
+   "q": "You rerun the log capture with `> checkout-app01.log` outside the quoted remote command. SSH reports a host-key mismatch, and yesterday's nonempty capture is now empty. What happened?",
+   "options": [
+    "The local shell truncated the file before SSH attempted to verify the host key.",
+    "The SSH client replaced the file with an empty copy after authentication failed.",
+    "The remote shell truncated the file before checking whether the host key was trusted.",
+    "`journalctl` returned no entries before SSH detected a change in the host key."
+   ],
+   "answer": 0,
+   "explanation": "The local shell handles the redirection before launching `ssh`. The file can be truncated even though host verification stopped the connection before any remote command ran."
+  },
+  {
+   "q": "A non-PTY capture redirects standard output to `state.txt` and standard error to `trace.txt`. Which description of the resulting files is accurate?",
+   "options": [
+    "`state.txt` can contain both remote streams; `trace.txt` is reserved for SSH diagnostics.",
+    "`state.txt` can contain remote errors; `trace.txt` can contain remote output and SSH diagnostics.",
+    "`state.txt` can contain remote output; `trace.txt` can contain remote errors and SSH diagnostics.",
+    "`state.txt` can contain remote output and SSH diagnostics; `trace.txt` contains remote errors."
+   ],
+   "answer": 2,
+   "explanation": "Without a PTY, SSH can carry remote standard output and standard error separately. The client also writes its own diagnostics to local standard error, so the trace can contain messages from both sides."
+  },
+  {
+   "q": "`ssh -G checkout-prod` prints the expected target and jump alias. A later verbose connection shows successful gateway login followed by a forwarding refusal before target negotiation. What should you investigate first?",
+   "options": [
+    "Whether the configured user key is registered for the target account.",
+    "Whether the gateway permits forwarding to the target's SSH listener.",
+    "Whether the laptop trusts the target's current SSH host key.",
+    "Whether the target account can read the checkout unit's logs."
+   ],
+   "answer": 1,
+   "explanation": "`ssh -G` shows effective settings without testing the path. The gateway refused the forwarding request before the laptop could negotiate with the target, so target authentication and log permissions have not been tested."
+  },
+  {
+   "q": "A script captures only SSH's exit status, which is `255`. What can the script conclude from that value alone?",
+   "options": [
+    "SSH failed before opening a session, so no remote command ran.",
+    "The target accepted authentication, but its shell returned no exit status.",
+    "The remote program ran and returned `255`, so the connection succeeded.",
+    "`255` alone cannot distinguish an SSH error from a remote exit status of `255`."
+   ],
+   "answer": 3,
+   "explanation": "SSH uses `255` for its own errors, but a remote program can also exit with `255` and have that status relayed. Use diagnostics and other evidence to distinguish the cases."
+  },
+  {
+   "q": "A health request and a large transfer use different channels on the same SSH connection. The health request still slows when the network path is saturated. Why?",
+   "options": [
+    "Separate windows reserve bandwidth, but only when the channels have separate remote shells.",
+    "Each channel has its own receive window, but the channels share the same TCP connection.",
+    "The channels share one receive window, so the transfer can consume the health channel's credit.",
+    "Channel windows regulate command output, but forwarded HTTP requests do not have windows."
+   ],
+   "answer": 1,
+   "explanation": "A per-channel receive window limits outstanding data for that channel. It does not reserve network capacity or prevent delays caused by saturation or packet loss on the shared connection."
+  },
+  {
+   "q": "Through `checkout-prod`, you run `ssh -N -T -L 127.0.0.1:18081:127.0.0.1:8081 checkout-prod`. Which machines use the two loopback addresses?",
+   "options": [
+    "The laptop listens on `18081`, and `ops-gateway` connects to its own `8081`.",
+    "`ops-gateway` listens on `18081`, and `app01` connects to its own `8081`.",
+    "The laptop listens on `18081`, and `app01` connects to its own `8081`.",
+    "`app01` listens on `18081`, and the laptop connects to its own `8081`."
+   ],
+   "answer": 2,
+   "explanation": "The first address and port specify the client-side listener. The second pair specifies where the SSH destination opens a connection, so it refers to `app01` even though SSH reaches it through the gateway."
+  }
+ ]
+}

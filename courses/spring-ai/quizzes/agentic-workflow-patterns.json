@@ -1,0 +1,115 @@
+{
+ "title": "Agentic Workflow Patterns Quiz",
+ "questions": [
+  {
+   "q": "Triage summarizes a pending card entry as a settled duplicate charge. Why does the writer still receive the original ticket?",
+   "options": [
+    "The writer can treat both accounts as independent evidence of what the payment processor did.",
+    "The writer can infer which billing route Java selected without receiving specialist instructions.",
+    "The writer can compare the summary with the source instead of inheriting its unsupported claim.",
+    "The writer can replace the required fact review by checking its wording against the ticket."
+   ],
+   "answer": 2,
+   "explanation": "Prompt chaining can carry an upstream mistake into later steps. Keeping the original ticket gives the writer a source to check against, though it does not independently verify the payment."
+  },
+  {
+   "q": "A trusted upstream field already identifies a ticket as billing, but the writer still needs a short summary. Which design uses that information best?",
+   "options": [
+    "Route from the trusted field and use a model for the summary without asking it to route.",
+    "Require the model and the trusted field to agree before producing any specialist draft.",
+    "Let the model choose the route whenever the ticket wording differs from the trusted field.",
+    "Ask the model to choose the route and retain the trusted field only for the reviewers."
+   ],
+   "answer": 0,
+   "explanation": "Routing and summarization serve different purposes. A trusted category makes model-based routing redundant without making a useful summary redundant."
+  },
+  {
+   "q": "For a billing draft, the planner returns an extras list containing only FACTS. What does the implementation do?",
+   "options": [
+    "Ask the planner to choose again and use the mandatory reviews if planning fails.",
+    "Discard the duplicate and run the two mandatory reviews without any optional review.",
+    "Run the mandatory reviews and schedule FACTS again as a separate optional review.",
+    "Return a handoff before starting any reviews, even though FACTS is a valid enum value."
+   ],
+   "answer": 3,
+   "explanation": "FACTS can be converted to a Check, but only TONE and NEXT_STEP are permitted as extras. The checklist validator rejects the plan before submitting review jobs."
+  },
+  {
+   "q": "On the first review round, PROMISES returns REVISE, FACTS returns HUMAN, and an optional check returns PASS. All three results arrive in time. What happens?",
+   "options": [
+    "The workflow uses the first completed verdict to decide whether to rewrite or hand off.",
+    "The workflow hands off without a rewrite because at least one check requires a person.",
+    "The workflow revises once because this is the first round with a fixable issue.",
+    "The workflow keeps the draft for human review because all three checks produced valid verdicts."
+   ],
+   "answer": 1,
+   "explanation": "After collecting the results, the workflow checks for HUMAN before considering approval or revision. Completion order does not determine verdict priority."
+  },
+  {
+   "q": "A delivery ticket reaches drafting, uses its one revision, and passes on the second round. How many logical model calls did it use?",
+   "options": [
+    "Seven: triage, two drafts, and two checks in each of the two rounds.",
+    "Six: triage, the original draft, and two checks in each of the two rounds.",
+    "Eight: triage, two drafts, one planner call, and four review calls.",
+    "Nine: triage, two drafts, and three checks in each of the two rounds."
+   ],
+   "answer": 0,
+   "explanation": "Delivery skips planning and uses only FACTS and PROMISES. Triage, two writing calls, and four review calls total seven logical calls."
+  },
+  {
+   "q": "A review's HTTP call ignores interruption and remains blocked after the shared workflow deadline expires. What does StepRunner do?",
+   "options": [
+    "The caller waits for the worker to exit, and the slot remains occupied until then.",
+    "The caller stops waiting after releasing the slot, while the worker continues the blocked call.",
+    "The caller attempts cancellation and exits, while the blocked worker holds its slot until it exits.",
+    "The caller extends the deadline for the running worker but cancels any review that has not started."
+   ],
+   "answer": 2,
+   "explanation": "The caller stops waiting at the deadline and requests interruption through cancellation. The worker releases its slot in finally only when the task exits."
+  },
+  {
+   "q": "FACTS was submitted first and is still running when PROMISES fails with a WorkflowStop. The deadline has not expired. What does the completion queue let the caller do?",
+   "options": [
+    "Defer the promise failure until the fact check finishes, preserving submission order.",
+    "Observe the promise failure immediately and attempt to cancel the unfinished fact check.",
+    "Treat the promise failure as REVISE and keep collecting results for the next draft.",
+    "Return the promise result alone and let the workflow decide whether that is enough."
+   ],
+   "answer": 1,
+   "explanation": "ExecutorCompletionService exposes finished tasks in completion order. The caller can see the failed future without waiting for FACTS, and cleanup attempts to cancel unfinished work."
+  },
+  {
+   "q": "A review response converts into a Review with verdict PASS and a reason containing only spaces. How does the workflow handle it?",
+   "options": [
+    "It accepts the PASS because only verdicts that block approval require a reason.",
+    "It treats the missing explanation as REVISE and uses the one permitted rewrite.",
+    "It reruns the same check once and accepts its verdict if the replacement reason is present.",
+    "It rejects the review during value validation and hands off instead of accepting the draft."
+   ],
+   "answer": 3,
+   "explanation": "Successful conversion does not establish that a record is usable. The workflow requires a nonblank reason for every verdict, including PASS."
+  },
+  {
+   "q": "A billing planner chooses TONE. After the first review, FACTS requests a fix and the other checks pass. What does the workflow run after rewriting?",
+   "options": [
+    "It reruns FACTS alone and carries forward the passing verdicts from the original draft.",
+    "It reruns FACTS, PROMISES, and TONE against the revised draft without replanning.",
+    "It reruns FACTS and PROMISES but drops TONE because that check already passed.",
+    "It asks the planner to choose an extra again and checks the revision against the new list."
+   ],
+   "answer": 1,
+   "explanation": "The checklist is built before the review loop and reused. Passing a check on the original text does not exempt the revised text from that check."
+  },
+  {
+   "q": "A developer replaces the shared deadline with a fresh twelve-second deadline before each triage, writing, planning, or review stage. Which guarantee is lost?",
+   "options": [
+    "Each worker holds a shared model slot until its task finishes or fails.",
+    "Each individual review group has a finite time limit for collecting completed results.",
+    "One elapsed-time budget applies across all stages instead of restarting at each stage.",
+    "A failed stage causes a handoff instead of returning a partly checked draft."
+   ],
+   "answer": 2,
+   "explanation": "Fresh deadlines still bound individual stages, but their time allowances can accumulate. The original code makes every stage spend from the same twelve-second budget."
+  }
+ ]
+}

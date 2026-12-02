@@ -1,0 +1,115 @@
+{
+ "title": "The Environment Abstraction Quiz",
+ "questions": [
+  {
+   "q": "The YAML sets the interval to 30 and the OS environment supplies 60. What happens with `java -Ddispatch.poll-interval-seconds=45 -jar dispatch.jar --dispatch.poll-interval-seconds=fast`?",
+   "options": [
+    "The report prints 45 seconds because the JVM option is processed first.",
+    "The report prints 60 seconds because the OS value is the first valid override.",
+    "Startup fails during conversion because the Boot argument supplies the winning value.",
+    "Startup fails during range validation because the Boot argument violates the interval policy."
+   ],
+   "answer": 2,
+   "explanation": "Boot's command-line property outranks both the JVM system property and the OS environment variable. The selected value, `fast`, cannot be converted to an integer, so the range check never runs."
+  },
+  {
+   "q": "The first source supplies an empty string for a key, and a later source supplies `30`. What does the standard source lookup select before type conversion?",
+   "options": [
+    "It selects the empty string because the first source supplies a non-null value.",
+    "It selects `30` because empty strings are treated like missing property values.",
+    "It selects `30` because numeric strings take precedence over empty property values.",
+    "It selects no value because two sources define the same property differently."
+   ],
+   "answer": 0,
+   "explanation": "An empty string is a value, not a miss. Source selection stops at the first non-null match; any subsequent conversion is a separate step."
+  },
+  {
+   "q": "The interval key is renamed in the packaged YAML, no other source supplies the original key, and the factory method is unchanged. Where does the original lookup fail?",
+   "options": [
+    "The config data loader rejects the YAML before the context can refresh.",
+    "The numeric converter rejects the missing input as a malformed integer.",
+    "The application runner rejects the absent interval after the context refreshes.",
+    "The required property lookup throws while Spring is creating the settings bean."
+   ],
+   "answer": 3,
+   "explanation": "The loader can accept a YAML file that lacks this application-specific key. The factory's `getRequiredProperty` call detects the missing value during bean creation, before the runner is invoked."
+  },
+  {
+   "q": "A lookup resolves to the text `0`. Which sequence occurs in the lesson's settings factory?",
+   "options": [
+    "Conversion rejects `0`, and the factory never reaches the range check.",
+    "Conversion returns `0`, and the factory rejects it before constructing the settings.",
+    "Conversion returns `0`, and the runner rejects it after receiving the settings.",
+    "Conversion returns `0`, and the factory substitutes the packaged default before continuing."
+   ],
+   "answer": 1,
+   "explanation": "`0` is a valid integer but falls outside the application's inclusive range of 1 to 300. The factory throws before returning a `DispatchSettings` instance."
+  },
+  {
+   "q": "Boot starts with `staging` active and the default profile name unchanged. What do separate checks for `Profiles.of(\"staging\")` and `Profiles.of(\"default\")` return?",
+   "options": [
+    "Only `staging` returns true because the default profiles are not consulted.",
+    "Only `default` returns true because it remains selected until explicitly renamed.",
+    "Both checks return true because active profiles are added to the default profile.",
+    "Both checks return false because profile matching requires a bean definition."
+   ],
+   "answer": 0,
+   "explanation": "The environment checks the active profiles when any are present. It consults default profiles only when none are active, and the check does not require a bean definition."
+  },
+  {
+   "q": "Staging and production use the same real carrier client but poll at different intervals. Local development uses a simulator. Which design keeps those differences separate?",
+   "options": [
+    "Use an interval property to select the carrier client, and give each client a fixed interval.",
+    "Use profiles to select the interval, and let each poller instantiate its own carrier client.",
+    "Use one interval property with deployment overrides, and use profiles to select the carrier client.",
+    "Use one poller bean per interval, and choose the carrier client from the interval's source."
+   ],
+   "answer": 2,
+   "explanation": "The interval is a value that can vary without changing the beans. Choosing a simulator instead of a real client changes which component participates, which is a good use of a profile."
+  },
+  {
+   "q": "A non-lazy singleton adds `staging` to the active profiles in its constructor. The profile was not active when Boot prepared the environment. What does that change do by itself?",
+   "options": [
+    "It reloads staging config data but leaves earlier bean definition decisions unchanged.",
+    "It can change later profile checks but does not repeat loading or definition processing.",
+    "It reloads staging config data and registers skipped beans before the runners execute.",
+    "It registers previously skipped staging beans but leaves config data sources unchanged."
+   ],
+   "answer": 1,
+   "explanation": "Boot has already loaded config data, and Framework has already made profile decisions for the definitions involved in ordinary singleton creation. Mutating the active profiles changes later profile queries, not those completed steps."
+  },
+  {
+   "q": "A debugger stops in `ConfigDataEnvironmentPostProcessor.postProcessEnvironment` before the `DispatchSettings` factory runs. Why does Boot process config data at this earlier point?",
+   "options": [
+    "The settings factory must publish its allowed range before Boot can load numeric values.",
+    "Application runners must read the initial sources before Boot can establish their precedence.",
+    "The bean factory must instantiate profile-specific beans before Boot can discover their files.",
+    "Initial sources can direct config loading, and loaded inputs must be ready before bean creation."
+   ],
+   "answer": 3,
+   "explanation": "Initial inputs can affect which configuration documents Boot loads. Boot applies the resulting sources during environment preparation, before the context refresh creates the settings bean."
+  },
+  {
+   "q": "Startup created `DispatchSettings` with 30 seconds. After refresh, code adds a highest-priority source that supplies 5. What will a fresh environment lookup and the existing settings getter return, respectively?",
+   "options": [
+    "They return 5 and 5 because the settings bean follows property source changes.",
+    "They return 5 and 30 because only the environment lookup reads the current sources.",
+    "They return 30 and 5 because only the managed settings bean observes the new source.",
+    "They return 30 and 30 because refresh freezes both the sources and the settings bean."
+   ],
+   "answer": 1,
+   "explanation": "A new lookup traverses the current source order. The settings record holds the `Duration` constructed at startup, so changing the sources does not update that record."
+  },
+  {
+   "q": "The highest-priority interval value is a placeholder referring to a key that no source defines. A lower-priority source supplies `30` directly. Why can the required lookup still fail?",
+   "options": [
+    "The referenced key must appear in the same property source as the winning interval value.",
+    "The winning value must be converted to an integer before Spring resolves any placeholder.",
+    "The winning value can fail placeholder resolution without a retry against the lower source.",
+    "The referenced key can be looked up only after Boot reloads its configuration documents."
+   ],
+   "answer": 2,
+   "explanation": "Resolving the reference is another lookup against the prepared environment, not another file load. If the reference cannot be resolved, Spring does not abandon the winning interval value and try the lower-priority one."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Virtual Threads Quiz",
+ "questions": [
+  {
+   "q": "Checkout receives 400 requests per second. Each request occupies one of 64 platform workers for 250 ms. Once the pool is saturated, with no rejections or other bottlenecks, what are the approximate completion and queue growth rates?",
+   "options": [
+    "400 completions per second; the queue does not grow.",
+    "144 completions per second; the queue grows by 256 per second.",
+    "256 completions per second; the queue grows by 144 per second.",
+    "64 completions per second; the queue grows by 336 per second."
+   ],
+   "answer": 2,
+   "explanation": "Each worker completes about four requests per second, so 64 workers complete about 256. The remaining 144 arrivals per second add to the queue."
+  },
+  {
+   "q": "All 32 workers in the lesson's fixed virtual-thread pool are parked in supported waits. What happens when a 33rd task is submitted before any of those tasks finishes?",
+   "options": [
+    "The executor queues the task even if a carrier is free.",
+    "The executor starts the task if the scheduler has a free carrier.",
+    "The submitting thread runs the task while the workers are busy.",
+    "The executor rejects the task because all workers are occupied."
+   ],
+   "answer": 0,
+   "explanation": "Parking can free a carrier, but it does not free the virtual worker assigned to the current task. A worker must finish its task before taking another from the queue."
+  },
+  {
+   "q": "In `QuoteTasks`, `express` completes successfully before `standard` fails. What happens to the two quote results?",
+   "options": [
+    "The express quote prints before the standard failure surfaces.",
+    "Neither quote prints; `standard.get()` throws the original exception directly.",
+    "Neither quote prints; the failure first surfaces when the executor closes.",
+    "Neither quote prints; `standard.get()` throws an `ExecutionException`."
+   ],
+   "answer": 3,
+   "explanation": "Both tasks are submitted before either result is read, but the caller reads `standard` first. Its `get()` wraps the task failure in an `ExecutionException`, so the caller never reaches the express print statement."
+  },
+  {
+   "q": "A refactor replaces the flag-checking loop in `ParkingTrace` with one unconditional `park()` followed by the same interrupt check. Which bug can now occur without an interruption?",
+   "options": [
+    "The waiter can hang because an `unpark` issued before `park` is lost.",
+    "The waiter can finish early because `park` may return without a release signal.",
+    "The waiter can park twice because a single `park` consumes two permits.",
+    "The waiter can hang because a parked virtual thread must resume on its original carrier."
+   ],
+   "answer": 1,
+   "explanation": "`park()` can return spuriously, so returning from it does not mean the release condition is true. The loop checks the flag before proceeding. An early `unpark` can leave a permit for a later `park`."
+  },
+  {
+   "q": "In the one-carrier `ParkingTrace` experiment, the probe finishes while the waiter is still waiting for the main thread to release it. What does this demonstrate?",
+   "options": [
+    "The waiter can stop occupying the only carrier without finishing its task.",
+    "The scheduler time-slices two virtual threads while the waiter remains mounted.",
+    "The scheduler creates a temporary second carrier when the first one parks.",
+    "The probe runs on the main thread while the sole carrier remains occupied."
+   ],
+   "answer": 0,
+   "explanation": "The waiter has not finished, yet another virtual thread runs with only one carrier available. The supported park lets the waiter unmount so the probe can use that carrier."
+  },
+  {
+   "q": "A heap profile shows large request bodies reachable from the stacks of parked virtual threads. Why can those bodies stay live even though the tasks have freed their carriers?",
+   "options": [
+    "The suspended call frames stay on each original carrier until the task resumes.",
+    "The executor copies the request bodies into its task queue when the threads park.",
+    "The suspended call frames can retain references without occupying a carrier.",
+    "The scheduler retains the request bodies separately in case the tasks change carriers."
+   ],
+   "answer": 2,
+   "explanation": "OpenJDK can preserve suspended frames in heap-resident stack chunks. Unmounting frees the carrier, but it does not discard objects the task still needs when it resumes."
+  },
+  {
+   "q": "A refactor moves `tryAcquire` inside the gateway's `try` block but leaves `permits.release()` unconditional in `finally`. What happens if `tryAcquire` returns false and the method throws a capacity timeout?",
+   "options": [
+    "The method throws and loses a permit when acquisition times out.",
+    "The method throws and adds a permit it never acquired.",
+    "The method throws and leaves capacity unchanged because it held no permit.",
+    "The method throws only after an active caller returns a permit."
+   ],
+   "answer": 1,
+   "explanation": "The `finally` block runs even when acquisition fails. Releasing without acquiring increases the available permit count and can let later calls exceed the intended cap."
+  },
+  {
+   "q": "Four replicas each have a gateway with 32 shipping permits. Average permit occupancy rises from 250 ms to 500 ms. If every slot stays busy and nothing else limits throughput, what are the new aggregate concurrency cap and approximate completion rate?",
+   "options": [
+    "128 concurrent calls and 512 completions per second.",
+    "64 concurrent calls and 256 completions per second.",
+    "64 concurrent calls and 128 completions per second.",
+    "128 concurrent calls and 256 completions per second."
+   ],
+   "answer": 3,
+   "explanation": "The four gateways still allow 128 concurrent calls in total. At 500 ms per call, each slot completes about two calls per second. Slower calls reduce throughput without changing the permit count."
+  },
+  {
+   "q": "On Java 25, a call to `SerializedQuoteGateway.fetch` reaches a supported HTTP wait while holding the wrapper's monitor. What happens when a second caller tries to enter the same wrapper?",
+   "options": [
+    "The second caller enters when the first caller unmounts and frees its carrier.",
+    "The second caller waits because unmounting does not release the wrapper's monitor.",
+    "The second caller waits because the monitor pins the first caller to its carrier.",
+    "The second caller enters if the underlying gateway still has a permit available."
+   ],
+   "answer": 1,
+   "explanation": "Ordinary monitor use does not by itself pin a virtual thread on Java 25. The first caller can unmount during I/O and still hold the monitor, so the wrapper continues to serialize calls."
+  },
+  {
+   "q": "Profiling shows that long quote calculations occupy carriers while short I/O tasks are ready to resume. Which change moves those calculations off the virtual-thread scheduler and bounds their backlog?",
+   "options": [
+    "Use a dedicated platform-thread pool with an unbounded queue for the calculations.",
+    "Use a separate virtual-thread-per-task executor for all quote calculations.",
+    "Use a dedicated platform-thread pool with a bounded queue that rejects overflow.",
+    "Keep calculations on request threads and raise the scheduler's target parallelism."
+   ],
+   "answer": 2,
+   "explanation": "A separate platform-thread executor keeps the calculations off the carriers, and its bounded queue limits how much CPU work can build up. It does not reserve CPU cores."
+  }
+ ]
+}

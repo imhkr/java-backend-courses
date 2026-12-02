@@ -1,0 +1,115 @@
+{
+ "title": "Producers, Keys and Batching Quiz",
+ "questions": [
+  {
+   "q": "Fulfillment must read each order’s PAID and SHIPPED events in business order without forcing unrelated orders into the same partition. Which publishing design meets both goals?",
+   "options": [
+    "Key by event ID, retain the order ID in the payload, and submit each order’s events in sequence.",
+    "Key by order ID, let independent publishers submit in any order, and rely on partition offsets to restore the business sequence.",
+    "Key by order ID, retain the event ID in the payload, and establish each order’s sequence before submission.",
+    "Key by status, retain both IDs in the payload, and let the consumer compare offsets across partitions."
+   ],
+   "answer": 2,
+   "explanation": "The order ID routes an order’s events to one partition under stable routing. The application must still establish the business sequence before submitting them because offsets describe append order."
+  },
+  {
+   "q": "With built-in routing and keys honored, record X specifies partition 2 and has a nonempty key. Record Y omits the partition and uses an empty string key. Record Z omits the partition and uses a null key. What happens with StringSerializer?",
+   "options": [
+    "X uses partition 2; Y hashes an empty byte array; Z uses sticky routing.",
+    "X hashes its key; Y hashes an empty byte array; Z uses sticky routing.",
+    "X hashes its key; Y uses sticky routing; Z reuses Y’s partition.",
+    "X uses partition 2; Y uses sticky routing; Z hashes an empty byte array."
+   ],
+   "answer": 0,
+   "explanation": "An explicit partition overrides key-based routing. An empty string serializes to a non-null byte array, so it is hashed; a null key uses the built-in sticky path."
+  },
+  {
+   "q": "An order key has a nonnegative hash of 23. The topic grows from six partitions to twelve. With built-in keyed routing, what happens to earlier and later records for that key?",
+   "options": [
+    "Earlier records move to partition 11; later records still go to partition 5.",
+    "Earlier records move to partition 11; later records also go to partition 11.",
+    "Earlier records stay in partition 5; later records also go to partition 5.",
+    "Earlier records stay in partition 5; later records go to partition 11."
+   ],
+   "answer": 3,
+   "explanation": "The remainder changes from 5 to 11 when the partition count doubles. Kafka does not relocate historical records when new partitions are added."
+  },
+  {
+   "q": "WindowedOrderPublisher submits 64 records. While checking the futures, it encounters two ExecutionExceptions. All other futures succeed, and the thread is not interrupted. What does the publisher do?",
+   "options": [
+    "It throws the first failure immediately and leaves the remaining futures unchecked.",
+    "It checks every future, clears the window, and throws the first failure with the second suppressed.",
+    "It checks every future, clears the window, and throws the last failure with the first suppressed.",
+    "It checks every future, clears the window, and continues because the failures were logged."
+   ],
+   "answer": 1,
+   "explanation": "The loop catches each ExecutionException, retains the first, and attaches later failures to it. It throws only after checking all the futures and clearing the window."
+  },
+  {
+   "q": "While building a window, the tenth call to send() throws before returning a future. The first nine calls returned futures. What can WindowedOrderPublisher conclude?",
+   "options": [
+    "The method exits before waiting on the partial window; some of the first nine sends may still succeed.",
+    "The method waits on the first nine futures before rethrowing, because the final awaitWindow call always runs.",
+    "The method exits and cancels the first nine sends, because their futures are tracked only in a local list.",
+    "The method reports all nine sends as successful, because each returned a future before the exception."
+   ],
+   "answer": 0,
+   "explanation": "A synchronous exception from send() exits the method before it reaches awaitWindow. Previously submitted records are not canceled or rolled back, and a returned future is not proof of success."
+  },
+  {
+   "q": "A developer adds a callback that synchronously calls an inventory API after each successful produce response. Why can slow inventory responses delay Kafka writes for unrelated partitions on the same producer?",
+   "options": [
+    "The callback adds the inventory response to the batch, increasing the time needed to compress it.",
+    "The callback runs inside serialization, so it prevents every publishing thread from choosing a partition.",
+    "The callback runs on the normal sender thread, delaying its work on other requests and responses.",
+    "The callback runs on the partition leader, delaying writes to the other partitions that broker leads."
+   ],
+   "answer": 2,
+   "explanation": "On the normal broker response path, the callback runs on the producer’s background thread. Blocking that thread delays network work for other partitions using the same producer."
+  },
+  {
+   "q": "A producer receives 600 records per second, evenly paced and evenly distributed across six partitions, with linger.ms set to 5. Why might its batches often contain just one record even when the broker is healthy?",
+   "options": [
+    "The topic sees one record about every 1.7 ms, but each request can carry only one partition batch.",
+    "Each partition sees a record every 10 ms, so the linger allowance can expire before the next one arrives.",
+    "Each partition sees a record every 5 ms, but keyed routing makes each record start a fresh batch.",
+    "Each partition sees a record every 10 ms, but linger starts only after the second record arrives."
+   ],
+   "answer": 1,
+   "explanation": "Each partition receives about 100 records per second. Batches form per partition, and the 10 ms gap between arrivals there is longer than the 5 ms linger allowance."
+  },
+  {
+   "q": "The lab runs with linger.ms set to 0. Some produce requests still carry batches with multiple records. Which explanation fits that observation?",
+   "options": [
+    "Zero leaves the default linger in effect, so the producer still waits before sending undersized batches.",
+    "Zero makes the application window the batching unit, so one batch can now span multiple partitions.",
+    "Zero disables batching on the client, but the broker merges records from separate requests before acknowledging them.",
+    "Zero removes the intentional wait, but records already queued for one partition can still share a batch."
+   ],
+   "answer": 3,
+   "explanation": "Zero linger makes an undersized batch eligible sooner. It does not force the sender to take each record before another record can join the same partition batch."
+  },
+  {
+   "q": "Under steady traffic, a leader connection slows down. The producer’s buffer-available-bytes falls and waiting-threads rises. Which diagnosis explains both observations?",
+   "options": [
+    "Slow connections restart linger for each queued batch, and max.block.ms limits those repeated linger delays.",
+    "Slow draining ties up batch buffers, so a caller needing a new one may wait within its max.block.ms budget.",
+    "The producer shrinks its buffer pool as requests slow down, so callers wait for it to restore the original pool size.",
+    "The sender drains at its usual rate, but callers entering send() must wait for earlier broker acknowledgments."
+   ],
+   "answer": 1,
+   "explanation": "When batches drain and complete more slowly, their buffers remain occupied. A caller that needs a new allocation may have to wait, with metadata and allocation waits sharing the max.block.ms budget."
+  },
+  {
+   "q": "The lab sets request.timeout.ms to 30000, linger.ms to 5, and delivery.timeout.ms to 35000. A record waits 2 seconds in an application queue before send() and then joins an existing producer batch. Which statement is accurate?",
+   "options": [
+    "The settings are valid; the delivery budget includes the application queue, but the record gets a fresh budget when it joins the batch.",
+    "The settings are invalid; the delivery budget must exceed two request timeouts plus linger to permit any retry.",
+    "The settings are valid; the application queue is outside the delivery budget, and the record can inherit the batch’s earlier expiry.",
+    "The settings are valid; the request timeout covers batching and retries, while the delivery timeout applies separately to each request."
+   ],
+   "answer": 2,
+   "explanation": "The delivery timeout meets the minimum of 30005 ms. It covers batching and retries but not time in an application queue before send(), and joining an existing batch can mean inheriting its earlier expiry."
+  }
+ ]
+}

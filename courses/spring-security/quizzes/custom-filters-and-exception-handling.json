@@ -1,0 +1,115 @@
+{
+ "title": "Custom Filters and Exception Handling Quiz",
+ "questions": [
+  {
+   "q": "Which call paths explain why an absent key and a malformed key produce the same 401 response?",
+   "options": [
+    "Both requests reach authorization as anonymous callers, and the translator invokes the entry point.",
+    "Both requests stop at the key filter, which invokes the entry point before checking permissions.",
+    "The absent key reaches the entry point through the translator; the malformed key reaches it directly from the key filter.",
+    "The absent key reaches the entry point from the key filter; the malformed key reaches it through the translator."
+   ],
+   "answer": 2,
+   "explanation": "The key filter passes an absent header downstream, where authorization denies the anonymous caller and the translator starts authentication. A malformed header is rejected inside the key filter before the translator runs."
+  },
+  {
+   "q": "A developer replaces the direct entry-point call in `reject` with `throw new BadCredentialsException(...)`, leaving filter order unchanged. Why does this break the intended 401 contract?",
+   "options": [
+    "The key filter throws before the translator enters its downstream exception-handling scope.",
+    "The translator handles the exception as a permission denial because a key was supplied.",
+    "The translator handles only authorization exceptions, not exceptions raised during authentication.",
+    "The context filter intercepts the exception and sends the request to the fallback chain."
+   ],
+   "answer": 0,
+   "explanation": "`ExceptionTranslationFilter` can translate authentication exceptions from downstream calls, but this key filter runs before it. When the key filter throws during verification, the translator has not entered the call stack."
+  },
+  {
+   "q": "A caller with a valid `orders:read` key sends `GET /partner/reports`. What does the shown configuration do?",
+   "options": [
+    "It skips the partner chain and denies the request in the fallback chain.",
+    "It allows the request past security because the partner has `orders:read`.",
+    "It challenges the caller with 401 because no route rule names `/partner/reports`.",
+    "It authenticates the caller in the partner chain and returns 403 without trying the fallback."
+   ],
+   "answer": 3,
+   "explanation": "The chain matcher selects `/partner/**`, but `orders:read` grants access only to the specified `GET /partner/orders` route. The catch-all denial applies to an authenticated partner, and chain selection is not retried."
+  },
+  {
+   "q": "A signed-in browser sends `GET /partner/orders` with its session cookie but no `X-Partner-Key`. What happens in the partner chain?",
+   "options": [
+    "The session user reaches the endpoint if the session contains `orders:read`.",
+    "The session identity is not loaded, so authorization leads to a 401 partner challenge.",
+    "The session user is recognized but receives 403 for omitting the partner credential.",
+    "The request moves to the fallback chain because the partner credential is absent."
+   ],
+   "answer": 1,
+   "explanation": "The partner chain is selected by path, and its stateless policy prevents Spring Security from loading the context from the HTTP session. Without a partner key, the caller reaches authorization anonymously."
+  },
+  {
+   "q": "A proxy combines two otherwise valid `X-Partner-Key` values into one comma-separated servlet header value. How does the shown filter handle it?",
+   "options": [
+    "It rejects the combined value as malformed without calling the verifier.",
+    "It splits the combined value and verifies the first key in header order.",
+    "It passes the combined value unchanged to the verifier for a lookup.",
+    "It treats the combined value as an absent credential and continues anonymously."
+   ],
+   "answer": 0,
+   "explanation": "Even if the servlet reports only one header value, the comma is outside the allowed key alphabet. The format check rejects that value before the verifier runs."
+  },
+  {
+   "q": "A team replaces direct construction of `PartnerKeyFilter` with an ordinary filter bean and still passes that bean to `addFilterBefore`. What risk should it address?",
+   "options": [
+    "Bean registration makes the custom filter run after authorization regardless of `addFilterBefore`.",
+    "Bean registration causes the partner chain to handle requests outside `/partner/**`.",
+    "Boot can also register the bean as a servlet filter, placing it outside the intended security-chain position.",
+    "Boot can replace the anonymous filter with the custom bean, changing how missing credentials are classified."
+   ],
+   "answer": 2,
+   "explanation": "A servlet filter bean can be registered with the container as well as inserted into Spring Security's chain. Keep it chain-only, or explicitly disable its container registration if it must be a bean."
+  },
+  {
+   "q": "After a valid key installs a fresh context, a downstream component throws an unexpected exception. What prevents the next request on the same servlet thread from inheriting the partner identity?",
+   "options": [
+    "The key filter's `reject` method clears the context as the exception propagates.",
+    "The context filter clears the thread-local holder in `finally` as the call unwinds.",
+    "The anonymous filter replaces the context when the downstream call fails.",
+    "The stateless session policy clears the context when the response is committed."
+   ],
+   "answer": 1,
+   "explanation": "`SecurityContextHolderFilter` wraps the downstream call and clears the holder in `finally`, so cleanup does not depend on a normal return or on the key filter's rejection path."
+  },
+  {
+   "q": "The credential-store client reports a known lookup timeout. Which change preserves both failure classification and the rule that a rejected request must stop?",
+   "options": [
+    "Convert the timeout to an empty verifier result, then issue the usual 401 and stop.",
+    "Catch the availability exception around the whole downstream chain, then issue 503 and stop.",
+    "Record the timeout, continue without an identity, and let authorization choose the response.",
+    "Catch the availability exception at the lookup, write 503, and return before advancing the chain."
+   ],
+   "answer": 3,
+   "explanation": "A timeout does not establish that the credential is invalid. Catching the recognized failure at the lookup lets the filter return 503 without authenticating the caller or misclassifying downstream failures."
+  },
+  {
+   "q": "A filter catches any exception from `chain.doFilter` and writes a 401 only when `response.isCommitted()` is false. What bug remains?",
+   "options": [
+    "A controller defect before commitment is now treated as a credential-store timeout.",
+    "A controller defect before commitment can still be reported as an authentication failure.",
+    "A handled permission denial now escapes the translator as an authentication exception.",
+    "A valid key now remains in the thread-local context whenever the response is uncommitted."
+   ],
+   "answer": 1,
+   "explanation": "The commitment check tells the filter whether the status and headers can still change, not whether the exception came from authentication. A broad catch can still turn an unrelated server defect into a misleading 401."
+  },
+  {
+   "q": "Which addition to the smoke suite proves that an empty result from `verify` produces the intended authentication response, rather than merely exercising the header format check?",
+   "options": [
+    "Send two recognized keys in separate headers and expect the same 401 as for a missing key.",
+    "Send an unknown key shorter than 32 characters and expect 401 with the partner challenge.",
+    "Send one well-formed key absent from the fixture map and expect the same 401 as for a missing key.",
+    "Send the recognized billing key and expect 403 without a partner challenge."
+   ],
+   "answer": 2,
+   "explanation": "A single well-formed key passes header validation and reaches the verifier. If it is absent from the fixture map, the verifier returns empty and the filter uses the shared authentication response."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Upserts and Batch Writes Quiz",
+ "questions": [
+  {
+   "q": "At READ COMMITTED, two workers each run the lesson’s SELECT and plain INSERT in one transaction. Both SELECTs find no row. Worker A then inserts the key and commits before Worker B issues its INSERT. What happens to Worker B’s INSERT?",
+   "options": [
+    "It inserts a second row because the earlier SELECT found no match.",
+    "It updates Worker A’s row because the key now has a match.",
+    "It fails with SQLSTATE 23505 because the key is now taken.",
+    "It fails with SQLSTATE 40001 because its earlier read is stale."
+   ],
+   "answer": 2,
+   "explanation": "An ordinary SELECT does not reserve a missing key. The plain INSERT still has to satisfy the primary key, and PostgreSQL reports a uniqueness violation when it finds the committed row."
+  },
+  {
+   "q": "The table holds A-17 at revision 41 with nine units. A report at revision 40 with twelve units reaches the upsert. If a developer removes only the DO UPDATE WHERE clause, what does RETURNING report?",
+   "options": [
+    "One row at revision 40 with twelve units.",
+    "One row at revision 41 with nine units.",
+    "One row at revision 41 with twelve units.",
+    "No rows, because the primary key already exists."
+   ],
+   "answer": 0,
+   "explanation": "Without the predicate, a key conflict triggers the update unconditionally. Both assignments take their values from EXCLUDED, and RETURNING reports the updated row."
+  },
+  {
+   "q": "A stored snapshot is at revision 41 with nine units. Two producers independently submit revision 42 for that key, one with six units and one with eight. Both transactions commit. What determines the stored quantity under the lesson’s upsert?",
+   "options": [
+    "The greater quantity wins because the revisions are tied.",
+    "The later commit wins because both reports advance the revision.",
+    "The quantity stays at nine because neither producer wins the tie.",
+    "The first report to update revision 41 wins; the other is skipped."
+   ],
+   "answer": 3,
+   "explanation": "The first successful update stores revision 42. The other report then faces an equal revision and cannot pass the strict greater-than check. The database cannot tell which payload is newer when the source reuses a revision."
+  },
+  {
+   "q": "An input list contains 201 reports for a single key, with revisions 1 through 201. No transaction is open when the caller passes it to writeChunk. What does the writer do?",
+   "options": [
+    "It coalesces the reports and commits revision 201 in one batch.",
+    "It rejects the input before coalescing or starting a transaction.",
+    "It writes the first 200 reports, then writes the final report separately.",
+    "It opens a transaction, checks the input size, and rolls back."
+   ],
+   "answer": 1,
+   "explanation": "The cap applies to the original list. The writer checks its size before building the map or invoking TransactionTemplate, so no batch is submitted."
+  },
+  {
+   "q": "Starting from an empty table, a caller opens a transaction with the same transaction manager, runs both chunks from the runnable example, and then throws an uncaught RuntimeException. What remains after rollback?",
+   "options": [
+    "Neither row remains, because both chunks joined the outer transaction.",
+    "Both rows remain, because each batch committed before the exception.",
+    "Only A-17 remains, because B-42 never reached the second chunk.",
+    "Only B-42 remains, because the late report rolled back A-17."
+   ],
+   "answer": 0,
+   "explanation": "TransactionTemplate joins the existing transaction by default. Returning from writeChunk does not commit an outer transaction, so rolling it back undoes both inserts."
+  },
+  {
+   "q": "An engineer sums the JDBC update counts to decide how many new keys the importer created. Why is that metric unreliable even if every count is exactly 0 or 1?",
+   "options": [
+    "A count of 0 includes inserted rows that are not yet committed.",
+    "A count of 1 includes stale reports that only locked a row.",
+    "A count of 1 can represent either an insert or an update.",
+    "A count of 0 means the driver skipped executing that command."
+   ],
+   "answer": 2,
+   "explanation": "The count reports affected rows, not whether the upsert took the insert or update path. Either path can affect one row, while a stale report can affect zero."
+  },
+  {
+   "q": "With statement rewriting disabled, writeChunk submits three distinct candidates. Which description matches the batch’s execution and commit boundaries?",
+   "options": [
+    "One prepared statement queues three parameter sets; each command commits independently.",
+    "One prepared statement queues three parameter sets; three commands share one transaction.",
+    "Three prepared statements each queue one parameter set; each gets a separate connection.",
+    "One prepared statement merges three parameter sets into one multi-row SQL command."
+   ],
+   "answer": 1,
+   "explanation": "JdbcTemplate binds each candidate and adds it to the same prepared-statement batch. With rewriting off, the parameter sets execute as separate SQL commands on the transaction-bound connection and commit together."
+  },
+  {
+   "q": "Two application instances write overlapping chunks. Both use the lesson’s key sort, but a separate service writes several of the same keys in a different order. What does the sort guarantee?",
+   "options": [
+    "All three writers use index order, because the primary key determines lock order.",
+    "The first sorted writer commits without waiting, even when another holds a key.",
+    "Deadlocks are ruled out for the sorted writers, but not for the other service.",
+    "Both instances submit keys in the same order, reducing but not eliminating deadlock risk."
+   ],
+   "answer": 3,
+   "explanation": "The sort aligns the order of work for instances of this writer. It does not control how the other service acquires locks, so a cycle can still occur."
+  },
+  {
+   "q": "Session A inserts revision 101 for a fresh key and keeps its transaction open. At READ COMMITTED, session B upserts revision 100 for that key with RETURNING. Session A then commits. What does session B observe?",
+   "options": [
+    "It inserts revision 100 immediately because revision 101 is not yet visible.",
+    "It waits, then returns no rows because revision 101 wins the comparison.",
+    "It waits, then returns revision 101 because RETURNING includes the conflicting row.",
+    "It waits, then raises a uniqueness violation because revision 101 now exists."
+   ],
+   "answer": 1,
+   "explanation": "Session B must wait for the competing insertion to resolve. After session A commits, B finds the conflict and checks the stored revision. It changes nothing, so RETURNING produces no row."
+  },
+  {
+   "q": "The Java writer coalesces a chunk containing revisions 40 and 41 for one fresh key. A refactor removes coalescing and places both reports, in that order, in one multi-row upsert. What happens?",
+   "options": [
+    "The statement leaves revision 40 because later tuples cannot update a new row.",
+    "The statement leaves revision 41 because values are applied as separate commands.",
+    "The statement fails with SQLSTATE 21000 because it would affect one row twice.",
+    "The statement fails with SQLSTATE 23505 because the conflict clause ignores repeated keys."
+   ],
+   "answer": 2,
+   "explanation": "The first tuple would insert revision 40 and the second would update that same row to revision 41. PostgreSQL rejects that pair of effects within one ON CONFLICT DO UPDATE statement."
+  }
+ ]
+}

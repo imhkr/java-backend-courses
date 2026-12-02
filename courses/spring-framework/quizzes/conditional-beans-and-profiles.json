@@ -1,0 +1,115 @@
+{
+ "title": "Conditional Beans and Profiles Quiz",
+ "questions": [
+  {
+   "q": "The OS sets CHECKOUT_EMAIL_ENABLED=true. The command line sets --spring.profiles.active=production and --checkout.email.enabled=false. What happens in the unmodified application?",
+   "options": [
+    "Boot loads the prod document and registers the gateway sender using the OS setting.",
+    "Boot skips the prod document and registers the log sender because email is disabled.",
+    "Boot loads the prod document but startup fails because neither sender definition matches.",
+    "Boot skips the prod document and startup fails because production does not activate prod."
+   ],
+   "answer": 2,
+   "explanation": "The production group activates prod, so Boot loads the endpoint document. The command-line false overrides the OS value and blocks the gateway sender, while the log sender requires local."
+  },
+  {
+   "q": "An operator activates production,local and sets checkout.email.enabled=true. What happens to the sender definitions?",
+   "options": [
+    "Neither registers: group expansion makes both local and prod active.",
+    "Both register: group expansion bypasses the exclusions on the sender methods.",
+    "Only the log sender registers: explicit local takes priority over group members.",
+    "Only the gateway sender registers: the production opt-in takes priority over explicit local."
+   ],
+   "answer": 0,
+   "explanation": "Activating production adds prod and metrics without removing local. Each sender expression excludes the other sender's required profile, so neither matches when local and prod are both active."
+  },
+  {
+   "q": "A teammate adds spring.profiles.active: prod to the existing prod-activated YAML document, expecting it to select prod without any launch argument. What is wrong with this edit?",
+   "options": [
+    "The group must activate prod indirectly; setting a group member explicitly prevents its document from loading.",
+    "The base document must set email to true first; a false value blocks activation of the endpoint document.",
+    "The endpoint document must declare the production group itself before it can use prod as an activation condition.",
+    "Profile activation belongs in non-profile-specific configuration; a document gated on prod cannot activate prod itself."
+   ],
+   "answer": 3,
+   "explanation": "The on-profile key selects a document based on the active profiles; it does not activate a profile. Boot requires spring.profiles.active to be declared outside profile-specific documents."
+  },
+  {
+   "q": "With only prod active and a valid endpoint configured, checkout.email.enabled is misspelled as ture. Someone removes only havingValue = \"true\" from @ConditionalOnProperty. What changes?",
+   "options": [
+    "Startup still fails because the annotation binds enabled as a boolean before matching.",
+    "The gateway now registers because the property is present and its value is not false.",
+    "The log sender now registers because Spring treats the unrecognized value as a local override.",
+    "Startup still fails because removing havingValue makes the condition match only an absent property."
+   ],
+   "answer": 1,
+   "explanation": "The explicit havingValue rejects ture. Without it, the property's presence and a value other than false are enough to match."
+  },
+  {
+   "q": "Change only matchIfMissing to true. A context runner uses prod and a valid endpoint but has no enabled property. A normal Boot launch uses prod and the shown YAML with no property overrides. Which selects the gateway?",
+   "options": [
+    "Only the runner selects it: Boot reads an explicit false from the base YAML document.",
+    "Both select it: neither launch supplies an explicit email opt-in as an argument.",
+    "Only Boot selects it: the activated document replaces all the base document's email settings.",
+    "Neither selects it: the havingValue check still requires true when the property is absent."
+   ],
+   "answer": 0,
+   "explanation": "The runner does not load application.yml by default, so the missing-property rule permits the gateway there. Boot sees enabled=false; adding an endpoint in the activated document does not remove that setting."
+  },
+  {
+   "q": "A teammate moves @Profile(\"prod & !local\") from gatewayReceiptSender to ReceiptConfiguration, leaving the other annotations in place. Why does a local launch now fail?",
+   "options": [
+    "Spring parses the class but cannot register either factory method without a gateway endpoint.",
+    "Spring registers both sender definitions, then fails to choose one for the checkout constructor.",
+    "Spring skips the configuration class before its local factory method can contribute a definition.",
+    "Spring applies the gateway property condition to the whole class, so false excludes the log sender."
+   ],
+   "answer": 2,
+   "explanation": "The class-level profile fails in a local launch. Spring skips the class rather than processing its methods independently, even though the log method's own profile would match."
+  },
+  {
+   "q": "Which sequence matches the unmodified local launch with --demo-receipt?",
+   "options": [
+    "Register the log definition, run the demo during refresh, then create and inject the sender.",
+    "Register the log definition, create and inject the sender during refresh, then run the demo.",
+    "Create the log sender, register its definition during refresh, then inject it from the demo.",
+    "Register the log definition, finish refresh without a sender, then resolve it on the demo call."
+   ],
+   "answer": 1,
+   "explanation": "Spring registers the matching definition before creating the eager beans. Checkout receives its sender during refresh, and Boot invokes the ApplicationRunner afterward."
+  },
+  {
+   "q": "Which pair actually registers the scanned CheckoutService definition and the eligible sender @Bean definition, respectively?",
+   "options": [
+    "ConfigurationClassParser registers CheckoutService; ClassPathBeanDefinitionScanner registers the factory-method definition.",
+    "ConfigurationClassBeanDefinitionReader registers CheckoutService; ConfigurationClassParser registers the factory-method definition.",
+    "ConfigurationClassBeanDefinitionReader registers CheckoutService; ClassPathBeanDefinitionScanner registers the factory-method definition.",
+    "ClassPathBeanDefinitionScanner registers CheckoutService; ConfigurationClassBeanDefinitionReader registers the factory-method definition."
+   ],
+   "answer": 3,
+   "explanation": "The scanner registers scanned components itself. The reader registers factory-method definitions after configuration parsing and the applicable condition checks."
+  },
+  {
+   "q": "A custom configuration condition needs to check whether another definition has already been registered, without creating a bean. Which implementation fits?",
+   "options": [
+    "Request PARSE_CONFIGURATION and assume the registry already contains every factory-method definition.",
+    "Request REGISTER_BEAN and inspect the definitions currently visible in the registry.",
+    "Use a plain Condition and assume it runs once, after all definitions have been registered.",
+    "Request REGISTER_BEAN and resolve a bean instance by type to check whether it exists."
+   ],
+   "answer": 1,
+   "explanation": "The registration phase lets a condition inspect definitions registered so far. It does not guarantee the final registry is complete, and the condition should not resolve bean instances."
+  },
+  {
+   "q": "A plain Condition on a configuration class increments a counter and returns true only on its first evaluation. Why can that produce inconsistent startup decisions?",
+   "options": [
+    "The class-level rule runs only after every factory method has registered its bean definition.",
+    "The same class-level rule is evaluated once for each singleton created from that class.",
+    "The same class-level rule can be evaluated during parsing and again during definition registration.",
+    "The class-level rule is evaluated again each time a caller invokes an injected bean."
+   ],
+   "answer": 2,
+   "explanation": "A plain class-level condition is not guaranteed to run once. A stateful condition can let parsing proceed and then disagree at registration even though the environment has not changed."
+  }
+ ]
+}

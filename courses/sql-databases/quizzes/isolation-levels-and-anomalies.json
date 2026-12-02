@@ -1,0 +1,115 @@
+{
+ "title": "Isolation Levels and Anomalies Quiz",
+ "questions": [
+  {
+   "q": "At READ COMMITTED, a transaction reads Maya as on call. Another transaction marks her off call and commits. The first transaction repeats the same SELECT by primary key and now reads her as off call. What happened?",
+   "options": [
+    "A dirty read occurred because the first transaction was still open.",
+    "A phantom read occurred because the query returned a newer row version.",
+    "A nonrepeatable read occurred because the same row returned a different value.",
+    "A lost update occurred because the query no longer showed the old value."
+   ],
+   "answer": 2,
+   "explanation": "Each ordinary SELECT at READ COMMITTED gets a new snapshot. The second query sees a committed change to the same row, so the read is nonrepeatable, not dirty."
+  },
+  {
+   "q": "A REPEATABLE READ transaction runs BEGIN but issues no other statement. A second session adds Inez to shift 42 and commits. The first transaction then counts the on-call engineers, Inez is removed by another committed transaction, and the first transaction counts again. When does it count Inez?",
+   "options": [
+    "In both counts, because the first count establishes the transaction snapshot.",
+    "In neither count, because BEGIN establishes the snapshot before Inez is added.",
+    "Only in the first count, because the second count takes a fresh snapshot.",
+    "Only in the second count, because the snapshot takes effect after the first data statement."
+   ],
+   "answer": 0,
+   "explanation": "BEGIN sets the isolation level but does not take the data snapshot. The first count sees Inez and establishes the snapshot that the second count also uses."
+  },
+  {
+   "q": "At REPEATABLE READ, Maya and Leo each count two on-call engineers, update only their own row, and commit. Why does the resulting roster demonstrate a serialization anomaly?",
+   "options": [
+    "Each transaction read a row that the other transaction had already updated but not committed.",
+    "The second update overwrote the first update using a value from an earlier snapshot.",
+    "Each transaction would see a different set of engineers if it repeated its count.",
+    "In either serial order, the second request would count one engineer and refuse."
+   ],
+   "answer": 3,
+   "explanation": "Both concurrent requests remove an engineer, but in either serial order only the first request can do so. The writes touch different rows, so neither write needs to overwrite the other."
+  },
+  {
+   "q": "In the REPEATABLE READ exercise, both updates have run but neither transaction has committed. Maya repeats the original count before committing. What does her transaction see?",
+   "options": [
+    "Two engineers, because the transaction snapshot predates both updates.",
+    "One engineer, because it sees Maya's update but not Leo's.",
+    "Zero engineers, because both updates ran before the second count.",
+    "No result yet, because the count waits for Leo's write lock."
+   ],
+   "answer": 1,
+   "explanation": "A transaction sees its own earlier writes as well as the versions visible in its snapshot. Maya still sees Leo on call, so repeating the count does not reveal the combined effect."
+  },
+  {
+   "q": "Both sessions replay the staffing exercise at SERIALIZABLE and both counts return two. What should a regression test require from this interleaving?",
+   "options": [
+    "Exactly one attempt commits, and the other reports SQLSTATE 40001 at a statement or at COMMIT.",
+    "The first session to run its UPDATE commits, and the second reports SQLSTATE 40001.",
+    "Both UPDATE statements succeed, and the second COMMIT reports SQLSTATE 40001.",
+    "One count must be repeated inside its original transaction before either session can commit."
+   ],
+   "answer": 0,
+   "explanation": "PostgreSQL rejects one attempt in this exercise, but the test should not depend on which session loses or where the error surfaces. The committed roster must retain one on-call engineer."
+  },
+  {
+   "q": "After both SERIALIZABLE counts, a third session sees a relation-level SIReadLock on shift_assignment. What does that entry mean for a concurrent UPDATE?",
+   "options": [
+    "It holds the update until the transaction that counted the rows commits.",
+    "It reserves the current row versions so the update must use the reader's snapshot.",
+    "It records a read footprint for conflict detection without itself blocking the update.",
+    "It forces the update to recheck its WHERE clause against the reader's predicate."
+   ],
+   "answer": 2,
+   "explanation": "An SIReadLock records what the serializable transaction read. It does not make a writer wait, though an ordinary write lock held by another transaction still can."
+  },
+  {
+   "q": "Maya's count includes Leo, Leo's count includes Maya, and each then marks their own assignment off call. Which serial-order constraints follow from those reads?",
+   "options": [
+    "Leo must precede Maya to explain her count, and Maya must follow Leo to explain his.",
+    "Maya must precede Leo to explain her count, and Leo must precede Maya to explain his.",
+    "Maya must precede Leo to explain her count, and Leo must follow Maya to explain his.",
+    "Neither count constrains the order, because the requests update different assignment rows."
+   ],
+   "answer": 1,
+   "explanation": "Maya can see Leo on call only if she comes before his removal in a serial ordering. Leo's read requires the reverse order, so no serial ordering can preserve both reads."
+  },
+  {
+   "q": "The JDBC service's count succeeds and its UPDATE affects one row, but commit() throws SQLSTATE 40001. Rollback and connection close succeed, and attempts remain. What should the service do next?",
+   "options": [
+    "Open a fresh transaction and repeat the UPDATE using the original count.",
+    "Return false because the failed commit means the coverage check rejected the removal.",
+    "Keep the same transaction open, rerun the count, and try committing again.",
+    "Wait outside the failed transaction, then open a new one and rerun the whole decision."
+   ],
+   "answer": 3,
+   "explanation": "A serialization failure invalidates the attempt, including the decision based on its snapshot. After cleanup and backoff, the service must count, decide, write if needed, and commit in a new transaction."
+  },
+  {
+   "q": "On its second attempt, the JDBC service gets SQLSTATE 40001 from the UPDATE. Rollback succeeds, but closing the connection throws a different SQLException. What does stepOff do?",
+   "options": [
+    "It waits and starts attempt three because the failed UPDATE reported SQLSTATE 40001.",
+    "It propagates the close exception without sleeping or starting attempt three.",
+    "It returns false because rollback succeeded and no assignment change was committed.",
+    "It propagates the UPDATE exception and attaches the close exception as suppressed."
+   ],
+   "answer": 1,
+   "explanation": "The catch block handles the retryable UPDATE exception without rethrowing it on this attempt. The try-with-resources close then throws, so execution never reaches the sleep or the next attempt."
+  },
+  {
+   "q": "All four attempts fail with SQLSTATE 40001, cleanup succeeds, and no sleep is interrupted. What does the JDBC loop do?",
+   "options": [
+    "It waits after each failure using limits of 10, 20, 40, and 80 milliseconds, then throws.",
+    "It waits after the first three failures using limits of 10, 20, and 40 milliseconds, then returns false.",
+    "It waits after the first three failures using limits of 10, 20, and 40 milliseconds, then throws.",
+    "It waits after the first three failures and opens a final transaction to verify the staffing count."
+   ],
+   "answer": 2,
+   "explanation": "The fourth failure is thrown before the loop reaches the sleep. The three earlier waits use inclusive jitter ranges of 0–10, 0–20, and 0–40 milliseconds; these waits do not bound total request time."
+  }
+ ]
+}

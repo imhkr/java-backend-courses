@@ -1,0 +1,115 @@
+{
+ "title": "Template Method Quiz",
+ "questions": [
+  {
+   "q": "A refactor removes the validation pass and instead validates each row immediately before calling `writeRow`. The destination does not exist, the first row is valid, and the second row has an invalid account code. All file operations succeed. What happens?",
+   "options": [
+    "No file is created because validation fails before the writer opens.",
+    "The file contains only the header because validation interrupts the row loop.",
+    "The file contains the header and first row, and the call throws.",
+    "The file contains both rows, and the call throws after closing."
+   ],
+   "answer": 2,
+   "explanation": "The writer is already open when validation fails on the second row. Closing it flushes the header and first row; it does not undo those writes."
+  },
+  {
+   "q": "The caller supplies an `ArrayList` containing two valid rows. After `List.copyOf` finishes, the caller clears the original list before the first row is written. Assuming file operations succeed, what happens?",
+   "options": [
+    "The exporter writes both rows and returns a count of two.",
+    "The exporter writes both rows but returns a count of zero.",
+    "The exporter writes only the header and returns a count of zero.",
+    "The exporter writes the header, then rejects the change to the input."
+   ],
+   "answer": 0,
+   "explanation": "The copy captures the two immutable rows. Validation, iteration, and the final count all use that copy rather than the caller's list."
+  },
+  {
+   "q": "A variable declared as `LedgerExporter` holds a `TsvLedgerExporter`. When the final `export` method calls `writeRow`, how does Java choose the code to run?",
+   "options": [
+    "It selects the method body from the variable's declared type.",
+    "It creates a separate TSV formatter to receive the call.",
+    "It makes the call nonvirtual because the enclosing method is final.",
+    "It invokes the TSV implementation on the same exporter instance."
+   ],
+   "answer": 3,
+   "explanation": "The base method and the format method share the same `this`. Finality prevents overriding `export`; dynamic dispatch still selects the implementation of `writeRow`."
+  },
+  {
+   "q": "A format's `writeRow` throws an `IOException`. While handling that failure, closing the writer throws a different `IOException`. What reaches the caller?",
+   "options": [
+    "The close exception, with the write exception attached as suppressed.",
+    "The write exception, with the close exception attached as suppressed.",
+    "The write exception, with the close exception discarded during cleanup.",
+    "A new exception, with both original exceptions attached as suppressed."
+   ],
+   "answer": 1,
+   "explanation": "Try-with-resources preserves the exception from the body as the primary failure and attaches the exception from cleanup to it."
+  },
+  {
+   "q": "A developer moves `return rows.size();` to the last line inside the try-with-resources block. Every write returns normally, but the writer's `close` throws an `IOException`. What does the caller observe?",
+   "options": [
+    "The caller receives the close exception instead of the evaluated count.",
+    "The caller receives the count, then observes a separate close failure.",
+    "The caller receives the count because the return bypasses closing.",
+    "The caller receives a wrapper exception that also contains the count."
+   ],
+   "answer": 0,
+   "explanation": "Java evaluates the return expression, then closes the resource before completing the return. The close exception prevents the count from reaching the caller."
+  },
+  {
+   "q": "A direct export creates its destination and then fails in `writeRow`. The target remains in place. What happens when the same valid input is retried at the same path after the I/O problem is fixed?",
+   "options": [
+    "The retry truncates the old file and writes a fresh export.",
+    "The retry appends the rows left unwritten by the first attempt.",
+    "The retry fails to open the target because `CREATE_NEW` rejects it.",
+    "The retry opens the file if the first attempt never flushed it."
+   ],
+   "answer": 2,
+   "explanation": "`CREATE_NEW` checks whether the path already exists, not whether it contains a complete export. A failed write can leave a file that blocks a retry."
+  },
+  {
+   "q": "In `ExportPublisher`, the atomic move succeeds, but deleting the now-empty staging directory throws an `IOException`. What can the caller observe?",
+   "options": [
+    "The call returns the row count because the move already succeeded.",
+    "The call throws even though the completed file is visible.",
+    "The call throws and the destination is automatically removed.",
+    "The call returns the row count after retrying the move."
+   ],
+   "answer": 1,
+   "explanation": "Staging cleanup runs before the return completes. A cleanup exception can prevent the return, but that cleanup does not roll back the completed move."
+  },
+  {
+   "q": "Two publishers can target the same destination. Each checks `Files.exists(destination)` immediately before requesting an atomic move. Why does this fail to guarantee that neither publisher overwrites the other?",
+   "options": [
+    "The check is reliable only when both publishers stage under the destination's parent directory.",
+    "The check can race, but omitting `REPLACE_EXISTING` makes the second move fail without overwriting.",
+    "The check reserves the name as long as both publishers request an atomic move.",
+    "The check can race, and the provider decides how an atomic move handles an existing target."
+   ],
+   "answer": 3,
+   "explanation": "Checking for a path does not reserve it. If another publisher claims the path before the move, `ATOMIC_MOVE` does not guarantee that the existing target will be rejected."
+  },
+  {
+   "q": "A finite ledger feed can exceed available heap. Consumers must see only complete exports that passed validation, but writing privately before validation finishes is allowed. Which workflow meets that contract without holding the entire feed in memory?",
+   "options": [
+    "Validate each row and write directly to the destination, deleting it if a later row fails.",
+    "Validate rows while staging them, then publish only after the whole feed passes and the writer closes.",
+    "Write the feed privately, publish it on close, then validate the published file in a second pass.",
+    "Buffer a fixed number of validated rows and publish each batch before reading the next one."
+   ],
+   "answer": 1,
+   "explanation": "Private staging lets validation and writing proceed together without exposing unfinished output. Publication waits until every row passes and the writer closes successfully."
+  },
+  {
+   "q": "A test supplies one valid row followed by an invalid row. It asserts that `export` throws `IllegalArgumentException` and that the destination is absent afterward. Which regression could still pass the test?",
+   "options": [
+    "The exporter rejects the bad row but leaves an empty file at the target path.",
+    "The exporter rejects the bad row but leaves the target containing the first valid row.",
+    "The exporter opens the target too early, then deletes it before propagating the input error.",
+    "The exporter silently skips the bad row and returns the count of the valid rows."
+   ],
+   "answer": 2,
+   "explanation": "The assertions check the exception and final filesystem state. They cannot distinguish a path that was never created from one that was created and then removed."
+  }
+ ]
+}

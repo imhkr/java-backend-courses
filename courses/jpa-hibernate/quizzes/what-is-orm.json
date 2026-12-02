@@ -1,15 +1,115 @@
 {
  "title": "What is ORM? Quiz",
  "questions": [
-  {"q": "What does an object-relational mapper do?", "options": ["Replaces the relational database with an object store", "Moves data between objects and rows using a declared mapping", "Converts SQL scripts into Java source files", "Caches every table in memory at application startup"], "answer": 1, "explanation": "You declare how classes map to tables and the library translates between the two."},
-  {"q": "In the usual mapping, what does one entity object correspond to?", "options": ["A table", "A column", "A row", "A foreign key"], "answer": 2, "explanation": "The class maps to a table and each instance to a row."},
-  {"q": "What is the relationship between Jakarta Persistence and Hibernate ORM?", "options": ["Jakarta Persistence is a specification and Hibernate implements it", "Hibernate is a specification and Jakarta Persistence implements it", "They are two competing JDBC drivers", "Hibernate is only a testing tool for Jakarta Persistence"], "answer": 0, "explanation": "Jakarta Persistence defines interfaces and rules; Hibernate does the actual work."},
-  {"q": "Where does Hibernate sit relative to JDBC?", "options": ["It replaces JDBC with its own database network protocol", "It sits below the JDBC driver, next to the database", "It bypasses JDBC for writes and uses it only for reads", "It sits on top of JDBC and sends SQL through the driver"], "answer": 3, "explanation": "Everything Hibernate does ends up as SQL sent through the JDBC driver."},
-  {"q": "A @Transactional method loads a Customer with find and calls changeEmail on it, with no save call. What happens?", "options": ["Nothing is written, because no save or update method was ever called", "Hibernate detects the change and issues an update, usually at commit", "The setter itself sends an update to the database the moment it is called", "An exception is thrown at commit because the change was never saved"], "answer": 1, "explanation": "The loaded entity is tracked by the persistence context, and dirty checking writes the change."},
-  {"q": "What is the persistence context?", "options": ["The XML file that lists the database URL and credentials", "The pool of open JDBC connections shared by all requests", "The set of entities Hibernate tracks during a unit of work", "The database schema that Hibernate generates at startup"], "answer": 2, "explanation": "It is the tracked set that makes dirty checking possible."},
-  {"q": "Which task is usually a poor fit for loading and modifying entities one by one?", "options": ["Changing a status on a very large number of rows", "Editing one customer's email address from a form", "Adding a single line to one existing customer order", "Registering one new customer who filled in a form"], "answer": 0, "explanation": "A single SQL or JPQL bulk statement is clearer and does far less work."},
-  {"q": "What does the JPA mapping need that this class lacks?\n`@Entity class Tag { private String label; protected Tag() {} }`", "options": ["A public setter for label", "An @Column annotation on label", "A static factory method", "A primary key marked with @Id"], "answer": 3, "explanation": "An entity needs an identifier. Plain fields become columns without annotations."},
-  {"q": "A team enforces unique emails only with a check in Java code. Why is that risky?", "options": ["Hibernate silently removes Java checks declared in entity classes", "Other writers can bypass it, so the rule belongs in the schema too", "ORM libraries do not allow unique constraints to exist in the database", "The Java check only runs while SQL logging is set to the debug level"], "answer": 1, "explanation": "The database is the shared source of truth and other programs can change it without going through your code."},
-  {"q": "After a bulk SQL statement changes rows in the middle of a transaction, what can happen?", "options": ["Hibernate refreshes every loaded entity automatically", "The persistence context is written to disk", "Already loaded entities can still hold the old values", "The database rejects all later queries"], "answer": 2, "explanation": "Direct row changes do not update objects already in the persistence context."}
+  {
+   "q": "In the ORM example, Hibernate loads item 42. Later in the same transaction, the service looks it up again by ID after calling receive(5). The context has not been cleared. What should the service expect?",
+   "options": [
+    "A different managed object with quantity 12",
+    "A different managed object with quantity 17",
+    "The same managed object with quantity 17",
+    "The same managed object restored to quantity 12"
+   ],
+   "answer": 2,
+   "explanation": "The persistence context already associates the entity type and ID with one managed instance. The second lookup returns that instance, including its in-memory quantity of 17."
+  },
+  {
+   "q": "Inside an active Spring transaction, the JDBC row callback creates a StockItem with new. The service calls receive(5) but omits jdbc.update. Why does the quantity remain 12 in PostgreSQL?",
+   "options": [
+    "The row callback did not register the instance for tracking.",
+    "The transaction began before the constructor assigned the identifier.",
+    "The receive method does not declare its own transaction.",
+    "The Sku field was not changed along with the quantity."
+   ],
+   "answer": 0,
+   "explanation": "A JDBC row callback creates an ordinary Java object. Neither the entity annotation nor the active transaction makes that particular instance managed, so Hibernate has no change to flush."
+  },
+  {
+   "q": "After item.receive(5), a query inside the same transaction reads 17 from PostgreSQL. The transaction then rolls back. With no other writers, what does a separate connection read afterward?",
+   "options": [
+    "12, because the update had not reached PostgreSQL",
+    "17, because a database query had observed the update",
+    "17, because rollback only discards changes not yet flushed",
+    "12, because the flushed update was still uncommitted"
+   ],
+   "answer": 3,
+   "explanation": "The update reached PostgreSQL and was visible inside its own transaction, but flushing did not commit it. Rollback discards the update, leaving the committed quantity at 12."
+  },
+  {
+   "q": "The ORM service method body returns normally, but the caller receives a database exception from the service call. Which sequence explains both observations?",
+   "options": [
+    "The proxy reports success before Hibernate attempts to flush.",
+    "The method returns to the proxy, and flush fails during commit.",
+    "A background Hibernate worker flushes after the caller resumes.",
+    "The method commits, and the proxy then sends the pending update."
+   ],
+   "answer": 1,
+   "explanation": "The method body returns to the transaction proxy, not directly to the caller. The proxy requests commit, and a failure during Hibernate's flush can still cause the service call to fail."
+  },
+  {
+   "q": "An unannotated entry method calls this.receive(42, 5) on the same Spring service. No transaction is active. Why doesn't the annotation on receive start one?",
+   "options": [
+    "The internal call does not pass through the transaction proxy.",
+    "Spring advises only methods declared on a service interface.",
+    "The method must call flush before Spring opens a transaction.",
+    "The EntityManager must load an entity before Spring can intervene."
+   ],
+   "answer": 0,
+   "explanation": "A call through this stays inside the service object and bypasses the proxy that applies transaction advice. An external call through the Spring bean can trigger that advice."
+  },
+  {
+   "q": "Two requests call the same OrmReceivingService bean concurrently, each in a separate transaction. How can they use the same injected EntityManager reference without sharing the same tracked StockItem?",
+   "options": [
+    "The shared reference creates a new persistence context for every call to find.",
+    "The shared reference stores one managed object per ID and copies it on each lookup.",
+    "The shared reference delegates each call to the current transaction's entity manager.",
+    "The shared reference locks each managed object until the current transaction commits."
+   ],
+   "answer": 2,
+   "explanation": "Spring injects a proxy that delegates to the entity manager associated with the current transaction. The reference is shared, but each transaction has its own persistence context."
+  },
+  {
+   "q": "Two workers in separate READ COMMITTED transactions both load quantity 12. Worker A adds 5 and commits; worker B adds 7 to its loaded value and writes after A. Why can both report success even though the final quantity is 19?",
+   "options": [
+    "Worker B's update repeats its original read after the lock is released.",
+    "Worker B's update writes an absolute value computed before the lock.",
+    "Worker B's commit reverses worker A's earlier change to the quantity.",
+    "Worker B's update is discarded once PostgreSQL detects the stale read."
+   ],
+   "answer": 1,
+   "explanation": "The row lock serializes the writes, not the earlier reads and Java calculations. Worker B still supplies 19 as the new value, overwriting worker A's 17."
+  },
+  {
+   "q": "AtomicReceivingService uses SET available_units = available_units + ?. How does it behave when two distinct receipts overlap, compared with a retry of an already committed receipt?",
+   "options": [
+    "Overlapping receipts can lose a change, but a committed receipt is applied only once.",
+    "Overlapping receipts add correctly, and an identical retry is automatically ignored.",
+    "Overlapping receipts require version checks, but retries are safe without them.",
+    "Overlapping receipts add correctly, but a retry can apply the same receipt again."
+   ],
+   "answer": 3,
+   "explanation": "Each update adds to the current row value rather than overwriting it with a stale calculation. The statement does not identify receipts, so it cannot distinguish a retry from a new delivery."
+  },
+  {
+   "q": "A receipt now depends on several fields and a rule evaluated in Java. You want stale decisions rejected instead of silently overwriting newer state. Which change fits the stated goal?",
+   "options": [
+    "Validate the existing schema and flush immediately after making the decision.",
+    "Map a version field, migrate the schema, and decide how to handle conflicts.",
+    "Keep the transaction open longer and repeat find before writing the result.",
+    "Update the quantity with an atomic increment but leave the earlier decision unchecked."
+   ],
+   "answer": 1,
+   "explanation": "Optimistic locking checks whether the row's version still matches the version read by the transaction. The application needs a schema column for the version and a policy for handling rejected updates."
+  },
+  {
+   "q": "An integration test must prove that one ORM receipt committed, rather than merely showing that Hibernate tracked the change. Which assertion provides that evidence?",
+   "options": [
+    "Assert quantity 17 on the managed entity after calling receive.",
+    "Assert quantity 17 using a second find within the same context.",
+    "Assert quantity 17 using a separate connection after the service transaction commits.",
+    "Assert quantity 17 using JDBC immediately after flush in that transaction."
+   ],
+   "answer": 2,
+   "explanation": "A separate connection reading 17 after commit verifies the committed database state. An in-memory check or a read inside the writing transaction does not prove that commit succeeded."
+  }
  ]
 }

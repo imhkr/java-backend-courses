@@ -1,0 +1,115 @@
+{
+ "title": "Multi-Stage Builds Quiz",
+ "questions": [
+  {
+   "q": "A runtime stage starts with `FROM build`, then deletes `/workspace/src` and `/root/.m2`. Why are the deleted files absent from a running container while their bytes remain in the release image?",
+   "options": [
+    "Docker drops inherited layers from the image but keeps their files in the container's writable layer.",
+    "BuildKit exports the Maven cache as a separate layer whenever the runtime stage follows the build stage.",
+    "The deletion layer hides the files in the merged filesystem without rewriting the inherited layers that added them.",
+    "The runtime stage copies the visible workspace and preserves deleted files as part of the image configuration."
+   ],
+   "answer": 2,
+   "explanation": "Starting with `FROM build` inherits the build stage's layers. A later deletion changes what the running container can see, not the contents of those earlier layers."
+  },
+  {
+   "q": "An engineer runs `docker build --target build --tag invoice-api:debug .` against the lesson's Dockerfile. Which result should they expect?",
+   "options": [
+    "Docker exports the Maven stage under the debug tag without needing the runtime stage's artifact copy.",
+    "Docker exports the runtime stage under the debug tag after completing the Maven stage's package step.",
+    "Docker exports both stages under the debug tag because the runtime stage references the Maven stage.",
+    "Docker caches the Maven stage without exporting an image because only the final stage can be tagged."
+   ],
+   "answer": 0,
+   "explanation": "BuildKit follows the dependencies of the selected target. The `build` target does not depend on `runtime`, and the supplied tag names the exported build-stage image."
+  },
+  {
+   "q": "The build stage uses `WORKDIR /workspace`. A maintainer changes the cross-stage copy source from `/workspace/target/invoice-api.jar` to `target/invoice-api.jar`. What did they overlook?",
+   "options": [
+    "A relative source is resolved from the local build context, so it selects the host's Maven output.",
+    "A relative source is resolved from `/app`, so it selects a path inside the runtime stage.",
+    "A relative source is filtered through `.dockerignore`, so `target/` blocks the generated artifact.",
+    "A cross-stage source is resolved from the source stage's filesystem root, not from its working directory."
+   ],
+   "answer": 3,
+   "explanation": "`COPY --from=build` reads paths from the root of the build stage's filesystem. Maven writes the JAR below `/workspace/target`, so the source path must include `workspace`."
+  },
+  {
+   "q": "The project version changes to `1.1.0`, and a maintainer removes `<finalName>invoice-api</finalName>` from the POM in the same commit. Maven packaging succeeds. What happens with the unchanged Dockerfile?",
+   "options": [
+    "The image builds, but Java fails at startup because the entrypoint expects the old versioned filename.",
+    "The cross-stage copy fails because Maven produces a versioned filename rather than the expected `invoice-api.jar`.",
+    "The cross-stage copy succeeds because Maven retains the artifact ID as an alias for the versioned JAR.",
+    "The image builds because the copy's destination filename lets Docker select the versioned JAR automatically."
+   ],
+   "answer": 1,
+   "explanation": "`finalName` makes the output filename independent of the project version. Without it, the default filename is `invoice-api-1.1.0.jar`, so the exact source path in the Dockerfile is missing."
+  },
+  {
+   "q": "The runtime stage starts from `eclipse-temurin:25-jre`, but a maintainer replaces its artifact copy with `COPY --from=build /workspace/ /app/` and points the entrypoint at `/app/target/invoice-api.jar`. The smoke test passes. What changed about the release image?",
+   "options": [
+    "It still starts from the Java runtime base, but the copy now includes workspace files such as the POM and source.",
+    "It now inherits the Maven base's layers because Docker copies a directory from that stage rather than a single file.",
+    "It still includes only the executable JAR because `.dockerignore` filters the workspace before the cross-stage copy.",
+    "It now includes Maven's local repository because the packaging command wrote it while running from the workspace."
+   ],
+   "answer": 0,
+   "explanation": "The independent `FROM` still prevents inheritance of the Maven base, but copying the workspace transfers the files present there. A successful startup does not establish that only the JAR shipped."
+  },
+  {
+   "q": "A developer has an outdated `target/invoice-api.jar` on the host. With the lesson's `.dockerignore` and Dockerfile unchanged, what supplies the JAR in the runtime image?",
+   "options": [
+    "The host JAR supplies it when its filename matches `finalName`, even though its directory is ignored.",
+    "The host JAR supplies it on a cache hit, while Maven supplies it only when the cache misses.",
+    "The build stage supplies it from its filesystem result, whether Maven ran again or BuildKit reused that result.",
+    "Maven supplies it, but the runtime copy can see it only after `target/` is removed from `.dockerignore`."
+   ],
+   "answer": 2,
+   "explanation": "`.dockerignore` excludes the host's `target/` from the local context. It does not filter the JAR produced inside the build stage or prevent a cached build result from providing that JAR."
+  },
+  {
+   "q": "After two identical runtime builds, a developer edits the copied Java source and rebuilds. The Dockerfile already mounts a Maven cache at `/root/.m2`. Which kind of reuse is still possible?",
+   "options": [
+    "BuildKit can reuse the previous package result because the output filename did not change.",
+    "The package step must account for the edited source, but Maven can reuse downloads from the cache mount.",
+    "BuildKit must discard the Maven download cache because the source copy changed the package step's input.",
+    "The runtime copy can reuse the previous JAR because the runtime base and destination path did not change."
+   ],
+   "answer": 1,
+   "explanation": "The cached package result for the old source cannot satisfy the edited build. The cache mount is separate from that result and can still provide previously downloaded dependencies when Maven runs."
+  },
+  {
+   "q": "Two release jobs on the same builder rerun packaging for different commits. Both use the same `/root/.m2` cache mount with `sharing=locked`. Why might each job be faster alone but the pair take longer than expected?",
+   "options": [
+    "BuildKit delays runtime-base preparation until each package step releases the Maven cache mount.",
+    "The second job must download every dependency after acquiring the mount because the lock clears it.",
+    "BuildKit reruns the first package step if the second job changes the contents of the shared mount.",
+    "One job may wait for the other to release the shared mount before its package command can run."
+   ],
+   "answer": 3,
+   "explanation": "`sharing=locked` prevents simultaneous use of the same writable cache mount. Reused downloads can save time, but waiting for a lock held by another packaging step can reduce throughput."
+  },
+  {
+   "q": "The team runs only the runtime build and never tags `--target build`. Later, the builder reuses the Maven package result even though the runtime image history has no `RUN mvn` entry. Where did the result come from?",
+   "options": [
+    "The runtime image contains the build-stage layers as hidden dependencies that image history omits.",
+    "The builder can retain a cached filesystem result without exporting it as a separate image.",
+    "The exporter creates an unlisted build image whenever it writes an image from a later stage.",
+    "Docker reconstructs the build filesystem from the executable JAR recorded in the runtime layer."
+   ],
+   "answer": 1,
+   "explanation": "BuildKit can retain the package operation's filesystem result in its cache. The runtime export includes the copied JAR, not the package operation's build layers."
+  },
+  {
+   "q": "A team adds unit tests and also binds release checks to Maven's `verify` phase. The Dockerfile still runs `mvn -B -ntp package`. What does a successful image build establish about those checks?",
+   "options": [
+    "The release checks ran, but the unit tests were skipped because the Maven command uses batch mode.",
+    "Both sets of checks ran because the Spring Boot plugin packages the JAR after `verify`.",
+    "The unit tests ran, but the checks bound to `verify` did not run as part of `package`.",
+    "Neither set of checks ran because the Docker build exports the runtime stage rather than the build stage."
+   ],
+   "answer": 2,
+   "explanation": "Maven's `package` phase includes earlier phases such as `test`, but it stops before `verify`. The phase selected in the Dockerfile determines which checks run."
+  }
+ ]
+}

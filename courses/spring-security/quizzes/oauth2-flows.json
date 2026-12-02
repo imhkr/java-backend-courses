@@ -1,0 +1,115 @@
+{
+ "title": "OAuth2 Flows Quiz",
+ "questions": [
+  {
+   "q": "An operator clicks Reserve Stock, but the application processes the request asynchronously. The API must still authorize and audit the reservation under the operator’s authority. What should determine the choice of grant?",
+   "options": [
+    "Use client credentials because the worker runs outside the original servlet request.",
+    "Use client credentials because a backend can protect its own secret.",
+    "Use delegated authority because the API must evaluate the operator’s access.",
+    "Use delegated authority because reservation requests change data rather than reading it."
+   ],
+   "answer": 2,
+   "explanation": "The required authority determines the grant. Moving the work to a worker does not turn an operator-authorized reservation into an operation authorized under the service’s own identity."
+  },
+  {
+   "q": "The warehouse client is changed from a server-side application to browser-only JavaScript. Which registration design preserves operator delegation without assuming the browser can keep a secret?",
+   "options": [
+    "Register a public client and use authorization code with PKCE and no shared secret.",
+    "Keep a confidential client and load its secret after the operator signs in.",
+    "Register a public client and exchange the code using state instead of a verifier.",
+    "Register a public client and use client credentials with a per-attempt verifier."
+   ],
+   "answer": 0,
+   "explanation": "A browser-only application is a public client. Authorization code with PKCE binds the exchange to the attempt without relying on a shared secret the browser cannot protect."
+  },
+  {
+   "q": "Suppose the warehouse client adds orders.read to its local scope list, but the authorization server allows that registration to request only orders.reserve. What has the local edit accomplished?",
+   "options": [
+    "It makes orders.read available when the application reloads its client registrations.",
+    "It grants orders.read for the order API if the token audience already matches.",
+    "It grants orders.read after the operator completes the existing PKCE exchange.",
+    "It changes the scopes the client requests, but does not grant orders.read."
+   ],
+   "answer": 3,
+   "explanation": "Spring’s local registration describes what the client requests. The authorization server decides which scopes it grants; neither a matching audience nor a successful code exchange overrides that decision."
+  },
+  {
+   "q": "The browser still has its session cookie, but it returns to the warehouse callback with a valid code and a state value that does not match the saved request. What happens in the configuration shown?",
+   "options": [
+    "The login filter exchanges the code, then checks state before creating the local session.",
+    "The login filter fails the callback before making a request to the token endpoint.",
+    "The login filter uses the session’s verifier, then lets PKCE resolve the state mismatch.",
+    "The login filter submits the returned state as the verifier and lets the server reject it."
+   ],
+   "answer": 1,
+   "explanation": "The callback must match a saved authorization request before Spring attempts the exchange. PKCE checks the verifier during the exchange; it does not repair a state mismatch at the client."
+  },
+  {
+   "q": "A warehouse callback reaches the token endpoint, which issues an access token. The configured user-info request succeeds, but its response lacks the configured sub attribute. What happens next?",
+   "options": [
+    "The local login fails even though the authorization server completed the code exchange.",
+    "The local login succeeds because Spring uses the registration ID as the operator name.",
+    "The local login succeeds because Spring extracts the operator name from the access token.",
+    "The local login succeeds but defers resolving the operator name until the first API call."
+   ],
+   "answer": 0,
+   "explanation": "The non-OIDC login shown relies on the provider’s user-info response for the configured principal name. Issuing an access token does not supply a missing user-info attribute or complete the local login."
+  },
+  {
+   "q": "A teammate says the servlet thread that handled the first warehouse request stays busy until the operator finishes signing in. Which observation would disprove that claim?",
+   "options": [
+    "The first request completes once the operator submits the callback’s code and state.",
+    "The first request completes after exchanging the code but before fetching user information.",
+    "The first request completes with a redirect, and the callback starts a separate servlet request.",
+    "The first request completes after the token is saved and the callback reads that token."
+   ],
+   "answer": 2,
+   "explanation": "The redirect filter saves the authorization request and finishes the first request with a redirect. The later callback runs independently and performs the blocking token exchange."
+  },
+  {
+   "q": "A developer replaces the job’s stable principal name with a fresh random name on every run. The registration and client secret stay the same. What changes?",
+   "options": [
+    "The job acquires new remote authority but reuses tokens stored for the registration.",
+    "The job keeps its remote authority but misses tokens stored under earlier principal names.",
+    "The job keeps its remote authority and reuses tokens through the shared client secret.",
+    "The job loses its remote authority because the token endpoint rejects unregistered principal names."
+   ],
+   "answer": 1,
+   "explanation": "The local lookup key includes both the registration ID and the principal name. A random name prevents reuse, but it is not sent to the authorization server as the job’s identity."
+  },
+  {
+   "q": "The same worker runs reconciliation twice. During the second run, the stored token has not quite expired, but it is already within the provider’s expiry buffer. What should the worker expect?",
+   "options": [
+    "It sends the stored token because the expiry buffer applies only after an API denial.",
+    "It skips the API call and waits for the stored token’s actual expiration time.",
+    "It requests a fresh token with a refresh token from the original client credentials response.",
+    "It requests a fresh token with client credentials before calling the order API."
+   ],
+   "answer": 3,
+   "explanation": "The provider accounts for clock skew, so a token can become unusable for reuse before its actual expiry. The job obtains a new access token through client credentials rather than relying on a refresh token."
+  },
+  {
+   "q": "Two workers on one replica use the same registration and principal name. Both see an expired token before either saves a replacement. What does the default in-memory store guarantee?",
+   "options": [
+    "It serializes acquisition for that key, so one worker waits and reuses the replacement.",
+    "It keeps map operations safe, but both workers can still request replacement tokens.",
+    "It rejects the second worker’s lookup and requires the job to retry the entire step.",
+    "It isolates cache entries by worker, so neither worker can later reuse the other’s token."
+   ],
+   "answer": 1,
+   "explanation": "A concurrent map protects its individual operations. It does not make the full sequence of looking up, obtaining, and saving a token atomic."
+  },
+  {
+   "q": "The browser receives the expected warehouse callback URL and sends its session cookie. The authorization attempt started on replica A, but the callback reaches replica B, which cannot read A’s session. What directly fixes this cross-replica failure?",
+   "options": [
+    "Share the client registration and secret so B can reconstruct the original request.",
+    "Share the reconciliation authorized-client store so B can load the browser’s verifier.",
+    "Share the authorization-request session state across replicas so B can retrieve it.",
+    "Extend the authorization code lifetime so B has longer to finish the exchange."
+   ],
+   "answer": 2,
+   "explanation": "The callback needs the original request, including its state and PKCE verifier. A valid cookie, shared registration, or longer-lived code does not give B access to A’s local session data."
+  }
+ ]
+}

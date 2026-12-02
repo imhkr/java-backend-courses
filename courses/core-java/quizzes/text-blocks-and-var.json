@@ -1,0 +1,115 @@
+{
+ "title": "Text Blocks and var Quiz",
+ "questions": [
+  {
+   "q": "The closing delimiter below sits two spaces to the left of the line containing `alpha`. What is the value of `text`? In the choices, `\\n` denotes one LF.",
+   "options": [
+    "`alpha\\n  beta\\n`",
+    "`  alpha\\n    beta`",
+    "`  alpha\\n    beta\\n`",
+    "`    alpha\\n      beta\\n`"
+   ],
+   "answer": 2,
+   "explanation": "The closing delimiter contributes its two-space indentation to the minimum. The compiler removes two spaces from each content line and keeps the LF after `beta`."
+  },
+  {
+   "q": "Given `var text = \"\"\"\n    alpha\n      beta\"\"\";`, what is the value of `text`? In the choices, `\\n` denotes one LF.",
+   "options": [
+    "`alpha\\n  beta`",
+    "`alpha\\nbeta`",
+    "`    alpha\\n      beta`",
+    "`alpha\\n  beta\\n`"
+   ],
+   "answer": 0,
+   "explanation": "The least indentation among the content lines is four spaces, so two spaces remain before `beta`. Closing the block immediately after `beta` leaves no final LF."
+  },
+  {
+   "q": "Given `var text = \"\"\"\n    key\\s\\s\n    value\n    \"\"\";`, what does `text.indexOf('\\n')` return?",
+   "options": [
+    "`7`, because both escape spellings survive",
+    "`3`, because both escaped spaces are stripped",
+    "`4`, because only one escaped space survives",
+    "`5`, because both escaped spaces survive"
+   ],
+   "answer": 3,
+   "explanation": "Trailing source whitespace is removed before escapes are interpreted. The first LF therefore follows the three letters in `key` and two spaces."
+  },
+  {
+   "q": "Given `var text = \"\"\"\n    A\\r\n    B\\\n      C\n    \"\"\";`, what is the value of `text`? In the choices, `\\r` and `\\n` denote CR and LF.",
+   "options": [
+    "`A\\r\\nB\\n  C\\n`",
+    "`A\\r\\nB  C\\n`",
+    "`A\\nB  C\\n`",
+    "`A\\r\\nBC\\n`"
+   ],
+   "answer": 1,
+   "explanation": "The explicit `\\r` adds a CR before the first source LF. The continuation after `B` removes the next LF, but the two spaces before `C` beyond the common indent remain."
+  },
+  {
+   "q": "A method returns `\"A\\n\" + \"\"\"\n    B\n    \"\"\"`. What does the `+` imply for the compiled method?",
+   "options": [
+    "It is folded into a string constant with the value `A\\nB\\n`.",
+    "It joins two separate string constants during class initialization.",
+    "It is folded into a string constant with the value `A\\nB`.",
+    "It joins two interned strings each time the method runs."
+   ],
+   "answer": 0,
+   "explanation": "Both operands are literals, so the entire expression is a compile-time constant. The closing delimiter on its own line leaves the LF after `B` in the value."
+  },
+  {
+   "q": "A disassembly shows `ldc` loading the value of a text block. Which relationship describes the relevant class-file entries?",
+   "options": [
+    "`ldc` refers to a `CONSTANT_Utf8` whose index points to a `CONSTANT_String`.",
+    "`ldc` refers to a `CONSTANT_String` that embeds UTF-8 bytes directly.",
+    "`ldc` refers to a `CONSTANT_String` whose index points to a `CONSTANT_Utf8`.",
+    "`ldc` refers to a `CONSTANT_Utf8` that embeds a Java object reference."
+   ],
+   "answer": 2,
+   "explanation": "The `CONSTANT_String` entry identifies the literal. Its index points to the `CONSTANT_Utf8` entry that stores the text, including its line breaks."
+  },
+  {
+   "q": "Given `var escaped = \"ready\\n\"; var block = \"\"\"\n    ready\n    \"\"\";`, what does `escaped == block` evaluate to?",
+   "options": [
+    "`false`, because only the ordinary literal is interned",
+    "`true`, because both literals have the same interned value",
+    "`false`, because the text block adds two trailing LFs",
+    "`true`, because `==` compares the characters in both strings"
+   ],
+   "answer": 1,
+   "explanation": "Both literals contain `ready` followed by exactly one LF. Equal string literals share an interned reference; `==` compares those references, not their characters."
+  },
+  {
+   "q": "A class declares `var items = new ArrayList<>();` inside a method. Which replacement keeps `var` and makes a later `items.add(42)` fail at compile time while still accepting `items.add(\"ok\")`?",
+   "options": [
+    "`var items = new ArrayList<Object>();`",
+    "`var items = new ArrayList<Number>();`",
+    "`var items = new ArrayList<Integer>();`",
+    "`var items = new ArrayList<String>();`"
+   ],
+   "answer": 3,
+   "explanation": "A bare diamond in this initializer infers `Object`. Supplying `String` explicitly makes the local an `ArrayList<String>` and rules out adding an integer."
+  },
+  {
+   "q": "Assume `enabled` is a boolean. Which declaration compiles and gives `label` the static type `String`?",
+   "options": [
+    "`var label = null;`",
+    "`var label = enabled ? \"ready\" : null;`",
+    "`var label = enabled ? \"ready\" : new Object();`",
+    "`var label = enabled ? \"ready\" : \"ready\".length();`"
+   ],
+   "answer": 1,
+   "explanation": "The conditional can have type `String` because its other branch is `null`. A bare `null` cannot supply an inferred local type, and mixing a string with an object or an integer does not give the whole expression type `String`."
+  },
+  {
+   "q": "Inside a method, which declaration provides enough type information for `var`?",
+   "options": [
+    "`var action = () -> {};`",
+    "`var values = {1, 2};`",
+    "`var values = new int[] {1, 2};`",
+    "`var action = System.out::println;`"
+   ],
+   "answer": 2,
+   "explanation": "The array creation expression has type `int[]`. A bare array initializer, lambda, or method reference needs type information from its surrounding declaration, which `var` does not provide."
+  }
+ ]
+}

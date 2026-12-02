@@ -1,0 +1,115 @@
+{
+ "title": "Virtual Threads in Spring Quiz",
+ "questions": [
+  {
+   "q": "At steady state, the deployment completes 600 responses per second, including 200 immediate local `503`s. Each other response accounts for one warehouse lookup that holds a permit for 250 ms on average. How many warehouse permits are held across the deployment on average?",
+   "options": [
+    "About 50 permits are held.",
+    "About 150 permits are held.",
+    "About 100 permits are held.",
+    "About 200 permits are held."
+   ],
+   "answer": 2,
+   "explanation": "Only 400 responses per second involve a warehouse lookup. At 0.25 seconds per lookup, that gives 100 occupied permits on average, not a recommended permit limit."
+  },
+  {
+   "q": "An MVC request holds both a database connection and a warehouse permit when it parks at a supported I/O wait. Which resources become available to other work as a direct result of unmounting?",
+   "options": [
+    "The carrier, but neither the database connection nor the warehouse permit.",
+    "The carrier and the database connection, but not the warehouse permit.",
+    "The carrier and the warehouse permit, but not the database connection.",
+    "The database connection and the warehouse permit, but not the carrier."
+   ],
+   "answer": 0,
+   "explanation": "Unmounting frees the carrier to run other work. The suspended request still owns its database connection and semaphore permit until the relevant code returns them."
+  },
+  {
+   "q": "A refactor releases the warehouse permit when response headers arrive, then reads the body. The warehouse sends headers promptly but streams bodies slowly. What can now happen?",
+   "options": [
+    "More than four callers can wait for headers because pending headers no longer occupy permits.",
+    "Fewer than four callers can start because completed header reads retain permits until the body ends.",
+    "At most four callers can read bodies, but excess callers now queue behind those readers.",
+    "More than four callers can read bodies because ongoing body reads no longer occupy permits."
+   ],
+   "answer": 3,
+   "explanation": "The semaphore still bounds the phase before headers arrive, but a slot is reusable while the previous response body is still being read. The original code covers both phases."
+  },
+  {
+   "q": "All four permits are held when another request tries to acquire one. Later, a different request gets a permit, but its warehouse body decodes to `null`. What does the original code do?",
+   "options": [
+    "The first request gets `503`; the later one gets `502` and keeps its permit.",
+    "The first request gets `503`; the later one gets `502` and releases its permit.",
+    "The first request gets `502`; the later one gets `503` and releases its permit.",
+    "The first request gets `503`; the later one gets `200` and releases its permit."
+   ],
+   "answer": 1,
+   "explanation": "The first request fails the local admission check and never acquires a permit. The missing body triggers `502 Bad Gateway`, and the `finally` block releases the later request's permit."
+  },
+  {
+   "q": "Which sequence describes the example's startup before the embedded server can accept requests?",
+   "options": [
+    "Create Tomcat in `onRefresh()`, initialize normal application singletons, then open the port.",
+    "Initialize normal application singletons, create Tomcat in `onRefresh()`, then open the port.",
+    "Create Tomcat in `onRefresh()`, open the port, then initialize normal application singletons.",
+    "Initialize normal application singletons, then create Tomcat and open the port in `finishRefresh()`."
+   ],
+   "answer": 0,
+   "explanation": "Boot creates Tomcat during `onRefresh()` but removes its connectors there. `WebServerStartStopLifecycle` opens the port during `finishRefresh()`, after normal singleton initialization."
+  },
+  {
+   "q": "A client sends two sequential HTTP/1.1 requests on the same connection. What can you infer about virtual-thread assignment in this Tomcat configuration?",
+   "options": [
+    "The first socket task assigns a virtual thread to the connection, and later tasks reuse that thread.",
+    "The executor assigns a platform thread per connection, and MVC starts a virtual thread per controller call.",
+    "The executor starts a virtual thread per submitted socket task, so connection reuse does not guarantee thread reuse.",
+    "The executor returns each virtual thread to an idle pool, so later socket tasks can borrow it again."
+   ],
+   "answer": 2,
+   "explanation": "Tomcat submits socket-processing tasks to the connector executor. Each task gets its own virtual thread, which terminates when the task finishes rather than staying attached to the connection."
+  },
+  {
+   "q": "The warehouse sends response headers, then pauses before sending the stock count. What can happen in the `RestClient` call?",
+   "options": [
+    "The HTTP future stays incomplete until the transport buffers the entire body for the message converter.",
+    "The HTTP future completes with a body stream, and the caller can park while the converter reads it.",
+    "The HTTP future completes with the decoded stock count, and the converter need not read a body stream.",
+    "The HTTP future completes with a body stream, and MVC dispatches another socket task to read it."
+   ],
+   "answer": 1,
+   "explanation": "The JDK transport can complete the future when the headers and body stream are available. The caller still has to read that stream through `StringHttpMessageConverter`, which may require another wait."
+  },
+  {
+   "q": "An MVC request starts a Spring-managed imperative transaction, parks, and resumes on a different carrier. It then submits a task to another executor. Which code still sees the request's thread-bound transaction?",
+   "options": [
+    "The resumed request and the submitted task both see it because they belong to the same request.",
+    "Neither the resumed request nor the submitted task sees it once the original carrier changes.",
+    "Only the submitted task sees it because the executor binds the transaction to its chosen worker.",
+    "Only the resumed request sees it because remounting preserves the virtual thread that owns it."
+   ],
+   "answer": 3,
+   "explanation": "The transaction is bound to the Java thread, not its carrier. Remounting preserves that thread, but submitting work to another executor does not transfer the transaction."
+  },
+  {
+   "q": "A teammate replaces the direct call with `CompletableFuture.supplyAsync(() -> warehouse.stock(sku)).join()`, expecting Boot to provide another virtual thread. What happens under the normal JDK configuration?",
+   "options": [
+    "The lookup runs on Boot's application task executor, and the request thread waits at `join()`.",
+    "The lookup runs on the common fork-join pool, and the request thread waits at `join()`.",
+    "The lookup runs on Tomcat's connector executor, and the request thread waits at `join()`.",
+    "The lookup runs on the original request thread, and `join()` returns without an executor hop."
+   ],
+   "answer": 1,
+   "explanation": "Without an explicit executor, `supplyAsync` normally uses the common fork-join pool, not either of Boot's executors. The controller still cannot return until the lookup finishes."
+  },
+  {
+   "q": "On Java 25, several virtual threads are waiting to enter a `synchronized` block that wraps a warehouse call. What does that observation establish about the slowdown?",
+   "options": [
+    "The waiters show that the monitor pins its owner until the warehouse call returns.",
+    "The waiters show that the scheduler needs more carriers to let callers enter the monitor.",
+    "The monitor can serialize lookups even if its owner unmounts; the waiters alone do not show pinning.",
+    "The monitor is released when its owner parks, so another resource must be serializing the lookups."
+   ],
+   "answer": 2,
+   "explanation": "A virtual thread can unmount on a supported wait while still owning a monitor. Other callers remain excluded, so lock contention can hurt throughput without tying up the owner's carrier."
+  }
+ ]
+}

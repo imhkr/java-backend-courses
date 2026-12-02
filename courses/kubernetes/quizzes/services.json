@@ -1,0 +1,115 @@
+{
+ "title": "Services Quiz",
+ "questions": [
+  {
+   "q": "Checkout in the shop namespace calls http://catalog/catalog. A developer renames Catalog's Spring MVC mapping to /products without changing any Kubernetes objects. What happens when Checkout calls the old URL?",
+   "options": [
+    "DNS fails to resolve catalog because the application no longer serves /catalog.",
+    "The Service translates /catalog to /products because the backend ports are unchanged.",
+    "The readiness probe still calls /catalog, so Pods can become unready while DNS still resolves.",
+    "The readiness probe follows /products automatically, so Checkout receives a redirect."
+   ],
+   "answer": 2,
+   "explanation": "The probe and Checkout both use the old path, but the probe calls the Pod directly. A 404 makes the probe fail and can remove the Pod from normal Service traffic; it does not invalidate the Service's DNS name."
+  },
+  {
+   "q": "A rollout gives new Catalog Pods the label release=v2. Old Pods have release=v1, but both groups keep app=catalog. The Service selector is app=catalog. Which Pods can receive normal new connections during the rollout?",
+   "options": [
+    "Ready Pods from either release can receive them while both groups exist.",
+    "Only ready v2 Pods can receive them once the rollout has started.",
+    "Only ready v1 Pods can receive them until every v2 Pod is ready.",
+    "Pods from either release can receive them as soon as they have IPs."
+   ],
+   "answer": 0,
+   "explanation": "The selector checks app=catalog, not the release label. Ready Pods from both releases can be eligible at the same time."
+  },
+  {
+   "q": "During a rollout, old Pods declare the named port http as 8080 and new Pods declare it as 9090. Each app listens on the declared port, and both sets of Pods are ready. What can the Service do with port: 80 and targetPort: http?",
+   "options": [
+    "Use 8080 for all Pods until the last old Pod leaves the endpoint set.",
+    "Use 9090 for all Pods once the first new Pod enters the endpoint set.",
+    "Reject new Pods because a Service port can resolve to only one backend port.",
+    "Keep client port 80 and record backends with different ports in separate slices."
+   ],
+   "answer": 3,
+   "explanation": "Kubernetes resolves a named targetPort against each selected Pod. EndpointSlices have a shared port list within each slice, so backends with different numeric ports can be recorded separately."
+  },
+  {
+   "q": "Catalog's Deployment has zero replicas when the API server successfully creates its ClusterIP Service. A new Pod becomes ready several seconds later. Which sequence describes what happens?",
+   "options": [
+    "The API server waits for the Pod, then allocates an address from the Pod network.",
+    "The API server allocates the ClusterIP at creation; backend records and forwarding follow.",
+    "The slice controller reserves the ClusterIP first; kube-proxy assigns it after readiness.",
+    "The DNS server assigns the ClusterIP on lookup; the API server then stores it."
+   ],
+   "answer": 1,
+   "explanation": "ClusterIP allocation is part of Service creation and does not wait for Pods. Endpoint reconciliation and node forwarding updates happen asynchronously."
+  },
+  {
+   "q": "A Catalog Pod fails readiness and its EndpointSlice entry now says ready: false. Immediately afterward, Checkout opens a fresh connection that still reaches that Pod. What best fits the lesson?",
+   "options": [
+    "Checkout's node may not yet have applied the forwarding update for that slice.",
+    "A failed readiness probe cannot exclude an endpoint until its address is deleted.",
+    "A new TCP connection inherits the previous connection's endpoint for the same URL.",
+    "A cached DNS answer can contain that Pod IP even for this ClusterIP Service."
+   ],
+   "answer": 0,
+   "explanation": "A slice shows state stored in the API, not the forwarding state on each node. A fresh connection can still use the old rules before the caller's node syncs."
+  },
+  {
+   "q": "In iptables mode, Checkout opens a new TCP connection to 10.96.24.80:80 and reaches 10.244.2.17:8080. Which component translates the initial packet and keeps later packets on the same backend?",
+   "options": [
+    "The slice controller selects a backend and records the mapping in the slice.",
+    "A kube-proxy worker relays the SYN and stores the mapping in a socket table.",
+    "The node kernel applies DNAT and stores the mapping in connection tracking.",
+    "The cluster DNS server rewrites the destination and caches the mapping for Checkout."
+   ],
+   "answer": 2,
+   "explanation": "In iptables mode, kube-proxy installs rules. The Linux kernel applies destination network address translation and tracks the connection so later packets use the same backend."
+  },
+  {
+   "q": "All three Catalog Pods are ready. Under steady load, Checkout sends hundreds of requests through one long-lived HTTP/2 connection. One Pod handles them all. Why might adding a fourth replica leave that pattern unchanged?",
+   "options": [
+    "The ClusterIP changes on scale-up, but the client keeps its DNS cache entry.",
+    "The existing TCP connection keeps its backend regardless of how many streams it carries.",
+    "The Service selects a backend per HTTP/2 stream, but only after the pool fills.",
+    "The Deployment withholds new replicas from the Service until Checkout closes its sockets."
+   ],
+   "answer": 1,
+   "explanation": "A TCP Service selects a backend for the connection, not for each HTTP/2 stream. More replicas give new connections more possible destinations without redistributing existing ones."
+  },
+  {
+   "q": "Catalog's readiness probe targets the named Pod port http on 8080. The Service instead specifies the numeric targetPort 8081. All Pods show Ready. Which test result is consistent with the misconfiguration?",
+   "options": [
+    "The slice lists port 8080, and direct requests to that port fail.",
+    "The slice lists port 8081, and the Service falls back to the probe port.",
+    "The slice has no addresses, but the ClusterIP still forwards to port 8080.",
+    "The slice lists port 8081, but direct requests to Pod port 8080 succeed."
+   ],
+   "answer": 3,
+   "explanation": "The kubelet checks the Pod on 8080, while the Service takes its destination from targetPort. A ready Pod can therefore appear in a slice on a port where the app is not listening."
+  },
+  {
+   "q": "From catalog-client, a request to a ready endpoint's IP and port succeeds. A separate request to the ClusterIP also succeeds, but a request to http://catalog/catalog fails with 'Could not resolve host'. What should you check next?",
+   "options": [
+    "Inspect node forwarding for the ClusterIP and confirm the expected destination port.",
+    "Check name resolution from catalog-client, including its namespace and DNS search configuration.",
+    "Compare the Service selector with the Deployment template and verify Pod readiness.",
+    "Compare Spring MVC mappings with the readiness probe path and its response status."
+   ],
+   "answer": 1,
+   "explanation": "The direct and ClusterIP calls show that the backend and Service paths work for this caller. The host-resolution error isolates the observed failure to DNS or the client's name-resolution configuration."
+  },
+  {
+   "q": "An in-cluster client needs the ready Catalog Pod addresses directly so it can choose a backend itself. It still wants to look them up under one Kubernetes DNS name. Which configuration meets that requirement?",
+   "options": [
+    "Keep a selector-backed ClusterIP Service and have clients use its ordinary DNS record.",
+    "Use a selector-backed NodePort Service and have clients resolve the Service's name.",
+    "Set clusterIP: None on a selector-backed Service and have clients resolve its name.",
+    "Use an ExternalName Service and point its alias at the Deployment's Kubernetes name."
+   ],
+   "answer": 2,
+   "explanation": "For a selector-backed headless Service, DNS normally returns ready endpoint addresses rather than a virtual IP. The client takes responsibility for choosing among them and adapting to changes."
+  }
+ ]
+}

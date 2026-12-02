@@ -1,0 +1,115 @@
+{
+ "title": "Transaction Propagation and Isolation Quiz",
+ "questions": [
+  {
+   "q": "Both checkouts run at READ_COMMITTED. Each reads the last unit, computes zero in Java, and then runs an unconditional UPDATE that sets stock to zero. Why can both checkouts accept a reservation even if they check the update count?",
+   "options": [
+    "READ_COMMITTED reuses the first query's snapshot, so each update still sees one unit in stock.",
+    "PostgreSQL skips the row lock when two updates assign the same value to the same row.",
+    "Each update matches the SKU, but neither update checks whether a unit is still available.",
+    "PostgreSQL counts the reservation insert together with the stock update when reporting affected rows."
+   ],
+   "answer": 2,
+   "explanation": "An update count of one means the statement updated the matching row; it does not prove the checkout acquired a unit. Both statements can set the row to zero, so neither violates the nonnegative stock constraint."
+  },
+  {
+   "q": "With one unit left, checkout A runs the conditional decrement and leaves its transaction open. B sends the same update and waits. If A rolls back instead of committing and nothing else touches the row, what happens?",
+   "options": [
+    "B proceeds and updates one row because A's decrement did not become permanent.",
+    "B proceeds but updates zero rows because A held the lock when B started.",
+    "B fails with a serialization error because A changed the row after B began.",
+    "B must resend the statement because PostgreSQL cancels waiting updates when A rolls back."
+   ],
+   "answer": 0,
+   "explanation": "A's rollback leaves the unit available. Once the lock is released, B can apply the conditional decrement to the row, which still satisfies `available > 0`."
+  },
+  {
+   "q": "WrongCheckout catches SoldOutException from the proxied Stock service and returns false. The stock statement completed without a SQL error. Why does the caller still receive UnexpectedRollbackException?",
+   "options": [
+    "The outer proxy treats a boolean false as a rollback signal whenever an update affects zero rows.",
+    "The inner call ends the physical transaction, so the outer proxy has no transaction left to commit.",
+    "PostgreSQL aborts the transaction on a zero-row update, but JDBC reports the failure only at commit.",
+    "The inner interceptor marks the shared transaction rollback-only, which the outer commit attempt detects."
+   ],
+   "answer": 3,
+   "explanation": "The unchecked exception crosses the participating Stock proxy, so Spring marks the shared transaction rollback-only. Catching the exception in the outer target method does not clear that marker."
+  },
+  {
+   "q": "A developer removes PickupAliases and puts its SQL in a public method on Checkout annotated with NESTED. The reserve method calls it directly with `this.claimAlias(...)`. What happens when the alias insert hits a duplicate key?",
+   "options": [
+    "The proxy creates a savepoint because the public method carries NESTED, even though Checkout calls it directly.",
+    "The direct call bypasses transaction advice, so no savepoint is created and catching the error cannot recover.",
+    "The direct call suspends the order transaction, so the alias insert runs on an independent connection.",
+    "The outer proxy notices the caught duplicate-key exception and rolls back only the failed alias statement."
+   ],
+   "answer": 1,
+   "explanation": "Calling a method directly on `this` does not cross the Spring proxy. Without a savepoint to roll back to, PostgreSQL leaves the order transaction in a failed state after the rejected insert."
+  },
+  {
+   "q": "AttemptLog commits, Stock decrements inventory, and the alias claim succeeds. Checkout then throws an unchecked exception before returning. What is visible after the caller receives the exception?",
+   "options": [
+    "The attempt remains, but the stock decrement, reservation, and alias are rolled back.",
+    "The attempt and alias remain, but the reservation and stock decrement are rolled back.",
+    "The reservation and alias remain, but the attempt and stock decrement are rolled back.",
+    "The attempt and stock decrement remain, but the reservation and alias are rolled back."
+   ],
+   "answer": 0,
+   "explanation": "Only the attempt used an independently committed transaction. Releasing the alias savepoint did not commit the alias, so it rolls back with the reservation and stock decrement."
+  },
+  {
+   "q": "A proxied REQUIRED method explicitly requests SERIALIZABLE, but its caller already owns a READ_COMMITTED transaction. What does the lesson's JdbcTransactionManager do?",
+   "options": [
+    "It upgrades the shared connection for the inner method, then restores READ_COMMITTED when that method returns.",
+    "It creates a savepoint so the inner method can use SERIALIZABLE without changing the caller's isolation.",
+    "It rejects the join before the inner method body runs because the explicit isolation level is incompatible.",
+    "It suspends the caller's transaction and borrows a second connection at the inner method's isolation."
+   ],
+   "answer": 2,
+   "explanation": "`setValidateExistingTransaction(true)` makes Spring reject an incompatible explicit isolation level. Without that validation, the participating method would normally use the caller's isolation rather than change it."
+  },
+  {
+   "q": "Stock.reserveOne may be called by checkout or by a future repair command. The team wants Spring to reject either call if no transaction already exists, without giving stock an independent commit. Which propagation rule fits?",
+   "options": [
+    "REQUIRED: join the existing transaction or start a transaction for the call.",
+    "MANDATORY: join the existing transaction and reject a call with no transaction.",
+    "SUPPORTS: join the existing transaction or run without a physical transaction.",
+    "NEVER: run without a physical transaction and reject a call inside one."
+   ],
+   "answer": 1,
+   "explanation": "MANDATORY makes the caller responsible for starting the transaction. Stock joins it and cannot commit independently."
+  },
+  {
+   "q": "After updating stock, Checkout calls a REQUIRES_NEW method that tries to update the same inventory row. The pool has a spare connection. Why can checkout still stall?",
+   "options": [
+    "The inner transaction inherits the outer connection holder and waits for the holder to be unbound.",
+    "The manager delays borrowing the spare connection until the outer transaction has released all row locks.",
+    "The inner update waits for the outer snapshot to refresh, while the outer snapshot waits for inner commit.",
+    "The inner transaction waits for the outer row lock, while the outer method waits for the inner call."
+   ],
+   "answer": 3,
+   "explanation": "Spring suspends the outer transaction's association with the calling thread, not the database transaction itself. The outer transaction keeps its lock, and the synchronous inner call cannot return while waiting for that lock."
+  },
+  {
+   "q": "Ten checkout threads each hold an outer connection from a ten-connection pool and are waiting to start AttemptLog. No SQL lock wait is involved. If logging may finish before the order transaction starts, which redesign removes the need for a second connection per checkout?",
+   "options": [
+    "Change AttemptLog to NESTED inside Checkout, so its savepoint preserves the attempt after an order rollback.",
+    "Have a nontransactional coordinator call AttemptLog to completion, then invoke the transactional Checkout method.",
+    "Change AttemptLog to REQUIRED inside Checkout, so the attempt commits when the logging method returns.",
+    "Start Checkout first and move AttemptLog to another thread, then wait for that thread to finish."
+   ],
+   "answer": 1,
+   "explanation": "The coordinator lets the attempt commit and return its connection before checkout borrows one for the order. The two operations keep independent outcomes without holding connections at the same time."
+  },
+  {
+   "q": "At PostgreSQL REPEATABLE_READ, two transactions each see one unit in each of two interchangeable SKUs. Both decide selling one is safe, then decrement different SKU rows and commit. What explains the violation of the rule that one unit must remain?",
+   "options": [
+    "A phantom read let one transaction see a different set of matching rows midway through its work.",
+    "A lost update let one transaction overwrite the other transaction's decrement on the same row.",
+    "Write skew let both transactions act on snapshots that satisfied the rule while updating different rows.",
+    "A dirty read let each transaction include a unit from the other transaction's uncommitted changes."
+   ],
+   "answer": 2,
+   "explanation": "Neither transaction overwrites the other's row. Each decision is valid against its own snapshot, but the combined writes violate a rule spanning both rows."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Distributed Locks Quiz",
+ "questions": [
+  {
+   "q": "A scanner uses `locks:invoice:42:revision:7` and `locks:invoice:42:revision:8`. Both jobs update the same publication row, which accepts only higher revisions. What does this design allow?",
+   "options": [
+    "The lease serializes the renders, but publication can still move backward.",
+    "The lease rejects older renders, but publication can still accept equal revisions.",
+    "The renders can overlap, but publication cannot move to a lower revision.",
+    "The renders can overlap, but publication requires the newer revision to win the lease."
+   ],
+   "answer": 2,
+   "explanation": "The revision-scoped keys do not contend with each other. The conditional database write still prevents an older revision from replacing a newer one."
+  },
+  {
+   "q": "A developer replaces `setIfAbsent` with `SETNX` followed by `PEXPIRE` if `SETNX` succeeds. Which failure exposes a new bug?",
+   "options": [
+    "The worker dies after `SETNX` succeeds, leaving a key with no expiry.",
+    "The worker dies after `PEXPIRE` succeeds, leaving a key that cannot expire.",
+    "The worker pauses before `SETNX` runs, leaving a key without a token.",
+    "The worker times out after `PEXPIRE` succeeds, leaving a key with a longer expiry."
+   ],
+   "answer": 0,
+   "explanation": "`SETNX` can create the key before the separate expiry command runs. A crash in that gap leaves a lease key that Redis will not expire on its own."
+  },
+  {
+   "q": "Using the supplied `RedisInvoiceLocks` inside a pipeline, `setIfAbsent` returns `null`. What happens in `tryAcquire`?",
+   "options": [
+    "It returns an empty result, indicating that another worker holds the key.",
+    "It returns the new lease, since the command was queued for execution.",
+    "It waits for the pipeline to drain before returning the actual result.",
+    "It throws `IllegalStateException` because no immediate result is available."
+   ],
+   "answer": 3,
+   "explanation": "The implementation explicitly rejects a `null` result. A queued command has not provided the immediate acquisition decision that the caller needs."
+  },
+  {
+   "q": "In `InvoiceRenderAttempt.run`, acquisition succeeds, the callback throws, and `release` then throws a `DataAccessException`. What does the caller observe?",
+   "options": [
+    "The Redis exception propagates, and the callback exception is logged.",
+    "The callback exception propagates, and the Redis exception is logged.",
+    "The method returns `false`, and both exceptions are logged separately.",
+    "The callback exception propagates with the Redis exception attached as suppressed."
+   ],
+   "answer": 1,
+   "explanation": "The cleanup handler catches and logs the Redis exception. It neither replaces the callback exception nor attaches anything to it, so the original exception propagates."
+  },
+  {
+   "q": "A caller passes a callback that submits rendering to an executor and returns immediately. Acquisition succeeds and `run` returns `true`. What can the caller conclude?",
+   "options": [
+    "Submission returned normally, and cleanup may have run before rendering began.",
+    "The lease remains held until the executor finishes the submitted task.",
+    "Rendering finished normally, but publication may still be queued.",
+    "Publication accepted the revision, but the lease may already have expired."
+   ],
+   "answer": 0,
+   "explanation": "The method waits for the callback to return, not for work the callback submits. Its `finally` block attempts release as soon as the callback returns."
+  },
+  {
+   "q": "The first direct release after a Redis restart gets `NOSCRIPT` on `EVALSHA`. What does Spring Data Redis do next?",
+   "options": [
+    "It reports the lease as absent without attempting to run the script.",
+    "It compares the token through `GET`, then issues a separate `DEL` on a match.",
+    "It sends the script body with `EVAL` using the same key and token.",
+    "It retries `EVALSHA`, relying on the local script object to register the hash."
+   ],
+   "answer": 2,
+   "explanation": "`EVALSHA` requires the script to be in Redis's script cache. On a cache miss, `EVAL` sends the source so Redis can still execute the comparison and deletion atomically."
+  },
+  {
+   "q": "Worker A replaces the Lua script with separate `GET` and `DEL` commands. Its `GET` returns A's token. Under what sequence can its `DEL` remove B's lease?",
+   "options": [
+    "A's lease remains live, B's acquisition reports contention, and A issues `DEL`.",
+    "A's lease expires, B acquires the same key under a new token, and A issues `DEL`.",
+    "A's lease expires, A issues `DEL` against the absent key, and B acquires it afterward.",
+    "A's lease expires, B acquires a different invoice key, and A issues `DEL`."
+   ],
+   "answer": 1,
+   "explanation": "The earlier `GET` says nothing about the key's value when `DEL` executes. If B acquires the same key in between, the unconditional deletion removes B's lease."
+  },
+  {
+   "q": "The publication row contains revision `8`. A retry produces different PDF bytes for revision `8` and runs the lesson's prepared statement. What is the outcome?",
+   "options": [
+    "The new PDF replaces the old one, and `RETURNING` yields revision `8`.",
+    "The old PDF remains, and `RETURNING` yields the existing revision `8`.",
+    "The old PDF remains, and PostgreSQL raises a duplicate-key exception.",
+    "The old PDF remains, and `RETURNING` yields no row."
+   ],
+   "answer": 3,
+   "explanation": "The conflict update runs only when the incoming revision is strictly greater. An equal revision changes nothing, and `RETURNING` does not report the untouched row."
+  },
+  {
+   "q": "A team moves PDF bytes to object storage but keeps the conditional PostgreSQL pointer update. How should each attempt store its output?",
+   "options": [
+    "Upload to the invoice's stable key, then conditionally publish that same key.",
+    "Upload to an immutable key unique to the attempt, then conditionally publish its pointer.",
+    "Upload to a shared revision key, then rely on SQL to reject duplicate revisions.",
+    "Conditionally publish a pointer to the stable key, then upload while holding the lease."
+   ],
+   "answer": 1,
+   "explanation": "A rejected attempt must not change the bytes behind a pointer readers already use. An immutable key unique to the attempt leaves a rejected upload unreferenced instead of overwriting the visible PDF."
+  },
+  {
+   "q": "A Redis primary acknowledges A's acquisition, then fails before replicating the write. A replica is promoted while A is still rendering. What can happen?",
+   "options": [
+    "B receives contention because A's client retains the acknowledged ownership token.",
+    "B must wait for the original expiry because promotion reconstructs the missing lease.",
+    "B can acquire on the new primary while A continues under its earlier confirmation.",
+    "B can acquire early only if the old primary configured the key for eviction."
+   ],
+   "answer": 2,
+   "explanation": "Asynchronous replication can leave the promoted replica without the acknowledged key. It can admit B without revoking A's ability to keep running."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Basic Types and Column Mapping Quiz",
+ "questions": [
+  {
+   "q": "The warehouse issues SKUs '00042' and '42', stock is known to be empty, and no review decision has been made. Which representation preserves all three facts?",
+   "options": [
+    "Keep both SKUs as text, store stock as 0, and store reviewed as false.",
+    "Convert both SKUs to numbers, store stock as 0, and store reviewed as null.",
+    "Keep both SKUs as text, store stock as 0, and store reviewed as null.",
+    "Keep both SKUs as text, store stock as null, and store reviewed as false."
+   ],
+   "answer": 2,
+   "explanation": "Text preserves the leading zeros, zero records a known empty shelf, and null means no review decision has been made. False means the item was declined."
+  },
+  {
+   "q": "Which pair of calls to changePrice(), considered independently, succeeds for both values under the current rules?",
+   "options": [
+    "new BigDecimal(\"19.900\") and new BigDecimal(\"9999999999.99\")",
+    "new BigDecimal(\"19.999\") and new BigDecimal(\"9999999999.99\")",
+    "new BigDecimal(\"0.0001\") and new BigDecimal(\"9999999999.90\")",
+    "new BigDecimal(\"19.900\") and new BigDecimal(\"10000000000.00\")"
+   ],
+   "answer": 0,
+   "explanation": "Removing the trailing zero from 19.900 is exact. The value 9999999999.99 fits with ten integer digits and two fractional digits. The other pairs require either rounding or more than twelve digits at scale two."
+  },
+  {
+   "q": "A legacy row contains SQL NULL in stock_quantity. If Hibernate reaches that row while stockQuantity is mapped as int, what happens when it populates the entity?",
+   "options": [
+    "Loading fails because Hibernate invokes the public constructor without a count.",
+    "Loading succeeds because Hibernate leaves the primitive at its default of zero.",
+    "Loading succeeds because nullable = false makes JDBC return a zero count.",
+    "Loading fails because Hibernate cannot assign null to the primitive field."
+   ],
+   "answer": 3,
+   "explanation": "Java's default value for an int field does not turn a database NULL into zero. Hibernate uses field access to populate the entity, and an int cannot receive null."
+  },
+  {
+   "q": "You add a private instance field named cachedLabel for a derived label and want Hibernate to ignore it. Where should you put the mapping exclusion in this entity?",
+   "options": [
+    "Put jakarta.persistence.Transient on the displayLabel() method.",
+    "Put jakarta.persistence.Transient on the cachedLabel field.",
+    "Put jakarta.persistence.Transient on a new getCachedLabel() method.",
+    "Put @Column(insertable = false, updatable = false) on the cachedLabel field."
+   ],
+   "answer": 1,
+   "explanation": "The entity uses field access, so the exclusion belongs on the field. Disabling inserts and updates for a column does not make the field unmapped."
+  },
+  {
+   "q": "The database migration is unchanged, but a teammate removes length = 40 from the SKU annotation and removes the constructor's length check. What happens to an otherwise valid insert with a 41-character SKU made entirely of letters?",
+   "options": [
+    "PostgreSQL rejects it because the applied column is still varchar(40).",
+    "The Java constructor still rejects it because it inherits the column length.",
+    "PostgreSQL accepts it because Hibernate no longer declares a length limit.",
+    "Hibernate shortens it to 40 characters using the database column definition."
+   ],
+   "answer": 0,
+   "explanation": "Changing the mapping and constructor does not change the deployed column. PostgreSQL still enforces varchar(40) for the value it receives."
+  },
+  {
+   "q": "An importer inserts 19.999 directly into unit_price on an otherwise valid row. What happens compared with passing new BigDecimal(\"19.999\") to changePrice()?",
+   "options": [
+    "PostgreSQL stores 20.00, while changePrice() also normalizes it to 20.00.",
+    "PostgreSQL stores 19.99, while changePrice() throws ArithmeticException.",
+    "PostgreSQL stores 20.00, while changePrice() throws ArithmeticException.",
+    "PostgreSQL rejects the input, while changePrice() normalizes it to 20.00."
+   ],
+   "answer": 2,
+   "explanation": "PostgreSQL rounds the input to the declared scale before checking the stored value. The Java method uses RoundingMode.UNNECESSARY, so it rejects any input that cannot be represented exactly at scale two."
+  },
+  {
+   "q": "The application starts successfully with ddl-auto: validate, but you suspect the SKU constraint is missing. Which test isolates whether PostgreSQL rejects duplicate SKUs?",
+   "options": [
+    "Insert a valid row using the same ID and SKU as the baseline, then check that it fails.",
+    "Insert a valid row using a new ID and the baseline SKU, then check the reported constraint.",
+    "Query for the baseline SKU after commit, then check that exactly one row matches.",
+    "Insert a valid row using a new ID and SKU, then check that it commits successfully."
+   ],
+   "answer": 1,
+   "explanation": "A new ID rules out a primary-key collision. Checking that the error names uq_catalog_item_sku verifies the intended rule, which startup validation alone does not prove."
+  },
+  {
+   "q": "While tracing unitPrice, you want to distinguish Java-side comparison from JDBC parameter binding and result extraction. Which part of Hibernate's runtime mapping describes each responsibility?",
+   "options": [
+    "JdbcType describes Java comparison; JavaType describes binding and extraction.",
+    "JavaType describes Java comparison; ActionQueue describes binding and extraction.",
+    "ActionQueue describes Java comparison; JdbcType describes binding and extraction.",
+    "JavaType describes Java comparison; JdbcType describes binding and extraction."
+   ],
+   "answer": 3,
+   "explanation": "JavaType describes behavior of the Java value, including comparison. JdbcType describes how values are bound to JDBC statements and extracted from JDBC results."
+  },
+  {
+   "q": "Which trace best matches how Hibernate normally writes and reads unitPrice in this example?",
+   "options": [
+    "Bind it with setBigDecimal(), extract it with getBigDecimal(), and invoke changePrice().",
+    "Bind it with setBigDecimal(), extract it with getBigDecimal(), and assign the field directly.",
+    "Bind it with setString(), extract it with getBigDecimal(), and assign the field directly.",
+    "Bind it with setBigDecimal(), extract it with getDouble(), and invoke the public constructor."
+   ],
+   "answer": 1,
+   "explanation": "Hibernate normally transports this decimal through JDBC's BigDecimal methods. Field access lets it populate unitPrice without calling changePrice()."
+  },
+  {
+   "q": "A test calls persist(), flush(), and then find() for the same ID in one persistence context. Why is a matching price insufficient evidence that JDBC extraction works?",
+   "options": [
+    "Flush defers the insert until commit, so find() cannot see the newly written row.",
+    "Find reads the database but returns the price only after calling changePrice().",
+    "Find can return the already managed instance without extracting the price from a row.",
+    "Flush detaches the original instance, so find() reads from the second-level cache."
+   ],
+   "answer": 2,
+   "explanation": "The persistence context tracks managed instances by identity. Flushing sends pending SQL but does not clear that context, so find() can return the original object."
+  }
+ ]
+}

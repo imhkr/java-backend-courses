@@ -1,0 +1,115 @@
+{
+ "title": "@Async and Virtual Threads Quiz",
+ "questions": [
+  {
+   "q": "A checkout endpoint needs only the inventory result. Its request handler already runs on a virtual thread, and it does no independent work while inventory responds. Which design is the simplest starting point?",
+   "options": [
+    "Submit the call to a virtual-thread executor, then join its future.",
+    "Submit the call to a platform-thread executor, then return its future.",
+    "Call inventory directly on the virtual request thread and use the result.",
+    "Start a separate virtual thread for inventory, then join that thread."
+   ],
+   "answer": 2,
+   "explanation": "The request thread can perform the blocking call itself and release its carrier during supported socket waits. A handoff does not create useful overlap when the handler needs only that result."
+  },
+  {
+   "q": "A virtual quote worker is waiting on a socket operation that lets it unmount from its carrier. What happens to the carrier and the executor's concurrency slot?",
+   "options": [
+    "The carrier can run other work, but the task keeps its slot.",
+    "The carrier can run other work, and the task releases its slot.",
+    "The carrier stays with the worker, but the task releases its slot.",
+    "The carrier stays with the worker, and the task keeps its slot."
+   ],
+   "answer": 0,
+   "explanation": "Unmounting frees the carrier to run other work. Executor admission counts tasks, not mounted threads, so the slot remains occupied until the task wrapper exits."
+  },
+  {
+   "q": "Spring has created the `QuoteWorkers` proxy and the `quoteExecutor` bean, but no quote task has been submitted. What does the configured limit of 32 represent at that point?",
+   "options": [
+    "Thirty-two idle virtual workers waiting to receive submitted tasks.",
+    "Thirty-two reserved carrier threads available to mount quote workers.",
+    "Thirty-two queued tasks that can wait for a worker to start.",
+    "Capacity for thirty-two concurrent tasks, with no quote workers prestarted."
+   ],
+   "answer": 3,
+   "explanation": "`SimpleAsyncTaskExecutor` starts a thread for each admitted task. The concurrency limit caps active tasks without prestarting workers or reserving carriers."
+  },
+  {
+   "q": "A developer assumes the caller receives the exact `CompletableFuture` instance returned by `CompletableFuture.completedFuture(price)` inside `fetchPrice`. What actually crosses the proxy boundary on a successful submission?",
+   "options": [
+    "The caller receives the target's future after the proxy waits for the response.",
+    "The caller receives a submission future that carries the value obtained from the target's future.",
+    "The caller receives a future whose value is the target's future, so it must unwrap twice.",
+    "The caller receives a Spring MVC future that directly drives the worker's HTTP request."
+   ],
+   "answer": 1,
+   "explanation": "The proxy returns the executor's submission future. On the worker thread, the submitted callable invokes the target and obtains the value from the target's already completed future."
+  },
+  {
+   "q": "During one request, the executor admits the price task but rejects the stock task because no slot is available. What should you expect from the lesson's controller?",
+   "options": [
+    "It returns `503`, and the admitted price task can continue running.",
+    "It returns `502` because an admitted dependency task could not complete the quote.",
+    "It waits for pricing to finish and then returns `503` without retrying stock.",
+    "It returns `503`, and the rejection automatically cancels the admitted price task."
+   ],
+   "answer": 0,
+   "explanation": "Stock submission throws on the request thread, so the controller maps the rejection to `503`. The two submissions are separate, and rejecting stock does not undo pricing admission."
+  },
+  {
+   "q": "A developer moves a third blocking `RestClient` call into the existing `thenCombine` function, expecting it to use the quote executor's admission policy. What is the flaw in that assumption?",
+   "options": [
+    "`thenCombine` always submits a new task to the common pool outside the quote executor.",
+    "`thenCombine` always runs on the servlet redispatch thread outside the quote executor.",
+    "`thenCombine` can run inline or on a completing thread without separately submitting the call.",
+    "`thenCombine` resubmits the function to the quote executor only when both inputs are already complete."
+   ],
+   "answer": 2,
+   "explanation": "The non-async combination is not a separate executor task. The blocking call can therefore hold up whichever thread runs the combination, without a new admission check."
+  },
+  {
+   "q": "The servlet request is already running on a virtual thread. `SameBeanLookup.check()` calls `this.onWorker()`, while `ProxyBackedLookup.check()` calls `lookup.onWorker()` through the injected reference. Both report `virtual=true`. What observation distinguishes the paths?",
+   "options": [
+    "Both calls use the request thread because their method bodies return completed futures.",
+    "The direct call uses the request thread, while the admitted proxied call uses a `quote-` worker.",
+    "The direct call uses a carrier thread, while the proxied call stays on the virtual request thread.",
+    "Both calls use quote workers because `@Async` applies regardless of how the method is reached."
+   ],
+   "answer": 1,
+   "explanation": "A call through `this` bypasses the proxy and runs on the current thread. The injected proxy submits a task to the named executor, which starts a separate virtual thread."
+  },
+  {
+   "q": "A developer marks only `fetchPrice` as `final`. The `QuoteWorkers` class remains non-final, and the application still uses class-based proxies. What changes when the controller calls the worker methods?",
+   "options": [
+    "Bean creation fails because every method of a proxied class must be overridable.",
+    "Spring switches to an interface proxy and continues submitting both methods as before.",
+    "The price call still submits normally, while the stock call switches to inline execution.",
+    "The price call runs on the calling thread, while the stock call can still be submitted."
+   ],
+   "answer": 3,
+   "explanation": "A class-based proxy can subclass `QuoteWorkers` but cannot override a final method to intercept it. The non-final stock method remains eligible for async advice."
+  },
+  {
+   "q": "An inventory call is still reading its response when Spring MVC reaches the configured two-second async request timeout. Which statement about the inventory task follows from the lesson?",
+   "options": [
+    "MVC interrupts the task, and the executor releases its slot immediately.",
+    "MVC can end the HTTP wait, but the inventory task keeps its slot until it exits.",
+    "MVC marks the task complete and releases its slot while the socket remains open.",
+    "MVC must keep waiting until the outbound client's read timeout reports a failure."
+   ],
+   "answer": 1,
+   "explanation": "The MVC timeout governs how long the servlet request waits for its result. It does not by itself stop the worker, whose slot remains occupied until its task wrapper exits."
+  },
+  {
+   "q": "A quote service receives 120 requests per second. Each quote needs one pricing task that holds a slot for 50 ms on average and one inventory task that holds a slot for 250 ms on average. Approximately how many concurrent slots does this offered load require on average, before bursts?",
+   "options": [
+    "18 slots: use the mean task duration per quote.",
+    "30 slots: use the longer task duration per quote.",
+    "36 slots: use the sum of the two task durations per quote.",
+    "72 slots: apply the sum of the task durations to each outbound call."
+   ],
+   "answer": 2,
+   "explanation": "Pricing needs about 120 × 0.05 = 6 slots, and inventory needs about 120 × 0.25 = 30. Overlapping the calls reduces the quote's elapsed wait, but each task still occupies its own slot."
+  }
+ ]
+}

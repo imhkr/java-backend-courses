@@ -1,0 +1,115 @@
+{
+ "title": "The Strangler Fig Migration Quiz",
+ "questions": [
+  {
+   "q": "A support console uses the same status URL as the dashboard but must see a shipment correction immediately after it commits. The dashboard tolerates a short delay. Which cut preserves both clients' expectations without changing the public URL?",
+   "options": [
+    "Move both clients once the projection meets the dashboard's freshness target.",
+    "Move both clients, but let the console retry projection responses that return 404.",
+    "Keep console reads on legacy and pilot projection reads for eligible dashboard customers.",
+    "Move the console first, but give its projection requests a longer timeout."
+   ],
+   "answer": 2,
+   "explanation": "A freshness target does not guarantee read-after-write consistency. A lagging projection can return a successful response with the old status, so retrying only missing orders does not protect the console."
+  },
+  {
+   "q": "The legacy and projection router deployments are already running. Which change moves only the pilot cohort to the projection without restarting either deployment?",
+   "options": [
+    "Change the entry point's cohort rule to select the prepared projection deployment.",
+    "Edit the legacy deployment's target setting and wait for its RestClient to refresh.",
+    "Place both deployments in one upstream pool and let it balance pilot requests.",
+    "Add a projection target header at the entry point and keep forwarding to legacy."
+   ],
+   "answer": 0,
+   "explanation": "Each router builds its RestClient for one destination at startup. The entry point can switch a stable cohort between deployments without changing the running routers."
+  },
+  {
+   "q": "The selected backend returns 429 with a small JSON body, Retry-After: 5, and Cache-Control: max-age=60. There is no Content-Encoding header. What does StatusRouter return?",
+   "options": [
+    "A 502 with no body, Cache-Control: no-store, and no Retry-After header.",
+    "A 429 with the JSON body, Cache-Control: max-age=60, and Retry-After: 5.",
+    "A 429 with the JSON body and Cache-Control: no-store, but no Retry-After header.",
+    "A 429 with the JSON body, Cache-Control: no-store, and Retry-After: 5."
+   ],
+   "answer": 3,
+   "explanation": "The exchange callback handles the 429 directly. The router preserves the upstream status and bounded body, copies Retry-After, and sets its own no-store cache policy."
+  },
+  {
+   "q": "FallbackStatusRead returns the correct legacy body after the projection wrongly answers 404 for an order's owner. Which change exposes the defect to the caller and leaves recovery under rollout control?",
+   "options": [
+    "Retry only after projection responses of 404, and log each disagreement before returning legacy data.",
+    "Return the projection's 404 without a second call, and roll back through the entry point if needed.",
+    "Retry only after transport failures, and use those retries to move individual requests back to legacy.",
+    "Compare both responses on each pilot request, and use the legacy answer when the statuses differ."
+   ],
+   "answer": 1,
+   "explanation": "By default, retrieve() turns a 404 into an exception that the broad catch block intercepts. Returning the chosen backend's response makes the mismatch visible; rollback changes where future requests go."
+  },
+  {
+   "q": "A transaction allocates journal ID 40 but has not committed. Another transaction commits ID 41. A backfill records MAX(id) = 41, establishes its source snapshot, and later consumes only journal IDs greater than 41. Transaction 40 commits after the snapshot begins. What happens to its change?",
+   "options": [
+    "Neither input includes the change, because it missed the snapshot and fails the ID filter.",
+    "The feed includes the change because its transaction commits after the watermark was recorded.",
+    "The snapshot includes the change if its order row is copied after transaction 40 commits.",
+    "The snapshot includes the change because ID 40 was allocated before the snapshot began."
+   ],
+   "answer": 0,
+   "explanation": "The snapshot cannot see a transaction that was still uncommitted when it began, and the ID filter excludes 40 even after it commits. A retained, resumable position in the committed feed avoids treating allocated IDs as commit order."
+  },
+  {
+   "q": "The projector commits a batch to the Status DB, then crashes before saving its durable feed position. The feed still retains the batch. What should happen on restart?",
+   "options": [
+    "Skip the batch because a successful Status DB commit also advances the saved feed position.",
+    "Resume from the saved position and overwrite stored rows in the order entries arrive.",
+    "Resume from the saved position and let the revision guard make replay safe.",
+    "Start at the newest feed position because the projection already contains the committed batch."
+   ],
+   "answer": 2,
+   "explanation": "The saved position can lag the committed projection, so the batch can be delivered again. The guarded write leaves an equal or newer stored revision unchanged."
+  },
+  {
+   "q": "The projection starts with a visible revision 22. It applies a revision 24 tombstone, then receives a visible revision 23 for the same owner. Cleanup physically deletes the tombstone, and revision 23 is replayed. What does the authenticated owner see just before cleanup and after the replay commits?",
+   "options": [
+    "A 404 before cleanup, then another 404 because revision 23 is still stale.",
+    "A 404 before cleanup, then a 200 with the status from revision 23.",
+    "A 200 with the status from revision 23 before cleanup and after the replay.",
+    "A 200 with the status from revision 22 before cleanup, then a 404."
+   ],
+   "answer": 1,
+   "explanation": "The tombstone hides the order and blocks older revisions while it exists. Once removed, there is no conflicting row, so the replay can insert a visible revision 23."
+  },
+  {
+   "q": "Orders can now be transferred to a new owner. The former owner must lose access as soon as the transfer commits, but the projection can lag. Which change meets that requirement?",
+   "options": [
+    "Include the new owner in the feed entry and keep authorizing against the projected row.",
+    "Shorten the freshness target and keep checking the customer subject in the Status DB.",
+    "Require fresh bearer tokens and keep matching the verified subject against the projected owner.",
+    "Keep these reads on a path that checks ownership against the authoritative order record."
+   ],
+   "answer": 3,
+   "explanation": "A valid token establishes identity, not current ownership of the order. Until the transfer reaches the projection, its old ownership value can still authorize the former owner."
+  },
+  {
+   "q": "A shadow check for the same authorized customer gets SHIPPED at revision 18 from legacy and PAID at revision 17 from the projection. Once the projector catches up, both return SHIPPED at revision 18. How should the team interpret the result?",
+   "options": [
+    "Count the first pair as full parity because both paths authorized the customer and returned 200.",
+    "Measure the initial difference as lag and compare status values at matching revisions.",
+    "Count the first pair as a mapping defect because both results represent the same order.",
+    "Discard the first pair because later agreement makes the initial delay irrelevant to rollout."
+   ],
+   "answer": 1,
+   "explanation": "The initial responses describe different committed revisions, so the status mismatch does not establish a mapping defect. The time until the newer revision appears still matters for the freshness gate."
+  },
+  {
+   "q": "Overnight, the last processed event timestamp gets older, but normal status reads still succeed. Which check best distinguishes an idle pipeline from a stalled one?",
+   "options": [
+    "Compare several long-unchanged orders and verify that both stores still return matching statuses.",
+    "Increase shadow read volume and verify that projection latency stays near the legacy baseline.",
+    "Commit a known test change and check whether its revision appears within the freshness target.",
+    "Check whether the consumer position remained unchanged while the last processed event grew older."
+   ],
+   "answer": 2,
+   "explanation": "Old rows can remain readable whether the feed is idle or broken. A known committed change tests whether the pipeline can deliver and apply new data."
+  }
+ ]
+}

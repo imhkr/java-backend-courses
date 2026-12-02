@@ -1,0 +1,115 @@
+{
+ "title": "TLS and Mutual TLS Quiz",
+ "questions": [
+  {
+   "q": "Pricing’s certificate expires while it has an established keep-alive connection to Orders. A request on that connection succeeds, but a new full handshake with the same certificate fails. What explains the difference?",
+   "options": [
+    "The existing connection checks expiry only when Pricing sends a different HTTP method.",
+    "The existing connection uses Orders’ server certificate in place of Pricing’s expired certificate.",
+    "The existing connection does not repeat client certificate validation for each HTTP request.",
+    "The existing connection renews Pricing’s certificate implicitly when it reuses the TLS session."
+   ],
+   "answer": 2,
+   "explanation": "Client certificate validity is checked during full-handshake path validation. Sending another HTTP request over an established TLS connection does not rerun that handshake."
+  },
+  {
+   "q": "A fresh TLS 1.3 handshake contains `CertificateRequest`, but Pricing sends no client certificate and Orders still processes HTTP. Which connector setting best explains the trace?",
+   "options": [
+    "`want`, which requests the credential but permits its absence.",
+    "`need`, which defers the requirement until Spring Security runs.",
+    "`none`, which requests the credential but skips proof verification.",
+    "`need`, which accepts an empty client certificate on a full handshake."
+   ],
+   "answer": 0,
+   "explanation": "`want` asks for a certificate without requiring one. It still validates a certificate if the client presents one."
+  },
+  {
+   "q": "Pricing connects to `https://127.0.0.1:8443`. Orders presents the lab server leaf, which chains correctly but has only `DNS:localhost` as its SAN. Which check rejects the connection?",
+   "options": [
+    "Client EKU validation, because a URI SAN cannot accompany an IP destination.",
+    "Server trust validation, because a CA certificate must also name the destination.",
+    "Client URI extraction, because the workload URI must match the destination address.",
+    "Server endpoint identification, because the leaf does not name the URL’s IP address."
+   ],
+   "answer": 3,
+   "explanation": "The trusted chain establishes which issuer vouched for the leaf. Endpoint identification independently checks the URL host; `DNS:localhost` does not match `127.0.0.1`."
+  },
+  {
+   "q": "A developer replaces Pricing’s server trust manager with a trust-all implementation but retains HTTPS hostname checking. What risk remains?",
+   "options": [
+    "A trusted issuer can present a wrong-host certificate without failing the hostname check.",
+    "An untrusted issuer can mint a certificate for the expected host and impersonate Orders.",
+    "A peer can reuse Orders’ public certificate without proving possession of its private key.",
+    "A peer can replace Pricing’s client identity by sending the expected DNS name."
+   ],
+   "answer": 1,
+   "explanation": "Hostname checking tests the name on the certificate, not whether the issuer is trusted. A peer can present an untrusted leaf bearing the expected name and prove possession of its own matching key."
+  },
+  {
+   "q": "A handshake trace shows that Orders validated Pricing’s certificate chain but rejected Pricing’s `CertificateVerify`. What did the chain check fail to establish?",
+   "options": [
+    "That Pricing could use the leaf’s private key to sign this handshake transcript.",
+    "That Pricing’s account had the authority required by the requested HTTP route.",
+    "That Pricing’s certificate could be linked to a configured client trust anchor.",
+    "That Pricing verified the server’s `Finished` message before making an HTTP request."
+   ],
+   "answer": 0,
+   "explanation": "A valid chain binds the leaf’s identity to a public key. `CertificateVerify` proves that the peer can use the corresponding private key in this handshake."
+  },
+  {
+   "q": "Orders adds a second client CA that may issue the exact Pricing URI. A leaf from that CA passes TLS and carries that URI. How does the lesson’s Security configuration handle it?",
+   "options": [
+    "It denies access because the account lookup implicitly includes the original issuing CA.",
+    "It denies access because two trusted CAs make a single URI SAN ambiguous.",
+    "It grants the same account because the lookup key is the URI, not the trust anchor.",
+    "It grants access only if the new certificate keeps the original leaf’s serial number."
+   ],
+   "answer": 2,
+   "explanation": "The application looks up the exact URI without including the issuer or trust anchor. Only CAs authorized to issue the mapped identities should be trusted on this listener, unless validation enforces the namespace-to-anchor binding separately."
+  },
+  {
+   "q": "A client leaf passes TLS and contains two URI SANs: the approved Pricing URI and a different workload URI. What does `WorkloadUriExtractor` do?",
+   "options": [
+    "It uses the first URI because the certificate parser preserves SAN ordering.",
+    "It rejects the credential when it encounters the second URI SAN.",
+    "It falls back to the subject CN because neither URI has unique priority.",
+    "It uses the approved URI because the account store can disambiguate the entries."
+   ],
+   "answer": 1,
+   "explanation": "The extractor requires exactly one URI SAN. It rejects a second URI rather than selecting one by order or account membership."
+  },
+  {
+   "q": "Orders replaces its unscoped security chain with one using `securityMatcher(\"/internal/**\")`. No other chain exists. A caller with a valid client certificate requests `/reports`. What is true?",
+   "options": [
+    "TLS uses optional client authentication because `/reports` is outside the chain matcher.",
+    "TLS still applies, and the scoped chain’s `denyAll()` also covers `/reports`.",
+    "TLS does not apply to `/reports`, but the scoped chain still checks its authority.",
+    "TLS still applies, but no Spring Security chain applies its route rules to `/reports`."
+   ],
+   "answer": 3,
+   "explanation": "The connector’s mTLS policy applies before the HTTP path is known. A chain’s `anyRequest()` rule governs only requests that first match that chain."
+  },
+  {
+   "q": "A monitoring probe cannot present a certificate. Which change lets it reach health without weakening the existing Orders connector’s client-authentication policy?",
+   "options": [
+    "Add a higher-priority Spring Security chain with `permitAll()` for the health path.",
+    "Put health on a separate restricted listener with its own explicit security policy.",
+    "Keep the same listener and map the missing certificate to a health-only account.",
+    "Switch the existing listener to `want` and exempt health from the authority check."
+   ],
+   "answer": 1,
+   "explanation": "With `client-auth: need`, a certificate-less probe fails before route rules can run. A separate restricted listener can admit the probe while preserving required client authentication on the Orders connector."
+  },
+  {
+   "q": "Boot creates embedded Tomcat in `onRefresh()`, then spends 20 seconds building a non-lazy singleton. When can Pricing connect to the Orders listener?",
+   "options": [
+    "As soon as Tomcat is created in `onRefresh()`, even though servlet dispatch waits.",
+    "As soon as `SslBundles` is available, because bundle creation binds the connector.",
+    "When `WebServerStartStopLifecycle` starts it during `finishRefresh()`, after singleton creation.",
+    "After the first controller is instantiated, because that event starts the connector."
+   ],
+   "answer": 2,
+   "explanation": "Constructing Tomcat is separate from starting its listener. Boot starts the web-server lifecycle during `finishRefresh()`, after non-lazy singletons are built."
+  }
+ ]
+}

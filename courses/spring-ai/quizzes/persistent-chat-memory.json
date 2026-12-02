@@ -1,0 +1,115 @@
+{
+ "title": "Persistent Chat Memory Quiz",
+ "questions": [
+  {
+   "q": "A support assistant must keep the same 30-message window but remember conversations after a restart. Which change addresses the cause without changing the window policy?",
+   "options": [
+    "Replace the memory advisor and keep its current in-memory repository.",
+    "Replace the window policy and keep its current in-memory repository.",
+    "Replace the in-memory repository and keep its current window policy.",
+    "Replace the model provider and keep its current in-memory repository."
+   ],
+   "answer": 2,
+   "explanation": "The repository determines where messages live. A JDBC repository can preserve them across restarts while MessageWindowChatMemory continues to enforce the same limit."
+  },
+  {
+   "q": "The JDBC memory starter creates the table in PostgreSQL, but history still vanishes on restart. Your custom ChatMemory bean returns MessageWindowChatMemory.builder().maxMessages(30).build(). What is the most direct fix?",
+   "options": [
+    "Inject the auto-configured repository and pass it to the memory builder.",
+    "Inject the auto-configured data source and use it to initialize the schema.",
+    "Remove the custom bean and pass the window size to the model builder.",
+    "Keep the custom bean and register the memory advisor on each request."
+   ],
+   "answer": 0,
+   "explanation": "The custom bean uses its own in-memory repository unless the builder is given the JDBC-backed repository explicitly. A table can exist without the application writing to it."
+  },
+  {
+   "q": "The same application starts successfully against an embedded database but the first memory query fails against a fresh PostgreSQL database because the table is missing. The JDBC starter is present, and no migration has run. What explains the difference?",
+   "options": [
+    "The repository creates its table on the first write, not on the first read.",
+    "The custom ChatMemory bean disables schema initialization for PostgreSQL.",
+    "The PostgreSQL schema is initialized only after the memory advisor is called.",
+    "The default initialization mode creates the schema only for embedded databases."
+   ],
+   "answer": 3,
+   "explanation": "The default initialization mode targets embedded databases. PostgreSQL needs explicit initialization or a migration that creates the table."
+  },
+  {
+   "q": "Alice and Bob both send the client-supplied key cart-42. Why does deriving the repository ID from the authenticated caller and that key matter?",
+   "options": [
+    "It keeps a caller from starting two conversations with different keys.",
+    "It makes the same client key resolve to a different history for each caller.",
+    "It serializes requests when two callers submit the same client key.",
+    "It keeps a caller's stored history available after their identity changes."
+   ],
+   "answer": 1,
+   "explanation": "The authenticated identity scopes the key, so Bob's cart-42 does not address Alice's cart-42. This separates histories; it does not serialize requests."
+  },
+  {
+   "q": "A conversation holds six ordinary messages, the window limit is eight, and a successful turn adds one user message and one assistant message. No other request touches that conversation. What does saveAll persist?",
+   "options": [
+    "It replaces the six existing rows with the full eight-message list.",
+    "It appends two new rows to the six without rewriting the earlier rows.",
+    "It replaces the six existing rows with only the two messages from this turn.",
+    "It updates the two oldest rows in place and leaves the other four untouched."
+   ],
+   "answer": 0,
+   "explanation": "The memory policy passes the entire retained list to saveAll, which deletes the existing conversation rows and inserts that list. No messages are evicted in this case."
+  },
+  {
+   "q": "Two pods both read the same four-message stored list while preparing an update. Each adds its own turn, and both replacements succeed in sequence. Why can the first turn disappear even though each replacement is transactional?",
+   "options": [
+    "The second transaction commits before its own message inserts become visible.",
+    "The second model response was generated before the first response was returned.",
+    "The later replacement uses a list built before the earlier turn was written.",
+    "The first transaction trims its own turn before the second update begins."
+   ],
+   "answer": 2,
+   "explanation": "A transaction makes each replacement atomic, but it does not make a list built from an earlier read current. The later replacement can omit the first writer's turn."
+  },
+  {
+   "q": "Both pods already serialize requests per conversation with an in-process lock, yet simultaneous requests routed to different pods still lose turns. Which change addresses that gap?",
+   "options": [
+    "Use one in-process lock per pod instead of separate locks per conversation.",
+    "Use cross-replica coordination keyed by conversation ID around each turn.",
+    "Add a retry around the transactional replacement whenever the model returns.",
+    "Use separate database connection pools for conversation reads and writes."
+   ],
+   "answer": 1,
+   "explanation": "A lock in one process cannot coordinate with another process. Cross-replica serialization lets each turn load the history after the preceding turn has been saved."
+  },
+  {
+   "q": "After a successful model call, the advisor adds only the new messages. Why does the window policy read the repository again before writing?",
+   "options": [
+    "It needs to find the model response, which is already stored as a row.",
+    "It needs to measure the combined prompt in tokens before filtering rows.",
+    "It needs to recover the conversation ID from the latest stored message.",
+    "It needs the stored list to merge with the new messages before trimming."
+   ],
+   "answer": 3,
+   "explanation": "The added batch is not a full snapshot. The window policy loads the stored messages, combines them with the incoming batch, and saves the retained list."
+  },
+  {
+   "q": "A 30-message window works well for short chats but exceeds the model's input budget when customers paste long diagnostic reports. Which adjustment directly targets the failure?",
+   "options": [
+    "Tune conversation retention using the age of the oldest stored message.",
+    "Measure prompt tokens and enforce a token budget when building the prompt.",
+    "Replace JDBC memory with in-memory storage while keeping the same window.",
+    "Keep the message count unchanged and lower the model's output token limit."
+   ],
+   "answer": 1,
+   "explanation": "A message-count limit does not cap the size of individual messages. Budget the input in tokens so a few large reports cannot exhaust the prompt budget."
+  },
+  {
+   "q": "A deployment uses Flyway to manage the chat-memory table and runs multiple application replicas. Which setup gives schema ownership to Flyway?",
+   "options": [
+    "Set initialize-schema to always and let Flyway inspect the resulting table.",
+    "Set initialize-schema to embedded and let the first replica apply the starter script.",
+    "Set initialize-schema to never and create the table through a Flyway migration.",
+    "Set initialize-schema to always and have Flyway manage only the table's index."
+   ],
+   "answer": 2,
+   "explanation": "Turning off starter initialization makes Flyway the sole owner of the schema. Replicas no longer try to run the starter's table script at startup."
+  }
+ ]
+}

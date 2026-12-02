@@ -2,114 +2,114 @@
  "title": "The EntityManager Quiz",
  "questions": [
   {
-   "q": "What does EntityManager.persist(entity) return?",
+   "q": "A write transaction finds ticket 42, changes its subject, and finds ticket 42 again before flushing. What does the second ordinary find return?",
    "options": [
-    "A boolean indicating whether the insert succeeded",
-    "A new copy of the entity that is the managed instance",
-    "void; the caller keeps using the same object instance",
-    "An Optional wrapping the persisted entity instance"
+    "A fresh instance with the committed subject, because no update has run yet.",
+    "A fresh instance with the changed subject, copied from the managed ticket.",
+    "The same instance with the changed subject, resolved by persistent identity.",
+    "The same instance with the committed subject, refreshed by the second lookup."
    ],
    "answer": 2,
-   "explanation": "persist() makes the existing object managed in the persistence context and returns nothing, so the caller continues to use the same object reference."
+   "explanation": "The persistence context keeps one managed instance per persistent identity. An ordinary find of an already managed ticket returns that instance without refreshing it from the database, so the caller sees the in-memory change."
   },
   {
-   "q": "What does entityManager.find(CourseEnrollment.class, id) return when no matching row exists?",
+   "q": "A caller receives the TicketView from TicketService.rename. The service joined the caller's existing write transaction, which later rolls back. What does the returned view establish?",
    "options": [
-    "null, with no exception thrown by find itself",
-    "A new unmanaged entity carrying the given identifier",
-    "An empty Optional wrapping the missing row state",
-    "An EntityNotFoundException raised immediately by find"
+    "It shows the subject copied inside the transaction, not that the change committed.",
+    "It shows the rename committed independently, even though the outer transaction rolled back.",
+    "It shows the update reached PostgreSQL, even though the outer transaction later rolled back.",
+    "It shows the transaction completed successfully, leaving only resource cleanup to the caller."
    ],
    "answer": 0,
-   "explanation": "find() returns null when no matching row exists, so the caller must check for null. It is getReference() that can surface EntityNotFoundException later."
+   "explanation": "The method builds the DTO from the managed object. Because the service joined an existing transaction, its return implies neither a flush nor a commit. The outer boundary controls the outcome."
   },
   {
-   "q": "In a rename method, a developer loads a managed CourseEnrollment, changes its student name, and then calls entityManager.merge(enrollment) before returning. What is the best assessment?",
+   "q": "In a write transaction, code calls new Ticket(99L, \"Refund\") and then entityManager.persist(ticket). The persist call returns normally. What can the code conclude at that point?",
    "options": [
-    "The merge call is required so that Hibernate notices the field change at all",
-    "The merge call should replace the find() call, because merge always loads the row",
-    "The merge call creates a second managed copy, which is the correct way to update rows",
-    "The merge call is unnecessary here, because the managed entity's field change is already detected"
+    "The ticket is detached, and the assigned ID lets Hibernate insert it at commit.",
+    "The ticket is managed, and PostgreSQL has already accepted its primary key.",
+    "The ticket is still new, and assigning the ID guarantees a successful insert.",
+    "The ticket is managed, but a duplicate primary key could still cause failure."
    ],
    "answer": 3,
-   "explanation": "merge() is intended for copying the state of a detached entity into a managed instance. For an entity already managed in the current context, changing its fields is enough; merge() is not needed for this update."
+   "explanation": "Persist makes the new ticket managed and schedules its insertion. A normal return does not prove the insert ran or that the assigned ID is available; a duplicate can surface at flush or transaction completion."
   },
   {
-   "q": "Which statement correctly describes the difference between flushing and committing?",
+   "q": "A detached Ticket is passed to merge in a new write transaction. The returned Ticket is ignored, and the caller then renames only the original object. Which behavior should the caller expect?",
    "options": [
-    "Flushing makes the transaction's database changes durable, while committing only sends pending SQL",
-    "Flushing sends pending SQL to the database without committing the transaction",
-    "Committing sends pending SQL, while flushing rolls back uncommitted changes in the transaction",
-    "Flushing and committing are the same operation performed under different names by Spring"
+    "The later rename is tracked because merge enrolled the original object in the context.",
+    "The later rename is not tracked because merge returned a separate managed instance.",
+    "The later rename is tracked because both objects represent the same persistent identity.",
+    "The later rename is not tracked because merge defers attaching either object until commit."
    ],
    "answer": 1,
-   "explanation": "A flush sends pending SQL, which may happen before commit, but it does not commit the transaction. Commit is what makes the transaction's database changes durable."
+   "explanation": "Merge copies state from the supplied object into a managed instance and returns that instance. The original stays detached. Changing it after the copy does not change the managed instance."
   },
   {
-   "q": "A @DataJpaTest renames an enrollment through the service, then checks the result with entityManager.find() without calling flush() or clear(). Why can this test pass even though the update may not have reached the database?",
+   "q": "Open EntityManager in View is off, and BrokenTicketEditor.rename runs without an outer transaction. It returns a new subject, but a separate read still shows the old subject. Where is the bug?",
    "options": [
-    "find() returns the managed instance from the persistence context, so the assertion reads in-memory state",
-    "The find() call always runs a fresh SELECT that bypasses the persistence context",
-    "The test's entity manager rejects the update, so the test reads the original stored value",
-    "The test transaction is committed automatically, so the assertion reads the database directly"
+    "The reader closes its transaction before the editor changes the returned ticket.",
+    "The editor copies the subject before Hibernate can refresh the ticket at commit.",
+    "The reader's proxy returns the ticket before the read-only transaction has completed.",
+    "The editor relies on field access even though the rename method changes the subject."
    ],
    "answer": 0,
-   "explanation": "Within the same persistence context, find() returns the managed instance with its in-memory changes. Flushing and clearing the context force the check to reflect what was written to the database."
+   "explanation": "The reader owns the transaction and completes it before returning to the editor. With no request-scoped entity manager keeping the context open, the returned ticket is detached when the editor changes it."
   },
   {
-   "q": "A web request loads an enrollment with a lazy course association inside a service transaction. The controller later reads that association after the transaction and persistence context have closed. What is the most appropriate fix?",
+   "q": "An unannotated public service method calls this.writeTicket(...), where writeTicket is public, non-final, and annotated with @Transactional. There is no existing transaction. What fixes the boundary in Spring's default proxy mode?",
    "options": [
-    "Make the controller create a new EntityManager and call the lazy getter on it",
-    "Disable the transaction proxy so the association loads through the controller",
-    "Load the data needed by the use case within the transaction, or return a DTO",
-    "Mark the entity class as @Transactional so it can be accessed from any layer"
+    "Move the annotation to the entity's rename method so dirty checking starts at mutation.",
+    "Inject the shared EntityManager into a helper so proxy delegation starts the write transaction.",
+    "Annotate the public entry point and invoke that entry point through the Spring bean.",
+    "Keep the annotation on the helper and make the direct self-call through a local variable."
    ],
    "answer": 2,
-   "explanation": "Lazy associations generally need an open persistence context to load, and accessing them after it closes can throw LazyInitializationException. Loading the needed data within the transaction or returning a DTO avoids this."
+   "explanation": "An invocation through the Spring proxy can receive transaction advice. A direct self-call bypasses the proxy regardless of whether it uses this or a local reference to the same target."
   },
   {
-   "q": "A user loads an enrollment in one HTTP request. In a later request, the application calls find() for the same identifier. What is true?",
+   "q": "A standalone rename changes the subject and explicitly flushes. The UPDATE succeeds, but the method then throws an uncaught IllegalStateException. Under Spring's default rollback rules, what does a later transaction read?",
    "options": [
-    "The later request reuses the earlier managed object, because the persistence context is application-wide",
-    "The later request usually uses a new persistence context, so it does not reuse the earlier managed instance",
-    "The later request is blocked until the earlier entity manager is closed by the framework",
-    "The later request receives the earlier object only if the entity was marked as a singleton"
+    "The new subject, because the successful flush committed the subject change.",
+    "The old subject, because rollback undoes SQL executed by the earlier flush.",
+    "The new subject, because rollback discards only changes still waiting to flush.",
+    "The old subject, because explicit flush postpones SQL until the method returns."
    ],
    "answer": 1,
-   "explanation": "A persistence context belongs to an entity manager and is not an application-wide cache. A later request usually gets a new persistence context and its own loading behavior."
+   "explanation": "IllegalStateException is a runtime exception, so it triggers rollback by default. Flush sent the update to PostgreSQL inside the transaction; it did not commit it."
   },
   {
-   "q": "Which statement about EntityManagerFactory and EntityManager is correct?",
+   "q": "A service renames a ticket and may throw IOException afterward. The business rule requires that a propagated IOException abort the write. How should the service declare this under the default rollback policy?",
    "options": [
-    "The factory tracks managed entities for each unit of work, and each entity manager is shared across all transactions in the application.",
-    "The entity manager is built once and is safe for concurrent use, while the factory holds a separate persistence context for each request thread.",
-    "Both are thread-safe, so a single entity manager can be stored in a singleton service field without any risk to concurrent requests.",
-    "The factory is normally built once and is safe for concurrent use, while an entity manager holds state and must not be shared between threads."
+    "Declare IOException in the signature and leave the default rollback rules unchanged.",
+    "Flush before throwing IOException and let the transaction advice infer the rollback.",
+    "Mark the transaction read-only and let the provider roll back the failed write.",
+    "Set rollbackFor to IOException on the transactional service entry point."
    ],
    "answer": 3,
-   "explanation": "The EntityManagerFactory is created once and is safe for concurrent use. An EntityManager holds state, including the persistence context, so it is not thread-safe and should not be shared."
+   "explanation": "IOException is checked, so it does not trigger rollback by default. Setting rollbackFor on the transactional boundary explicitly makes a propagated IOException abort the write."
   },
   {
-   "q": "Why can a singleton EnrollmentService safely declare an injected EntityManager field?",
+   "q": "Two request threads call the same singleton TicketService bean, each starting a separate write transaction. Why can both calls use the same injected EntityManager reference?",
    "options": [
-    "Spring copies the entity manager for each request thread and stores the copy in the singleton's field, so calls from different threads never overlap.",
-    "Spring injects a shared proxy that routes each call to the entity manager bound to the current transaction, so the singleton does not hold one thread-unsafe instance.",
-    "Spring marks the injected field as volatile, which serializes calls to the entity manager across all request threads so they cannot interleave.",
-    "Spring creates a new singleton service instance for every transaction, so each service object owns its own entity manager for its lifetime."
+    "The reference points to a single Hibernate session that serializes both requests.",
+    "The reference points to a proxy that delegates to each transaction's bound entity manager.",
+    "The reference points to one persistence context that partitions entities by request thread.",
+    "The reference points to the factory, which makes a fresh session for each method call."
    ],
    "answer": 1,
-   "explanation": "The injected EntityManager is a Spring-managed proxy. Each call is routed to the entity manager associated with the current transaction, which is why the singleton field is safe to hold."
+   "explanation": "The injected object is Spring's shared proxy, not a shared Hibernate session. It resolves the actual entity manager associated with the current transaction on each thread."
   },
   {
-   "q": "A CourseEnrollment uses GenerationType.IDENTITY, and a @Transactional method calls entityManager.persist(enrollment). Which statement about the identifier is accurate?",
+   "q": "With normal automatic flushing, a transaction renames ticket 42 and then queries for tickets with the new subject. Why might an UPDATE appear in the SQL log before the query's SELECT?",
    "options": [
-    "Hibernate always defers the INSERT until commit, so getId() returns null for the entity until the transaction has been committed.",
-    "persist returns the generated identifier, so the caller must capture the return value to read the new id.",
-    "Hibernate may execute the INSERT during persist so it can obtain the database-generated id, which can be read before the transaction commits.",
-    "Identity values are reserved by the persistence context before any SQL runs, so the INSERT is always sent with the next query only."
+    "Hibernate merges the ticket before the query because a setter detaches the managed instance.",
+    "Spring commits the write before the query, then starts a read transaction for the result.",
+    "Hibernate can flush relevant pending changes before running the query without committing them.",
+    "Spring closes the original context before the query, which commits pending changes on close."
    ],
    "answer": 2,
-   "explanation": "With IDENTITY, Hibernate may need to run the INSERT during persist to learn the generated id. This means SQL can occur before commit, and the id is available on the managed instance."
+   "explanation": "The unflushed subject change can affect which rows match the query. Hibernate can synchronize that change before executing the query while leaving the transaction open."
   }
  ]
 }

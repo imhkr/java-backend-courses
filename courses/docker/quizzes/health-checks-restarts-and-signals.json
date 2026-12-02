@@ -1,0 +1,115 @@
+{
+ "title": "Health Checks, Restarts and Signals Quiz",
+ "questions": [
+  {
+   "q": "An ApplicationRunner blocks on synchronous startup work after Tomcat opens port 8080. While that work is still running, what can a direct request to the default Actuator readiness endpoint observe?",
+   "options": [
+    "A refused connection, because the connector waits for every startup runner to return.",
+    "HTTP 200, because opening the connector marks the application ready for traffic.",
+    "HTTP 503, because the listener is open but Boot has not declared readiness.",
+    "HTTP 503, because the default readiness group runs the startup work again."
+   ],
+   "answer": 2,
+   "explanation": "Tomcat can serve HTTP before the startup runners finish. Boot has not yet published ACCEPTING_TRAFFIC, so the default readiness group reports OUT_OF_SERVICE, which maps to HTTP 503."
+  },
+  {
+   "q": "A runner starts cache warmup on a background thread and immediately returns. The HTTP listener is open, and no custom readiness logic is configured. Why might Docker report healthy before warmup finishes?",
+   "options": [
+    "Boot waits for the runner to return, not for the background work it started.",
+    "Boot checks whether the warmup thread has started, not whether it has finished.",
+    "Docker counts any HTTP response as success, even with the lesson's curl flags.",
+    "Docker treats a running main process as healthy until the startup grace period ends."
+   ],
+   "answer": 0,
+   "explanation": "Returning from the runner lets Boot proceed toward ACCEPTING_TRAFFIC. The default readiness group does not track the cache task, so curl can succeed while that task is still running."
+  },
+  {
+   "q": "With a 40-second start period and three retries, a probe succeeds at second 6. The next three recorded probes all fail before second 40. What is the health status immediately after the third failure?",
+   "options": [
+    "It is starting, because a failure during the grace period reverses the initial success.",
+    "It stays healthy, because failures are ignored until the 40-second grace period finishes.",
+    "It stays healthy, because the threshold is crossed on the fourth counted failure.",
+    "It becomes unhealthy, because failures count after the first successful startup probe."
+   ],
+   "answer": 3,
+   "explanation": "The first success makes the container healthy and ends startup failure suppression. Three consecutive counted failures then meet the configured threshold, even before second 40."
+  },
+  {
+   "q": "A teammate removes only `--fail` from the lesson's curl health command. The endpoint returns a complete HTTP 503 response within both timeouts. What can Docker record for that attempt?",
+   "options": [
+    "A failure, because Docker interprets the HTTP status before it records the command result.",
+    "A success, because curl can exit zero once it has received the complete response.",
+    "A failure, because `--show-error` converts an HTTP error response into a nonzero exit.",
+    "A failure, because `--output /dev/null` makes curl reject an HTTP error body."
+   ],
+   "answer": 1,
+   "explanation": "Docker evaluates the command's exit status, not the HTTP status. Without `--fail`, curl can exit zero after receiving a complete HTTP 503 response."
+  },
+  {
+   "q": "The image's loopback readiness probe keeps passing, but clients outside the host cannot connect to the service. Which next step follows from what the probe actually measures?",
+   "options": [
+    "Inspect port publishing and proxy routing because the probe bypasses the external path.",
+    "Increase the probe timeout to determine whether the external network path is slow.",
+    "Add a database check to readiness to determine whether client connections reach Tomcat.",
+    "Wait for three more successes because Docker enables the published port after the threshold."
+   ],
+   "answer": 0,
+   "explanation": "The probe reaches the application listener through the container's own loopback interface. It does not exercise the host's port mapping, the proxy, or the external network path."
+  },
+  {
+   "q": "The container is unhealthy after three counted failures. The next probe succeeds. What should `docker inspect` show for health before another probe runs?",
+   "options": [
+    "Unhealthy, because the failure streak lasts until the main process exits and is restarted.",
+    "Starting, because the successful probe begins a new grace period for the same process.",
+    "Healthy, because the successful probe clears the failure streak without replacing the container.",
+    "Unhealthy, because recovery requires as many consecutive successes as the configured retry count."
+   ],
+   "answer": 2,
+   "explanation": "A single passing check resets the consecutive-failure count and marks the same container healthy. The retry count is a failure threshold, not a recovery threshold."
+  },
+  {
+   "q": "A container with `--restart=on-failure:3` runs an overridden health command that always exits 1. Java remains running throughout the experiment. What happens once the check crosses the failure threshold?",
+   "options": [
+    "Docker restarts Java up to three times because the check exits with a nonzero status.",
+    "Docker marks the container unhealthy without increasing the restart count for those failures.",
+    "Docker sends one SIGTERM to Java and restarts it only if shutdown fails.",
+    "Docker stops publishing the application port but leaves Java and the restart count alone."
+   ],
+   "answer": 1,
+   "explanation": "The nonzero status belongs to the health command, not the container's main process. The restart policy does not act while Java remains running."
+  },
+  {
+   "q": "An operator explicitly stops a container configured with `unless-stopped`, then restarts the Docker daemon. What should happen if nobody explicitly starts the container?",
+   "options": [
+    "It starts if it was healthy when stopped, because its last health result persists.",
+    "It starts again because the policy covers clean exits after the daemon comes back.",
+    "It starts if the stop timed out, because SIGKILL clears the explicit stop request.",
+    "It remains stopped because the policy preserves an explicit stop across daemon restarts."
+   ],
+   "answer": 3,
+   "explanation": "`unless-stopped` can restart a container after an unexpected clean exit, but it preserves an operator's explicit stop across daemon restarts."
+  },
+  {
+   "q": "An entry point must generate a config file before launching Java. Its shell currently starts Java in the background and waits without forwarding signals. Which change preserves setup and lets Docker signal Java directly?",
+   "options": [
+    "Keep the background launch and enable `--init` so the shell no longer needs to forward signals.",
+    "Finish the setup, then use `exec` to launch Java in place of the shell.",
+    "Finish the setup, then launch Java in the foreground as a child of the shell.",
+    "Keep the background launch and increase Docker's stop timeout so Java receives the signal later."
+   ],
+   "answer": 1,
+   "explanation": "`exec` replaces the shell without changing its process ID, so Java becomes the main process. An init process does not make an intervening wrapper forward signals to its own child."
+  },
+  {
+   "q": "After SIGTERM, Tomcat drains requests in 18 seconds, but another lifecycle phase and resource cleanup are still underway at second 45. Spring allows 20 seconds per shutdown phase, and Docker was given 45 seconds to stop. What can happen?",
+   "options": [
+    "Spring forced the entire JVM to exit at second 20, when the shared shutdown budget expired.",
+    "Docker waits beyond second 45 because the HTTP drain finished within Spring's phase budget.",
+    "Docker sends SIGKILL at its deadline even though the HTTP drain finished within its phase budget.",
+    "Docker starts its 45-second timer after Tomcat finishes draining, so time still remains."
+   ],
+   "answer": 2,
+   "explanation": "Spring's timeout applies per lifecycle phase, while Docker's timeout covers the entire stop. Finishing the web drain does not extend the time available for the JVM to exit."
+  }
+ ]
+}

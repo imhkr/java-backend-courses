@@ -1,0 +1,115 @@
+{
+ "title": "SpEL: Spring Expression Language Quiz",
+ "questions": [
+  {
+   "q": "A paid EU order reaches a listener whose condition is `paid && region == 'EU'`. What happens?",
+   "options": [
+    "The condition evaluates to true because the first argument is automatically the root.",
+    "The condition evaluates to false because missing properties are treated as null.",
+    "The condition parses, but evaluation fails because the event root has no `paid` property.",
+    "The condition fails to parse because event conditions must start with a variable reference."
+   ],
+   "answer": 2,
+   "explanation": "Bare `paid` is valid SpEL syntax, but it resolves against the event expression root, not the `OrderPlaced` argument. Use `#a0.paid` to read the order."
+  },
+  {
+   "q": "The listener's parameter is named `order`, but the class was compiled without `-parameters`. Which two references can still reliably read the order's `region`?",
+   "options": [
+    "`#p0.region` and `#root.args[0].region`",
+    "`#order.region` and `#root.args[0].region`",
+    "`#a0.region` and `#root.event.region`",
+    "`#p0.region` and `#root.region`"
+   ],
+   "answer": 0,
+   "explanation": "`#p0` is a positional alias, and `#root.args[0]` reads the same argument directly from the argument array. Neither needs the source-level parameter name."
+  },
+  {
+   "q": "A developer changes the condition to `#a0.paid && #a0.regoin == 'EU'`. An unpaid EU order arrives first, followed by a paid EU order. What happens?",
+   "options": [
+    "Listener registration fails because Spring validates both property names at startup.",
+    "The unpaid order throws an evaluation error before the payment check runs.",
+    "Both orders are skipped because the missing property is treated as a nonmatching value.",
+    "The unpaid order is skipped, and the paid order triggers an evaluation error."
+   ],
+   "answer": 3,
+   "explanation": "`&&` short-circuits on the unpaid order. The paid order reaches the misspelled property, which is valid syntax but cannot be resolved during evaluation."
+  },
+  {
+   "q": "What is already true when the runner is about to publish its first order, assuming no earlier matching event was published?",
+   "options": [
+    "The warehouse method is registered, and its condition was parsed during registration.",
+    "The method adapter is registered, but the first matching delivery still has to parse its condition.",
+    "The condition is parsed, but the method adapter is created only when delivery begins.",
+    "The warehouse bean exists, but the method adapter is registered only after the runner returns."
+   ],
+   "answer": 1,
+   "explanation": "`EventListenerMethodProcessor` registers the adapter during context startup. The runner executes after refresh, and the condition is parsed when a delivery first needs it."
+  },
+  {
+   "q": "For `events.publishEvent(new OrderPlaced(\"ORD-101\", true, \"EU\"))`, what is the relationship between `#root.event` and `#root.args[0]` in the listener condition?",
+   "options": [
+    "The first references the Spring event wrapper, while the second references the order.",
+    "Both reference the wrapper because method arguments are unwrapped only after evaluation.",
+    "The first references the order, while the second references the Spring event wrapper.",
+    "Both reference the order because Spring unwraps the payload before creating the expression root."
+   ],
+   "answer": 0,
+   "explanation": "Spring wraps the published object in a `PayloadApplicationEvent`. The expression root retains that wrapper, while the resolved method argument contains the original `OrderPlaced` payload."
+  },
+  {
+   "q": "A paid EU order has already passed the condition. A paid NA order now reaches the same listener. What does Spring reuse, and what does it resolve again?",
+   "options": [
+    "It reuses the previous argument context and replaces only the event wrapper in the root.",
+    "It reuses the previous Boolean result because the listener and event type are unchanged.",
+    "It reuses the parsed expression and evaluates it against the current event's arguments.",
+    "It reparses the expression because the new order has a different region value."
+   ],
+   "answer": 2,
+   "explanation": "The cache key identifies the annotated element and expression text, not the order or result. The paid NA order supplies fresh arguments and produces false."
+  },
+  {
+   "q": "Spring delivers a paid NA order to the method adapter; the condition returns false. Why did the multicaster deliver the order to the adapter in the first place?",
+   "options": [
+    "The multicaster always delivers payloads to every method adapter before checking any types.",
+    "The payload type matches the listener's declared event type; the value checks happen later.",
+    "The multicaster checks payment first and delegates the region check to the method adapter.",
+    "The condition matches the payload type explicitly, then the listener checks the region."
+   ],
+   "answer": 1,
+   "explanation": "Type matching selects the adapter for an `OrderPlaced` payload. Only after delivery does the adapter resolve the argument and evaluate the payment and region checks."
+  },
+  {
+   "q": "An expression throws during the first listener's evaluation. Another matching listener is scheduled to run later in the same publication. With the lesson's default multicaster and no error handler, what can happen?",
+   "options": [
+    "Spring treats the exception as false and continues delivering to the later listener.",
+    "The publisher returns normally because condition evaluation runs on a separate thread.",
+    "Spring waits for the later listener and then reports the accumulated errors to the publisher.",
+    "The exception propagates to the publisher and prevents the later listener from running."
+   ],
+   "answer": 3,
+   "explanation": "Evaluation failure is not a false result. In the default synchronous setup, an unhandled listener exception can escape the publication call and stop later delivery."
+  },
+  {
+   "q": "A preview accepts operator-selected regions such as `Côte d'Ivoire`. Which implementation keeps the selected region out of the expression syntax and avoids parsing on each call?",
+   "options": [
+    "Concatenate each region into the condition and cache the resulting Boolean by region.",
+    "Parse the fixed predicate once and set `expectedRegion` on a fresh evaluation context.",
+    "Escape each region, build new expression text, and parse it in a read-only context.",
+    "Parse the fixed predicate once and mutate a single shared `expectedRegion` variable."
+   ],
+   "answer": 1,
+   "explanation": "The parsed predicate contains `#expectedRegion`, not the selected region. A fresh context binds each value as data, so an apostrophe is not parsed and concurrent calls do not share that binding."
+  },
+  {
+   "q": "Two threads call `RegionRule.matches` for paid EU orders, one expecting `EU` and one expecting `NA`. A refactor replaces the per-call contexts with one shared mutable context. What risk does this introduce?",
+   "options": [
+    "The first evaluation permanently substitutes its expected region into the parsed expression.",
+    "The read-only context rejects the second call because a variable can be assigned only once.",
+    "One thread can overwrite the region binding before the other thread reads it.",
+    "The parsed expression caches the first order and uses it as the root for both evaluations."
+   ],
+   "answer": 2,
+   "explanation": "Read-only data binding restricts property access; it does not make the context's variables immutable. Sharing that mutable binding can mix values from concurrent calls."
+  }
+ ]
+}

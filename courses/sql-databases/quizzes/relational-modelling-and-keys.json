@@ -1,0 +1,115 @@
+{
+ "title": "Relational Modelling and Keys Quiz",
+ "questions": [
+  {
+   "q": "A developer removes `line_no` and makes `(order_id, product_id, unit_price_cents)` the primary key. Maya's fixture still loads. Which valid purchase would the new key reject?",
+   "options": [
+    "Two orders each contain an entry for the same product at the same price.",
+    "One order has two entries for different products at the same price.",
+    "One order has two separate entries for the same product at the same price.",
+    "One order has a single entry for two units of one product at the same price."
+   ],
+   "answer": 2,
+   "explanation": "Two distinct entries can agree on order, product, and price. A line number distinguishes the entries without making their prices part of their identity."
+  },
+  {
+   "q": "A migration removes `NOT NULL` from `products.sku` but leaves its existing `UNIQUE` constraint unchanged. What can the database now store?",
+   "options": [
+    "Several products with null SKUs, but at most one product per non-null SKU.",
+    "One product with a null SKU, and at most one product per non-null SKU.",
+    "One product with a null SKU, and several products sharing a non-null SKU.",
+    "No products with null SKUs, but several products sharing a non-null SKU."
+   ],
+   "answer": 0,
+   "explanation": "PostgreSQL's default `UNIQUE` constraint rejects duplicate non-null values but permits multiple nulls. Without `NOT NULL`, SKU no longer identifies every product."
+  },
+  {
+   "q": "After loading Maya's fixture, the shop renames `MUG-01` to `MUG-BLUE` and changes its list price to `1599` without changing `product_id`. What does a query joining the lines to the current product row show?",
+   "options": [
+    "Both lines show SKU `MUG-01`, with charged prices of `1299` and `999`.",
+    "Both lines show SKU `MUG-BLUE`, with charged prices of `1599` and `1599`.",
+    "Both lines show SKU `MUG-01`, with charged prices of `1599` and `1599`.",
+    "Both lines show SKU `MUG-BLUE`, with charged prices of `1299` and `999`."
+   ],
+   "answer": 3,
+   "explanation": "The join uses the unchanged product ID and reads the current SKU. The charged prices live on the order lines and do not change with the catalogue."
+  },
+  {
+   "q": "Checkout rejects requests with no lines and writes each order and its initial lines in one transaction. An import inserts only an order header for an existing customer and commits. What happens?",
+   "options": [
+    "The header insert fails because every new order must already have a matching line.",
+    "The header commits because the line's foreign key does not require an order to have children.",
+    "The header insert succeeds, but the commit fails because the order still has no lines.",
+    "The header commits only if the foreign key from lines to orders allows null values."
+   ],
+   "answer": 1,
+   "explanation": "The foreign key requires each line to point to an existing order, not each order to have a line. Checkout's rule does not apply to a separate import."
+  },
+  {
+   "q": "Two orders each have one line for the same product. In separate auto-committed statements, support deletes the first order and then tries to delete the shared product. What happens?",
+   "options": [
+    "The order and its line are deleted; the remaining line prevents the product deletion.",
+    "Both deletes fail; the first order is still referenced by its own line.",
+    "Both deletes succeed; deleting the product removes its line from the remaining order.",
+    "The order and its line are deleted; removing that reference allows the product deletion."
+   ],
+   "answer": 0,
+   "explanation": "`ON DELETE CASCADE` removes the deleted order's line. The other order's line still references the product, so `ON DELETE RESTRICT` blocks the product deletion."
+  },
+  {
+   "q": "A single insert into `order_items` reuses an existing line key, names a missing product, and sets `quantity` to `0`. All other values are valid. Which failure occurs first on the insert path described in the lesson?",
+   "options": [
+    "The primary-key check rejects the duplicate before any row checks run.",
+    "The foreign-key check rejects the missing product before the line key is checked.",
+    "The row check rejects the zero quantity before a row version is stored.",
+    "The statement accepts the row, but the missing product causes commit to fail."
+   ],
+   "answer": 2,
+   "explanation": "PostgreSQL checks `quantity > 0` before writing the heap row version. The insert never reaches the unique-index insertion or the foreign-key checks."
+  },
+  {
+   "q": "With auto-commit off, a caller inserts an order header and calls `addLine`, which returns `1`. A second line insert fails with SQLSTATE `23503`, and the caller rolls back. Which writes from this transaction are committed?",
+   "options": [
+    "The order header only, because it was inserted before either line.",
+    "Neither the order header nor either of the two order lines.",
+    "The first order line only, because its update count was `1`.",
+    "The order header and first line, because both statements completed successfully."
+   ],
+   "answer": 1,
+   "explanation": "The update count confirms that the first line statement succeeded, not that it committed. Rolling back the transaction undoes both the header and the first line."
+  },
+  {
+   "q": "On a fresh schema, the `pg_constraint` query reports a `supporting_index` for each foreign key on `order_items`. What do those two values identify?",
+   "options": [
+    "Two indexes PostgreSQL created on the referencing columns in `order_items`.",
+    "The indexes used to locate child rows when either parent is deleted.",
+    "The same composite primary-key index on `order_items` for both references.",
+    "The indexes supporting the referenced keys in `customer_orders` and `products`."
+   ],
+   "answer": 3,
+   "explanation": "For a foreign key, the reported supporting index belongs to the referenced table. The foreign-key declaration does not automatically index the referencing columns."
+  },
+  {
+   "q": "Two catalogue imports both find no row for `MUG-02`. The first inserts it, and the second's plain `INSERT` waits on the conflicting key. The first transaction rolls back. With no other conflicts or errors, what happens next?",
+   "options": [
+    "The waiting insert fails because the first insert already claimed the SKU.",
+    "The waiting insert can succeed because the conflicting row did not commit.",
+    "The waiting insert returns without adding a row because the SKU was already indexed.",
+    "The waiting insert stays blocked until the second import repeats its lookup."
+   ],
+   "answer": 1,
+   "explanation": "The unique-index check waits to learn whether the competing row will survive. A rollback removes that conflict, so the waiting insert does not need a fresh lookup."
+  },
+  {
+   "q": "A valid line insert returns `1` in a transaction that remains open. On another connection, a writer tries to delete the product referenced by that line. What prevents the product from disappearing before the line commits?",
+   "options": [
+    "The line's primary-key index locks the product when it adds the new line key.",
+    "The quantity and price checks keep the product row locked until the line commits.",
+    "The foreign-key check protects the matched product row while the inserting transaction is open.",
+    "The delete can finish, but the line insert is rerun against the catalogue at commit."
+   ],
+   "answer": 2,
+   "explanation": "The foreign-key check protects the referenced row against deletion while the inserting transaction remains open. It does more than check whether the product existed at one instant."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Domain Object and Custom Permissions Quiz",
+ "questions": [
+  {
+   "q": "Maya owns invoice 42 in tenant south. Ben has invoice:read in tenant north, and a user named ben in south has a read grant for invoice 42. Why does the scoped permission check deny Ben?",
+   "options": [
+    "The grant is ignored because an invoice owner must be the only reader in that tenant.",
+    "The grant is ignored because a principal name must include the tenant and user IDs.",
+    "The invoice must match Ben’s authenticated tenant before a matching user ID can matter.",
+    "The evaluator requires a tenant-specific read authority before it considers any grant."
+   ],
+   "answer": 2,
+   "explanation": "The invoice must belong to the caller’s authenticated tenant. A matching user ID in another tenant satisfies neither the tenant predicate nor the grant rule."
+  },
+  {
+   "q": "An API returns 404 when an invoice is absent and 403 when the same authenticated caller requests an existing invoice they cannot read. If the goal is to conceal existence through the status contract, what should change?",
+   "options": [
+    "Choose one status for missing and forbidden invoices, and test both cases.",
+    "Return 404 for missing invoices and 403 for existing invoices outside the tenant.",
+    "Return 403 for missing grants and 404 for invoices outside the caller’s tenant.",
+    "Keep both statuses, but return an identical response body for each denial."
+   ],
+   "answer": 0,
+   "explanation": "Different statuses let callers distinguish at least some existing invoices from missing ones. A consistent external response avoids disclosing existence through the status code."
+  },
+  {
+   "q": "A refactor changes read(long invoiceId) to read(String mode, long invoiceId) and leaves hasPermission(#p0, 'Invoice', 'read') unchanged. A signed-in caller invokes read(\"42\", 42L), passing a mode that happens to contain digits. What happens?",
+   "options": [
+    "The two-argument overload receives the mode as its target, and denies the call.",
+    "The expression converts the first argument to a Long, and checks invoice 42.",
+    "The expression resolves the invoiceId parameter by name, and checks invoice 42.",
+    "The evaluator rejects the first argument because it is a String, and skips the store."
+   ],
+   "answer": 3,
+   "explanation": "#p0 always binds to the first argument. The three-argument expression still selects the ID overload, but that overload rejects the String rather than parsing it as a Long."
+  },
+  {
+   "q": "A colleague replaces the expression with hasPermission(#p0, 'read') on a method whose first parameter is an Invoice. The object came from a fresh query, and the caller owns it. What does the lesson’s evaluator do?",
+   "options": [
+    "Allows access after comparing the object’s owner with the authenticated user.",
+    "Denies access immediately because the object overload has no supported permission contract.",
+    "Allows access after checking the object’s tenant and the caller’s read authority.",
+    "Denies access after looking up the invoice ID with the scoped existence query."
+   ],
+   "answer": 1,
+   "explanation": "The two-argument expression calls the object overload, which unconditionally returns false. It does not inspect the object or query the store."
+  },
+  {
+   "q": "Method security is enabled and the service is proxied, but a breakpoint shows that hasPermission never reaches the custom evaluator. The team registered the evaluator as a bean but omitted the lesson’s expression-handler bean. Which change restores the explicit wiring?",
+   "options": [
+    "Publish a static MethodSecurityExpressionHandler bean and set its permission evaluator.",
+    "Inject the evaluator into InvoiceReader and keep the default expression-handler configuration.",
+    "Mark the evaluator bean as primary and inject it into the JDBC access store.",
+    "Publish a static evaluator bean and select it by bean name in the JDBC store."
+   ],
+   "answer": 0,
+   "explanation": "The method expression handler supplies the evaluator used by hasPermission. The lesson publishes a static handler bean and explicitly installs the custom evaluator on it."
+  },
+  {
+   "q": "While running canRead for an eligible caller, PostgreSQL becomes unavailable and the store throws an exception. How should this reader handle that failure?",
+   "options": [
+    "Continue to the scoped read and return the invoice if that statement succeeds.",
+    "Convert the failure to a normal permission denial and use the access-denied handler.",
+    "Stop before the invoice read and handle the exception as a service failure.",
+    "Use the last successful permission decision and proceed with the normal invoice read."
+   ],
+   "answer": 2,
+   "explanation": "A failed lookup does not establish access, so the method must not proceed. It is an infrastructure failure, not proof that the caller lacks a grant."
+  },
+  {
+   "q": "The same proxied method runs twice with the same caller and invoice ID. It succeeds once, then the caller’s grant is revoked before the second invocation. What does caching the annotation expression change?",
+   "options": [
+    "The second call reuses the first authorization decision but runs the scoped read again.",
+    "The second call reuses the parsed expression but runs the permission decision again.",
+    "The second call bypasses the evaluator and relies on the scoped read to deny access.",
+    "The second call reuses the bound caller and arguments but refreshes the grant lookup."
+   ],
+   "answer": 1,
+   "explanation": "Spring caches the parsed expression and method metadata, not the caller’s access decision. It still evaluates the expression for the current invocation and queries the store when required."
+  },
+  {
+   "q": "An authenticated servlet request is denied by @PreAuthorize. A direct test of the same injected bean is denied for the same reason. Which statement correctly distinguishes the two outcomes?",
+   "options": [
+    "The evaluator selects HTTP 403 in both cases, but the direct test receives it as an exception.",
+    "The interceptor writes HTTP 403 in the servlet request and returns false in the direct test.",
+    "The expression throws only in the direct test; servlet security prevents it from being evaluated.",
+    "The interceptor throws a denial in both cases; servlet security can translate it to HTTP 403."
+   ],
+   "answer": 3,
+   "explanation": "The default interceptor throws an AccessDeniedException subtype. In an authenticated servlet request, the configured access-denied handling can translate it to HTTP 403; a direct bean test sees the exception."
+  },
+  {
+   "q": "A synchronous request is moved to a worker executor. The worker invokes the injected InvoiceReader proxy without any explicit security-context propagation. What must the team account for?",
+   "options": [
+    "The proxy captures the request thread’s authentication when the service bean is injected.",
+    "The worker needs an explicitly established identity because it may not inherit the request context.",
+    "The expression handler obtains the submitting thread’s authentication from the method invocation.",
+    "The scoped store reconstructs the caller’s authentication from the invoice’s tenant and owner."
+   ],
+   "answer": 1,
+   "explanation": "The normal request context is available on the request thread. Calling the same proxy on a worker does not by itself transfer that context, so the application must define and establish the worker’s identity."
+  },
+  {
+   "q": "At PostgreSQL READ COMMITTED, Ben’s permission query succeeds because he has a grant. The grant deletion commits before the scoped SELECT begins. Ben is not the owner. What is the expected result?",
+   "options": [
+    "The scoped SELECT returns the invoice because the permission query fixed the transaction snapshot.",
+    "The scoped SELECT returns the invoice because revocation applies only to later service invocations.",
+    "The scoped SELECT returns no row, so the reader denies access despite the earlier check.",
+    "The scoped SELECT returns no row, so the reader falls back to the invoice ID lookup."
+   ],
+   "answer": 2,
+   "explanation": "At READ COMMITTED, the later statement sees the committed deletion. The owner-or-grant predicate no longer matches, and the reader denies access rather than using an unscoped lookup."
+  }
+ ]
+}

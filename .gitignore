@@ -1,2 +1,9 @@
 tools/generate.log
 tools/audit.log
+tools/sample.log
+tools/improve-backup/
+tools/*.log
+tools/overview-*.json
+tools/router-keys.json
+.agent-handoff.md
+.DS_Store

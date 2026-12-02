@@ -1,0 +1,115 @@
+{
+ "title": "Batch Fetching and Batch Inserts Quiz",
+ "questions": [
+  {
+   "q": "The dashboard loads 48 orders in a fresh persistence context and inspects every lines collection. With a fetch batch size of 16, how should you interpret a log showing one root select and three collection selects?",
+   "options": [
+    "It proves each collection select returned exactly 16 order lines.",
+    "It establishes four selects as the minimum even with cached collections.",
+    "It is consistent with three full owner groups, but the count is not guaranteed.",
+    "It shows each group of 16 owners was loaded before any lazy access."
+   ],
+   "answer": 2,
+   "explanation": "Three groups of 16 eligible owners can account for the collection selects. The batch size counts owner IDs, not line rows, and the actual count depends on candidate availability and initialization state."
+  },
+  {
+   "q": "A service receives 48 known order IDs. In a fresh context, it calls find() for each ID and immediately inspects that order’s lines. The collection has @BatchSize(size = 16). Which change addresses the reason the collection reads are not grouping?",
+   "options": [
+    "Select the requested orders together before inspecting their collections in the same context.",
+    "Keep the loop unchanged and increase the collection batch size to match the ID list.",
+    "Clear the persistence context after each order so the next lookup starts fresh.",
+    "Run each find-and-inspect pair in its own read-only transaction."
+   ],
+   "answer": 0,
+   "explanation": "Hibernate groups eligible collections already known to the same persistence context. An application list of IDs does not make those owners candidates until their entities are loaded."
+  },
+  {
+   "q": "The batched collection query uses `order_id = any (?)` rather than an `IN` list, and the log shows only one bind marker for the order IDs. What can you conclude?",
+   "options": [
+    "The query can load only one owner because it has one bind marker.",
+    "PostgreSQL must issue a separate collection select for each array element.",
+    "The configured batch size now limits the number of line rows returned.",
+    "The bind marker can represent an array containing several owner IDs."
+   ],
+   "answer": 3,
+   "explanation": "PostgreSQL can receive multiple owner IDs as a single array parameter. Counting placeholders is not a reliable way to count owners in a fetch batch."
+  },
+  {
+   "q": "The importer processes 130 events with a JDBC batch size of 32 and a flush interval of 128. Assume all inserts are compatible, each batch fills to capacity when possible, and nothing triggers an early flush. Counting only JDBC executions for the inserts, what should you expect?",
+   "options": [
+    "Four executions of 32 inserts, followed by 2 direct executions.",
+    "Four executions of 32 inserts, followed by one execution of 2.",
+    "Two executions: one containing 128 inserts and one containing 2.",
+    "Five executions of 26 inserts, split evenly across both flushes."
+   ],
+   "answer": 1,
+   "explanation": "The first flush drains 128 inserts as four batches of 32. The final flush executes the two remaining inserts as a partial batch. Neither flush sets a commit boundary."
+  },
+  {
+   "q": "Immediately after persist() returns for a sequence-backed ShipmentEvent, the event has an ID and no flush has occurred. Which interpretation fits the lesson’s importer?",
+   "options": [
+    "Hibernate assigned the ID before queuing an insert that can execute at flush.",
+    "Hibernate executed the insert immediately but deferred returning its JDBC result.",
+    "Hibernate completed a full insert batch because the ID came from a sequence.",
+    "Hibernate committed the row separately but kept the event managed for later work."
+   ],
+   "answer": 0,
+   "explanation": "A sequence can supply an identifier before the insert runs. Hibernate may need a sequence query to replenish its allocation, but assigning an ID does not mean the insert has executed."
+  },
+  {
+   "q": "An import fails during the final flush with an unchecked database exception that escapes the transactional method. Earlier windows flushed successfully. Assuming one transaction covers the import, what remains after rollback?",
+   "options": [
+    "Earlier rows remain committed, while sequence numbers from the final window are reclaimed.",
+    "All imported rows disappear, and the sequence is restored to its starting value.",
+    "None of the imported rows remain, but allocated IDs can leave gaps.",
+    "Only rows from full JDBC batches remain, because partial batches are not committed."
+   ],
+   "answer": 2,
+   "explanation": "Every flush belongs to the same transaction, so rollback undoes the earlier inserts too. Sequence allocations can still leave gaps; a gap does not prove a row committed."
+  },
+  {
+   "q": "A transactional service modifies a managed order and then calls the importer, which joins that transaction. After an import window calls flush() and clear(), what can happen to the caller’s order?",
+   "options": [
+    "The order stays managed because only entities created by the importer are cleared.",
+    "The order’s update may be flushed, and the order is then detached.",
+    "The order is detached, but its pending update cannot be flushed by the importer.",
+    "The order’s update is committed, and the order remains managed by the caller."
+   ],
+   "answer": 1,
+   "explanation": "The importer shares the caller’s persistence context when it joins the transaction. Flush can synchronize unrelated pending changes, and clear detaches every managed entity in that context."
+  },
+  {
+   "q": "An importer flushes and clears every 128 events, but its caller passes a list containing one million tracking codes. Heap use is still high. Which change addresses the memory the flush loop cannot release?",
+   "options": [
+    "Reduce the sequence allocation size while continuing to pass the full list.",
+    "Flush more often without changing how the caller loads the tracking codes.",
+    "Increase the JDBC batch size while continuing to pass the full list.",
+    "Provide input incrementally rather than retaining all tracking codes in a list."
+   ],
+   "answer": 3,
+   "explanation": "Clearing the persistence context releases Hibernate’s managed references, not the caller’s input list. Producing codes incrementally addresses that separate source of memory use."
+  },
+  {
+   "q": "After adding a JPQL count query over ShipmentEvent inside the import loop, you observe batches executing before the 128-event boundary. The mapping and batch setting are unchanged. What is the most likely explanation?",
+   "options": [
+    "The count query closes the current batch by committing the transaction.",
+    "The count query can trigger an AUTO flush so it sees pending inserts.",
+    "The count query causes the sequence generator to reset its ID allocation.",
+    "The count query makes Hibernate detach events before they can be batched."
+   ],
+   "answer": 1,
+   "explanation": "With the default AUTO flush mode, a query that needs to see pending changes can cause Hibernate to synchronize them before the explicit flush interval."
+  },
+  {
+   "q": "A developer replaces the sequence-backed ShipmentEvent ID with GenerationType.IDENTITY but keeps the same batch size and flush interval. Why does this undermine the insert batching path shown in the lesson?",
+   "options": [
+    "Hibernate retrieves identity values in JDBC batches only when the flush interval equals the batch size.",
+    "Hibernate must commit each insert to obtain its ID, so earlier import windows cannot roll back.",
+    "Hibernate needs the insert to obtain each ID, so those entity inserts cannot use the shown batching path.",
+    "Hibernate switches to direct executions because identity inserts cannot share the same prepared SQL template."
+   ],
+   "answer": 2,
+   "explanation": "An identity ID is generated by the insert itself. The lesson’s sequence-backed path works because Hibernate can assign identifiers before executing the queued inserts."
+  }
+ ]
+}

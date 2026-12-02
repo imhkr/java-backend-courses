@@ -1,0 +1,115 @@
+{
+ "title": "Projections and DTOs Quiz",
+ "questions": [
+  {
+   "q": "Both service methods return List<OrderSummary>. Which difference explains why recent() can do less database and Hibernate work?",
+   "options": [
+    "The read-only transaction makes Hibernate select only the entity attributes the mapping code reads.",
+    "The record return type lets Spring Data discard unused entity columns before executing either query.",
+    "The constructor query selects four scalar values without hydrating the order and customer entities.",
+    "The List return type prevents customer initialization when the service reads each customer's name."
+   ],
+   "answer": 2,
+   "explanation": "The select list determines what the database returns. Mapping entities into records afterward does not undo entity loading or any customer queries triggered by the mapping."
+  },
+  {
+   "q": "Two runs start with fresh persistence contexts. One loads 50 orders for a single customer; the other loads 50 orders for 50 customers. Why can recentViaEntities() issue different numbers of customer queries?",
+   "options": [
+    "Hibernate can reuse a customer by entity identity once that customer is loaded in the persistence context.",
+    "Hibernate resolves every many-to-one reference from its foreign key without reading the customer row.",
+    "Hibernate guarantees the same number of customer reads whenever the page contains 50 orders.",
+    "Hibernate reuses a customer by display name, so matching names reduce the number of reads."
+   ],
+   "answer": 0,
+   "explanation": "Orders that refer to the same customer can reuse the loaded customer in that persistence context. Distinct customers not already loaded may require additional reads."
+  },
+  {
+   "q": "A seller dashboard needs up to 50 orders that contain at least one matching line item. It still displays only the four OrderSummary fields. Which query shape preserves the intended limit?",
+   "options": [
+    "Join matching lines, sort by order ID and line ID, and limit the resulting joined rows.",
+    "Join matching lines, limit the joined rows, and remove repeated order IDs in the service.",
+    "Limit the most recent orders, then discard those without matching lines before returning the result.",
+    "Keep the customer join, use an existence test for matching lines, and limit the resulting order rows."
+   ],
+   "answer": 3,
+   "explanation": "An existence test checks whether a matching line is present without adding a result row per line. The limit then applies to qualifying orders, not line matches."
+  },
+  {
+   "q": "Customers become optional. The screen must include orders with no customer and orders whose customer lives in Paris. Assume every existing customer has a non-null city. Which change gives that result?",
+   "options": [
+    "Use an inner join and keep rows where the joined city is Paris or the joined customer is absent.",
+    "Use a left join and keep rows where the joined city is Paris or the joined customer is absent.",
+    "Use a left join, put the Paris condition on the join, and keep every row the join produces.",
+    "Use a left join and keep only rows where the joined city is Paris in the where clause."
+   ],
+   "answer": 1,
+   "explanation": "The left join preserves orders without customers. The predicate keeps those unmatched rows and the Paris matches, while excluding orders joined to customers in other cities."
+  },
+  {
+   "q": "A refactor swaps purchaseOrder.orderNumber and customer.displayName inside the JPQL constructor expression, but the OrderSummary record is unchanged. What can happen?",
+   "options": [
+    "The expression runs and silently puts the customer name in orderNumber and the order number in customerName.",
+    "Query validation rejects the expression because the selected attribute names differ from the record component names.",
+    "Hibernate matches both arguments by attribute name and returns the values in their original record components.",
+    "Spring Data converts both arguments to aliases and returns null for the two fields with mismatched names."
+   ],
+   "answer": 0,
+   "explanation": "An explicit constructor expression binds arguments by position and type. Both arguments are strings, so switching them does not break the constructor signature."
+  },
+  {
+   "q": "A refactor moves customer.displayName as customerName from the third select item to the first in findRecentViews. The other expressions retain their aliases. What does getCustomerName() read?",
+   "options": [
+    "It reads the display name from a managed Customer because moving the expression bypasses tuple conversion.",
+    "It reads the order ID from the getter's original slot because tuple projections bind getters by position.",
+    "It reads the display name by the customerName alias, regardless of the expression's new position.",
+    "It returns null because the select item no longer appears in the position implied by the interface."
+   ],
+   "answer": 2,
+   "explanation": "This interface projection binds getter properties to aliases. Moving a selected expression does not change the value exposed under the customerName alias."
+  },
+  {
+   "q": "A test seeds order 101 with order number PO-2026-0101 and customer name Juniper Repair. What check best catches a regression that switches those two strings in either projection?",
+   "options": [
+    "Assert that both queries return one row and that the two string values are non-null.",
+    "Assert that each projection exposes PO-2026-0101 as the order number and Juniper Repair as the customer name.",
+    "Assert that each query executes one joined select and omits internal_note from its result columns.",
+    "Assert that both queries return the same pair of strings without comparing which field holds each one."
+   ],
+   "answer": 1,
+   "explanation": "Distinct fixture values checked by field expose both a positional swap in the constructor query and an alias swap in the interface query. Row counts and SQL counts cannot verify those bindings."
+  },
+  {
+   "q": "With eager repository initialization, a malformed JPQL constructor expression prevents the application from starting. Which action can account for the failure without retrieving any order rows?",
+   "options": [
+    "The service proxy executes recent() and checks whether the returned records have the declared component types.",
+    "JpaTransactionManager opens the first read transaction and checks the constructor against JDBC result metadata.",
+    "TupleConverter maps a sample row to a projection and checks that every record component has an alias.",
+    "SimpleJpaQuery asks an EntityManager to create and validate the declared JPQL query during initialization."
+   ],
+   "answer": 3,
+   "explanation": "Spring Data JPA validates declared JPQL when it initializes the query. Creating the query for validation is distinct from executing it and constructing DTOs from rows."
+  },
+  {
+   "q": "A controller calls recent() through the Spring service proxy. Which sequence describes the normal execution path?",
+   "options": [
+    "Spring enters the service before starting the transaction; the repository opens a new persistence context for every result row it reads.",
+    "Spring applies the transaction before entering the service; the repository uses the thread-bound entity manager and returns the results synchronously.",
+    "Spring applies the transaction before entering the service; the repository transfers the query to a worker and returns immediately.",
+    "Spring enters the service before starting the transaction; the repository uses the validation entity manager created during application startup."
+   ],
+   "answer": 1,
+   "explanation": "The service proxy applies the transaction first. The repository's shared EntityManager reference delegates to the transaction-bound instance, and the service waits for the query and result construction."
+  },
+  {
+   "q": "The repository receives PageRequest.of(0, 50), but the screen now defines recency by creation timestamp. Several orders can share a timestamp. Which change gives the requested ordering without asking for a total count?",
+   "options": [
+    "Keep ordering by descending ID, preserve the List return type, and sort the selected 50 rows by timestamp in Java.",
+    "Order by descending creation timestamp, preserve the List return type, and rely on the database to break ties consistently.",
+    "Order by descending creation timestamp and descending ID, keep the page request, and preserve the List return type.",
+    "Order by descending creation timestamp and ID, then remove the page request and return all rows as a List."
+   ],
+   "answer": 2,
+   "explanation": "Sorting in the query ranks all qualifying orders before the row limit. A unique ID breaks timestamp ties, and returning a List avoids requesting a total count."
+  }
+ ]
+}

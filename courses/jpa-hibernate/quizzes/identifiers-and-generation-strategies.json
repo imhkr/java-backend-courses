@@ -1,0 +1,115 @@
+{
+ "title": "Identifiers and Generation Strategies Quiz",
+ "questions": [
+  {
+   "q": "An existing PostgreSQL table has an identity column. An entity marks its Long identifier with @Id and a bare @GeneratedValue. What generation strategy does Hibernate select from that mapping?",
+   "options": [
+    "Table generation, because no database sequence name was supplied in the mapping.",
+    "Identity generation, based on the identity definition already present on the database column.",
+    "Sequence-style generation, based on the identifier type and support for sequences in PostgreSQL.",
+    "Assigned generation, because no generator was explicitly selected for the identifier."
+   ],
+   "answer": 2,
+   "explanation": "A bare @GeneratedValue means AUTO. For a Long identifier on PostgreSQL, Hibernate chooses sequence-style generation rather than adopting the existing column's identity definition."
+  },
+  {
+   "q": "You pause each lab writer immediately after its first persist call returns, before its explicit flush. Each writer is running in its own active transaction. What do you observe?",
+   "options": [
+    "Both orders have IDs, but Hibernate has executed only the identity order's insert.",
+    "Only the identity order has an ID, and Hibernate has executed its insert.",
+    "Both orders have IDs, but Hibernate has not executed either order insert.",
+    "Both orders have IDs, and Hibernate has already executed both order inserts."
+   ],
+   "answer": 0,
+   "explanation": "The sequence generator supplies an ID before Hibernate queues the insert. The identity generator needs the insert to run before the ID is available in this transaction path."
+  },
+  {
+   "q": "A migration creates a fresh PostgreSQL sequence for PurchaseOrder. The mapping keeps allocationSize = 50 and uses Hibernate's default pooled optimizer. Which sequence clauses match the mapping?",
+   "options": [
+    "INCREMENT BY 1 CACHE 50",
+    "INCREMENT BY 10 CACHE 5",
+    "INCREMENT BY 25 CACHE 2",
+    "INCREMENT BY 50 CACHE 1"
+   ],
+   "answer": 3,
+   "explanation": "The pooled optimizer expects successive source values to be 50 apart. PostgreSQL's CACHE setting controls database-side caching; it does not change how far the sequence advances."
+  },
+  {
+   "q": "Concurrent imports use TABLE generation with local JDBC transactions. Several writers need to refill the same allocation segment at once. What can make those refills expensive?",
+   "options": [
+    "Flushing pending order inserts and holding a connection while retrieving each generated key.",
+    "Waiting for the allocator row lock and possibly borrowing another connection for isolated work.",
+    "Scanning committed order IDs and holding a connection while finding the highest ID.",
+    "Waiting for a sequence cache refill and possibly borrowing another connection to fetch its values."
+   ],
+   "answer": 1,
+   "explanation": "Refills for the same segment compete for the allocator row lock. Hibernate reserves the block in isolated work, which can require a second connection while the order transaction holds its own."
+  },
+  {
+   "q": "An offline client creates orders and assigns each a UUID. When an order reaches the server, its database primary key must be the exact UUID the client already uses. Which mapping fits?",
+   "options": [
+    "Map the client-supplied UUID as @Id and omit @GeneratedValue on the identifier field.",
+    "Set GenerationType.AUTO so Hibernate selects a generator for the UUID primary key field.",
+    "Keep GenerationType.UUID so Hibernate assigns the primary key when it persists the order.",
+    "Store the client UUID as a reference and use a sequence for the primary key."
+   ],
+   "answer": 0,
+   "explanation": "This is an assigned identifier: the caller already has the value that must become the primary key. GenerationType.UUID is for cases where Hibernate supplies the value."
+  },
+  {
+   "q": "A custom annotation linked through @IdGeneratorType points to a generator that computes ord_ plus a UUID. The resulting string must be the stored primary key and be available before the insert. How should the annotation and generator be used?",
+   "options": [
+    "Annotate the ID field and run the generator before SQL for update events.",
+    "Annotate the ID field and retrieve the generated value from the insert result.",
+    "Annotate the ID field and run the generator before SQL for insert events.",
+    "Annotate the customer reference field and run the generator before SQL for insert events."
+   ],
+   "answer": 2,
+   "explanation": "Applying the custom annotation to the identifier wires in the BeforeExecutionGenerator. Its INSERT event setting tells Hibernate to compute the key before inserting a new row; no @GeneratedValue is needed."
+  },
+  {
+   "q": "Both lab writers log one SQL INSERT line per order. Which additional observation verifies that Hibernate submitted the sequence-backed inserts as a JDBC batch?",
+   "options": [
+    "The sequence writer calls flush once after persisting all orders in the chunk.",
+    "The JDBC driver receives an executeBatch call for the sequence-backed insert statement.",
+    "Spring starts one transaction for the entire chunk of sequence-backed orders.",
+    "The sequence generator fetches fewer source values than the number of orders written."
+   ],
+   "answer": 1,
+   "explanation": "An executeBatch call shows that Hibernate submitted work through JDBC's batch API. SQL log lines, sequence refills, and flush boundaries do not establish how JDBC received the inserts."
+  },
+  {
+   "q": "A PurchaseOrder and an IdentityOrder have the same numeric ID and are both managed in one Hibernate session. Why don't they collide in the persistence context?",
+   "options": [
+    "Hibernate combines the customer reference with the numeric ID to form the key.",
+    "Hibernate combines the generation strategy with the numeric ID to form the key.",
+    "Hibernate uses the Java object reference alone as the persistence-context lookup key.",
+    "Hibernate combines the mapped entity type with the numeric ID to form the key."
+   ],
+   "answer": 3,
+   "explanation": "An EntityKey distinguishes identities by mapped entity type and identifier. The same numeric value can identify two different entities when their mapped types differ."
+  },
+  {
+   "q": "A report uses MAX(id) as the order count and treats the highest sequence-generated ID as the most recently committed order. Which assessment is correct?",
+   "options": [
+    "The count is reliable, but commit order can differ when transactions run concurrently.",
+    "Neither is reliable: IDs can have gaps, and allocation order can differ from commit order.",
+    "The latest commit is reliable, but discarded sequence allocations can leave gaps in the count.",
+    "Both are reliable if Hibernate fetches identifiers one at a time instead of pooling them."
+   ],
+   "answer": 1,
+   "explanation": "A rollback does not return a PostgreSQL sequence value, and unused pooled allocations can also leave gaps. Even without pooling, a transaction that obtains an ID later can commit first."
+  },
+  {
+   "q": "An outer transactional service calls writeSequenceChunk and receives its IDs after the writer flushes. The outer service then throws an unchecked exception. What happens under the default transaction settings?",
+   "options": [
+    "The IDs were assigned without executing the inserts, so rollback only discards queued work.",
+    "The writer committed before returning, so the outer transaction cannot roll back the order rows.",
+    "The IDs were assigned and the inserts ran, but the outer transaction rolls back the rows.",
+    "The outer transaction rolls back the rows and makes their allocated sequence IDs reusable."
+   ],
+   "answer": 2,
+   "explanation": "The writer joins the outer transaction. Its flush executes SQL without committing it, so the unchecked exception rolls back the rows but does not return the allocated IDs."
+  }
+ ]
+}

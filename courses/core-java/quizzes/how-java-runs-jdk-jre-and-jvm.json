@@ -1,0 +1,115 @@
+{
+ "title": "How Java Runs: JDK, JRE and JVM Quiz",
+ "questions": [
+  {
+   "q": "Maya compiles OrderTotal with the default Java 25 target. The source uses only basic arithmetic, but Java 21 throws UnsupportedClassVersionError. What explains the failure?",
+   "options": [
+    "The class loader cannot infer the package name from the source file's original directory.",
+    "The JVM can link the class but cannot translate its integer instructions into machine code.",
+    "The compiler produced a class-file version that the Java 21 runtime cannot load.",
+    "The launcher requires the same version of javac to be present when it runs the class."
+   ],
+   "answer": 2,
+   "explanation": "Java 25 emits class-file major version 69 by default. Java 21 cannot load that format, regardless of how simple the source is."
+  },
+  {
+   "q": "A deployment contains a Java 25 JDK and order-total.jar. An engineer proposes installing a separate JRE and running javac during startup. Which plan fits the lesson?",
+   "options": [
+    "Use the runtime already in the JDK to launch the existing JAR.",
+    "Keep the JDK, but unpack and recompile the classes before launching them.",
+    "Keep the JDK, but copy its standard library classes into the application JAR.",
+    "Install a separate JRE, then launch the existing JAR without recompiling it."
+   ],
+   "answer": 0,
+   "explanation": "The JDK already includes a runtime. The runnable JAR contains the compiled calculator, so launching it requires neither another runtime installation nor source compilation."
+  },
+  {
+   "q": "The only application class file is out/com/example/launch/OrderTotal.class. From the directory containing out, which command launches it by class name?",
+   "options": [
+    "java -cp out com/example/launch/OrderTotal.class",
+    "java -cp out/com/example/launch OrderTotal",
+    "java -cp out/com com.example.launch.OrderTotal",
+    "java -cp out com.example.launch.OrderTotal"
+   ],
+   "answer": 3,
+   "explanation": "The launcher uses the full class name, and the class loader looks for com/example/launch/OrderTotal.class beneath the class-path root out."
+  },
+  {
+   "q": "A learner runs java src/com/example/launch/OrderTotal.java successfully, then finds no out directory. What should they conclude?",
+   "options": [
+    "The launcher interpreted the Java source directly, so no compiler took part in the run.",
+    "The launcher compiled the source for that invocation without producing an out directory.",
+    "The launcher wrote the compiled class into the JDK rather than into the working directory.",
+    "The launcher treated src as a class-path root and loaded a previously compiled class."
+   ],
+   "answer": 1,
+   "explanation": "Passing a .java file selects source-file mode. The launcher compiles the source for that run, but the command does not create the persistent build output produced by the lesson's separate javac command."
+  },
+  {
+   "q": "In javap's constant-pool listing, a learner finds a reference to java.io.PrintStream.println. What does that entry record?",
+   "options": [
+    "A symbolic description of the method that the JVM can resolve at run time.",
+    "The process-specific address of the println code that the program will call.",
+    "A copy of the println bytecode that javac extracted from the standard library.",
+    "The file path from which the deployed runtime must load the PrintStream class."
+   ],
+   "answer": 0,
+   "explanation": "The class file describes the target using symbolic information such as its class, method name, and type. The JVM resolves that reference in the running process."
+  },
+  {
+   "q": "OrderTotal gains a static block that prints a message. A test loads the class without initializing it, then later launches its main method in the same JVM. When does the static block run?",
+   "options": [
+    "As soon as the loader reads and defines the class from its bytes.",
+    "When linking prepares the class and assigns defaults to its static fields.",
+    "During initialization, which must occur before the body of main starts.",
+    "After main returns, provided no other method triggered initialization earlier."
+   ],
+   "answer": 2,
+   "explanation": "Loading a class does not execute its static blocks. Those blocks run during initialization, and the entry class must be initialized before its main method body executes."
+  },
+  {
+   "q": "A developer runs javap -classpath out -p -c -verbose com.example.launch.OrderTotal and sees imul in totalCents. What does that observation establish?",
+   "options": [
+    "HotSpot has already translated the multiplication into a native instruction.",
+    "The class file contains a JVM instruction that multiplies two integers.",
+    "The method ran in the interpreter during the most recent application launch.",
+    "The caller contains an inlined copy of the calculation in compiled machine code."
+   ],
+   "answer": 1,
+   "explanation": "javap inspects the class file. The imul instruction shows what javac emitted, not whether HotSpot later interpreted, compiled, or inlined the method."
+  },
+  {
+   "q": "The calculator runs once and exits. A teammate claims that because javac compiled totalCents, HotSpot must also have JIT-compiled it during that launch. What is the best response?",
+   "options": [
+    "The JIT compiles every method called from main, even if the call occurs only once.",
+    "HotSpot cannot interpret totalCents because javac compiled it into a class file.",
+    "javac emitted native code, which HotSpot imports into the code cache when it starts.",
+    "javac emitted bytecode, which HotSpot can execute without JIT-compiling the method."
+   ],
+   "answer": 3,
+   "explanation": "Source compilation produces bytecode before the program starts. HotSpot can interpret that bytecode, and a short run may end before the method is compiled to native code."
+  },
+  {
+   "q": "A service built with the Java 25 compiler must run on Java 21. It uses a third-party library whose Java 21 compatibility is unknown. Which plan gives the strongest evidence?",
+   "options": [
+    "Build with --release 21, inspect the service's class-file version, and test the packaged service on Java 25.",
+    "Build with --release 21, check dependency compatibility, and test the packaged service on Java 21.",
+    "Set the output class-file version to Java 21, keep the Java 25 API surface, and test on Java 25.",
+    "Build with the Java 25 defaults, inspect the library's manifest, and test the packaged service on Java 25."
+   ],
+   "answer": 1,
+   "explanation": "--release 21 constrains the source language, class-file target, and standard API surface for the code being compiled. It does not retarget dependencies, so test the complete artifact on Java 21."
+  },
+  {
+   "q": "The calculator works locally but throws UnsupportedClassVersionError during startup in a container. Which two facts should the team compare first?",
+   "options": [
+    "The Java version on the developer workstation and the source language level in the editor.",
+    "The path to javac on the build machine and the path to the JAR inside the container.",
+    "The Java version used inside the container and the class-file version of the deployed class that failed.",
+    "The Java version on the container host and the class-file version in the local build directory."
+   ],
+   "answer": 2,
+   "explanation": "The error concerns the actual bytes the failing process tried to load. Neither the host runtime nor a local copy of the build can establish what the container used."
+  }
+ ]
+}

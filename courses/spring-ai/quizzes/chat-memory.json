@@ -1,0 +1,115 @@
+{
+ "title": "Chat Memory Quiz",
+ "questions": [
+  {
+   "q": "Priya sends both requests from the same browser tab. What makes the first exchange available to the model on the second request?",
+   "options": [
+    "The singleton chat client keeps prior prompts in its builder and reuses them for follow-up calls.",
+    "The provider receives the conversation ID as a message and uses it to retrieve the previous exchange.",
+    "The advisor looks up the conversation ID and adds the remembered messages to the new prompt.",
+    "The controller keeps the browser connection open so later requests extend the original model prompt."
+   ],
+   "answer": 2,
+   "explanation": "The conversation ID is request context used by the advisor to look up memory. The model receives the selected messages in the prompt, not the ID as a message or access to the repository."
+  },
+  {
+   "q": "A conversation already holds six ordinary messages when the next question arrives. How many messages from this conversation are in the prompt at delegation, and how many are stored at that moment?",
+   "options": [
+    "Seven in the delegated prompt and six in the stored window.",
+    "Six in the delegated prompt and six in the stored window.",
+    "Seven in the delegated prompt and seven in the stored window.",
+    "Six in the delegated prompt and seven in the stored window."
+   ],
+   "answer": 0,
+   "explanation": "The advisor builds the prompt from the six messages it read plus the new question. Saving the question evicts the oldest stored message but does not remove it from the prompt already built."
+  },
+  {
+   "q": "The memory test uses a three-message window, but the final write of `followUpReply` is skipped. What does `memory.get(\"alpha\")` return before the clear?",
+   "options": [
+    "`firstReply`, `otherQuestion`, and `followUp`, in that order.",
+    "`firstReply` and `followUp`, in that order.",
+    "`firstQuestion`, `firstReply`, and `otherQuestion`, in that order.",
+    "`firstQuestion`, `firstReply`, and `followUp`, in that order."
+   ],
+   "answer": 3,
+   "explanation": "Without the final reply, `alpha` contains exactly three messages, so none are evicted. `otherQuestion` is stored under `beta` and does not count against `alpha`'s window."
+  },
+  {
+   "q": "The downstream model call throws after the memory advisor delegates. The client then resubmits the same question under the same conversation ID. What can happen on the second call?",
+   "options": [
+    "The advisor rolls back the original write, so the resubmission starts from the pre-failure window.",
+    "The prompt includes the previously saved question as history and the resubmitted question as new input.",
+    "The repository recognizes the repeated user text and skips the new memory write for that conversation.",
+    "The advisor waits for the missing assistant reply before allowing the new request to reach the model."
+   ],
+   "answer": 1,
+   "explanation": "The user message is saved before delegation, and a downstream failure does not undo it. A blind retry can replay the saved question and also submit the same text as a new message."
+  },
+  {
+   "q": "A developer removes the turn gate, arguing that `ConcurrentHashMap` prevents lost updates. Which interleaving disproves that claim?",
+   "options": [
+    "Both requests read the same old list, then each saves its own replacement under the same key.",
+    "The second request reads the first replacement, then appends its own message to the list it read.",
+    "The two requests each read and save a replacement under a different conversation key.",
+    "The first request completes its replacement before the second request reads the updated list."
+   ],
+   "answer": 0,
+   "explanation": "The map protects individual operations, not the read-process-replace sequence. If both replacements are computed from the same starting list, the later save can overwrite the earlier update."
+  },
+  {
+   "q": "A maintainer moves the gate from around `call().content()` to around each individual memory write, including `clear`. A reset succeeds while the model is still processing a turn. What can happen next?",
+   "options": [
+    "The reset removes the earlier messages from the provider request even though it has already been sent.",
+    "The advisor restores the pre-reset list before saving the reply because it retains the original prompt.",
+    "The advisor saves the late reply under the cleared key, recreating memory without the paired question.",
+    "The advisor skips the reply write because the user message it saved is no longer in the repository."
+   ],
+   "answer": 2,
+   "explanation": "A clear removes the stored list but does not cancel the in-flight call. When the advisor handles the response, its write can recreate the list. Guarding the whole call prevents this overlap."
+  },
+  {
+   "q": "Conversation B has no active operation, but its send request gets HTTP 409 while conversation A is waiting for the model. What explains this in the local implementation?",
+   "options": [
+    "The singleton chat client reserves one shared execution slot while any provider call is in flight.",
+    "The two conversation keys map to the same lock slot, so B's `tryLock()` fails.",
+    "The repository holds one map-wide lock until A stores the final reply for its turn.",
+    "The controller treats a pending reply in any conversation as a conflict for new sends."
+   ],
+   "answer": 1,
+   "explanation": "The gate hashes keys into 64 lanes. Different keys can share a lane, and `tryLock()` rejects a request immediately when that lane is busy."
+  },
+  {
+   "q": "The service moves to two application instances and both use the same persistent repository. Requests for one conversation may reach either instance. What problem remains?",
+   "options": [
+    "The repository cannot replay message roles because each instance constructs its own chat client.",
+    "The repository cannot separate conversations because both instances use the same key format.",
+    "The advisor can no longer apply the message limit because multiple instances share stored lists.",
+    "Turns on different instances can still overlap because each instance has its own turn gate."
+   ],
+   "answer": 3,
+   "explanation": "Shared storage gives both instances access to the same history, but their local locks do not coordinate. Whole-turn ordering needs coordination across instances."
+  },
+  {
+   "q": "An authenticated user supplies a valid UUID for someone else's conversation and sends a `DELETE` request. What should the shared service do?",
+   "options": [
+    "Clear the selected window after validating the UUID, but leave any separately stored transcript untouched.",
+    "Check that the caller may reset the server-resolved conversation before deriving and clearing its memory key.",
+    "Acquire the lane for the supplied UUID and allow the reset if no send is in progress.",
+    "Require a valid account for reset, but reserve conversation ownership checks for requests that replay history."
+   ],
+   "answer": 1,
+   "explanation": "Authentication establishes identity, while authorization determines whether that identity may act on the selected conversation. A reset modifies private state, so it requires an access check just as a send does."
+  },
+  {
+   "q": "Many callers create a new UUID for every request, and no one clears memory. Which change directly addresses the resulting heap growth?",
+   "options": [
+    "Lower the number of lock lanes so fewer requests can write to memory at the same time.",
+    "Reduce the message window so each new conversation retains fewer replies after its first turn.",
+    "Expire inactive conversation entries and enforce a total resource budget across all keys.",
+    "Lower the per-question length cap so each new conversation stores a shorter user message."
+   ],
+   "answer": 2,
+   "explanation": "Smaller messages and windows reduce the cost of each entry but still allow the number of entries to grow indefinitely. Expiration and a total resource budget address accumulation across conversations."
+  }
+ ]
+}

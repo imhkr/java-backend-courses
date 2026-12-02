@@ -1,0 +1,115 @@
+{
+ "title": "HashMap Internals Quiz",
+ "questions": [
+  {
+   "q": "Two unequal SKU keys have different spread hashes but both select bucket 5. What does get do when it encounters the node for the other SKU?",
+   "options": [
+    "It calls equals because both hashes selected the same bucket.",
+    "It stops the search because the first stored hash does not match.",
+    "It skips equals for that node and continues searching the bucket.",
+    "It recomputes the stored key's hash before deciding whether to call equals."
+   ],
+   "answer": 2,
+   "explanation": "Selecting a bucket compares only the bits used by the bucket mask. Within that bucket, a node's full stored spread hash must match before HashMap checks key identity or calls equals."
+  },
+  {
+   "q": "Two separately constructed SKU keys compare equal, but their hashCode methods return different integers. Their spread hashes still select the same bucket. Why can get miss the existing entry?",
+   "options": [
+    "The lookup rejects the stored spread hash before checking key equality.",
+    "The lookup requires reference identity when more than one key selects a bucket.",
+    "The lookup compares hash codes only after a successful equality check.",
+    "The lookup checks equality only for entries stored at the head of a bucket."
+   ],
+   "answer": 0,
+   "explanation": "Landing in the same bucket does not rescue a broken equality and hashing contract. The full spread hashes differ, so the lookup skips the entry without calling equals."
+  },
+  {
+   "q": "HashMap.put(firstSku, 1299L) is followed by HashMap.put(laterSku, 1099L). The two SKU objects are distinct instances but equal keys. What does the second put do?",
+   "options": [
+    "It returns null, stores laterSku as the key, and adds a second mapping.",
+    "It returns 1099L, keeps firstSku as the stored key, and updates the value.",
+    "It returns 1299L, stores laterSku as the key, and updates the value.",
+    "It returns 1299L, keeps firstSku as the stored key, and updates the value."
+   ],
+   "answer": 3,
+   "explanation": "Putting an equal key returns the previous value and updates the existing node's value. OpenJDK 25 leaves the original key reference in that node."
+  },
+  {
+   "q": "A complete feed has 12,000 rows, but a reliable estimate puts it at 3,000 distinct SKUs. Which initialization targets the expected mapping count without sizing for every duplicate row?",
+   "options": [
+    "Use new HashMap<>(3000), because initial capacity counts distinct mappings.",
+    "Use HashMap.newHashMap(3000), because equal-key replacements do not grow the map.",
+    "Use HashMap.newHashMap(12000), because every put advances the resize count.",
+    "Use HashMap.newHashMap(4000), because the factory expects a load-factor-adjusted count."
+   ],
+   "answer": 1,
+   "explanation": "HashMap.newHashMap takes the expected number of mappings and accounts for the load factor itself. Duplicate rows replace existing values rather than increasing the mapping count."
+  },
+  {
+   "q": "A default HashMap has 12 mappings in its 16-slot table. Its next put replaces an existing value, and the put after that adds a distinct key. Neither operation encounters a crowded bucket. When does the table grow?",
+   "options": [
+    "It grows on the distinct insertion, because that put raises the size above the threshold.",
+    "It grows on the replacement, because the size already equals the threshold.",
+    "It grows on neither put, because reaching the threshold only schedules a later resize.",
+    "It grows on the replacement and again on insertion, because each put checks capacity."
+   ],
+   "answer": 0,
+   "explanation": "The default 16-slot table has a threshold of 12. Replacement leaves the size at 12; the next distinct insertion raises it to 13 and triggers growth."
+  },
+  {
+   "q": "A HashMap doubles its table from 16 to 32 slots. Two nodes were in bucket 3. The bit represented by 16 is clear in the first node's saved hash and set in the second's. Where do the nodes go?",
+   "options": [
+    "The first moves to 16, and the second moves to 19.",
+    "The first moves to 19, and the second stays at 3.",
+    "The first stays at 3, and the second moves to 19.",
+    "The first stays at 3, and the second moves to 16."
+   ],
+   "answer": 2,
+   "explanation": "Doubling preserves the four low bits that selected bucket 3 and adds one bit to the mask. A clear new bit leaves the index unchanged; a set bit adds the old capacity, 16."
+  },
+  {
+   "q": "Two maps each hold eight distinct keys with identical spread hashes in one linked bucket. One table has 32 slots and the other has 64. What happens when ordinary put adds a ninth key with that same hash to each map?",
+   "options": [
+    "Both buckets become trees because adding the ninth key crosses the same threshold.",
+    "The 32-slot map grows its table, while the 64-slot map forms a tree.",
+    "The 32-slot map forms a tree, while the 64-slot map grows its table.",
+    "Both tables resize because equal spread hashes prevent either bucket from becoming a tree."
+   ],
+   "answer": 1,
+   "explanation": "Adding the ninth entry calls treeifyBin in the ordinary linked insertion path. Below 64 slots it resizes instead of treeifying; at 64 slots it can turn the bucket into a tree."
+  },
+  {
+   "q": "A lookup misses in a tree bucket whose keys all have the same spread hash and cannot be ordered by a suitable natural comparison. Why is a logarithmic lookup not guaranteed?",
+   "options": [
+    "A missing key forces a linear scan across every bucket in the table.",
+    "A repeated spread hash prevents the red-black tree from maintaining its balance.",
+    "A tree bucket reverts to a linked chain whenever an equality check fails.",
+    "A balanced tree limits height, but the lookup may still search both subtrees."
+   ],
+   "answer": 3,
+   "explanation": "Tree balance limits the length of a single path. When tied hashes and the lack of a usable key ordering prevent the lookup from choosing a branch, it may have to explore both."
+  },
+  {
+   "q": "After insertion, a mutable SKU changes so that its spread hash differs from the saved hash but still selects the original bucket. No other entries are present. What does get return when passed the original key object?",
+   "options": [
+    "It returns the price because reference identity takes precedence over the saved hash.",
+    "It returns null because the saved hash differs despite the identical key reference.",
+    "It returns the price because get recalculates the hash of the stored key.",
+    "It returns the price because the selected bucket has only one possible candidate."
+   ],
+   "answer": 1,
+   "explanation": "HashMap checks the saved spread hash before checking key identity. The lookup reaches the right bucket but rejects the node, and the mapping remains in the map."
+  },
+  {
+   "q": "A price map starts accepting explicit null values to mean 'currently unavailable.' It must distinguish those entries from SKUs that were never loaded. What should the lookup do when get returns null?",
+   "options": [
+    "Treat a second null result from get as proof that the SKU is absent.",
+    "Use getOrDefault with a null fallback to distinguish absence from unavailability.",
+    "Check containsKey to tell whether the SKU has an explicit null mapping.",
+    "Compare the lookup key by identity to tell whether a record was loaded."
+   ],
+   "answer": 2,
+   "explanation": "In a HashMap that stores null values, get returns null both for a missing key and for an explicit null mapping. containsKey distinguishes those cases."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Supply Chain Security and Pinning Actions Quiz",
+ "questions": [
+  {
+   "q": "On Tuesday, a fresh job runs the same application commit that passed on Monday. The setup-java step runs different action code. Which explanation fits the unchanged workflow?",
+   "options": [
+    "The GitHub token's read permission selected a different action revision.",
+    "The Java 25 patch selector chose a different action revision.",
+    "The publisher moved the v6 tag before Tuesday's job resolved it.",
+    "The Maven Wrapper resolved a newer revision of the JavaScript action."
+   ],
+   "answer": 2,
+   "explanation": "The application commit fixes the workflow text, not the target of an external tag. A fresh job resolves the action reference during preparation."
+  },
+  {
+   "q": "A verification job sets `contents: read` and `persist-credentials: false`. An action runs after checkout and before Maven. Which risk remains despite both settings?",
+   "options": [
+    "The action can modify checked-out source files that Maven reads.",
+    "The action can push to main with the read-only job token.",
+    "The action can reuse checkout's persisted credentials for later Git commands.",
+    "The action can grant its job token write access through GITHUB_ENV."
+   ],
+   "answer": 0,
+   "explanation": "These settings restrict GitHub token access and checkout credential persistence. They do not make the runner's workspace read-only."
+  },
+  {
+   "q": "A maintainer fetches a release tag from the original action repository. The tag is annotated. Which command produces the object ID to put after `@` in the workflow?",
+   "options": [
+    "`git rev-parse --verify 'refs/tags/v6.0.0'`",
+    "`git rev-parse --verify 'refs/tags/v6.0.0^{object}'`",
+    "`git rev-parse --verify 'refs/tags/v6.0.0^{tag}'`",
+    "`git rev-parse --verify 'refs/tags/v6.0.0^{commit}'`"
+   ],
+   "answer": 3,
+   "explanation": "An annotated tag points to a tag object. The `^{commit}` suffix follows that indirection and verifies that the resulting object is a commit."
+  },
+  {
+   "q": "A maintainer changes the workflow generator from `<<YAML` to `<<'YAML'` but leaves `uses: actions/checkout@${checkout_sha}` in the body. The variable is set in the shell. What is written to the file?",
+   "options": [
+    "The resolved SHA, because the shell expands variables set earlier.",
+    "The literal `${checkout_sha}`, because the quoted delimiter suppresses expansion.",
+    "An empty reference, because the quoted delimiter hides shell variables.",
+    "The resolved SHA, because the shell expands variables in YAML values."
+   ],
+   "answer": 1,
+   "explanation": "Quoting a here-document delimiter prevents shell expansion in its body. GitHub receives the literal placeholder instead of the reviewed SHA."
+  },
+  {
+   "q": "A pinned action's `action.yml` declares `dist/index.js` as its JavaScript entry point. A pull request updates the pin. Which review best checks what will execute?",
+   "options": [
+    "Compare the declared entry point and shipped bundle, then examine how it was built.",
+    "Compare the tag and SHA comment, then use Maven results to validate the bundle.",
+    "Compare the action inputs and runner image, treating the bundle as unchanged.",
+    "Compare the release notes and source diff, treating the bundle as generated output."
+   ],
+   "answer": 0,
+   "explanation": "The runner launches the file declared in the action metadata. Reviewing the source diff alone can miss changes in the distributed JavaScript that actually runs."
+  },
+  {
+   "q": "An action archive cannot be downloaded during `Set up job`. A teammate proposes adding a first shell step that selects the previous approved SHA when the download fails. What is the flaw?",
+   "options": [
+    "The runner resolves action SHAs using Git tags in the application checkout.",
+    "The runner downloads action archives only after checkout completes successfully.",
+    "The runner may fail while preparing the action, before the shell step can run.",
+    "The runner passes action references to Maven only after Java setup finishes."
+   ],
+   "answer": 2,
+   "explanation": "Repository-hosted actions are prepared before normal job steps execute. To recover from an unavailable revision, change the workflow to a retrievable reviewed pin and run it again."
+  },
+  {
+   "q": "A JavaScript setup action changes its own `process.env.JAVA_HOME` and exits successfully. It writes nothing to runner-managed files. What can the following Maven shell step assume?",
+   "options": [
+    "It inherits the new value because successful steps share an environment.",
+    "It cannot rely on the new value because the change was local to Node.",
+    "It inherits the new value because the runner snapshots child environments.",
+    "It cannot rely on the new value because the runner clears JAVA_HOME."
+   ],
+   "answer": 1,
+   "explanation": "A change to Node's process environment does not update a later shell process. An action can write to `GITHUB_ENV` so the runner applies the change to subsequent steps."
+  },
+  {
+   "q": "A verification run uses an unexpected Java patch. Which evidence distinguishes the setup-java revision GitHub fetched from the Java version Maven actually used?",
+   "options": [
+    "Read the setup-java release comment, then inspect the Java version in the POM.",
+    "Read the runtime declared in `action.yml`, then check the requested `java-version` input.",
+    "Read the checked-out application SHA, then inspect the Maven Wrapper configuration.",
+    "Read the resolved SHA in job setup, then check `./mvnw -version` after Java setup."
+   ],
+   "answer": 3,
+   "explanation": "The setup log identifies the resolved action commit. Running `./mvnw -version` after Java setup shows which Java installation Maven actually uses."
+  },
+  {
+   "q": "A workflow pins a remote composite action to a full SHA. At that commit, the action contains `uses: actions/cache@v6`. What can still change between runs?",
+   "options": [
+    "The composite action's metadata can change when the cache tag moves.",
+    "The cache tag can resolve differently while the composite action stays fixed.",
+    "The cache reference can change only when the composite pin is updated.",
+    "The composite pin fixes the cache revision selected on the first run."
+   ],
+   "answer": 1,
+   "explanation": "The outer SHA fixes the composite action's files, including the text of its nested reference. It does not fix where the nested `v6` tag points."
+  },
+  {
+   "q": "A Dependabot pull request updates a pinned action. The Java tests pass, but the new action makes a network request that the old revision did not. What is the best next step?",
+   "options": [
+    "Rerun the build with step debugging and approve if the test results match.",
+    "Approve the SHA because the tests passed with a read-only GitHub token.",
+    "Review the new request and its purpose before approving the exact tested SHA.",
+    "Use the release tag instead so the publisher can fix the request later."
+   ],
+   "answer": 2,
+   "explanation": "Passing Java tests establish only what those tests cover. They do not establish what the action accessed or transmitted, so the new request is part of the code review."
+  }
+ ]
+}

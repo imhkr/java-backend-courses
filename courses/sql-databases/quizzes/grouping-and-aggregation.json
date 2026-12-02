@@ -1,0 +1,115 @@
+{
+ "title": "Grouping and Aggregation Quiz",
+ "questions": [
+  {
+   "q": "With the original fixture, what does findPaidSales(LocalDate.of(2026, 11, 30), 1) return? Each tuple contains the region, paid count, priced count, and known total.",
+   "options": [
+    "(North, 3, 2, 2000), (South, 1, 0, NULL), (West, 1, 0, NULL)",
+    "(North, 3, 2, 2000), (South, 1, 1, 0), (West, 1, 0, 0)",
+    "(North, 3, 2, 2000), (South, 1, 1, 0), (West, 1, 0, NULL)",
+    "(North, 2, 2, 2000), (South, 1, 1, 0), (West, 1, 1, NULL)"
+   ],
+   "answer": 2,
+   "explanation": "North's missing amount reduces the priced count but not the paid count. South's zero is a recorded amount. West has no recorded amounts, so SUM returns NULL. East has no qualifying orders and does not appear."
+  },
+  {
+   "q": "Finance wants a row for every configured region, even without paid orders. A missing region summary should display a paid count of zero, but a total with no known amounts must stay NULL. Which design meets both requirements?",
+   "options": [
+    "Left join the paid summaries from the configured regions; replace only missing counts with zero.",
+    "Left join the configured regions from the paid summaries; replace only missing counts with zero.",
+    "Inner join the paid summaries to the configured regions; replace only missing counts with zero.",
+    "Keep the orders-only grouping; replace missing counts and totals with zero after aggregation."
+   ],
+   "answer": 0,
+   "explanation": "Starting from the configured regions preserves them even when no summary matches. Replacing the absent count with zero leaves the sum nullable. Neither an inner join nor an orders-only grouping can supply the missing region rows."
+  },
+  {
+   "q": "A new region has exactly two paid orders on the report date, with amounts 0 and NULL. The report should include the region and show both paid and priced counts. Which change applies the threshold correctly?",
+   "options": [
+    "Keep the date and status filters, then use HAVING COUNT(amount_cents) >= 2.",
+    "Add amount_cents IS NOT NULL to WHERE, then use HAVING COUNT(*) >= 2.",
+    "Keep the date and status filters, then use HAVING SUM(amount_cents) >= 2.",
+    "Keep the date and status filters, then use HAVING COUNT(*) >= 2."
+   ],
+   "answer": 3,
+   "explanation": "The threshold is about orders, so it uses COUNT(*). Both rows remain in the group: the paid count is two, the priced count is one, and the known total is zero."
+  },
+  {
+   "q": "Finance wants one row per region with any orders on November 30. East must show one order, zero paid orders, and NULL for known paid cents. Which filter placement produces that result?",
+   "options": [
+    "Put the date and paid status in WHERE; leave both counts and the sum unfiltered.",
+    "Put the date in WHERE; apply the paid filter to the paid count and paid sum.",
+    "Put the date in WHERE; apply the paid filter to both counts but not the sum.",
+    "Put the date in WHERE; apply the paid filter only to the paid count, not the sum."
+   ],
+   "answer": 1,
+   "explanation": "East's pending order must reach grouping and the all-orders count. Filtering only the paid aggregates keeps that row out of the paid count and sum, leaving the count at zero and the sum at NULL."
+  },
+  {
+   "q": "A query puts AND COUNT(*) >= 2 in WHERE, followed by GROUP BY region. At what stage does PostgreSQL reject the query, and why?",
+   "options": [
+    "During analysis, because a group-level aggregate is not allowed in WHERE.",
+    "During rewriting, because WHERE cannot be pushed below a grouped execution node.",
+    "During parsing, because COUNT(*) is not valid SQL syntax before GROUP BY.",
+    "During execution, because the first scanned row has no completed group count."
+   ],
+   "answer": 0,
+   "explanation": "The statement can be parsed, but analysis checks where aggregates are legal. WHERE filters individual rows before grouping, so the aggregate reference is rejected before the report scans orders."
+  },
+  {
+   "q": "In the lesson's nonparallel EXPLAIN ANALYZE example with HAVING COUNT(*) >= 2, what should you expect regardless of whether PostgreSQL chooses HashAggregate or GroupAggregate?",
+   "options": [
+    "Five orders qualify, one row leaves aggregation, and the sort must run after it.",
+    "Five orders qualify, three rows leave aggregation, and the final sort removes two.",
+    "Five orders qualify, one row leaves aggregation, and the sort placement can vary.",
+    "Three orders qualify, one row leaves aggregation, and the scan enforces the threshold."
+   ],
+   "answer": 2,
+   "explanation": "The date and status filters admit five orders. HAVING keeps only North, so one report row leaves aggregation. Ordered input can allow GroupAggregate to satisfy the requested order without a separate final sort."
+  },
+  {
+   "q": "Two reports scan the same five million qualifying orders and both use HashAggregate with ordinary counts and sums. One groups by region; the other groups by the primary key order_id. What changes?",
+   "options": [
+    "Both reports need roughly the same hash state because both process the same number of input rows.",
+    "Grouping by order ID can require far more hash state, even though both scans process the same orders.",
+    "Grouping by region needs more hash state because each group must retain every order it summarizes.",
+    "Grouping by order ID needs less hash state because each group is finalized as its row arrives."
+   ],
+   "answer": 1,
+   "explanation": "Hash aggregation keeps working state per distinct key, not every original order for counts and sums. Grouping by a primary key creates one group per qualifying order, which can increase memory pressure and lead to batching on disk."
+  },
+  {
+   "q": "A service runs the paid count and amount sum as separate statements inside one READ COMMITTED transaction. A matching order commits between the two statements. Which change ensures both measures use the same view of the orders?",
+   "options": [
+    "Reuse one JDBC connection while keeping the count and sum as separate statements.",
+    "Use one prepared statement per measure and bind the same date to both statements.",
+    "Sort both result sets by region and match their rows before returning the report.",
+    "Return the count and sum from one grouped statement using the same row filters."
+   ],
+   "answer": 3,
+   "explanation": "At READ COMMITTED, successive statements can see different committed data even within one transaction. Computing both measures in one statement gives them the same snapshot."
+  },
+  {
+   "q": "Run the lesson's inner join from orders to order_items with the November 30 paid filter. If you also select COUNT(*), what result does North produce?",
+   "options": [
+    "Three joined rows and 2000 cents; the sum counts each distinct order once.",
+    "Three joined rows and 3200 cents; order 101 repeats and order 103 is absent.",
+    "Four joined rows and 3200 cents; order 101 repeats and order 103 remains.",
+    "Two joined rows and 2000 cents; matching items only test whether orders qualify."
+   ],
+   "answer": 1,
+   "explanation": "Order 101 contributes two joined rows worth 1200 cents each. Order 102 contributes one worth 800 cents. Order 103 has no matching item, so the inner join removes it. The count happens to stay at three even though the input grain changed."
+  },
+  {
+   "q": "Finance wants to sum each paid order once, but only if it has at least one item. Different orders can have the same amount. Which query shape preserves that rule?",
+   "options": [
+    "Inner join to items, then count distinct order IDs and sum every joined amount.",
+    "Inner join to items, then sum distinct amounts within each regional group.",
+    "Filter orders with a correlated EXISTS on items, then sum the remaining order amounts.",
+    "Left join to items, then count distinct order IDs and sum distinct amounts."
+   ],
+   "answer": 2,
+   "explanation": "EXISTS checks for an item match without adding item rows to the aggregate input. Deduplicating amounts would collapse equal prices from different orders, and deduplicating only the count would leave the sum inflated."
+  }
+ ]
+}

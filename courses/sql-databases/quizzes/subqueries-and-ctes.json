@@ -1,0 +1,115 @@
+{
+ "title": "Subqueries and CTEs Quiz",
+ "questions": [
+  {
+   "q": "A developer rewrites the original eligibility report by joining November paid orders, then left joining all support cases on customer ID. The developer adds WHERE support_case.resolved_on IS NOT NULL and selects distinct customer IDs and names. Who appears on the lesson fixture?",
+   "options": [
+    "Ada only, because she has no support cases.",
+    "Ada and Cora, because neither has unresolved cases.",
+    "Cora only, because she has a resolved support case.",
+    "Ben and Cora, because both have matching cases."
+   ],
+   "answer": 2,
+   "explanation": "For Ada, the left join supplies NULL for the case columns, so the WHERE condition drops her. Cora has a resolved case and passes; DISTINCT cannot restore a row removed by WHERE."
+  },
+  {
+   "q": "Ada has two November payments. What exactly prevents those payments from producing two Ada rows in the original report?",
+   "options": [
+    "The outer query reads customers, and EXISTS evaluates to one boolean per customer.",
+    "The inner query selects a constant, which merges all matching order rows.",
+    "The outer query orders by the customer primary key, which collapses repeated IDs.",
+    "The inner query compares customer IDs, which permits at most one order match."
+   ],
+   "answer": 0,
+   "explanation": "The outer query starts with one row per customer. EXISTS filters that row based on whether at least one order matches; it does not append any of the matching order rows."
+  },
+  {
+   "q": "An analyst changes only the final spending comparison from > to >=. The benchmark still includes all November payers, and the unresolved-case filter still applies. What does the revised report return?",
+   "options": [
+    "No customers; the unresolved-case filter still excludes the highest spender.",
+    "Ada and Ben; both meet the revised spending comparison.",
+    "Ada and Cora; both pass the original eligibility report.",
+    "Ada only; she meets the new cutoff and passes the case filter."
+   ],
+   "answer": 3,
+   "explanation": "The average remains 10,000 cents. Ada now qualifies at exactly 10,000; Ben exceeds the average but still has an unresolved case, and Cora is below the cutoff."
+  },
+  {
+   "q": "In the spending report, the benchmark subquery keeps SELECT AVG(benchmark.paid_cents) but gains GROUP BY benchmark.customer_id. What happens on the lesson fixture?",
+   "options": [
+    "The report compares each candidate with the average of that candidate’s payments.",
+    "The report fails because the benchmark supplies several rows to a scalar comparison.",
+    "The report uses the largest grouped average as a single benchmark for everyone.",
+    "The report retains the original benchmark because AVG always returns one row."
+   ],
+   "answer": 1,
+   "explanation": "GROUP BY produces one aggregate row per paying customer, so the subquery returns three rows. A scalar comparison can consume at most one row, even when the subquery selects just one column."
+  },
+  {
+   "q": "A dashboard needs one row per customer, including customers with no November payments, and must display zero for those customers. Which grouped-query design meets that contract?",
+   "options": [
+    "Group November orders by customer, left join the totals from customers, and coalesce missing totals.",
+    "Group November orders by customer, left join customers from the totals, and coalesce missing totals.",
+    "Group November orders by customer, inner join the totals to customers, and coalesce missing totals.",
+    "Group November orders by customer, left join the totals from customers, and require a matching total."
+   ],
+   "answer": 0,
+   "explanation": "Starting from customers and left joining a result with one total per paying customer preserves customers without payments. COALESCE converts the missing joined total to zero."
+  },
+  {
+   "q": "What does the lesson’s derived-table report with WHERE spend.paid_cents > 9000 return, and why?",
+   "options": [
+    "ID 2 only, because Ben alone has an individual November order above 9,000.",
+    "ID 1 only, because both monthly totals qualify but Ben has an unresolved case.",
+    "IDs 1 and 2, because both monthly totals exceed 9,000 and cases are not checked.",
+    "IDs 1, 2, and 3, because Cora’s October payment raises her total above 9,000."
+   ],
+   "answer": 2,
+   "explanation": "The inner query groups only November payments. Ada’s total is 10,000 cents, Ben’s is 12,000, and Cora’s is 8,000. This report has no support-case filter."
+  },
+  {
+   "q": "In the standalone NOT IN support filter, which truth values does the predicate produce for Ben and Ada, respectively, before WHERE discards rows?",
+   "options": [
+    "Unknown for Ben and true for Ada.",
+    "False for Ben and unknown for Ada.",
+    "False for Ben and true for Ada.",
+    "Unknown for Ben and false for Ada."
+   ],
+   "answer": 1,
+   "explanation": "Ben’s ID matches an unresolved case, so NOT IN is false even though the result also contains NULL. Ada has no match, but the NULL prevents SQL from establishing that her ID differs from every result."
+  },
+  {
+   "q": "A teammate says that a hash semi join for the paid-order test must stop reading orders as soon as it finds the first matching order for a customer. Which response is accurate?",
+   "options": [
+    "It stops building the lookup at the first match because later orders cannot affect the report.",
+    "It can read every qualifying order only if the report also asks for a count.",
+    "It must rescan the orders after every customer probe because the existence test is correlated.",
+    "It can read all qualifying orders to build the lookup even though each customer needs only one match."
+   ],
+   "answer": 3,
+   "explanation": "One match is enough to decide the result for a customer, but a hash semi join can build its lookup from the full qualifying orders input before probing it."
+  },
+  {
+   "q": "EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) reports actual rows=3 and loops=20 for an inner plan node. What can you conclude from these figures?",
+   "options": [
+    "The node returned three rows across all loops; the loops only track invocations.",
+    "The node returned three rows per loop on average; individual loops may differ.",
+    "The node returned exactly three rows on each loop; the counts show no variation.",
+    "The planner estimated three rows per loop; TIMING OFF hid the actual row count."
+   ],
+   "answer": 1,
+   "explanation": "With multiple loops, the displayed actual row count is an average per loop, not a total or a claim that every invocation returned the same number. TIMING OFF leaves row and loop counts available."
+  },
+  {
+   "q": "In the spending report, the uncorrelated AVG subquery reads monthly_spend but refers to no column from the candidate row. If PostgreSQL keeps it separate as an InitPlan, what does that mean?",
+   "options": [
+    "It calculates the benchmark once per candidate because each candidate makes a separate comparison.",
+    "It stores the benchmark in the connection so later statements can reuse the report result.",
+    "It computes the benchmark when needed in that execution and lets the outer plan reuse the value.",
+    "It applies the support-case filter before averaging because the outer plan uses the benchmark."
+   ],
+   "answer": 2,
+   "explanation": "The benchmark depends on the monthly totals, not on the current candidate. An InitPlan can supply that value to the outer plan without recalculating it for every customer."
+  }
+ ]
+}

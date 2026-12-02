@@ -1,0 +1,115 @@
+{
+ "title": "Production Checklist Quiz",
+ "questions": [
+  {
+   "q": "Which release record gives the owner enough evidence to decide whether to deploy and identifies the exact application rollback candidate?",
+   "options": [
+    "Record the tested image digest, configuration revision, migration revision, prior image digest, and a passing dry run.",
+    "Record the tested image tag, configuration revision, migration revision, prior image tag, and an old-version read/write test on the expanded schema.",
+    "Record the tested image digest, configuration revision, migration revision, prior image digest, and an old-version read/write test on the expanded schema.",
+    "Record the tested image digest, configuration revision, migration revision, prior image digest, and a new-version read/write test on the expanded schema."
+   ],
+   "answer": 2,
+   "explanation": "Digests identify the exact tested and rollback images. Testing the old version against the expanded schema checks whether it can keep serving after the migration; a dry run or a test of the new version cannot establish that."
+  },
+  {
+   "q": "A rollout gate requires 500 requests to the new version, no failed synthetic lookups, and a 5xx rate no more than 0.5 percentage points above stable over the same window. After 20 minutes, the new version has served 140 requests, and both quality checks pass. What should the release owner do?",
+   "options": [
+    "Hold exposure and wait for more new-version requests or add controlled traffic before reassessing.",
+    "Add stable requests to the sample until the combined total reaches the agreed minimum.",
+    "Replace the sample requirement with the elapsed window because both versions were observed concurrently.",
+    "Promote because the quality checks pass, then collect the remaining requests at full exposure."
+   ],
+   "answer": 0,
+   "explanation": "The minimum request count applies to the new version. Passing quality checks on a smaller sample does not satisfy the gate, and stable traffic cannot fill that gap."
+  },
+  {
+   "q": "A Boot servlet application uses default availability health groups. Tomcat is listening, Boot has marked liveness `CORRECT`, and a synchronous `ApplicationRunner` is blocked. HTTP workers remain available. What do the probe endpoints return?",
+   "options": [
+    "Both endpoints return `503` because the application has not published its ready event.",
+    "Liveness returns `503`; readiness returns `200` while the runner is blocked.",
+    "Both endpoints return `200` because Tomcat has opened its application port.",
+    "Liveness returns `200`; readiness returns `503` while the runner is blocked."
+   ],
+   "answer": 3,
+   "explanation": "Boot marks liveness correct after context refresh, before invoking runners. It changes readiness to `ACCEPTING_TRAFFIC` only after the runners return. With the default mapping, refusing traffic produces `503`."
+  },
+  {
+   "q": "An engineer sees Tomcat being created during `onRefresh()` and concludes that it is already listening while the remaining non-lazy singletons initialize. Which sequence corrects that conclusion?",
+   "options": [
+    "Spring initializes all non-lazy singletons, then `onRefresh()` creates Tomcat and opens the connectors.",
+    "`onRefresh()` initializes Tomcat without leaving its connectors listening; `WebServerStartStopLifecycle` opens the port after singleton initialization.",
+    "`onRefresh()` creates Tomcat and opens the connectors, but Actuator delays all HTTP handling until readiness.",
+    "`onRefresh()` initializes Tomcat without leaving its connectors listening; Boot opens the port after every application runner returns."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates Tomcat during `onRefresh()` but removes its connectors during initialization. The lifecycle processor starts the web server in `finishRefresh()`, after non-lazy singleton initialization and before the runners execute."
+  },
+  {
+   "q": "A runner starts loading a lookup table on another thread and returns immediately. Some order responses are wrong until the load finishes. The readiness group contains only `readinessState`. What is the best fix if the table must be loaded before this replica serves traffic?",
+   "options": [
+    "Finish the load successfully before the runner returns, or include an explicit initialization check in readiness.",
+    "Open the Tomcat port earlier and let the worker finish while the startup probe checks liveness.",
+    "Keep the asynchronous load and increase `minReadySeconds` to the measured median loading time.",
+    "Report broken liveness while the worker runs so Kubernetes restarts replicas with incomplete tables."
+   ],
+   "answer": 0,
+   "explanation": "Boot waits for the runner itself, not for background work the runner starts. Completing the load before returning or checking its completion in readiness ties traffic eligibility to the actual requirement."
+  },
+  {
+   "q": "All replicas share one PostgreSQL database, but some routes can respond without it. A database outage should neither trigger a restart storm nor remove those routes from normal Service traffic. How should the health groups be configured?",
+   "options": [
+    "Include `db` in readiness only; route database-independent requests through the same selector-based Service.",
+    "Include `db` in liveness only; increase its failure threshold to cover short database outages.",
+    "Exclude `db` from liveness and readiness; track the outage with database telemetry and customer checks.",
+    "Include `db` in both groups; lengthen the startup probe window to limit outage-related restarts."
+   ],
+   "answer": 2,
+   "explanation": "A shared database check in liveness can restart every replica. In readiness, it can remove every replica from Service traffic, including for routes that do not need the database."
+  },
+  {
+   "q": "A pod crosses its readiness failure threshold while a customer request is in flight. Liveness still passes. What behavior should the on-call engineer expect?",
+   "options": [
+    "The kubelet restarts the container after reporting the readiness failure, interrupting the in-flight request.",
+    "The pod stays running; normal routing excludes it after propagation, and readiness does not recall the in-flight request.",
+    "The Deployment waits for the existing request to finish before allowing the readiness change to affect routing.",
+    "The Service immediately stops routing to the pod and closes connections already handling customer requests."
+   ],
+   "answer": 1,
+   "explanation": "Readiness controls routing eligibility, not restarts. The reported state must propagate to the routing components, and changing that state does not cancel work already in flight."
+  },
+  {
+   "q": "The Deployment has three replicas, `maxSurge: 1`, and a pool maximum of 16 PostgreSQL connections per replica. Why is a budget of exactly 64 connections insufficient as a worst-case release limit?",
+   "options": [
+    "A starting replica can open a second full pool until its readiness probe first succeeds.",
+    "The Deployment creates one surge replica for each old replica, regardless of the configured surge value.",
+    "A starting replica can borrow another pool's unused slots and exceed its own configured maximum.",
+    "Terminating pods can retain connections, scaling can increase replicas, and other clients also need headroom."
+   ],
+   "answer": 3,
+   "explanation": "Four pools can account for 64 connections in ordinary overlap. Terminating pods, autoscaling, migration jobs, other applications, and operators can raise total demand beyond that calculation."
+  },
+  {
+   "q": "A migration sets `SET LOCAL lock_timeout = '2s'` and then adds a nullable column. A long-running transaction holds a conflicting lock, and the migration times out. What is the appropriate release decision?",
+   "options": [
+    "Continue the release because the additive change preserves the old column even if the new column is absent.",
+    "Hold the release and investigate the blocker; the setting limits lock acquisition wait, not execution time.",
+    "Retry every two seconds because the timeout bounds the total pressure the migration can create.",
+    "Remove the timeout because adding a nullable column cannot delay ordinary database requests."
+   ],
+   "answer": 1,
+   "explanation": "An additive change still needs a conflicting table lock. A lock timeout is a failed migration gate, and repeated retries can recreate the queue. The setting does not limit execution time after the lock is acquired."
+  },
+  {
+   "q": "During a column migration, new writers update both postcode columns in one transaction, but old writers update only `shipping_postcode`. A reviewer proposes `COALESCE(delivery_postcode, shipping_postcode)` for reads. Which failure does this introduce?",
+   "options": [
+    "A historical row with a null `delivery_postcode` can no longer return its existing `shipping_postcode` through the fallback.",
+    "A new writer's transaction can expose its first column update before its second update commits, regardless of the isolation level.",
+    "An old writer can change `shipping_postcode` after a dual write, leaving a stale non-null `delivery_postcode` that wins the read.",
+    "An old writer's update can clear `delivery_postcode` because omitting a column from an update sets it to null."
+   ],
+   "answer": 2,
+   "explanation": "A dual write is atomic, but it cannot keep the new column current when an old writer later changes only the old column. Keep the old column authoritative until every writer follows the new contract and reconciliation verifies parity."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "GraalVM Native Builds Quiz",
+ "questions": [
+  {
+   "q": "The generated application-context initializer contains a supplier for QuoteController. What does that supplier represent?",
+   "options": [
+    "A controller instance created on the build JVM and restored whenever a replica starts.",
+    "A compiler directive that selects the controller only when its first route is requested.",
+    "A generated creation recipe that Spring uses when it creates the controller in each replica.",
+    "A runtime hint that asks Native Image to construct the controller through reflective lookup."
+   ],
+   "answer": 2,
+   "explanation": "Spring AOT generates bean creation logic, not serialized bean instances. Each replica starts a fresh context and creates its own controller."
+  },
+  {
+   "q": "The native executable returns the expected body from `/quotes`, but `/quotes/carriers` fails when it opens the file. The jar serves both routes correctly. The imported registrar registers only `shipping`. Which change addresses the likely cause?",
+   "options": [
+    "Register `shipping/carriers.txt` in the imported registrar and rebuild the native executable.",
+    "Register `classpath:shipping/carriers.txt` in the imported registrar and rebuild the native executable.",
+    "Keep the directory hint and add a reflection hint for `CarrierCatalog.read()` before rebuilding.",
+    "Keep the directory hint and read the catalog during singleton creation instead of request handling."
+   ],
+   "answer": 0,
+   "explanation": "The resource hint matches a classpath-relative path, not a Spring resource locator with a `classpath:` prefix. The directory pattern does not match the file. Reading it earlier would only move the failure to startup."
+  },
+  {
+   "q": "A native replica has entered `onRefresh()`, and Boot has created embedded Tomcat. Which sequence still has to occur before it can serve `/quotes`?",
+   "options": [
+    "Tomcat opens its connectors, Spring creates the regular singletons, and then MVC accepts the request.",
+    "Spring creates the regular singletons, MVC accepts the request, and then Tomcat opens its connectors.",
+    "Tomcat opens its connectors, MVC accepts the request, and then Spring creates the regular singletons.",
+    "Spring creates the regular singletons, Tomcat opens its connectors, and then MVC accepts the request."
+   ],
+   "answer": 3,
+   "explanation": "Boot creates Tomcat without a listening connector in `onRefresh()`. The regular non-lazy singletons are created before `finishRefresh()` starts the server lifecycle and opens the port."
+  },
+  {
+   "q": "The native artifact was built without the `partner` profile. At launch, operations adds `--spring.profiles.active=partner --server.port=8081`. The profile would add a partner adapter in an ordinary JVM run. What can this launch achieve?",
+   "options": [
+    "It can add the partner adapter, but it must keep the port chosen during the build.",
+    "It can change the listening port, but it cannot add the excluded partner adapter.",
+    "It can change the listening port and regenerate the bean definitions for the partner adapter.",
+    "It can report the new profile and port, but neither setting can affect the running process."
+   ],
+   "answer": 1,
+   "explanation": "The port is a runtime value that does not change the bean graph. Activating a profile at launch does not regenerate definitions that Spring AOT excluded from the artifact."
+  },
+  {
+   "q": "The shipping API must switch to a known backup carrier integration without rebuilding. Which design supports that requirement in a single native artifact?",
+   "options": [
+    "Include both adapters as beans, select between them using runtime configuration, and test both paths.",
+    "Build with the primary profile and activate the backup profile only when the primary becomes unavailable.",
+    "Include the primary bean definition and add reflection metadata for the excluded backup implementation.",
+    "Package both adapter names as resources and let Spring discover the selected definition after startup."
+   ],
+   "answer": 0,
+   "explanation": "Keeping both adapters in the AOT bean graph makes them available in the executable. Application code can then select one using a runtime value, and executable tests can verify that failover actually works."
+  },
+  {
+   "q": "A developer proposes moving the catalog read into singleton initialization without changing the resource hint. What effect should the team expect?",
+   "options": [
+    "The file is validated during AOT, and Spring reuses the resulting catalog in every replica.",
+    "The file is validated by Native Image, so the exact resource hint is no longer needed.",
+    "The file is validated when each replica starts, adding startup work and surfacing read failures earlier.",
+    "The file is validated on the first carrier request, but the read moves off the request thread."
+   ],
+   "answer": 2,
+   "explanation": "The singleton is initialized in each running process. Reading the resource there moves the I/O and any failure to startup; it does not change the need to include the file in the executable."
+  },
+  {
+   "q": "The native executable saves 400 ms from process launch to port binding, but newly scaled replicas complete their first real quote no sooner. What is the best next step?",
+   "options": [
+    "Use port binding as the release metric because it isolates the improvement produced by native compilation.",
+    "Keep timing to the first real quote and break down readiness and dependency delays during scale-out.",
+    "Switch to the fixed quote route because it removes dependency delays from the release comparison.",
+    "Use steady-state request latency instead because it captures the delay before a replica receives traffic."
+   ],
+   "answer": 1,
+   "explanation": "The deployment goal is for replicas to do useful work sooner, not merely open sockets sooner. Breaking down the scale-out timeline can reveal delays that native compilation does not address."
+  },
+  {
+   "q": "A native binary built on a Linux runner works there but fails in the runtime container before any Spring logs appear. `file` reports the expected architecture. Which next check most directly narrows the problem?",
+   "options": [
+    "Compare the generated bean definitions with the target deployment's active Spring profiles.",
+    "Compare the exact resource hint with the classpath location of the packaged carrier catalog.",
+    "Enable bean factory debug logging to see which singleton was created before the failure.",
+    "Inspect the trusted binary's shared-library dependencies in the intended Linux runtime environment."
+   ],
+   "answer": 3,
+   "explanation": "A matching architecture does not guarantee that the container provides the libraries a dynamically linked executable needs. Inspecting those dependencies in the target environment can explain a failure before Spring starts."
+  },
+  {
+   "q": "An integration class reads a deployment URL into a static field. The team marks that class for image-build-time initialization. What problem can this introduce?",
+   "options": [
+    "The deployed process can read the URL once per request because the static field is treated as a runtime hint.",
+    "The executable can retain the builder's URL in the image heap instead of reading the deployment's URL.",
+    "The generated initializer can discard the URL because Spring AOT preserves only values held by beans.",
+    "The native launcher can defer the static field assignment until the integration first opens a connection."
+   ],
+   "answer": 1,
+   "explanation": "Native Image can preserve state created by build-time class initialization. A URL read then can come from the builder and remain in the artifact instead of being read from the deployed environment."
+  },
+  {
+   "q": "A carrier extension accepts the class name of a third-party adapter first supplied after deployment. The product must keep accepting adapters that did not exist at build time. Which design fits that requirement?",
+   "options": [
+    "Add a reflection hint for the adapter interface and keep loading implementations by their configured names.",
+    "Register the plug-in directory as a native resource pattern and place new adapter jars there at deployment.",
+    "Keep the extension on a JVM where adapter bytecode supplied after deployment can be loaded at runtime.",
+    "Make the adapter class name a runtime property and rebuild only when the adapter interface changes."
+   ],
+   "answer": 2,
+   "explanation": "The closed-world build cannot compile implementations that do not yet exist. A hint can describe access to known types or resources, but it cannot make arbitrary future code part of the native executable."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "try-with-resources Quiz",
+ "questions": [
+  {
+   "q": "A method opens a reader, passes it to a helper to read the header, and then reads the remaining lines. The helper borrows the reader. Where should try-with-resources go?",
+   "options": [
+    "In the helper, around the header read, so the first use determines the cleanup boundary.",
+    "In the opening method, around the remaining reads only, after the helper validates the header.",
+    "In the opening method, around header validation and all subsequent reads from the reader.",
+    "In both methods, so each method can release the reader when its own work finishes."
+   ],
+   "answer": 2,
+   "explanation": "The opening method owns the reader and needs it after the helper returns. Its resource scope should cover header validation and every subsequent read, including paths where validation throws."
+  },
+  {
+   "q": "An effectively final BufferedReader named reader is assigned to AutoCloseable resource = reader. What changes if an otherwise empty try-with-resources statement uses try (resource) instead of try (reader)?",
+   "options": [
+    "The compiler checks Exception, but runtime dispatch still reaches BufferedReader.close().",
+    "The compiler checks no exception because the resource scope has an empty body.",
+    "The compiler checks Exception, and runtime dispatch no longer reaches BufferedReader.close().",
+    "The compiler still checks only IOException because both variables refer to the same reader."
+   ],
+   "answer": 0,
+   "explanation": "The declared type determines the checked exception obligation. AutoCloseable declares Exception, but the actual object's close implementation still runs."
+  },
+  {
+   "q": "A method executes return reader.readLine() inside try-with-resources. The read yields \"sku,price\", but close() throws an IOException. With no attached catch, what does the caller observe?",
+   "options": [
+    "The caller receives an IOException from readLine() with the close failure suppressed.",
+    "The caller receives the header because the return started before close() threw.",
+    "The caller receives null because the failed close invalidates the pending result.",
+    "The header expression evaluates, but the caller receives the IOException from close()."
+   ],
+   "answer": 3,
+   "explanation": "The return expression is evaluated before cleanup, but the value is delivered only if cleanup completes normally. With no earlier exception, the close failure leaves the method."
+  },
+  {
+   "q": "In try (var input = openInput(); var output = openOutput()) { copy(input, output); }, openInput() succeeds, openOutput() throws \"open output\", and input.close() throws \"close input\". What reaches the attached catch?",
+   "options": [
+    "\"close input\" is primary, with \"open output\" suppressed; copy never runs.",
+    "\"open output\" is primary, with \"close input\" suppressed; copy never runs.",
+    "\"open output\" is primary, with no suppressed failure; copy never runs.",
+    "\"close input\" is primary, with no suppressed failure; copy never runs."
+   ],
+   "answer": 1,
+   "explanation": "The second initializer fails before the body starts. The first resource was already acquired, so its close is attempted and its failure is suppressed on the initialization failure."
+  },
+  {
+   "q": "Three resources, input, buffer, and report, are declared in that order. The body throws \"parse\", and each close throws a distinct exception named after its resource. What does getSuppressed() return on the outgoing exception?",
+   "options": [
+    "On \"parse\": the close failures in the order report, buffer, input.",
+    "On \"parse\": the close failures in the order input, buffer, report.",
+    "On \"report\": the failures in the order parse, buffer, input.",
+    "On \"input\": the failures in the order parse, report, buffer."
+   ],
+   "answer": 0,
+   "explanation": "The body failure remains primary. The close attempts run in reverse initialization order, and each close failure is attached to the primary in that order."
+  },
+  {
+   "q": "Two resources, input and output, are declared in that order. The body completes normally, but output.close() and input.close() both throw distinct exceptions. How are those failures reported?",
+   "options": [
+    "The output close failure is primary; the input close failure becomes its cause.",
+    "The input close failure is primary; the output close failure is suppressed on it.",
+    "The output close failure is primary; the input close failure is suppressed on it.",
+    "The input close failure is primary; the output close failure becomes its cause."
+   ],
+   "answer": 2,
+   "explanation": "Output closes first, so its exception becomes primary. Input is still closed, and its failure is recorded as suppressed rather than as the cause."
+  },
+  {
+   "q": "A method borrows a BufferedReader and uses the following code. There are no other assignments to candidate. Why does this fail to compile?\n\nBufferedReader candidate = null;\ncandidate = borrowed;\ntry (candidate) {\n    return candidate.readLine();\n}",
+   "options": [
+    "The compiler treats candidate as possibly unassigned because its initializer was null.",
+    "The compiler rejects candidate because it was reassigned after its initial assignment.",
+    "The compiler rejects candidate because it was declared outside the resource header.",
+    "The compiler rejects candidate because this method did not acquire the reader itself."
+   ],
+   "answer": 1,
+   "explanation": "An existing local used in a resource header must be definitely assigned and final or effectively final. The null initializer counts as an assignment, so assigning borrowed afterward makes candidate ineligible. Borrowing is a separate ownership concern, not a compile-time check."
+  },
+  {
+   "q": "A single resource initializer completes by returning null. The try body does not dereference the resource and completes normally. What does try-with-resources do?",
+   "options": [
+    "It skips the body and exits normally because no resource was acquired.",
+    "It enters the body and throws NullPointerException during the implicit close.",
+    "It throws NullPointerException at initialization and never enters the body.",
+    "It enters the body and exits normally without invoking any close method."
+   ],
+   "answer": 3,
+   "explanation": "A null resource does not prevent the body from running. The generated cleanup checks for null before invoking close()."
+  },
+  {
+   "q": "A try-with-resources body throws an IOException labeled \"parse\". The resource's close() throws a distinct IOException labeled \"close\". The statement has a catch that logs the exception and a finally that logs \"done\". Neither handler throws. What happens?",
+   "options": [
+    "Cleanup runs first; catch sees \"close\" with \"parse\" suppressed; finally runs last.",
+    "Cleanup runs first; catch sees \"parse\" with \"close\" suppressed; finally runs last.",
+    "Cleanup runs first; finally logs \"done\"; catch then sees both failures.",
+    "Catch sees \"parse\" without suppression; cleanup then runs; finally runs last."
+   ],
+   "answer": 1,
+   "explanation": "Resource cleanup finishes before the attached catch runs, so the exception already carries the close failure as suppressed. The attached finally runs after catch."
+  },
+  {
+   "q": "Which account explains why a call to close() that stalls also stalls the method leaving the resource scope?",
+   "options": [
+    "The JVM recognizes a resource-specific bytecode instruction and waits for its cleanup handler.",
+    "The runtime starts a cleanup task on another thread and waits for that task to finish.",
+    "The compiler emits ordinary calls and handlers, and close() runs on the thread leaving the scope.",
+    "The runtime registers the resource for garbage collection and waits for its reference to clear."
+   ],
+   "answer": 2,
+   "explanation": "Try-with-resources compiles to ordinary control flow. The exiting thread calls close() directly; no separate cleanup worker takes over."
+  }
+ ]
+}

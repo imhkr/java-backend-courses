@@ -1,0 +1,115 @@
+{
+ "title": "Image Security and Scanning Quiz",
+ "questions": [
+  {
+   "q": "Monday's deployment record contains a digest and a clean scan report. On Friday, `shipping-api:stable` points to a newer build. Which action tests whether Monday's release matches Friday's advisory data?",
+   "options": [
+    "Scan the current `stable` image with Friday's advisory data.",
+    "Rebuild Monday's commit and scan the resulting image with Friday's data.",
+    "Scan Monday's recorded digest and platform with Friday's advisory data.",
+    "Scan Monday's recorded digest and platform with Monday's advisory data."
+   ],
+   "answer": 2,
+   "explanation": "Keeping the digest and platform fixed preserves the artifact under investigation. Updating the advisory data answers what is known about that same artifact on Friday."
+  },
+  {
+   "q": "The team adds Linux ARM64 production nodes. The deployment pins an image index digest, but the release job scans only the Linux AMD64 member. What must change before the index is approved for both platforms?",
+   "options": [
+    "Scan each deployed platform member and retain evidence identifying the member assessed.",
+    "Scan the platform selected by the runner and record both supported platforms.",
+    "Scan the index descriptor and use its member digests as package evidence.",
+    "Scan the AMD64 member and compare the Java archive checksums across platforms."
+   ],
+   "answer": 0,
+   "explanation": "The index digest fixes the group of manifests, not a common package inventory. Even identical Java archives do not establish that the ARM64 runtime and native packages match the AMD64 member."
+  },
+  {
+   "q": "Two concurrent builds push to the same commit tag. Build A finishes its push, Build B moves the tag, and then Build A starts its scan. Which reference should Build A use to scan what it actually pushed?",
+   "options": [
+    "The candidate repository and the commit tag used by Build A.",
+    "The candidate repository and the digest resolved from the tag at scan time.",
+    "The candidate repository and the config digest from Build A's metadata file.",
+    "The candidate repository and `containerimage.digest` from Build A's metadata file."
+   ],
+   "answer": 3,
+   "explanation": "Build A's `containerimage.digest` identifies the pushed image manifest or index independently of subsequent tag changes. The config digest identifies only the image configuration, not the manifest or index to scan."
+  },
+  {
+   "q": "A valid Maven settings file containing credentials is copied into the final image in one Dockerfile instruction and deleted in a later instruction. Why does its absence from a running container not establish that the published image is free of those credentials?",
+   "options": [
+    "The running container can show an older image selected before the tag moved.",
+    "The deletion hides the path in the merged filesystem, but earlier layers may retain the bytes.",
+    "The final configuration can retain the contents of files listed in a `COPY` instruction.",
+    "The registry can return the pre-deletion filesystem when a client pulls by digest."
+   ],
+   "answer": 1,
+   "explanation": "Deleting the file changes the merged filesystem view; it does not rewrite the earlier layer that introduced it. A registry blob can therefore still contain the credentials."
+  },
+  {
+   "q": "A developer commits a secret to `src/main/resources`, and Maven packages it into `target/shipping-api.jar`. The Docker context allowlist excludes `src/` but includes that JAR. Which change keeps the secret out of the replacement image?",
+   "options": [
+    "Remove the secret from the packaged resources and rebuild the JAR before rebuilding the image.",
+    "Make the JAR root-owned and read-only in the image, then rebuild.",
+    "Add the source resource's exact path to the Docker context exclusions, then rebuild.",
+    "Change Maven's settings file to come from the build environment, then rebuild."
+   ],
+   "answer": 0,
+   "explanation": "Docker's context allowlist filters input files, not entries inside an allowed archive. Removing the secret at packaging time prevents it from entering the replacement image; any exposed credential still needs rotation or revocation."
+  },
+  {
+   "q": "A scanner upgrade produces a findings file containing only `{}` and exits successfully. What does the lesson's `jq -e` gate do with that file?",
+   "options": [
+    "It rejects the file because the expected `Results` field is missing.",
+    "It reports an evaluation error when the optional iterator reaches `Results`.",
+    "It passes the file because the object check succeeds and both counts are zero.",
+    "It rejects the file because neither scanner produced a findings array."
+   ],
+   "answer": 2,
+   "explanation": "The object check accepts `{}`, and the optional iterators yield no entries for either count. The predicate does not validate the expected schema or confirm scanner coverage."
+  },
+  {
+   "q": "The scan completes with one `HIGH` vulnerability whose `FixedVersion` field is empty and no secret findings. What does the example release script do?",
+   "options": [
+    "It promotes the candidate because the finding has no version it can upgrade to.",
+    "It holds the candidate because the severity check does not require a fixed version.",
+    "It promotes the candidate because only `CRITICAL` findings block without a fix.",
+    "It holds the candidate only if the inventory also marks the dependency as direct."
+   ],
+   "answer": 1,
+   "explanation": "The gate counts every reported `HIGH` or `CRITICAL` vulnerability. It does not consult `FixedVersion` or distinguish direct dependencies from transitive ones."
+  },
+  {
+   "q": "Trivy exits nonzero because registry authentication fails during the findings scan, after the SBOM was written. How should the release job handle this outcome?",
+   "options": [
+    "Evaluate the saved SBOM for blockers and promote if none are listed.",
+    "Treat the authentication failure as a finding eligible for a package exception.",
+    "Reuse the previous release's findings if both images used the same runtime base.",
+    "Hold promotion, retain partial evidence, and record an operational failure."
+   ],
+   "answer": 3,
+   "explanation": "A failed scan leaves the candidate without complete evidence, even if the SBOM step succeeded. The release script stops on the failed command, and CI should preserve what was written without treating it as approval."
+  },
+  {
+   "q": "The image SBOM omits a Java library that Maven's dependency tree lists. Which next check best distinguishes a packaging difference from an image scanner recognition gap?",
+   "options": [
+    "Refresh the advisory database and check whether a vulnerability row appears.",
+    "Inspect `BOOT-INF/lib/` in the exact JAR copied into the scanned image.",
+    "Compare the Maven tree with the installed operating system package list.",
+    "Inspect the image manifest for a layer named after the Java library."
+   ],
+   "answer": 1,
+   "explanation": "The Maven tree describes dependency resolution, while `BOOT-INF/lib/` shows which nested libraries the executable JAR contains. If the exact shipped archive contains the library and the SBOM omits it, investigate how the scanner identifies that archive."
+  },
+  {
+   "q": "An image contains a distribution package whose upstream version looks older than the upstream fixed release. The distribution advisory says the installed package revision includes a backported fix. What should guide triage?",
+   "options": [
+    "Compare only the upstream version against the upstream fixed release.",
+    "Use the base image's publication date to decide whether the patch arrived.",
+    "Match the installed distribution revision against the distribution advisory.",
+    "Use Maven's dependency tree to determine which revision is installed."
+   ],
+   "answer": 2,
+   "explanation": "A distribution can apply a security patch without adopting the upstream version number. The installed package revision and the applicable distribution advisory establish whether that packaged copy includes the fix."
+  }
+ ]
+}

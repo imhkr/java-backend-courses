@@ -1,0 +1,115 @@
+{
+ "title": "Mocks, Stubs, Spies and Fakes Quiz",
+ "questions": [
+  {
+   "q": "A test creates both collaborators with Mockito.mock(). It programs inventory to deny a request and verifies that confirmations receives no send call. What roles do the collaborators play in this test?",
+   "options": [
+    "Inventory is a mock; confirmations is a stub.",
+    "Inventory is a fake; confirmations is a spy.",
+    "Inventory is a stub; confirmations is a mock.",
+    "Inventory is a spy; confirmations is a fake."
+   ],
+   "answer": 2,
+   "explanation": "Inventory supplies a programmed decision, while confirmations provides evidence about an interaction. The factory method used to create each double does not determine its role."
+  },
+  {
+   "q": "A denial test stubs false for Receipt(\"MUG-BLUE\", 2), asserts DENIED, and verifies no confirmation. A regression forwards one unit to inventory instead of two. Why can the test still pass?",
+   "options": [
+    "The stub does not match, but the unstubbed boolean answer is also false.",
+    "Mockito updates the stub to match the first receipt sent by the service.",
+    "The confirmation verification treats the wrong request as a recorded denial.",
+    "Mockito uses the programmed denial for any receipt with the same SKU."
+   ],
+   "answer": 0,
+   "explanation": "The changed quantity makes the receipt unequal to the expected one. Mockito falls back to false, so the service still returns DENIED without requesting a confirmation."
+  },
+  {
+   "q": "An approval test uses a confirmation mock and checks only verify(confirmations).send(expected). Which regression can pass that verification?",
+   "options": [
+    "The service sends a different receipt twice and never sends the expected one.",
+    "The service sends the expected receipt twice and no different receipt.",
+    "The service sends a different receipt once and never sends the expected one.",
+    "The service sends the expected receipt once and a different receipt once."
+   ],
+   "answer": 3,
+   "explanation": "The verification counts calls matching the expected receipt, not all calls to send. One correct send can therefore hide an extra send with different arguments."
+  },
+  {
+   "q": "Inventory reserves stock successfully, but confirmations.send throws an exception. What does the ReservationService implementation shown in the lesson do?",
+   "options": [
+    "It returns DENIED and leaves the stock reservation in place.",
+    "It propagates the exception without undoing the stock reservation.",
+    "It returns APPROVED and suppresses the confirmation exception.",
+    "It propagates the exception after restoring the reserved stock."
+   ],
+   "answer": 1,
+   "explanation": "The service calls send before returning APPROVED. It neither catches the exception nor performs any compensating inventory operation."
+  },
+  {
+   "q": "A fake starts with three units of MUG-BLUE. After a request for two succeeds, another request for two is denied. Why does the test then request one unit?",
+   "options": [
+    "The final success catches a denial that wrongly consumes the remaining unit.",
+    "The final success proves each call reads from the original stock count.",
+    "The final success confirms that denied requests restore the original stock count.",
+    "The final success proves reservations are atomic across overlapping requests."
+   ],
+   "answer": 0,
+   "explanation": "Exactly one unit should remain after the first approval and the subsequent denial. Without the final request, the test could miss a denial that incorrectly removed the last unit."
+  },
+  {
+   "q": "A spy starts with two units. Setup runs when(inventory.tryReserve(requestForTwo)).thenReturn(false). A call with requestForTwo follows, then a call for one unit of the same SKU. What do the two calls after setup return?",
+   "options": [
+    "False, then true: setup leaves both units available.",
+    "True, then false: the stub applies only during setup.",
+    "False, then false: setup already consumed both units.",
+    "True, then true: both calls bypass the programmed answer."
+   ],
+   "answer": 2,
+   "explanation": "Java evaluates tryReserve before calling when, so the spy runs the real reservation during setup. The matching call then returns the stubbed false, and the unmatched one-unit call finds no stock."
+  },
+  {
+   "q": "A spy starts with two units. The test registers doReturn(false).when(inventory).tryReserve(requestForTwo), then requests two units and finally one unit of the same SKU. Why can the one-unit request succeed?",
+   "options": [
+    "The two-unit call runs the real method, but Mockito rolls back its mutation.",
+    "Registration and the matching call leave stock alone; the unmatched call runs real code.",
+    "The two-unit stub expires after one call and resets the spy's stock.",
+    "The unmatched call gets a default true because the stub covers a different receipt."
+   ],
+   "answer": 1,
+   "explanation": "The doReturn form does not execute the real reservation during setup. The matching call returns false without changing stock, and the different receipt reaches the real method."
+  },
+  {
+   "q": "While debugging when(inventory.tryReserve(receipt)).thenReturn(true) on a fresh inventory mock, the handler breakpoint fires before thenReturn runs. What happens to that intercepted call?",
+   "options": [
+    "It waits for thenReturn to supply true before returning to the test.",
+    "It yields the programmed true and is recorded as the first service interaction.",
+    "It yields the default false and must be counted by later verification.",
+    "It yields the default false and becomes a setup call rather than a service interaction."
+   ],
+   "answer": 3,
+   "explanation": "Java evaluates the method call before invoking when. Mockito captures the invocation as a stubbing candidate, returns the current default, and does not count it as an ordinary interaction once stubbing is registered."
+  },
+  {
+   "q": "A debugger stops in the handler for send during service execution and again during verify(confirmations).send(receipt). What differs between those stops?",
+   "options": [
+    "The service call checks a prior send; the verification call records a fresh send.",
+    "The service call records a send; the verification call checks what was already recorded.",
+    "The service call looks up a return value; the verification call invokes the real mail adapter.",
+    "The service call and verification call both record an invocation before checking the count."
+   ],
+   "answer": 1,
+   "explanation": "Mockito interprets the call after verify as the interaction to look for in recorded history. It does not record that expression as another send."
+  },
+  {
+   "q": "A refactor schedules confirmation on a worker and returns immediately. The test runs verify(confirmations).send(receipt) as soon as reserve returns. Why can the test fail even if the worker eventually sends the right receipt?",
+   "options": [
+    "Mockito records only interactions made on the thread that created the mock.",
+    "Returning from reserve permanently closes the mock's invocation history.",
+    "The verification can inspect recorded calls before the worker invokes send.",
+    "The worker's receipt must be the same object instance for verification."
+   ],
+   "answer": 2,
+   "explanation": "Plain verification checks the calls recorded when it runs. It does not wait for the worker to finish, so the expected invocation may not be present yet."
+  }
+ ]
+}

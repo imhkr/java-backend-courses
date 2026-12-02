@@ -1,0 +1,115 @@
+{
+ "title": "Threads and the Java Memory Model Quiz",
+ "questions": [
+  {
+   "q": "In PlainSettings, the reloader writes the new route and pauses before writing the new revision. A request runs during that pause. Why can it return the new route with the old revision even if writes become visible immediately and in source order?",
+   "options": [
+    "Program order applies to the caller but not to the field writes inside reload.",
+    "Reading the revision first allows the later route read to reorder the writer's stores.",
+    "The two fields can be read atomically without being read as one atomic pair.",
+    "Constructing a record allows its constructor to pick values from either revision."
+   ],
+   "answer": 2,
+   "explanation": "The request can read the old revision and the already updated route while the writer is between its two stores. Neither torn reads nor reordering are needed."
+  },
+  {
+   "q": "Assume the settings holder was shared safely. Which chain explains why a request that captures the replacement from the volatile field can observe the snapshot's initialized state?",
+   "options": [
+    "Constructor writes → volatile store → subsequent volatile load → component reads.",
+    "Volatile store → constructor writes → volatile load → component reads.",
+    "Constructor writes → component reads → volatile load → volatile store.",
+    "Constructor writes → volatile store → reader acquires the writer monitor → component reads."
+   ],
+   "answer": 0,
+   "explanation": "Program order places construction before the volatile store and component reads after the volatile load. The store synchronizes-with the subsequent load, so transitivity orders initialization before use."
+  },
+  {
+   "q": "The volatile field initially holds revision 1. The writer publishes revisions 2 and 3 in that order. A request's volatile read falls between those two publications in synchronization order, but it reads the captured object's components after revision 3 is published. What does it report?",
+   "options": [
+    "Revision 2 with revision 3's route, because the component reads are ordinary.",
+    "Revision 3 with its route, because the components were read after publication.",
+    "Either revision's complete pair, because volatility does not constrain reference selection.",
+    "Revision 2 with its route, because the volatile read captured that reference."
+   ],
+   "answer": 3,
+   "explanation": "A volatile read sees the most recent write to that field preceding it in synchronization order. A later store replaces the holder's reference, not the immutable object the request already captured."
+  },
+  {
+   "q": "A writer assigns a mutable snapshot to the volatile field and then fills in a plain field inside that object. A request reads the published reference and then reads the plain field. Why does the volatile handoff not guarantee the filled-in value?",
+   "options": [
+    "A volatile read orders component reads only when the published type is a record.",
+    "The payload write comes after publication, so it is outside that handoff's ordering chain.",
+    "Assigning a reference to a volatile field orders only writes to final components.",
+    "Using the same reference orders its component reads only after another volatile read."
+   ],
+   "answer": 1,
+   "explanation": "The volatile store publishes writes that happen-before it. A payload write performed afterward needs its own ordering edge to the reader."
+  },
+  {
+   "q": "You inspect SnapshotSettings in Java 25. Both its field accesses and the ordinary field accesses in PlainSettings use getfield or putfield. What should you conclude?",
+   "options": [
+    "The JVM uses the resolved field's ACC_VOLATILE flag to implement the required ordering.",
+    "The bytecode relies on separate barrier opcodes immediately around each volatile field access.",
+    "Reads use the same ordering in both classes until the just-in-time compiler runs.",
+    "The opcodes prove both classes have the same ordering because both hold references."
+   ],
+   "answer": 0,
+   "explanation": "Volatility is recorded in field metadata, not in a separate access opcode. Both interpreted and compiled execution must honor the field's volatile semantics."
+  },
+  {
+   "q": "A worker loops on a plain boolean flag that another thread sets to true. A teammate suggests sleeping briefly on every loop iteration. What does that change establish?",
+   "options": [
+    "It establishes visibility on each wake-up without establishing worker completion.",
+    "It creates an ordering edge only if the writer runs while the reader sleeps.",
+    "It creates no happens-before edge from the flag write to the flag read.",
+    "It forces a fresh read each iteration without guaranteeing the writer runs."
+   ],
+   "answer": 2,
+   "explanation": "Sleeping affects timing, not the JMM ordering between the writer and reader. The loop still has no synchronization that requires it to observe the update."
+  },
+  {
+   "q": "RouteHandoff writes candidate before calling start(), and the checker writes accepted before terminating. The caller reads accepted after join() returns normally. Which edges justify the two ordinary reads?",
+   "options": [
+    "Starting the checker orders both handoffs, while joining it only avoids a scheduling delay.",
+    "Starting the checker orders candidate into it, and joining orders accepted back out.",
+    "Sharing the receiver orders the first handoff, while joining the checker orders the second.",
+    "Joining the checker orders both handoffs, while starting it only makes the thread eligible."
+   ],
+   "answer": 1,
+   "explanation": "The write to candidate precedes start() and is ordered before the checker's read. The checker's write to accepted is ordered before the caller's read by successful join()."
+  },
+  {
+   "q": "Assume a fresh RouteHandoff instance and a checker that throws before assigning accepted. If the caller's join() returns normally, what does check() do?",
+   "options": [
+    "It rethrows the checker's exception immediately after join() returns.",
+    "It returns the original candidate because startup published it to the checker.",
+    "It returns \"rejected\" because abnormal termination counts as a failed route check.",
+    "It returns null because joining confirms termination, not successful assignment."
+   ],
+   "answer": 3,
+   "explanation": "The checker terminates without writing accepted, so the field retains its initial null value. Joining does not propagate a worker's uncaught exception."
+  },
+  {
+   "q": "Two callers invoke check() concurrently on the same RouteHandoff instance. Each starts and joins its own checker. Which guarantee is missing?",
+   "options": [
+    "Publication of each caller's pre-start writes to the checker that it starts.",
+    "Isolation of each call's candidate and accepted fields from the other call.",
+    "Ordering of a checker's writes before its own caller returns from join().",
+    "Visibility of each checker's actions to the caller that successfully joins it."
+   ],
+   "answer": 1,
+   "explanation": "The lifecycle edges still apply to each caller and its checker. They do not prevent the other call from reading or overwriting the same two instance fields."
+  },
+  {
+   "q": "RevisionedRouteSettings loses its writer monitor, but snapshot stays volatile. Two reloads both read revision 8 before either publishes. What can happen?",
+   "options": [
+    "The second writer automatically advances to revision 10 when its volatile store executes.",
+    "The second store is rejected because the snapshot changed since its volatile read.",
+    "The two writers publish coherent snapshots, but both can assign them revision 9.",
+    "A reader can combine both routes even if it captures only one snapshot reference."
+   ],
+   "answer": 2,
+   "explanation": "Each writer independently computes revision 9 from revision 8. The volatile stores publish complete objects but do not make the read, calculation, and store one atomic operation."
+  }
+ ]
+}

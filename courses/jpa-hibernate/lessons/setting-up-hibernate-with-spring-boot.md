@@ -1,117 +1,247 @@
 # Setting Up Hibernate with Spring Boot
 
-A small inventory service begins with a manually assembled `EntityManagerFactory`, a connection pool, and persistence settings split between Java and XML. A driver change means editing several places, and a missed entity declaration can prevent startup.
+You are building an inventory service for a stationery shop. Before you add an HTTP endpoint, you want Java to answer one question: how many units of `PEN-01` are in PostgreSQL?
 
-With Spring Boot, you add the JPA starter and a JDBC driver, then put connection settings in `application.yml`. Boot configures the persistence infrastructure, and entities are discovered beneath the application’s package by default.
+The database already has the answer: 12. But the Java application still needs a server address, a login, and a way to match the fields in a Java class to the columns in the table.
 
-That removes setup code, not setup decisions. You still choose a database, decide how schemas are managed, and check that the application can store and load data.
+You give the application those settings and tell it to check the table at startup, not change it. If the application cannot connect or Hibernate finds a missing mapped column, startup stops before the lookup. A reachable but unintended database with a compatible schema can pass validation.
 
-This lesson configures a disposable local H2 database, verifies persistence with a JPA slice test, and points out the choices to revisit before deployment.
+On the next run, the application logs `Inventory check: PEN-01 has 12 units` and exits. You now have a check you can repeat on a fresh database or in CI, where a build server runs your tests automatically.
 
-**Setting up Hibernate with Spring Boot means letting Boot configure JPA infrastructure while you provide the database, entity model, and environment-appropriate settings.**
+**Setting up Hibernate with Spring Boot means configuring Boot to connect Hibernate, the library that maps Java objects to database rows, to an existing database and make those mappings available to the application.**
 
-## The Starter and Its Role
+## The Pieces You Need
 
-For a typical application, `spring-boot-starter-data-jpa` brings in Spring Data JPA, the Jakarta Persistence API, Hibernate as the JPA provider, and the supporting persistence infrastructure. A JDBC driver is a separate dependency: the starter does not include a database server.
+What has to work for `findById("PEN-01")` to return a Java object? Java needs a way to request the row, rules for turning it into an object, and a connection to PostgreSQL. Those are separate jobs.
 
-```mermaid
-flowchart TD
-    A["spring-boot-starter-data-jpa"] --> B["Spring Data JPA"]
-    A --> C["Jakarta Persistence API"]
-    A --> D["Hibernate provider"]
-    A --> E["JDBC and connection pool support"]
-    F["Database JDBC driver"] --> G["DataSource"]
-    E --> G
-    G --> H["EntityManagerFactory"]
-    D --> H
-```
+**Jakarta Persistence**, or **JPA**, is the standard that defines the mapping annotations and the `EntityManager` interface for working with mapped objects. A class mapped this way is an **entity**. Its **identifier** distinguishes one entity from another. Here it is the stock code: `PEN-01` identifies one row.
 
-The starter supplies persistence components; the JDBC driver lets the application connect to a particular database.
+**Hibernate** is the JPA provider: it implements `EntityManager`, interprets the mapping, and generates SQL. **Spring Data JPA** provides a higher-level API. You declare a **repository** interface for an entity, and Spring Data supplies operations such as `findById`.
 
-Spring Boot uses HikariCP as its connection pool when it is available, as it is with the standard JPA starter setup. The pool is not a database: you still need a driver and connection details.
-
-The names describe distinct roles. JPA is the persistence API, Hibernate implements that API, and Spring Data JPA provides repository abstractions on top of it. You can use Hibernate without Spring Data repositories; the starter includes them for convenience.
-
-## What Happens During Startup
-
-Boot evaluates auto-configuration based on the dependencies and beans available to the application. With a JPA provider and a `DataSource`, it configures the persistence infrastructure and applies relevant `spring.jpa.*` settings.
+**JDBC** is Java’s database access API. The PostgreSQL JDBC driver communicates with the server. **HikariCP** is a connection pool: it lets callers borrow and return connections instead of making a new network connection for each query. **Spring Boot auto-configuration** supplies the wiring when it finds the relevant libraries and settings and you have not supplied your own replacement.
 
 ```mermaid
-sequenceDiagram
-    participant App as Application startup
-    participant Boot as Spring Boot configuration
-    participant Pool as DataSource and connection pool
-    participant Scan as Entity package scanning
-    participant Provider as Hibernate and EntityManagerFactory
-    App->>Boot: Start with JPA dependencies
-    Boot->>Pool: Configure database connections
-    Boot->>Scan: Find managed entity types
-    Scan-->>Provider: Provide discovered mappings
-    Pool-->>Provider: Provide database access
-    Provider-->>App: Expose persistence infrastructure
+flowchart LR
+    Probe["Inventory probe"] --> Repo["Stock item repository"]
+    Repo -->|Starts lookup transaction| Tx["JPA transaction manager"]
+    Tx -->|Begins transaction| ORM["Hibernate EntityManager"]
+    ORM -->|Borrows at transaction start| Pool["HikariCP pool"]
+    Repo -->|Finds entity via JPA| ORM
+    ORM -->|Executes SQL on borrowed connection| Driver["PostgreSQL JDBC driver"]
+    Driver --> DB["PostgreSQL"]
 ```
+1. The **Inventory probe** asks the **Stock item repository** for `PEN-01`.
+2. The repository proxy asks the **JPA transaction manager** to start a transaction. Hibernate borrows a connection from the **HikariCP pool** at this point.
+3. The repository calls `EntityManager.find` through the JPA API. JPA defines the contract; Hibernate performs the lookup.
+4. Hibernate executes SQL using the borrowed JDBC connection. The **PostgreSQL JDBC driver** sends it to **PostgreSQL** and carries the result back.
 
-This shows the main startup responsibilities; the internal configuration classes are implementation details and can change between Boot releases.
+A repository is a good fit when the application works with identified objects. If your entire program runs one SQL report and returns an aggregate, direct JDBC may be easier to read and maintain than an entity mapping.
 
-### Entity discovery and transactions
+**Key points**
+- JPA defines the API, Hibernate implements it, and Spring Data JPA supplies the repository.
+- The pool lends connections; the driver communicates with PostgreSQL.
+- Boot wires the parts together, but you still choose the database and own the mapping.
 
-By default, Boot looks for entity classes beneath the package containing the class annotated with `@SpringBootApplication`. Put that class in a sensible root package so the convention includes your application components and entities. Entities in unrelated package trees are not found by that scan.
+## Build and Run the Inventory Check
 
-Spring integrates JPA transactions with its transaction management support. In a typical application with one data source, Boot configures a JPA transaction manager, allowing Spring-managed code to use `@Transactional`. You do not need to construct an `EntityManagerFactory` by hand for this basic setup.
+This is a one-shot Java 25 application. Put its Java files under `src/main/java/com/example/inventory`. It needs no web starter and opens no HTTP port.
 
-Hibernate can usually determine the SQL dialect from the database connection, so avoid setting a dialect without a specific reason. Use Boot’s configuration properties for common JPA options; provider-specific options can go under `spring.jpa.properties`.
+```mermaid
+flowchart LR
+    Build["Maven dependencies"] --> Check["Inventory check"]
+    Seed["PostgreSQL table and row"] --> Check
+    Config["Application settings"] --> Check
+```
+1. **Maven dependencies** make the JPA integration, provider, pool, and driver available to the application.
+2. **Application settings** tell those libraries which server to connect to and tell Hibernate to check the mapping.
+3. The **PostgreSQL table and row** provide an existing table and a known result, independently of Java.
+4. The **Inventory check** uses those settings to validate the table and read the row.
 
-## A Local Setup You Can Run
+### Choose versions you can resolve
 
-This dependency fragment assumes the project already uses Spring Boot’s dependency management. H2 is convenient for the local example; use the driver for the database your application actually connects to.
+The course target is Spring Boot `4.2.0` and PostgreSQL `19`. The runnable baseline below uses Spring Boot `4.0.0` and PostgreSQL `18` so the exercise does not depend on the course target artifacts having shipped. The configuration and APIs used here work on both baselines. To use the course targets, change the Maven parent and the PostgreSQL image tag once both are available to you. Use the same Boot parent for the app and tests, and the same PostgreSQL major locally and in CI.
+
+Create `pom.xml`. A Boot **starter** declares the dependencies for a job; Boot’s parent manages their versions. Do not pin Hibernate separately just to make the dependency tree match the course target. An unresolved parent is a build problem, not a Hibernate configuration problem.
 
 ```xml
-<dependencies>
-    <dependency>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
         <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-data-jpa</artifactId>
-    </dependency>
-    <dependency>
-        <groupId>com.h2database</groupId>
-        <artifactId>h2</artifactId>
-        <scope>runtime</scope>
-    </dependency>
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-data-jpa-test</artifactId>
-        <scope>test</scope>
-    </dependency>
-</dependencies>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.0.0</version>
+        <relativePath/>
+    </parent>
+    <groupId>com.example</groupId>
+    <artifactId>inventory</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <properties>
+        <java.version>25</java.version>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
 ```
 
-Put local connection settings in `src/main/resources/application.yml`. Here, `create-drop` is explicitly for a disposable local database, not a production schema strategy.
+Use Maven 3.9 or later and check `mvn -version` before you start. It should report Java 25; it can use a different JDK from your editor. The driver has `runtime` scope because your source code does not import driver classes, but the application needs it when it connects.
+
+### Start the database
+
+Create `compose.yml`. The host uses port `55432`; PostgreSQL inside the container uses `5432`. The named volume retains database files after the container is removed.
+
+```yaml
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?Export DB_PASSWORD first}"
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - inventory-data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "inventory", "-d", "inventory"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  inventory-data: {}
+```
+
+Create `db/init/001-stock.sql`. A PostgreSQL **schema** groups named objects inside a database; `public` is the schema this example uses. The primary key makes each stock code unique, and the check constraint rejects negative quantities.
+
+```sql
+CREATE TABLE public.stock_item (
+    stock_code varchar(32) PRIMARY KEY,
+    quantity integer NOT NULL CHECK (quantity >= 0)
+);
+
+INSERT INTO public.stock_item (stock_code, quantity)
+VALUES ('PEN-01', 12);
+```
+
+The image runs this script only when initializing an empty data directory. Editing the SQL or changing `DB_PASSWORD` does not update a table or reset a password in an existing volume. The health check reports whether the server accepts connections, not whether your application can log in or find the row.
+
+Create `src/main/resources/application.yml`. A **data source** is the object Java asks for JDBC connections. `ddl-auto` controls whether Hibernate checks or changes the table definition; `validate` checks the mapping without changing the table.
 
 ```yaml
 spring:
   datasource:
-    url: jdbc:h2:mem:inventorydb
-    username: sa
-    password: ""
+    url: "jdbc:postgresql://127.0.0.1:55432/inventory"
+    username: inventory
+    password: "${DB_PASSWORD}"
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     open-in-view: false
-    properties:
-      hibernate:
-        format_sql: true
-
-logging:
-  level:
-    org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE
 ```
 
-SQL and bind-parameter logging can help while learning, but bind values may contain sensitive data. Do not enable these logs in production without assessing the exposure and access controls.
+`open-in-view` concerns web applications, so it has no effect on this command-line run. Boot normally enables it in servlet web applications with JPA. It keeps an entity manager available for the request even after a service transaction ends, which can let JSON serialization trigger extra queries. Set it to `false` when you add HTTP endpoints so database reads happen where you deliberately arrange them.
 
-The application class establishes the default root package for component and entity scanning:
+### Add the entity, repository, and runner
+
+Create `StockItem.java`. `@Id` marks the identifier. Putting it on the field tells Hibernate to read and write mapped fields directly. The protected no-argument constructor lets Hibernate instantiate the entity when it reads a row.
 
 ```java
-package com.example.setup;
+package com.example.inventory;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "stock_item", schema = "public")
+public class StockItem {
+
+    @Id
+    @Column(length = 32)
+    private String stockCode;
+
+    @Column(nullable = false)
+    private int quantity;
+
+    protected StockItem() {
+    }
+
+    public String getStockCode() {
+        return stockCode;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+}
+```
+
+Create `StockItemRepository.java`. The two type arguments identify the entity and the Java type of its identifier.
+
+```java
+package com.example.inventory;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface StockItemRepository extends JpaRepository<StockItem, String> {
+}
+```
+
+Create `InventoryProbe.java`. Boot calls an `ApplicationRunner` after it has initialized the **application context**, the container that creates and manages application objects. The constructor makes the repository a required dependency. A missing row fails the check rather than reporting zero units.
+
+```java
+package com.example.inventory;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
+
+@Component
+public class InventoryProbe implements ApplicationRunner {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(InventoryProbe.class);
+
+    private final StockItemRepository items;
+
+    public InventoryProbe(StockItemRepository items) {
+        this.items = items;
+    }
+
+    @Override
+    public void run(ApplicationArguments arguments) {
+        StockItem item = items.findById("PEN-01")
+                .orElseThrow(() -> new IllegalStateException("Missing seed row PEN-01"));
+
+        LOGGER.info("Inventory check: {} has {} units", item.getStockCode(), item.getQuantity());
+    }
+}
+```
+
+Create `InventoryApplication.java`. The runner has finished by the time `SpringApplication.run` returns. Closing the context then is right for a one-shot check, not for a server that must keep accepting requests.
+
+```java
+package com.example.inventory;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -120,175 +250,336 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class InventoryApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(InventoryApplication.class, args);
+        SpringApplication.run(InventoryApplication.class, args).close();
     }
 }
 ```
 
-Here is a small entity for verifying persistence. It has a protected no-argument constructor for JPA and uses `BigDecimal` rather than a floating-point type for a price.
+Run these commands from the project root in the same shell. Look for `Inventory check: PEN-01 has 12 units`.
 
-```java
-package com.example.setup;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import java.math.BigDecimal;
-
-@Entity
-@Table(name = "products")
-public class Product {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(nullable = false, length = 150)
-    private String name;
-
-    @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal price;
-
-    protected Product() {
-    }
-
-    public Product(String name, BigDecimal price) {
-        this.name = name;
-        this.price = price;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public BigDecimal getPrice() {
-        return price;
-    }
-}
+```bash
+export DB_PASSWORD='local-demo-password'
+docker compose up -d --wait db
+mvn spring-boot:run
 ```
 
-A JPA slice test checks that the test context finds the entity and Hibernate can write and read it. `@DataJpaTest` runs the test in a transaction that is normally rolled back afterward.
+### Know which scan finds which type
+
+Boot uses the application class’s package and its subpackages as the default search area. For example, `com.example.inventory.model` is inside that area; `com.example.catalog` is not. These are three separate searches: component scanning finds `InventoryProbe`, entity scanning finds `StockItem`, and repository scanning finds `StockItemRepository`. Widening component scanning alone does not widen the other two.
+
+Here is an alternative configuration for an application entry point in the sibling package `com.example.launcher`. It keeps the three searches explicit and uses classes as package markers. Use it instead of `InventoryApplication`, not alongside it as a second entry point.
 
 ```java
-package com.example.setup;
+package com.example.launcher;
 
-import jakarta.persistence.EntityManager;
-import java.math.BigDecimal;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-
-@DataJpaTest
-class PersistenceBootstrapTest {
-
-    private final EntityManager entityManager;
-
-    @Autowired
-    PersistenceBootstrapTest(EntityManager entityManager) {
-        this.entityManager = entityManager;
-    }
-
-    @Test
-    void persistsAndLoadsAProduct() {
-        Product product = new Product(
-                "Ergonomic Keyboard",
-                new BigDecimal("129.99")
-        );
-
-        entityManager.persist(product);
-        entityManager.flush();
-        Long id = product.getId();
-
-        entityManager.clear();
-        Product loaded = entityManager.find(Product.class, id);
-
-        assertNotNull(loaded);
-        assertEquals("Ergonomic Keyboard", loaded.getName());
-    }
-}
-```
-
-The explicit `flush` sends pending changes to the database before the test clears the persistence context. The later `find` therefore checks a database read, rather than just returning the same managed instance.
-
-If entities live outside the application’s root package, configure their scan packages explicitly. In Spring Boot 4, `@EntityScan` is in `org.springframework.boot.persistence.autoconfigure`.
-
-```java
-package com.example.setup;
-
+import com.example.inventory.InventoryProbe;
+import com.example.inventory.StockItem;
+import com.example.inventory.StockItemRepository;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
-@Configuration
-@EntityScan(basePackages = {"com.example.setup", "com.example.entities"})
-public class ExternalEntityScanConfiguration {
+@SpringBootApplication(scanBasePackageClasses = InventoryProbe.class) // Components only.
+@EntityScan(basePackageClasses = StockItem.class)
+@EnableJpaRepositories(basePackageClasses = StockItemRepository.class)
+public class SplitPackageApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SplitPackageApplication.class, args).close();
+    }
 }
 ```
 
-This configuration assumes the external entity package is `com.example.entities`. Keep the application class in a parent package that scans this configuration, or import the configuration explicitly.
+When the repository is found but the entity is not, repository creation can fail because `StockItem` is not a managed type. When only the repository is outside the search area, the runner instead has no repository bean to inject. Check which search failed before changing package settings.
 
-## Production Concerns and Pitfalls
+**Key points**
+- Start with a resolvable Boot parent, JDK 25, and a PostgreSQL image you can pull.
+- Initialize the table before Java starts, and let Hibernate validate it.
+- Use `@EntityScan` for entities and `@EnableJpaRepositories` for repositories outside the defaults.
 
-### Schema changes need a plan
+## Under the Hood
 
-`spring.jpa.hibernate.ddl-auto` controls Hibernate’s schema-generation behavior. The available choices have different consequences:
+There are two operations to explain: startup builds the mapping and repository once, and a call to `findById` uses them for one transaction. A **transaction** groups database work so it can be committed or rolled back as a unit.
 
-- `create` creates the mapped schema at startup.
-- `create-drop` creates it at startup and drops it when the application shuts down.
-- `update` attempts to adjust the schema to match mappings; it is not a versioned migration process.
-- `validate` checks mappings against the existing schema and fails on detected mismatches.
-- `none` disables Hibernate’s automatic schema action.
+### Startup builds and checks the mapping
 
-The default depends on the environment and database configuration, so set the property explicitly when the behavior matters. For production, manage schema changes with a migration tool such as Flyway or Liquibase, and commonly use `validate` or `none` for Hibernate’s DDL setting.
+`SpringApplication.run` refreshes the application context. During refresh, Spring registers definitions for application components and applicable auto-configurations, then creates the objects they describe. With the starter and settings shown here, `DataSourceAutoConfiguration` supplies a `HikariDataSource`. Boot infers the JDBC driver from the URL, and Hibernate can determine the PostgreSQL **dialect**, its rules for generating SQL for this database, from JDBC metadata.
+
+Spring’s `LocalContainerEntityManagerFactoryBean` hands the managed entity classes, data source, and provider settings to Hibernate through `PersistenceProvider.createContainerEntityManagerFactory`. Hibernate builds a `SessionFactory`, its implementation of JPA’s `EntityManagerFactory`. This factory stores the entity mappings and is shared by lookups for the life of the context.
+
+Hibernate starts with the **logical name**, the name inferred from a Java field or supplied in a mapping annotation. Boot’s default **physical naming strategy**, `PhysicalNamingStrategySnakeCaseImpl`, turns this example’s `stockCode` into the SQL column name `stock_code`. Hibernate validates that resulting name, not the spelling of the Java field. If the table has `sku` instead, startup fails with a missing-column error even though you never wrote `stock_code` in Java.
+
+After the factory is available, `JpaRepositoryFactoryBean` uses `JpaRepositoryFactory` to create a repository backed by `SimpleJpaRepository`. The caller receives a **proxy**, an object that implements the repository interface and adds behavior before and after delegation. The runner is called only after startup succeeds.
+
+### A repository call opens a unit of work
+
+An entity manager maintains a **persistence context**, which tracks the entities it manages by type and identifier. For this lookup, the context is new and lives for the transaction.
+
+```mermaid
+sequenceDiagram
+    participant Probe as Probe
+    participant Repo as Repo
+    participant Tx as Tx manager
+    participant ORM as Hibernate
+    participant Pool as HikariCP
+    participant DB as PostgreSQL
+    Probe->>Repo: Find PEN-01
+    Repo->>Tx: Begin read-only transaction
+    Tx->>ORM: Open entity manager and begin transaction
+    ORM->>Pool: Borrow JDBC connection
+    Pool-->>ORM: Supply connection
+    Tx->>Tx: Bind entity manager to the calling thread
+    Repo->>ORM: Find StockItem
+    ORM->>DB: Select by primary key using the borrowed connection
+    DB-->>ORM: Return row
+    ORM-->>Repo: Return StockItem
+    Repo->>Tx: Complete transaction
+    Tx->>ORM: Commit and close
+    Repo-->>Probe: Return optional result
+```
+1. **Probe** calls **Repo**, the repository proxy. The proxy’s `TransactionInterceptor` reads the transaction settings. For the inherited `findById`, read-only comes from `SimpleJpaRepository`’s class-level `@Transactional(readOnly = true)`, not from `application.yml`.
+2. **Repo** asks **Tx manager**, a `JpaTransactionManager`, to begin a transaction because the runner has none. **Tx manager** opens a **Hibernate** entity manager and begins the transaction, during which Hibernate obtains a JDBC connection from **HikariCP**. The manager then binds the entity manager to the calling thread through `TransactionSynchronizationManager`.
+3. **Repo** delegates to `SimpleJpaRepository.findById`. It calls `EntityManager.find` through a shared entity-manager proxy that routes the call to **Hibernate** on this thread.
+4. **Hibernate** checks the persistence context for this identifier. It finds nothing in the new context and uses the transaction’s JDBC connection to send a parameterized primary-key lookup to **PostgreSQL**.
+5. **PostgreSQL** returns the row. **Hibernate** fills the mapped fields and returns the `StockItem` to **Repo**.
+6. **Repo** asks **Tx manager** to complete the transaction. **Tx manager** commits through **Hibernate**, unbinds and closes the entity manager, and the connection goes back to the pool.
+7. **Repo** returns the optional result to **Probe**. The runner can read the already-loaded stock code and quantity without another query.
+
+The read-only flag is a hint, not a write-authorization rule. In this setup Spring sets Hibernate’s flush mode to `MANUAL`. A **flush** sends pending entity changes to the database; manual mode suppresses automatic flushing. It does not forbid explicit SQL. If the connection is in a PostgreSQL read-only transaction, PostgreSQL itself rejects writes to ordinary tables. Those are different mechanisms. Also, if the call joins an existing service transaction, the outer transaction defines the boundary and its settings; `findById` does not turn it into a new read-only transaction.
+
+The calling thread waits for both the connection and the JDBC result. A connection pool reuses connections; it does not run the query on a worker on the caller’s behalf.
+
+### See It Yourself
+
+Use SQL and parameter logging for one local run. Look for a `SELECT` against `public.stock_item` with a `stock_code` predicate, followed by the bound value `PEN-01` and the success message. Do not leave parameter logging enabled in shared environments; it can expose application data.
+
+```bash
+mvn spring-boot:run \
+  -Dspring-boot.run.arguments='--logging.level.org.hibernate.SQL=DEBUG --logging.level.org.hibernate.orm.jdbc.bind=TRACE'
+```
+
+Set breakpoints in `LocalContainerEntityManagerFactoryBean.createNativeEntityManagerFactory` and `JpaTransactionManager.doBegin` to see the difference between building the factory and starting the lookup. To see the provider version actually selected by Maven, run `mvn dependency:tree -Dincludes=org.hibernate.orm:hibernate-core`.
+
+**Key points**
+- Hibernate resolves physical names and validates them when it builds the factory.
+- The repository proxy manages the transaction around the call, not around the life of the application.
+- Spring Data supplies the read-only default for inherited `findById`; it is not a database permission.
+
+## Production Setup and Failure Modes
+
+Follow the first failure. A reachable database can still be the wrong database, and a valid mapping can still read an empty table.
 
 ```mermaid
 flowchart TD
-    A["Application starts"] --> B{"Which schema approach?"}
-    B -->|"create or create-drop"| C["Hibernate creates schema objects"]
-    B -->|"update"| D["Hibernate attempts schema adjustment"]
-    B -->|"validate or none"| E["No automatic schema mutation"]
-    E --> F["Migration tool manages production changes"]
-    C --> G["Use for disposable environments"]
-    D --> G
+    Start["Start application"] --> Conn{"Can Java connect?"}
+    Conn -->|"No"| Login["Check endpoint and login"]
+    Conn -->|"Yes"| Shape{"Does the mapping validate?"}
+    Shape -->|"No"| Mapping["Check names and migrations"]
+    Shape -->|"Yes"| Lookup["Look up PEN-01"]
+    Lookup -->|"Missing"| Seed["Check the row"]
+    Lookup -->|"Found"| Pass["Report quantity"]
+```
+1. **Start application** leads to **Can Java connect?** because Hibernate needs database metadata. On **No**, **Check endpoint and login** from the environment where Java is actually running.
+2. On **Yes**, check **Does the mapping validate?** On **No**, **Check names and migrations**. A migration is a versioned database change; verify that the target received the one the mapping expects.
+3. On **Yes**, **Look up PEN-01**. If it is **Missing**, **Check the row** in the target database. If it is **Found**, **Report quantity**. Metadata validation never checked the row.
+
+### Fix the address or the mapping, not both at once
+
+`jdbc:postgresql://db:5432/inventory` is wrong for Java running on the host in this exercise: `db` is the service name on the Compose network. `jdbc:postgresql://127.0.0.1:55432/inventory` is right for the host-side process. A refused connection points to the endpoint or server; an authentication failure points to the login. Neither calls for changing an entity.
+
+A missing `stock_code` column points somewhere else. Inspect what Hibernate actually sees. If a legacy table intentionally calls the identifier `sku`, map that name explicitly; if a migration was supposed to create `stock_code`, fix the deployment instead.
+
+```java
+package com.example.inventory.legacy;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "stock_item", schema = "public")
+public class LegacyStockItem {
+
+    @Id
+    @Column(name = "sku", length = 32) // Match the legacy column, not stock_code.
+    private String stockCode;
+
+    protected LegacyStockItem() {
+    }
+}
 ```
 
-The important production choice is whether Hibernate may mutate the schema or a migration process manages deployed changes.
+This is an alternative mapping for a legacy schema, not another entity to add to the running example.
 
-### Keep database access visible
+### Choose who is allowed to change the schema
 
-For web applications, Spring Boot commonly enables Open Session in View by default. This keeps the persistence context available through request processing, which can allow lazy database access after service code has returned. It can hide where queries occur and make query counts harder to reason about.
+The settings below control Hibernate’s schema actions. They do not provision a PostgreSQL server or check that your sample row exists.
 
-Setting `spring.jpa.open-in-view: false` encourages you to load the data a service needs within its transaction boundary. Disabling Open Session in View does not automatically fix fetching choices: retrieve the required data within the service operation and return an appropriate result. Fetching strategy and query design belong to later lessons.
+| `ddl-auto` | When to use it and what it does |
+| --- | --- |
+| `validate` | Check existing mappings at startup. Use it with managed schemas when you want startup to fail on mapping mismatches. It issues no schema changes and is not an audit of indexes, constraints, or permissions. |
+| `none` | Skip Hibernate’s schema actions, including validation. Use it when another check owns that job or when you deliberately do not want validation on startup. Mapping errors can then surface on first use. |
+| `create` | Drop and recreate the mapped schema objects at startup. Use only for a disposable database; a restart can destroy data. |
+| `create-drop` | Create as above, then drop mapped objects on normal factory shutdown. Use only for disposable tests; both startup and shutdown can destroy data. |
+| `update` | Ask Hibernate to alter an existing schema based on mapping differences. Do not use it as a production migration plan; it cannot infer what a rename means for existing rows or other deployed versions. |
 
-### Place the application class deliberately
+```yaml
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update # Wrong for a shared database with controlled changes.
+```
 
-If the application class sits in `com.example.demo.app` while entities live in `com.example.demo.domain`, the default scan root may not include them. Move the application class to a shared parent package, or use `@EntityScan` with the actual entity package. Otherwise, persistence can fail because a class is not a managed entity.
+Keep `validate` as in the runnable configuration and apply changes first with Flyway or Liquibase, tools that record which migrations have run. Give the migration job permission to change the schema; give the application role only the access it needs at runtime.
 
-## What Setting Up Hibernate with Spring Boot Is NOT
+Suppose you want to rename `quantity` to `on_hand` during a **rolling deployment**, where old and new instances run at the same time. A direct `RENAME COLUMN` would break the old instances. Use **expand-contract**: add a compatible shape first, move the data and callers, then remove the old shape.
 
-### A schema migration system
+```sql
+ALTER TABLE public.stock_item
+    ADD COLUMN on_hand integer; -- Expand without breaking old reads or inserts.
+```
 
-Hibernate mappings describe how objects relate to tables; they are not a reliable history of every database change. They do not replace versioned scripts for data transformations, renames, or controlled rollout plans. Use a migration tool to evolve deployed schemas.
+Keep `quantity` as the source of truth while old writers exist. For example, install a database trigger that copies inserts and updates of `quantity` to `on_hand`, then **backfill**, meaning copy the existing values into the new column in bounded batches. Verify that the columns agree before deploying readers of `on_hand`. Dual-writing in new application code alone would miss writes from old instances.
 
-### A guarantee that the connection pool fits your workload
+Switch the write path only after old instances are gone. While `quantity` is still `NOT NULL`, inserts must populate it, even if new code treats `on_hand` as the source of truth. Coordinate the switch with the trigger: for example, replace the old trigger with one that copies `on_hand` to `quantity` before inserts and updates. Keep the columns synchronized for any rollback version that still expects `quantity`. Once nothing needs the old column, enforce the required constraints on `on_hand` and remove `quantity` and the compatibility trigger in a later migration. Test write traffic during the transition: a large backfill can compete with live writes, and even a quick schema change can wait for a table lock.
 
-The pool’s defaults are not a capacity plan. Connection limits should reflect database capacity and application concurrency. Monitor pool usage and wait time before changing settings; a larger pool does not automatically improve throughput.
+### Make rollback rules explicit for writes
 
-### Automatic query tuning
+A **checked exception**, such as `IOException`, is one Java requires the caller to catch or declare. Spring rolls back by default when a `RuntimeException` or `Error` escapes a transactional method, but not just because a checked exception escapes. A write can commit even though the caller receives an exception. For a write operation that must roll back on `IOException`, compare these two annotations on an externally invoked service method:
 
-Boot can initialize Hibernate without deciding whether your mappings and queries are efficient. It will not prevent unnecessary queries or choose the right data for every operation. Measure the SQL your application executes and make fetching decisions based on the work it performs.
+```text
+@Transactional                                      // Wrong if escaping IOException must undo the write.
+@Transactional(rollbackFor = IOException.class)      // Right for that checked failure.
+```
+
+If you catch the exception and return normally, the proxy cannot apply that rule based on the exception. Spring also supports a project-wide decision through `@EnableTransactionManagement(rollbackOn = RollbackOn.ALL_EXCEPTIONS)`; make that choice deliberately rather than assuming it is the default.
+
+### Budget for connection waits
+
+HikariCP’s limit applies to each pool. Assume one pool per application instance in this example. A limit of 10 across four instances can use 40 connections; a fifth instance during a rollout raises that to 50 before migration or administrative sessions. When all connections are borrowed, callers wait and can hit `spring.datasource.hikari.connection-timeout`. That timeout limits borrowing, not SQL execution. Check for slow queries and long transactions before increasing the pool size; a bigger pool can move the wait into PostgreSQL instead of removing it.
+
+**Key points**
+- Diagnose endpoint and login, then mapping, then data.
+- `create` and `create-drop` can destroy data; use tracked migrations for shared databases.
+- Keep old and new versions compatible until a rename is safe to finish.
+- Read-only hints and rollback rules do not replace database permissions or an explicit transaction boundary.
+
+## What Hibernate Setup Is NOT
+
+```mermaid
+flowchart LR
+    Setup["Passing setup check"] --> DB["Needs an existing server"]
+    Setup --> API["Leaves an API choice"]
+    Setup --> Proof["Proves one read path"]
+```
+1. A **Passing setup check** **Needs an existing server**. A driver connects to PostgreSQL; it does not start it.
+2. A **Passing setup check** **Leaves an API choice**. The configured provider is available whether you use a repository or call JPA directly.
+3. A **Passing setup check** **Proves one read path**. It does not prove unrelated operations or behavior under load.
+
+### Not a database installer
+
+Even `create` needs a connection to a running database. Keep server provisioning separate so an unreachable PostgreSQL server is diagnosed as a connection problem, not a missing entity annotation.
+
+### Not a requirement to use repositories
+
+`EntityManager` is the JPA API. A repository is a useful way to avoid writing routine lookup code, not a restriction Hibernate imposes. Choose the API that makes the operation easiest to understand.
+
+### Not proof that the service is ready
+
+Reading `PEN-01` does not prove the application has write privileges, a migration can run safely during a rollout, or the pool can serve peak traffic. Test each of those claims independently. A database substitute does not establish that PostgreSQL accepts your SQL or resolves the same names.
+
+**Key points**
+- A driver needs a running database server.
+- A repository is one entry point into JPA, not the only one.
+- A successful read is specific evidence, not a readiness guarantee.
 
 ## Putting It All Together
 
-Start with `spring-boot-starter-data-jpa`, add the JDBC driver, and place the application class above your entities in the package hierarchy. Configure the connection in `application.yml`, then use a focused `@DataJpaTest` to check that persistence starts and behaves as expected.
+Run the same mapping against a fresh PostgreSQL instance in CI. A **slice test** starts only the part of the application needed for a particular job. `@DataJpaTest` loads the JPA configuration, entities, and repositories without starting the inventory runner. Testcontainers starts PostgreSQL in Docker and supplies the actual endpoint, so the test needs neither the developer’s database password nor the Compose volume.
 
-For deployment, separate local conveniences from production policy: use migrations for schema changes, set the DDL behavior deliberately, review connection-pool needs, and keep SQL logging appropriate to the data it may expose. Spring Boot handles much of the wiring; you remain responsible for the database and application decisions around it.
+```mermaid
+flowchart LR
+    CI["Maven test"] --> DB["Fresh PostgreSQL container"]
+    DB --> SQL["Shared setup SQL"]
+    SQL --> Check["JPA test slice validates"]
+    Check --> Read["Test asserts 12 units"]
+```
+1. **Maven test** runs the test class, which uses Testcontainers to start a **Fresh PostgreSQL container**.
+2. The **Fresh PostgreSQL container** receives the **Shared setup SQL**, the same file the local database uses.
+3. The **JPA test slice validates** the mapping against that initialized database, so a naming or table mismatch fails before the assertion.
+4. The **Test asserts 12 units** after calling the repository to read `PEN-01`. This exercises the mapping and PostgreSQL driver rather than only checking that the application context loaded.
+
+Add these entries inside `pom.xml`’s existing `<dependencies>` element. Boot manages the dependency versions.
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+    <scope>test</scope>
+</dependency>
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>testcontainers-postgresql</artifactId>
+    <scope>test</scope>
+</dependency>
+```
+
+Create `src/test/java/com/example/inventory/StockItemRepositoryTest.java`. `@DynamicPropertySource` supplies the container’s runtime connection settings in place of the host-side settings. `Replace.NONE` makes the intended database explicit. The test starts its container while registering those properties, before Hibernate needs a connection. The file copy keeps the setup SQL in one place.
+
+```java
+package com.example.inventory;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class StockItemRepositoryTest {
+
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18")
+            .withCopyFileToContainer(MountableFile.forHostPath("db/init/001-stock.sql"),
+                    "/docker-entrypoint-initdb.d/001-stock.sql");
+
+    private final StockItemRepository items;
+
+    @Autowired
+    StockItemRepositoryTest(StockItemRepository items) {
+        this.items = items;
+    }
+
+    @DynamicPropertySource
+    static void databaseProperties(DynamicPropertyRegistry properties) {
+        POSTGRES.start();
+        properties.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        properties.add("spring.datasource.username", POSTGRES::getUsername);
+        properties.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @Test
+    void readsKnownStockItemFromPostgreSql() {
+        StockItem item = items.findById("PEN-01").orElseThrow();
+        assertEquals(12, item.getQuantity());
+    }
+}
+```
+
+Run `mvn -B test` from the project root on a CI worker with Java 25, Maven 3.9 or later, and Docker available. Testcontainers normally cleans up the container after the test process exits. There is no fixed host port or reused data volume. The slice starts a transaction for the test, which the repository joins, so this test proves the mapping and read work; it does not independently prove that a standalone `findById` opens a read-only transaction.
+
+Once Flyway or Liquibase owns your schema, initialize the test container using those same migrations and add test data separately. Otherwise, the test can pass against a hand-built schema that production never gets. The extra time to start PostgreSQL is worthwhile for this check; ordinary tests for Java logic do not need a database.
+
+For local cleanup, `docker compose down` removes the container but keeps the named volume. Use `docker compose down -v` only when you intend to delete that local database and replay its initialization on the next start.
+
+**Key points**
+- Test against fresh PostgreSQL in CI, not a developer’s database or an old Compose volume.
+- Run the same schema setup in the test that you expect the deployment to use.
+- Verify both startup validation and a known lookup; they catch different failures.

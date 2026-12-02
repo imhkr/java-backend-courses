@@ -1,0 +1,115 @@
+{
+ "title": "Roles and Authorities Quiz",
+ "questions": [
+  {
+   "q": "A provisioning system starts assigning `invoice:read` to every new finance reviewer. What does a request-time read check do for an existing caller whose `Authentication` contains only `ROLE_FINANCE`?",
+   "options": [
+    "It allows the request because the provisioning rule links Finance to invoice reads.",
+    "It reloads the caller's grants because the read authority is missing from authentication.",
+    "It denies the request because the caller does not carry the required read authority.",
+    "It allows the request because the finance role covers read-only invoice routes."
+   ],
+   "answer": 2,
+   "explanation": "Provisioning can assign both grants, but the route check uses the grants already carried by `Authentication`. It does not infer one grant from the other or reload the user record."
+  },
+  {
+   "q": "A caller carries exactly `ROLE_FINANCE` and `invoice:*`. With the lesson's default role prefix and no role hierarchy, which pair of checks both succeeds?",
+   "options": [
+    "`hasRole(\"FINANCE\")` and `hasAuthority(\"invoice:*\")`",
+    "`hasAuthority(\"FINANCE\")` and `hasAuthority(\"invoice:*\")`",
+    "`hasRole(\"FINANCE\")` and `hasAuthority(\"invoice:read\")`",
+    "`hasAuthority(\"ROLE_FINANCE\")` and `hasAuthority(\"invoice\")`"
+   ],
+   "answer": 0,
+   "explanation": "`hasRole(\"FINANCE\")` looks for `ROLE_FINANCE`. The authority check treats `invoice:*` as a literal string, not as a wildcard or a resource name."
+  },
+  {
+   "q": "A developer builds Maya's user with `.authorities(\"invoice:read\").roles(\"FINANCE\")`. With the original routes and a correct password, what happens on her desk and invoice GET requests?",
+   "options": [
+    "The desk returns `200`, and the invoice returns `200`.",
+    "The desk returns `403`, and the invoice returns `200`.",
+    "The desk returns `403`, and the invoice returns `403`.",
+    "The desk returns `200`, and the invoice returns `403`."
+   ],
+   "answer": 3,
+   "explanation": "`roles(\"FINANCE\")` replaces the previously set authorities with `ROLE_FINANCE`. Maya can open the desk but no longer carries `invoice:read`."
+  },
+  {
+   "q": "Approval now requires both Finance membership and `invoice:approve`. A developer leaves the original approval matcher in place and adds a second matcher for the same POST and path requiring Finance. With valid credentials and CSRF tokens, who gets through the route check?",
+   "options": [
+    "Ren is denied, and Jo is allowed because the later rule replaces the earlier rule.",
+    "Ren is allowed, and Jo is denied because the earlier rule still decides.",
+    "Ren is allowed, and Jo is allowed because either matching rule can grant access.",
+    "Ren is denied, and Jo is denied because both matching rules must grant access."
+   ],
+   "answer": 1,
+   "explanation": "The original matcher still wins and checks only `invoice:approve`. To require both grants, put an `allOf` check on a single matcher and provision an approver with both grants."
+  },
+  {
+   "q": "The team wants auditors to read invoices but not approve them, and neither auditor nor approver should gain desk access just by working with invoices. Which assignment meets those requirements?",
+   "options": [
+    "Give auditors `invoice:read`, give approvers `invoice:approve`, and grant `ROLE_FINANCE` for desk membership.",
+    "Give auditors `ROLE_FINANCE`, give approvers `invoice:approve`, and let the role imply `invoice:read`.",
+    "Give auditors `invoice:read`, give approvers `ROLE_FINANCE`, and use the role for both desk access and approval.",
+    "Give both groups `invoice:read`, give auditors `ROLE_FINANCE`, and let read permission satisfy the approval check."
+   ],
+   "answer": 0,
+   "explanation": "The read, approval, and desk checks ask separate questions. Assign the action grants independently, and grant the finance role only to callers who should enter the desk."
+  },
+  {
+   "q": "Jo and Ren send the same invoice GET with correct passwords. When execution reaches `RequestMatcherDelegatingAuthorizationManager.authorize`, what accounts for the different results?",
+   "options": [
+    "Different request matchers win because one caller carries the finance role.",
+    "Different filter chains run because their stored user records contain different grants.",
+    "The same rule wins, but its manager finds the required grant only on Ren's authentication.",
+    "The same rule wins, but the controller checks which caller owns the invoice."
+   ],
+   "answer": 2,
+   "explanation": "Both requests match the same method and path. The selected manager compares `invoice:read` with each caller's current authorities, before any controller or ledger code runs."
+  },
+  {
+   "q": "Jo requests the invoice with a correct password; a plain HTTP Basic client requests the same URL without credentials. Which pair of responses should you expect?",
+   "options": [
+    "Jo gets `401` with a Basic challenge; the anonymous client gets `403`.",
+    "Jo gets `403`; the anonymous client gets `401` with a Basic challenge.",
+    "Jo gets `403`; the anonymous client gets `403` without a Basic challenge.",
+    "Jo gets `401` with a Basic challenge; the anonymous client gets the same response."
+   ],
+   "answer": 1,
+   "explanation": "Jo is authenticated but lacks `invoice:read`, so access is forbidden. For the anonymous request, Spring Security responds to the denial by starting HTTP Basic authentication."
+  },
+  {
+   "q": "Ren submits the approval POST with correct Basic credentials but no CSRF token and gets `403`. What can you conclude about the approval authority check on that request?",
+   "options": [
+    "It denied Ren because approval requires the finance role as well as the action grant.",
+    "It allowed Ren and passed the request to the controller, which rejected the missing token.",
+    "The fallback rule denied Ren because a missing token changes which route matcher applies.",
+    "The response does not establish its result because CSRF can reject the request before it runs."
+   ],
+   "answer": 3,
+   "explanation": "A missing CSRF token can stop the write before the authorization filter evaluates `invoice:approve`. A valid token lets you test the approval rule separately."
+  },
+  {
+   "q": "A test using a pre-authenticated Maya with `invoice:read` correctly gets `403` on approval. You also need to catch a regression where Maya loses her configured read grant. Which test change addresses that gap?",
+   "options": [
+    "Send Basic credentials for Maya on the approval POST with a valid token and assert `403`.",
+    "Send Basic credentials for Maya on the invoice GET and assert that it returns `200`.",
+    "Keep the pre-authenticated Maya, supply `invoice:read` on the invoice GET, and assert `200`.",
+    "Send Basic credentials for Maya on the desk GET and assert that it returns `200`."
+   ],
+   "answer": 1,
+   "explanation": "A successful invoice GET using Maya's Basic credentials exercises the read grant loaded from the configured user store. An approval denial or a successful desk request can still occur when that read grant is missing."
+  },
+  {
+   "q": "The application permits `DispatcherType.ERROR` before its other request rules. What happens when the container dispatches to `/error` after a failure, compared with an ordinary client GET to `/error`?",
+   "options": [
+    "Both pass authorization because Spring applies the error-dispatch exemption to the `/error` path.",
+    "Both hit the fallback rule because neither request matches an explicit `/error` path rule.",
+    "The internal dispatch passes the error exemption, but the direct GET hits the fallback rule.",
+    "The internal dispatch hits the fallback rule, but the direct GET passes the error exemption."
+   ],
+   "answer": 2,
+   "explanation": "The exemption matches the servlet dispatcher type, not the URL. A direct client request to `/error` does not become an error dispatch just because of its path."
+  }
+ ]
+}

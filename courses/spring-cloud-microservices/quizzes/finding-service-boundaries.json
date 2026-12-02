@@ -2,114 +2,114 @@
  "title": "Finding Service Boundaries Quiz",
  "questions": [
   {
-   "q": "In domain-driven design, what does a bounded context provide?",
+   "q": "Cancellation and start-packing requests arrive together for a placed order. Which design enforces the rule that at most one transition wins?",
    "options": [
-    "A central database schema that all services query directly to keep their data consistent.",
-    "A single shared Product class that every service imports so that terminology stays identical everywhere.",
-    "A model with its own vocabulary and rules, so the same word can mean different things in different contexts.",
-    "A deployment pipeline that releases every service together to avoid version mismatches."
+    "Let each caller read the order status and submit its new status if the read shows PLACED.",
+    "Let Inventory serialize the requests by SKU, then have each caller apply its original order decision.",
+    "Let Ordering condition each transition on the current status and report whether that transition succeeded.",
+    "Let the warehouse start packing, then have Ordering resolve conflicting statuses when the warehouse reports back."
    ],
    "answer": 2,
-   "explanation": "A bounded context is a model with its own vocabulary and rules. The lesson's example shows that Product means a catalog entry, a stock-keeping unit, or a priced invoice line depending on the context."
+   "explanation": "Ordering owns both transitions. If each transition succeeds only while the order is still PLACED, the loser cannot overwrite the winner's decision."
   },
   {
-   "q": "Which of the following is NOT one of the three practical checks for a service boundary?",
+   "q": "The catalog renames a desk, but receipts must still show what customers agreed to buy. Which model supports that requirement without coupling receipt generation to catalog availability?",
    "options": [
-    "Size: each service should contain a fixed number of classes or lines of code.",
-    "Consistency: operations that must succeed or fail together usually stay inside one service.",
-    "Change ownership: a team can change and deploy its service without routine coordination.",
-    "Data ownership: one service owns its data and others use its contract."
+    "Keep the SKU and purchase-time description in Ordering while allowing the catalog to rename the product.",
+    "Keep the SKU in Ordering and use the current Inventory description whenever a receipt is generated.",
+    "Keep a local copy of the catalog description and refresh every matching order line after a rename.",
+    "Keep the SKU in Ordering and fetch the current catalog description whenever a receipt is generated."
    ],
    "answer": 0,
-   "explanation": "The lesson lists data ownership, consistency, and change ownership as the checks. It explicitly states that there is no right number of classes or lines per service."
+   "explanation": "An order line records the purchase as it was made. Storing the agreed description in Ordering preserves that history without requiring a live catalog lookup."
   },
   {
-   "q": "Inventory adds a new warehouseCode property to its availability JSON response. What happens when Ordering deserializes it into InventoryCheckResponse?",
+   "q": "Order placement and order-line changes routinely require coordinated API changes and releases. Neither application can complete a purchase when the other is down. What conclusion is best supported?",
    "options": [
-    "Deserialization fails because the record does not declare the new property.",
-    "Ordering must redeploy the InventoryCheckResponse record before the response can be read at all.",
-    "The property is copied into the sku field, replacing the value Inventory previously sent.",
-    "The unknown property is ignored, because the record is annotated to skip unknown JSON properties."
+    "The split should move to separate teams; separate reporting lines remove the need for coordinated changes.",
+    "The split works as intended; distinct storage records are sufficient evidence of independent capabilities.",
+    "The split should become asynchronous; independent delivery makes partial purchase records harmless to readers.",
+    "The split offers little practical independence; consider keeping the purchase record under one owner."
    ],
    "answer": 3,
-   "explanation": "The response record is annotated with @JsonIgnoreProperties(ignoreUnknown = true), so extra fields are ignored. This lets Inventory add fields without breaking this consumer."
+   "explanation": "Repeated API co-changes, coordinated releases, and shared failure exposure suggest that the split follows record types rather than independent business decisions."
   },
   {
-   "q": "Inventory returns HTTP 500 while Ordering is placing an order. How does InventoryClient treat this?",
+   "q": "Two checkouts each request both remaining desks through CheckoutWithStockWrites. Both calls to available return 2 before either checkout calls saveAvailable. What can happen if both writes succeed?",
    "options": [
-    "The client returns an InventoryCheckResponse with available set to false, causing an out-of-stock rejection.",
-    "The error response surfaces as an exception rather than being treated as the item being out of stock.",
-    "The client retries until Inventory responds successfully, so the caller never sees an error.",
-    "The client returns null, which the service silently treats as available stock."
+    "One checkout returns true and one returns false, with the stored count ending at zero.",
+    "Both checkouts return true, with the stored count ending at zero despite four units being promised.",
+    "Both checkouts return true, with the stored count ending at minus two after the second write.",
+    "Both checkouts return false, with the stored count remaining at two after the checks conflict."
    ],
    "answer": 1,
-   "explanation": "The client uses retrieve(), which turns HTTP error responses into exceptions by default. The lesson stresses that such failures are not silently treated as out of stock."
+   "explanation": "Both callers pass the check against the same observed count and each writes the absolute value zero. The final count hides the fact that both allocations reported success."
   },
   {
-   "q": "After Inventory says stock is available, Ordering saves the order. Another order takes the stock in between. What is the flaw?",
+   "q": "A developer catches DataAccessException inside tryReserve and returns Optional.empty(). Which part of the StockReservations contract does this break?",
    "options": [
-    "The availability check is not a reservation, so stock can be consumed between the check and the saved order.",
-    "The HTTP client did not configure a timeout, so the stock check was too slow.",
-    "The Order record copies its lines with List.copyOf, which allows lines to be changed afterward.",
-    "The controller maps the failure to 409 instead of 201, which hides the stock change."
+    "It makes a database failure look like a stock refusal rather than letting the failure reach the caller.",
+    "It makes an unknown SKU look unavailable rather than requiring callers to distinguish it from a known SKU.",
+    "It makes a valid reservation look provisional rather than making it commit before Inventory returns its ID.",
+    "It makes a malformed request look unavailable rather than letting the request constructor validate its fields."
    ],
    "answer": 0,
-   "explanation": "The lesson points out that an availability check does not reserve stock. Another order can consume the stock after the reply but before the order is saved, so a real design needs proper reservation semantics."
+   "explanation": "An empty result means Inventory evaluated the request and found no stock it could reserve. A database failure is not that decision and must remain distinguishable."
   },
   {
-   "q": "A request places an order for an item that is out of stock. Which HTTP status does OrderController return?",
+   "q": "Ordering stores a reservation UUID without a foreign key into Inventory. An operator tool now needs details for that reservation. Which design preserves the intended ownership?",
    "options": [
-    "400 BAD_REQUEST, because the client sent an order the service cannot accept.",
-    "404 NOT_FOUND, because the requested stock item does not exist for the order.",
-    "409 CONFLICT, through the exception handler that returns the exception message.",
-    "500 INTERNAL_SERVER_ERROR, because the stock check raised an unhandled exception."
+    "Add a cross-module foreign key and let the operator tool rely on the constraint for details.",
+    "Join the Inventory reservation table from Ordering because the stored UUID guarantees the row's shape.",
+    "Add a reservation details lookup to Inventory's contract and pass it the stored reservation UUID.",
+    "Copy Inventory's reservation rows into Ordering and let the operator tool update both records directly."
    ],
    "answer": 2,
-   "explanation": "The controller has an @ExceptionHandler for OutOfStockException annotated with @ResponseStatus(HttpStatus.CONFLICT), so the response is 409 with the exception message as the body."
+   "explanation": "Ordering can pass back the opaque ID without knowing how Inventory stores reservations. Inventory controls which details it exposes and can change its storage behind that contract."
   },
   {
-   "q": "When first choosing service boundaries, what approach does the lesson recommend?",
+   "q": "A Spring-managed checkout bean replaces its injected PlaceOrder reference with an instance it constructs using new. It still supplies the Spring-managed StockReservations bean. With no transaction already active, what happens when it calls place?",
    "options": [
-    "Split the system into the smallest possible services from the outset so each one stays simple",
-    "Start with a few coarse boundaries and split only when a real need appears",
-    "Create one service per database table so that each data model has a clear owner",
-    "Mirror the exact number of classes in the monolith so that no logic moves unnecessarily"
+    "Both methods run in one transaction because both instances receive dependencies that came from Spring.",
+    "PlaceOrder has no outer transaction, but the Inventory proxy starts and completes a transaction for tryReserve.",
+    "PlaceOrder starts a transaction from its annotation, but Inventory cannot join it from an unmanaged caller.",
+    "Neither method starts a transaction because the outer method call did not enter through a Spring proxy."
    ],
    "answer": 1,
-   "explanation": "The lesson says to begin with a few coarse boundaries and split further only when a concrete need arises, which keeps network calls and operated services manageable. Splitting by table or by class count goes against the lesson's guidance."
+   "explanation": "The manually created PlaceOrder is not proxied, so Spring does not apply its transaction annotation. The injected Inventory bean still receives an intercepted call and starts its own REQUIRED transaction."
   },
   {
-   "q": "Instead of asking 'which table deserves a service?', what question does the lesson say to ask when choosing a boundary?",
+   "q": "In the original code, both methods are intercepted, use one JDBC transaction manager and DataSource, and run on the same thread. The caller starts with no transaction. What has committed when tryReserve returns an ID to place?",
    "options": [
-    "Which team currently has the most spare capacity to run a new service?",
-    "Which external vendor offers a hosted version of this data store?",
-    "Which tables are accessed most often by the existing application code?",
-    "Which business rules and data need to change together?"
+    "The stock decrement has committed, but the reservation insert remains pending until Ordering finishes.",
+    "Both Inventory writes have committed because tryReserve returned normally through its transactional proxy.",
+    "The reservation insert has committed, but the stock decrement remains pending until Ordering finishes.",
+    "Neither Inventory write has committed; both belong to the transaction started for place."
    ],
    "answer": 3,
-   "explanation": "The lesson changed its approach from table-based splitting to asking which business rules and data must change together, because a boundary should enclose rules and the data they own. Team capacity, access frequency, and vendor choice are not the lesson's criteria."
+   "explanation": "With REQUIRED propagation, tryReserve joins the existing transaction. JdbcTemplate obtains the connection already bound to the thread for that DataSource, so returning an ID does not commit the Inventory writes."
   },
   {
-   "q": "A team wants Ordering to import Inventory's JPA entities to save time. What does the lesson identify as the main drawback?",
+   "q": "Under PostgreSQL READ COMMITTED, a transaction decrements DESK-OAK from two to zero but does not commit. A second transaction waits on an identical conditional update. If the first transaction rolls back and no other writer intervenes, what happens?",
    "options": [
-    "The entities would run more slowly because they are compiled in a different repository.",
-    "Ordering would be coupled to Inventory's persistence decisions, not just to its contract.",
-    "Ordering would need to create its own copy of the Inventory database on every startup.",
-    "Spring would refuse to start because JPA entities cannot be scanned across packages."
+    "The second update reports zero rows because the first transaction already acquired the row lock.",
+    "The second update can affect one row because the rolled-back decrement did not consume the two units.",
+    "The second update fails because waiting on a rolled-back writer invalidates its eligibility check.",
+    "The second update increments the count before decrementing it because rollback is applied by the waiter."
    ],
    "answer": 1,
-   "explanation": "The lesson warns that sharing JPA entities couples services to each other's persistence choices. Keeping entities private and sharing only a deliberate contract is the lesson's recommendation. The other options describe effects the lesson never discusses."
+   "explanation": "The first transaction's rollback discards its decrement and releases the lock. The second update can proceed against a row that still has two units available."
   },
   {
-   "q": "Why is inventory.base-url read from configuration with @Value instead of being hard-coded in InventoryClient?",
+   "q": "The original PlaceOrder method reserves stock and inserts the order header, but JdbcTemplate throws a DataAccessException during the order-line insert. The exception escapes place, and the caller catches it. What is the database result?",
    "options": [
-    "Spring cannot create a RestClient unless the address is loaded from configuration.",
-    "Hard-coded URLs are automatically rejected by RestClient at runtime.",
-    "Each environment can point to its own Inventory service without a code change.",
-    "The URL must be stored in configuration so that Inventory can read it back."
+    "The stock decrement and order header roll back, but the reservation stays because Inventory returned its UUID.",
+    "The Inventory writes stay committed, but the order header rolls back before the caller catches the exception.",
+    "The stock decrement, reservation insert, and order header insert all roll back before the caller catches the exception.",
+    "The successful writes commit because the caller handles the exception before it can trigger a transaction rollback."
    ],
    "answer": 2,
-   "explanation": "The lesson places the address outside the Java code so each environment can point to its own Inventory service. The other options invent requirements that the lesson does not describe."
+   "explanation": "DataAccessException is unchecked. It escapes through the transaction interceptor, which rolls back the shared transaction before propagating the exception to the caller."
   }
  ]
 }

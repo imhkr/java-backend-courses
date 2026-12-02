@@ -1,0 +1,115 @@
+{
+ "title": "OpenAPI Documentation Quiz",
+ "questions": [
+  {
+   "q": "A team removes the Swagger UI starter, keeps the API-only starter, and leaves the controllers unchanged. What can CI still consume?",
+   "options": [
+    "The Swagger UI configuration, because it is the machine-readable API contract.",
+    "The Swagger UI page, because Spring MVC renders it directly from handler mappings.",
+    "The OpenAPI document, because generating it does not require a browser renderer.",
+    "The controller metadata, because the JSON endpoint belongs only to Swagger UI."
+   ],
+   "answer": 2,
+   "explanation": "The API-only starter can still serve the OpenAPI document. Swagger UI is a consumer of that document, not its generator."
+  },
+  {
+   "q": "A gateway importer needs to find an endpoint's success status and resolve the schema referenced by that response. Where should it look?",
+   "options": [
+    "Read the operation's responses under paths, then resolve the reference under components.schemas.",
+    "Read the operation's requestBody under paths, then resolve the reference under components.schemas.",
+    "Read the operation's responses under paths, then resolve the reference under components.parameters.",
+    "Read the operation's parameters under paths, then resolve the reference under components.responses."
+   ],
+   "answer": 0,
+   "explanation": "The HTTP method's operation contains a responses map keyed by status. A reference such as #/components/schemas/Product points to the reusable Product schema."
+  },
+  {
+   "q": "The original create handler returns 201 with a Location header in a live test, but its generated operation shows 200. Which change corrects the contract without changing the handler's HTTP behavior?",
+   "options": [
+    "Add an operation summary that mentions 201 and describes the Location header.",
+    "Add a schema description to Product that mentions 201 and the Location header.",
+    "Add a Location parameter to the operation and describe it as server-generated.",
+    "Add a 201 API response and declare Location in that response's headers."
+   ],
+   "answer": 3,
+   "explanation": "The ResponseEntity<Product> signature does not tell springdoc which status or headers the method body sets. An explicit API response records both in the right place."
+  },
+  {
+   "q": "A request sends a price of 0.00 to the annotated v2 create handler. Its DTO declares both @DecimalMin and @Schema, yet the product is stored. What is missing?",
+   "options": [
+    "A @Valid annotation on the service's return value to check the incoming DTO.",
+    "A @Valid annotation on the controller's request body to trigger DTO validation.",
+    "A 400 @ApiResponse on the method to make MVC reject invalid request bodies.",
+    "A required mode on the price schema to make MVC apply the declared minimum."
+   ],
+   "answer": 1,
+   "explanation": "The v2 handler omits @Valid on its request body. The schema minimum and the documented 400 response describe the contract; neither triggers Bean Validation."
+  },
+  {
+   "q": "The original handler validates its request body with @Valid. Why can a JSON body with a valid name but no price pass the price constraint?",
+   "options": [
+    "The request body can bind to null for price, and @DecimalMin does not reject null.",
+    "The request body can bind to zero for price, and @DecimalMin treats zero as absent.",
+    "The request body can bind to null for price, and @NotBlank disables checks on other fields.",
+    "The request body can bind to zero for price, and @Valid skips numeric record components."
+   ],
+   "answer": 0,
+   "explanation": "@DecimalMin checks the lower bound of a non-null value. If price is mandatory, add @NotNull as well."
+  },
+  {
+   "q": "A fresh default instance handles a product GET successfully before anyone requests the documentation. What does that tell you about the OpenAPI model?",
+   "options": [
+    "Spring MVC built the model when it registered the product handler at startup.",
+    "Spring MVC built the model when it dispatched the first product request.",
+    "The product handler was ready, but the model can still be unbuilt until requested.",
+    "The product handler was ready, but only the Swagger UI redirect can build the model."
+   ],
+   "answer": 2,
+   "explanation": "Handler registration and OpenAPI generation happen separately. In the default lazy setup, serving an ordinary API request does not build the document."
+  },
+  {
+   "q": "An operator requests the same group's JSON document twice with the same locale and default caching. What work remains on the second request?",
+   "options": [
+    "Recompute the DTO schemas and reuse the serialized text from the first request.",
+    "Reuse the assembled model and serialize it for the current response.",
+    "Rebuild the paths from handler mappings and reuse the cached DTO schemas.",
+    "Reuse the serialized text and rebuild the model only when the UI requests it."
+   ],
+   "answer": 1,
+   "explanation": "The cache holds the assembled OpenAPI model. A cache hit skips model construction, but the JSON endpoint still serializes the model."
+  },
+  {
+   "q": "A teammate thinks springdoc discovers routes by reading Java source during the first documentation request. What should you inspect to show where the MVC route metadata actually comes from?",
+   "options": [
+    "The Swagger UI configuration, which names the document and its display settings.",
+    "The auto-configuration imports, which name the configuration classes springdoc loads.",
+    "The schema converters, which turn Java types into reusable document components.",
+    "The MVC handler mappings, which already associate request patterns with handler methods."
+   ],
+   "answer": 3,
+   "explanation": "Spring MVC registers the route-to-handler mappings during context initialization. springdoc reads those mappings rather than parsing Java source."
+  },
+  {
+   "q": "A browser follows /swagger-ui.html to the UI assets, but the page cannot display any operations. Which two requests should you inspect next to distinguish a configuration failure from a document failure?",
+   "options": [
+    "The request for the UI redirect and the request for the UI stylesheet.",
+    "The request for the Swagger configuration and the request for the document it names.",
+    "The request for the product collection and the request for a product by ID.",
+    "The request for the UI index and the request for the static JavaScript bundle."
+   ],
+   "answer": 1,
+   "explanation": "Swagger UI reads the configuration to discover the document URL, then fetches the document for its operations. Loading the page shell does not prove either fetch succeeded."
+  },
+  {
+   "q": "You rename the Java method byId to findProduct without changing its mapping or return type. The regenerated client no longer has its old method name. How can you preserve the client-facing name?",
+   "options": [
+    "Set an explicit tag name matching the previously published operationId.",
+    "Set an explicit operation summary matching the previously published operationId.",
+    "Set an explicit operationId matching the previously published operationId.",
+    "Set an explicit response description matching the previously published operationId."
+   ],
+   "answer": 2,
+   "explanation": "The default operationId comes from the Java method name. Pinning the published identifier separates a handler refactor from a change to the generated client interface."
+  }
+ ]
+}

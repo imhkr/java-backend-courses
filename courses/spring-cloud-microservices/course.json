@@ -59,6 +59,16 @@
      "slug": "api-contracts-between-services",
      "title": "API Contracts Between Services",
      "difficulty": "Beginner"
+    },
+    {
+     "slug": "idempotency-and-api-design-across-services",
+     "title": "Idempotency and API Design Across Services",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "the-strangler-fig-migration",
+     "title": "The Strangler Fig Migration",
+     "difficulty": "Intermediate"
     }
    ]
   },
@@ -220,6 +230,16 @@
      "slug": "idempotent-consumers",
      "title": "Idempotent Consumers",
      "difficulty": "Intermediate"
+    },
+    {
+     "slug": "cqrs-and-event-sourcing",
+     "title": "CQRS and Event Sourcing",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "change-data-capture-with-debezium",
+     "title": "Change Data Capture with Debezium",
+     "difficulty": "Advanced"
     }
    ]
   },

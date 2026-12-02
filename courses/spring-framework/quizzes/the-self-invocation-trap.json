@@ -1,0 +1,115 @@
+{
+ "title": "The Self-Invocation Trap Quiz",
+ "questions": [
+  {
+   "q": "A caller holds the Spring-managed BrokenInvoiceImporter reference and calls importInvoice(101, 0) with no active transaction. Where does the call path bypass transaction advice?",
+   "options": [
+    "The caller invokes importInvoice on the raw target because that method has no annotation.",
+    "The proxy intercepts writeInvoice but skips advice because importInvoice has no annotation.",
+    "The proxy forwards importInvoice, and the target invokes writeInvoice on itself.",
+    "The target invokes writeInvoice through the proxy, but the SQL helper runs before the advice."
+   ],
+   "answer": 2,
+   "explanation": "The caller enters through the proxy, but importInvoice does not match the transaction advisor. Inside that method, the target is the receiver of writeInvoice, so the annotated call never reaches the proxy."
+  },
+  {
+   "q": "In BrokenInvoiceImporter, a developer changes this.writeInvoice(invoiceId, quantity) to writeInvoice(invoiceId, quantity). With default auto-commit and no outer transaction, what happens when the line insert fails?",
+   "options": [
+    "The header still commits because the unqualified call uses the same target receiver.",
+    "The header rolls back because the unqualified call resolves to the proxy override.",
+    "The header rolls back because Spring matches calls without an explicit receiver.",
+    "The service fails to start because the annotated method has no explicit receiver."
+   ],
+   "answer": 0,
+   "explanation": "Omitting this does not change the receiver. The internal call still bypasses the proxy, so the successful header insert commits before the line insert fails."
+  },
+  {
+   "q": "Why can changing writeInvoice from public to final break the external control call even though the service class itself remains non-final?",
+   "options": [
+    "Spring skips the entire bean because a final method makes the target ineligible for proxying.",
+    "Spring rejects the bean because any final method prevents its generated subclass from loading.",
+    "Spring switches the bean to a JDK proxy that exposes only non-final methods.",
+    "Spring cannot override writeInvoice in the generated subclass, so that call receives no advice."
+   ],
+   "answer": 3,
+   "explanation": "A subclass proxy cannot override a final method, so the method is not advised. That differs from a final class, for which Spring cannot create a needed subclass proxy at all."
+  },
+  {
+   "q": "The fixed importer calls writeInvoice with no transaction active. Which description correctly separates what Spring does at startup from what it does on that call?",
+   "options": [
+    "Startup exposes the writer target; the annotated method body creates its proxy on first use.",
+    "Startup exposes a writer proxy; its interceptor starts the transaction on the incoming call.",
+    "Startup opens a writer transaction; its interceptor attaches the connection on the incoming call.",
+    "Startup wraps the statement helper; its first JDBC update starts the transaction for the writer."
+   ],
+   "answer": 1,
+   "explanation": "Spring exposes the eligible writer as a proxy during bean creation. When writeInvoice is invoked through that proxy, the transaction interceptor asks the manager to start or join a transaction."
+  },
+  {
+   "q": "Inside an advised writeInvoice call, how does JdbcTemplate obtain the same connection for the header and line inserts?",
+   "options": [
+    "DataSourceUtils finds the connection holder bound to the current thread for that DataSource.",
+    "JdbcTemplate remembers the previous connection and reuses it for statements with the same invoice ID.",
+    "The connection pool reserves a connection for the writer bean until the proxied method returns.",
+    "The interceptor supplies the active connection as an extra argument to the statement helper."
+   ],
+   "answer": 0,
+   "explanation": "The transaction manager binds a ConnectionHolder keyed by the DataSource to the current thread. JdbcTemplate looks up the bound connection through DataSourceUtils for each update."
+  },
+  {
+   "q": "In the broken import, a pool trace shows that both inserts use the same physical JDBC connection. The connection is in auto-commit mode and no transaction is active. Why can the header still survive?",
+   "options": [
+    "PostgreSQL rolls back only the failing statement even when both statements share an explicit transaction.",
+    "The pool treats different SQL strings on one connection as separate Spring transactions.",
+    "Auto-commit completes the successful header statement before the failing line statement starts.",
+    "JdbcTemplate commits the header explicitly because the second statement targets a different table."
+   ],
+   "answer": 2,
+   "explanation": "Reusing a physical connection does not group statements into one transaction. With auto-commit enabled, the successful header insert has already committed when the database rejects the line."
+  },
+  {
+   "q": "An advised writer inserts a header, then throws an ordinary checked exception before issuing the line insert. It owns the transaction, the connection is healthy, and no custom rollback rules apply. What does the caller observe?",
+   "options": [
+    "The checked exception propagates, and the header rolls back because the writer did not return normally.",
+    "The checked exception propagates, and the header commits because the default rule does not request rollback.",
+    "The call returns normally, and the header commits because checked exceptions do not trigger rollback.",
+    "The checked exception propagates, and the header remains uncommitted until the next JDBC call."
+   ],
+   "answer": 1,
+   "explanation": "By default, Spring rolls back on RuntimeException and Error, not on an ordinary checked exception. The interceptor attempts to commit the healthy transaction and still propagates the checked exception."
+  },
+  {
+   "q": "A transactional job calls BrokenInvoiceImporter.importInvoice and later rolls back its job transaction. The invoice rows disappear. What can you infer about the internal writeInvoice call?",
+   "options": [
+    "The job transaction forces the annotated inner call to pass through the importer's proxy.",
+    "The SQL can roll back only if importInvoice also has its own transaction annotation.",
+    "The invoice rollback proves the inner method created a separate transaction for its two inserts.",
+    "The SQL can join the job transaction through its bound connection without inner advice."
+   ],
+   "answer": 3,
+   "explanation": "JdbcTemplate can use the connection already bound by the job transaction. The rollback shows that the SQL participated in that transaction, not that writeInvoice received its own advice."
+  },
+  {
+   "q": "A transactional caller invokes BrokenInvoiceImporter.importInvoice after writeInvoice is changed to use REQUIRES_NEW. The importer still calls this.writeInvoice. What happens to the caller's transaction during the two inserts?",
+   "options": [
+    "It is suspended while the inserts use an independent transaction on another connection.",
+    "It remains bound, and the inserts use it because no interceptor applies REQUIRES_NEW.",
+    "It remains bound, but the inserts run without a transaction because the inner call is direct.",
+    "It is committed before the inserts so that the inner method can start a fresh transaction."
+   ],
+   "answer": 1,
+   "explanation": "REQUIRES_NEW takes effect only when transaction advice processes the method call. Here there is no interception, so JdbcTemplate continues using the caller's bound connection."
+  },
+  {
+   "q": "Several workers each hold an outer transaction's connection. They now call an injected writer whose REQUIRES_NEW method is correctly intercepted. The pool has no idle connections. What new risk does this change introduce?",
+   "options": [
+    "Each worker can reuse its first connection, then wait for the suspended transaction to commit.",
+    "Each worker can release its first connection, then wait for another worker to resume its transaction.",
+    "Each worker can wait for a second connection while its suspended transaction still holds the first.",
+    "Each worker can borrow a second connection only after the outer transaction's changes become visible."
+   ],
+   "answer": 2,
+   "explanation": "Suspending the outer transaction does not free its connection. If every worker keeps one connection while waiting for a second, acquisition can stall until a connection becomes available or a timeout occurs."
+  }
+ ]
+}

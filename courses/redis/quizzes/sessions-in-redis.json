@@ -1,0 +1,115 @@
+{
+ "title": "Sessions in Redis Quiz",
+ "questions": [
+  {
+   "q": "Instance A returns [42] and a session cookie after an add. A then stops. With no sticky routing, what lets instance B return [42] on the next GET?",
+   "options": [
+    "The cookie carries a serialized cart that B decodes without contacting Redis.",
+    "Redis forwards the cookie to A and reads the cart from its servlet container.",
+    "The cookie identifies a record that B loads from the shared Redis namespace.",
+    "The load balancer restores A's servlet session from the cookie before routing to B."
+   ],
+   "answer": 2,
+   "explanation": "The cookie identifies the session, not its contents. Once A saves the record in Redis, B can load it without contacting A."
+  },
+  {
+   "q": "A browser sends a validly formatted SESSION cookie after the corresponding Redis record has expired. Redis is healthy. What does the sample GET /cart do?",
+   "options": [
+    "It returns an empty list and does not create a replacement session.",
+    "It returns the old item IDs and refreshes the timeout using the cookie.",
+    "It reports a dependency failure because Redis cannot return the requested record.",
+    "It returns an empty list and creates a replacement session with a fresh identifier."
+   ],
+   "answer": 0,
+   "explanation": "A cookie can outlive its record. The repository finds no session, and getSession(false) does not create one."
+  },
+  {
+   "q": "Both processes can connect to Redis, but A uses the namespace harbor:cart:session and B uses harbor:checkout:session. Why does B return an empty cart for A's cookie?",
+   "options": [
+    "Redis creates a separate copy of the session for each application process.",
+    "B rejects the cookie because the namespace is encoded in its name.",
+    "Redis binds A's hash to the connection that originally created the session.",
+    "B derives the lookup key with its own prefix and misses A's record."
+   ],
+   "answer": 3,
+   "explanation": "The namespace is a Redis key prefix. Sharing a Redis endpoint does not help if the processes derive different keys for the same session identifier."
+  },
+  {
+   "q": "A helper gets the stored list [42], appends 7 in place, and returns [42, 7] without calling setAttribute. With on-set-attribute and no other writes, what can a later GET return?",
+   "options": [
+    "[42, 7], because the end-of-request save serializes every loaded attribute.",
+    "[42], because the in-place edit did not mark the attribute for saving.",
+    "[42, 7], because copying the list for the response marks it as changed.",
+    "[], because an untracked edit causes the session repository to discard the record."
+   ],
+   "answer": 1,
+   "explanation": "The helper sees its own in-memory edit, but on-set-attribute tracks assignments and removals, not changes inside a stored object."
+  },
+  {
+   "q": "The first POST arrives without a cookie. With on-save flushing, which sequence explains how its cart and new cookie reach the browser?",
+   "options": [
+    "The controller assigns the cart; the filter saves the session and adds the cookie before commit.",
+    "The repository writes at session creation; the filter adds the cookie before the controller runs.",
+    "The controller commits the body; the repository saves the cart and then adds the cookie header.",
+    "The resolver issues the cookie; Redis waits for a later GET to write the cart."
+   ],
+   "answer": 0,
+   "explanation": "The request wrapper exposes a new session to the controller and tracks the attribute assignment. The session filter saves it and writes the cookie while response headers can still change."
+  },
+  {
+   "q": "A GET with a valid cookie returns [42] without calling setAttribute. Why can the Redis key's TTL increase afterward?",
+   "options": [
+    "Serializing the response assigns the cart back to the session and refreshes its expiry.",
+    "Reading the hash automatically resets its expiry even when the application sends no write.",
+    "Resolving the session updates its access time, and saving that metadata can refresh expiry.",
+    "Sending the cookie renews the key before the repository tries to resolve the session."
+   ],
+   "answer": 2,
+   "explanation": "The session wrapper updates access time for the resolved session. An end-of-request save can refresh the idle expiry without rewriting the cart attribute."
+  },
+  {
+   "q": "An engineer switches flush mode from on-save to immediate but keeps save mode on-set-attribute. Which behavior changes?",
+   "options": [
+    "Loaded attributes are rewritten even when the controller never assigns them again.",
+    "Tracked assignments can reach Redis earlier without changing which attributes count as modified.",
+    "Concurrent requests serialize their whole read-and-edit sequence for each session identifier.",
+    "In-place mutations are detected even when the controller never calls setAttribute."
+   ],
+   "answer": 1,
+   "explanation": "Flush mode controls when changes are written. Save mode still controls which attribute changes are tracked, and neither makes a read-modify-write sequence atomic."
+  },
+  {
+   "q": "Two requests both load [42]. The request adding 7 saves [42, 7] first; the request adding 9 then saves [42, 9]. Both saves succeed. What is stored afterward?",
+   "options": [
+    "[42, 7, 9], because writes to a session hash merge the contents of list attributes.",
+    "[42, 7], because the repository rejects writes based on older session snapshots.",
+    "[42, 9, 7], because Redis appends the prior field value to the incoming list.",
+    "[42, 9], because the second request replaces the same field with its own list."
+   ],
+   "answer": 3,
+   "explanation": "Each request computes a complete list from the same starting value. The later write replaces the field rather than merging the two additions."
+  },
+  {
+   "q": "A team synchronizes CartController.add on the controller object. Two requests with the same session cookie are routed to different processes. Why can an addition still disappear?",
+   "options": [
+    "Redis discards the first write whenever two clients update one hash field close together.",
+    "Each process locks its own controller object, so both can edit the same old cart.",
+    "The shared cookie makes the second request reuse the first request's Java list.",
+    "The first lock is released when the second process reads the session from Redis."
+   ],
+   "answer": 1,
+   "explanation": "A Java monitor coordinates threads in one process, not requests handled by different instances. Both instances can still load the old list and overwrite each other's changes."
+  },
+  {
+   "q": "The cart stores only a cart ID in the session. PostgreSQL enforces uniqueness on (cart_id, item_id), and each POST uses the lesson's incrementing upsert. Two distinct adds and one retry all execute for a previously absent row. What quantity is stored?",
+   "options": [
+    "One, because the unique constraint lets only the first request change the row.",
+    "Two, because the upsert counts distinct adds but ignores retries of either add.",
+    "Three, because each execution contributes one and the upsert does not deduplicate retries.",
+    "Two, because the first insert starts the row at zero before both increments."
+   ],
+   "answer": 2,
+   "explanation": "The first execution inserts quantity one, and each later execution adds one to the stored quantity. Duplicate operation IDs must be handled separately."
+  }
+ ]
+}

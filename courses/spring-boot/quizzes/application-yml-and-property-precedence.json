@@ -1,0 +1,115 @@
+{
+ "title": "application.yml and Property Precedence Quiz",
+ "questions": [
+  {
+   "q": "The packaged YAML sets server.port to 8080 and parcel.banner to 'Parcel API'. The working-directory YAML sets only server.port to 8181. You launch with SERVER_PORT=9090 and --server.port=9191. What does the application serve?",
+   "options": [
+    "Port 9090 returns 'Parcel API' from the packaged file.",
+    "Port 8181 returns 'Parcel API' from the packaged file.",
+    "Port 9191 returns 'Parcel API' from the packaged file.",
+    "Port 9191 never opens because the external banner is missing."
+   ],
+   "answer": 2,
+   "explanation": "The command-line argument wins for server.port. Since the higher-priority sources do not define parcel.banner, the controller gets it from the packaged file."
+  },
+  {
+   "q": "Staging sets SPRING_APPLICATION_JSON to {\"server\":{\"port\":9095}}, passes -Dserver.port=9092 before -jar, and exports SERVER_PORT=9090. The external YAML specifies 8181. With no application command-line override, which setting wins?",
+   "options": [
+    "Port 9095, from the parsed JSON configuration.",
+    "Port 9090, from the process environment variable.",
+    "Port 8181, from the external configuration file.",
+    "Port 9092, from the JVM system property."
+   ],
+   "answer": 0,
+   "explanation": "Properties parsed from SPRING_APPLICATION_JSON outrank JVM system properties, ordinary OS environment overrides, and config data."
+  },
+  {
+   "q": "With staging as the only active profile, packaged application.yml sets port 8080, packaged application-staging.yml sets port 8081, and working-directory application.yml sets port 8181. There are no other port settings. Which value wins?",
+   "options": [
+    "No value, because the active profile defines a port in both location groups.",
+    "8081, because the active profile takes priority across both location groups.",
+    "8080, because the packaged base file defines the default for the JAR.",
+    "8181, because the external base file outranks the packaged profile file."
+   ],
+   "answer": 3,
+   "explanation": "Profile-specific files override base files within their location group. With the default locations, the external group outranks the packaged group, even when the external file is not profile-specific."
+  },
+  {
+   "q": "A script exports SERVER_PORT=9090 and runs java -jar target/parcel-api.jar -Dserver.port=9092. With no other overrides, what happens?",
+   "options": [
+    "The app uses 9092 because Java applies -D flags anywhere in the command.",
+    "The app uses 9090 because the trailing -D flag sets no JVM property.",
+    "The app uses 8080 because a misplaced JVM flag disables launch overrides.",
+    "The app uses 9092 because Boot treats the trailing -D flag as --server.port."
+   ],
+   "answer": 1,
+   "explanation": "Arguments after the JAR name go to the application. The trailing -D flag sets no JVM system property and is not a Boot --key=value option, so SERVER_PORT remains effective."
+  },
+  {
+   "q": "A deployment must load /etc/parcel/application.yml while keeping all default search locations. Which application argument meets that requirement?",
+   "options": [
+    "--spring.config.additional-location=file:/etc/parcel/",
+    "--spring.config.location=file:/etc/parcel/",
+    "--spring.config.additional-location=file:./config/",
+    "--spring.config.location=file:/etc/parcel/application.yml"
+   ],
+   "answer": 0,
+   "explanation": "spring.config.additional-location extends the default search. The trailing slash identifies a directory in which Boot should look for standard config filenames. spring.config.location replaces the default search locations."
+  },
+  {
+   "q": "An external application.yml beside /srv/parcel/parcel-api.jar specifies port 8181. The launcher starts the JAR by absolute path from /tmp, where no external config exists. The packaged port is 8080 and there are no overrides. What port does the app use?",
+   "options": [
+    "8181, because the JAR path also determines the external search directory.",
+    "8181, because the default search includes the JAR directory and working directory.",
+    "8080, because the default external search is relative to the working directory.",
+    "8080, because launching by absolute path disables all external config discovery."
+   ],
+   "answer": 2,
+   "explanation": "The absolute JAR path tells Java which artifact to run. It does not change the working directory or make Boot search beside the JAR by default."
+  },
+  {
+   "q": "A launch provides --server.port=not-a-port, SERVER_PORT=9090, and a valid packaged default of 8080. What happens when Boot binds the server settings?",
+   "options": [
+    "Binding skips the argument and converts the environment value to 9090.",
+    "Binding selects the argument, fails to convert it, and aborts startup.",
+    "Binding keeps the text and defers conversion until the first HTTP request.",
+    "Binding skips the launch overrides and converts the packaged value to 8080."
+   ],
+   "answer": 1,
+   "explanation": "Precedence determines which value is selected before conversion. A conversion error on that value does not send the binder back to try lower-priority sources."
+  },
+  {
+   "q": "The running controller returns 'Old banner'. You edit the external YAML to say 'New banner', and no other source defines parcel.banner. What should a request to the same process return before and after a normal restart with the same launch inputs?",
+   "options": [
+    "'New banner' before restart and 'New banner' after restart.",
+    "'Old banner' before restart and 'Old banner' after restart.",
+    "'New banner' before restart and 'Old banner' after restart.",
+    "'Old banner' before restart and 'New banner' after restart."
+   ],
+   "answer": 3,
+   "explanation": "The controller returns the value stored during construction. Editing the file does not change that field, but restarting reloads the file and constructs the controller with the new value."
+  },
+  {
+   "q": "Which sequence correctly separates config loading, embedded Tomcat creation, and the opening of the listening port in the lesson app?",
+   "options": [
+    "Load config before refresh; create Tomcat and open its port during onRefresh().",
+    "Load config before refresh; create Tomcat during onRefresh(); open its port during finishRefresh().",
+    "Load config during onRefresh(); create Tomcat and open its port during finishRefresh().",
+    "Load config before refresh; create Tomcat after singleton creation; open its port during finishRefresh()."
+   ],
+   "answer": 1,
+   "explanation": "Boot loads config data during environment preparation. It creates embedded Tomcat during onRefresh() but removes its connectors at that stage. The web server lifecycle opens the port during finishRefresh(), after ordinary singleton creation."
+  },
+  {
+   "q": "A debugger shows one startup lookup for parcel.banner and another for server.port. Which description correctly assigns those lookups to their consumers?",
+   "options": [
+    "Placeholder resolution supplies both values; Tomcat converts the port when it starts.",
+    "Binder supplies the constructor argument; placeholder resolution populates ServerProperties.",
+    "Placeholder resolution supplies the constructor argument; Binder populates ServerProperties.",
+    "Binder supplies both values; the controller reads its banner from the bound settings object."
+   ],
+   "answer": 2,
+   "explanation": "The bean factory resolves the @Value placeholder for the controller constructor. Boot separately uses Binder to select and convert values under the server prefix for ServerProperties."
+  }
+ ]
+}

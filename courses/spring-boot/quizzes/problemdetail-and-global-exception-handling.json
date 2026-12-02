@@ -1,0 +1,115 @@
+{
+ "title": "ProblemDetail and Global Exception Handling Quiz",
+ "questions": [
+  {
+   "q": "A client receives HTTP 503 with a problem body whose status is 404 and whose type it does not recognize. How should the client decide what to do?",
+   "options": [
+    "Apply 404 behavior because the body describes the failure more specifically.",
+    "Apply 404 behavior because an unknown type makes the body status authoritative.",
+    "Apply 503 behavior because the HTTP status governs when the type is unknown.",
+    "Apply 503 behavior only after fetching the type URI to confirm its meaning."
+   ],
+   "answer": 2,
+   "explanation": "The actual HTTP status governs HTTP behavior, even when the body's status disagrees. An unknown type calls for status-based fallback, not a request to the type URI."
+  },
+  {
+   "q": "A request for /orders/742?view=summary accepts application/problem+json. The advice returns a ProblemDetail with status 404 and leaves instance unset. What does MVC send?",
+   "options": [
+    "HTTP 404 with instance set to /orders/742.",
+    "HTTP 200 with instance set to /orders/742.",
+    "HTTP 404 with instance set to /orders/742?view=summary.",
+    "HTTP 404 with instance left unset in the body."
+   ],
+   "answer": 0,
+   "explanation": "For a direct ProblemDetail return, MVC applies the problem's status to the HTTP response and fills an absent instance from the request path, without the query string."
+  },
+  {
+   "q": "With Boot's built-in MVC problem handling enabled, you request /orders/not-a-number and accept application/problem+json. You set breakpoints in OrderController.get and OrderProblemAdvice.orderNotFound. What happens?",
+   "options": [
+    "Only the controller breakpoint is hit; built-in MVC handling returns a 400.",
+    "Neither breakpoint is hit; the fallback error controller returns a 500.",
+    "Only the advice breakpoint is hit; the missing-order handler returns a 404.",
+    "Neither breakpoint is hit; built-in MVC handling returns a 400."
+   ],
+   "answer": 3,
+   "explanation": "MVC cannot convert the path segment to long, so it never invokes the controller. No order lookup occurs, and the conversion failure goes through built-in MVC handling."
+  },
+  {
+   "q": "A controller adds a local handler for RuntimeException. The highest-priority shared advice handles OrderNotFoundException. Both can produce the requested media type. Which handler receives an OrderNotFoundException thrown by that controller?",
+   "options": [
+    "The shared handler, because its declared type is a closer match.",
+    "The local handler, because MVC searches controller handlers before shared advice.",
+    "The shared handler, because advice priority controls the entire handler search.",
+    "The local handler only if it declares the exact exception type."
+   ],
+   "answer": 1,
+   "explanation": "MVC checks the controller's exception handlers before looking at shared advice. The local RuntimeException handler already matches, so the more specific shared mapping is not considered."
+  },
+  {
+   "q": "No controller-local handler matches. A higher-priority advice maps Exception to a generic 404, while a lower-priority advice maps OrderNotFoundException to a typed 404. Both can produce the requested media type. What happens when the lookup throws OrderNotFoundException?",
+   "options": [
+    "The broader advice wins because MVC finds its match before checking lower-priority advice.",
+    "The narrower advice wins because MVC ranks exception specificity across all advice beans.",
+    "The narrower advice wins because superclass handlers are considered only during fallback resolution.",
+    "Neither advice wins because MVC treats overlapping exception mappings across advice beans as ambiguous."
+   ],
+   "answer": 0,
+   "explanation": "MVC searches applicable advice beans in order. A matching handler in a higher-priority bean can prevent a more specific handler in a lower-priority bean from running."
+  },
+  {
+   "q": "A customization replaces the built-in 405 response. It sends HTTP 405 and lists the supported methods in a JSON extension, but it sends no Allow header. Which change fixes the protocol regression?",
+   "options": [
+    "Rename the JSON extension to Allow so it matches the HTTP field name.",
+    "Publish the supported methods at the problem type URI instead of in JSON.",
+    "Preserve the framework's Allow response header while customizing the problem body.",
+    "Move the supported methods into detail and leave the HTTP status unchanged."
+   ],
+   "answer": 2,
+   "explanation": "A 405 response must include an Allow header. A JSON field cannot substitute for it. ResponseEntityExceptionHandler lets you customize built-in MVC error responses while retaining their headers."
+  },
+  {
+   "q": "The in-memory lookup is replaced with a database lookup. When the database stops responding, the lookup throws a plain IllegalStateException. There is no new exception mapping. What can the API promise under the lesson's ordinary servlet setup?",
+   "options": [
+    "The failure becomes a typed 404 because it occurred during an order lookup.",
+    "The failure remains a 500, but the fallback body need not be problem JSON.",
+    "The failure becomes a problem JSON 500 because the order advice is global.",
+    "The failure becomes a built-in 503 because MVC recognizes a dependency failure."
+   ],
+   "answer": 1,
+   "explanation": "The lookup did not establish that the order was absent, and the narrow order advice does not match. An unhandled failure can reach Boot's separate error dispatch, whose default body is not guaranteed to be problem JSON."
+  },
+  {
+   "q": "After writing the problem response, ExceptionHandlerExceptionResolver returns an empty ModelAndView to DispatcherServlet. What does that return value signal?",
+   "options": [
+    "The exception was handled by selecting a view that has no model fields.",
+    "The exception was not handled, so the next resolver should try it.",
+    "Only the status was handled, so an error dispatch must supply the body.",
+    "The exception was handled directly, so no view or further resolver is needed."
+   ],
+   "answer": 3,
+   "explanation": "An empty ModelAndView signals that the resolver handled the exception without rendering a view. In this case, the response-body processing path already wrote the problem."
+  },
+  {
+   "q": "A unit test calls the advice directly and checks that the returned object has status 404 and a numeric orderId property. Which test verifies that MVC sends HTTP 404 and a top-level numeric orderId without opening a server port?",
+   "options": [
+    "Keep the direct advice call and assert the status and the value in its properties map.",
+    "Send a request with MockMvcTester in a web slice and assert HTTP 404 and numeric $.orderId.",
+    "Send a request with MockMvcTester and inspect only the resolved exception and its order ID.",
+    "Serialize the returned ProblemDetail with Jackson and assert its status and orderId fields."
+   ],
+   "answer": 1,
+   "explanation": "The web slice exercises advice selection, HTTP status handling, and JSON conversion together. Inspecting the Java object or exception does not prove what MVC sends."
+  },
+  {
+   "q": "An order API must not reveal in its response whether a requested ID belongs to another customer. Today it returns different problem types for absent and inaccessible orders. Which change prevents that disclosure?",
+   "options": [
+    "Keep distinct types but give both responses the same public title and detail.",
+    "Use a shared type and title but retain distinct HTTP statuses for the cases.",
+    "Apply the access rule first and return the same public response for both cases.",
+    "Use a shared status and type but add an extension indicating whether the order exists."
+   ],
+   "answer": 2,
+   "explanation": "The caller can distinguish the cases through any public field that exposes the outcome, not just through prose. Apply the access rule before choosing a response that reveals no distinction."
+  }
+ ]
+}

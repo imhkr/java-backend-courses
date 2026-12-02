@@ -1,0 +1,115 @@
+{
+ "title": "Graceful Shutdown Quiz",
+ "questions": [
+  {
+   "q": "An EndpointSlice watch shows a deleting Pod as terminating and not ready. Before the five-second preStop hook ends, the gateway sends a new request to that Pod and gets a 200. What best explains this?",
+   "options": [
+    "The kubelet delays publishing the endpoint change until the hook returns.",
+    "A successful readiness probe overrides the endpoint's terminating condition.",
+    "Routing withdrawal and container shutdown progress independently, and Java can still serve during the hook.",
+    "The endpoint update blocks new connections immediately, so the request must have started before deletion."
+   ],
+   "answer": 2,
+   "explanation": "An EndpointSlice update is not an acknowledgment from the gateway. The gateway can still select the backend, and the hook leaves Java serving until the stop signal arrives."
+  },
+  {
+   "q": "An engineer moves the wait from preStop to a sleep in a synchronous context-closed listener. The JVM now receives SIGTERM immediately. When does the listener's sleep occur?",
+   "options": [
+    "After context closure begins but before the lifecycle processor starts the graceful drain.",
+    "After the graceful drain starts but before Tomcat calls back to the lifecycle processor.",
+    "After the lifecycle processor stops Tomcat but before singleton destruction begins.",
+    "After singleton destruction finishes but before the JVM shutdown hook returns."
+   ],
+   "answer": 0,
+   "explanation": "The context publishes its close event before invoking the lifecycle processor. A synchronous listener delays the drain and consumes Pod grace time outside the phase's callback wait."
+  },
+  {
+   "q": "Using the lesson's settings, suppose the hook takes five seconds, the HTTP phase uses its full twenty seconds, and a separate later lifecycle phase waits twelve seconds. Ignoring other overhead, how much of the Pod's grace period remains for teardown?",
+   "options": [
+    "About fifteen seconds, because later phases run outside the Pod's grace period.",
+    "About eight seconds, because the Pod timer starts when the hook returns.",
+    "About twenty-three seconds, because only the hook and the later phase count.",
+    "About three seconds, because both phases and the hook use the same Pod budget."
+   ],
+   "answer": 3,
+   "explanation": "The forty-second Pod timer covers the hook and both sequential phases. Subtracting five, twenty, and twelve seconds leaves three seconds before accounting for other overhead."
+  },
+  {
+   "q": "A custom SmartLifecycle bean blocks for twenty-five seconds inside stop(Runnable) before returning and has not invoked the callback. The phase timeout is twenty seconds. Why can this phase take more than twenty seconds?",
+   "options": [
+    "Custom lifecycle beans use the Pod deadline instead of the Spring phase timeout.",
+    "The timeout bounds the processor's callback wait, not the synchronous call into the bean.",
+    "Spring waits twenty seconds only after the bean invokes its completion callback.",
+    "A bean that runs after the HTTP phase inherits whatever time that phase did not use."
+   ],
+   "answer": 1,
+   "explanation": "The lifecycle processor must return from the stop invocation before it can wait on the phase latch. The timeout does not interrupt code that blocks inside stop(Runnable)."
+  },
+  {
+   "q": "Which sequence matches connector startup and shutdown in the lesson's embedded Tomcat application?",
+   "options": [
+    "Construct Tomcat in onRefresh, open its connector during lifecycle startup, then request a drain before stopping the server.",
+    "Construct Tomcat and open its connector in onRefresh, then request a drain after singleton destruction begins.",
+    "Construct Tomcat in finishRefresh, open its connector before lifecycle startup, then stop the server before requesting a drain.",
+    "Construct Tomcat during singleton destruction, open its connector during lifecycle startup, then drain and stop in one lifecycle step."
+   ],
+   "answer": 0,
+   "explanation": "Boot creates the embedded server in onRefresh but starts listening during lifecycle startup in finishRefresh. At shutdown, the graceful-drain lifecycle runs before the separate server-stop lifecycle."
+  },
+  {
+   "q": "The container entrypoint changes from running Java directly to running a shell wrapper that starts Java as a child and never forwards SIGTERM. The preStop hook and grace period stay the same. What is the key regression?",
+   "options": [
+    "The native sleep hook now depends on a sleep binary inside the container.",
+    "The EndpointSlice controller now waits for the Java child to close its context.",
+    "The stop signal may reach only the wrapper, so the JVM may never start its shutdown hook.",
+    "The runtime now starts the grace period when the Java child receives the signal."
+   ],
+   "answer": 2,
+   "explanation": "A wrapper running as the container's initial process can receive the stop signal without passing it to Java. Run Java directly, replace the wrapper with Java using exec, or ensure the wrapper forwards signals."
+  },
+  {
+   "q": "During the demo, a port-forwarded curl loses its connection. The Pod logs contain both 'demo receipt started' and 'demo receipt finished'. Which next test best isolates HTTP drain from the forwarding path?",
+   "options": [
+    "Repeat through the Service address and count responses from both replicas.",
+    "Repeat from an in-cluster client targeting the selected Pod's IP and correlate its response with drain logs.",
+    "Repeat through the production gateway and compare its health-check results with EndpointSlice conditions.",
+    "Repeat with the same port-forward and use the finished-handler log as proof of response delivery."
+   ],
+   "answer": 1,
+   "explanation": "An in-cluster request to the specific Pod bypasses both the port-forward and replica selection. The handler's finish log alone does not show that the caller received the response."
+  },
+  {
+   "q": "A gateway stops opening new TCP connections to a terminating Pod as soon as its EndpointSlice changes, but gateway-routed tests still fail near shutdown. What is the most useful measurement to add?",
+   "options": [
+    "The last time the terminating Pod responds successfully to a kubelet readiness probe.",
+    "The last time a fresh direct client can open a connection to the Pod's HTTP port.",
+    "The last time any container in the replacement Pod opens a database connection.",
+    "The last time the gateway sends a new request to the Pod, including over an existing connection."
+   ],
+   "answer": 3,
+   "explanation": "Connection reuse can let a gateway send new work without opening a new socket. Measuring request assignment on the normal backend pool and protocol reveals whether routing withdrawal actually worked."
+  },
+  {
+   "q": "Two requests with the same customer, idempotency key, and payload arrive concurrently. The first transaction inserts the key and commits the order and its ID. The second INSERT returns no row. What should the second transaction do at read-committed isolation?",
+   "options": [
+    "Insert the order anyway, because the INSERT returned no order ID for the current transaction.",
+    "Read the existing row in a subsequent statement, compare the request hash, and return the recorded order.",
+    "Reject the retry as a payload conflict, because an empty RETURNING result proves the payload changed.",
+    "Repeat the INSERT with a new request key, then return the order created by that attempt."
+   ],
+   "answer": 1,
+   "explanation": "The conflicting insert did not claim the key. A subsequent statement at read-committed isolation can see the committed record, and the matching fingerprint permits replay of the recorded result."
+  },
+  {
+   "q": "A handler commits the order and then records the idempotency result in a second transaction. Why does this remain unsafe even if HTTP drain usually succeeds?",
+   "options": [
+    "The second commit makes the caller's retry use a different hash for the same payload.",
+    "The HTTP phase cannot finish until the caller retries with the original request key.",
+    "Process loss between the commits can leave a saved order without a replayable result.",
+    "Both commits become invisible to a retry until the terminating Pod leaves its EndpointSlice."
+   ],
+   "answer": 2,
+   "explanation": "The order write and replay record need one atomic commit. A drain can reduce interruptions but cannot close the gap between separate transactions."
+  }
+ ]
+}

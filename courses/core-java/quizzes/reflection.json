@@ -1,0 +1,115 @@
+{
+ "title": "Reflection Quiz",
+ "questions": [
+  {
+   "q": "Which change actually moves record discovery out of the per-row path in RebuildingInvoiceReader?",
+   "options": [
+    "Store InvoiceRow.class in a field and call forType with it from each read.",
+    "Look up the canonical constructor at startup and still call forType from each read.",
+    "Call forType when wiring the reader and store the returned mapper in a final field.",
+    "Store the input column names in fields and call forType after checking each row."
+   ],
+   "answer": 2,
+   "explanation": "The returned mapper holds both the constructor and the ordered bindings. Reusing it avoids repeating annotation inspection, mapping validation, and constructor lookup."
+  },
+  {
+   "q": "A public record declares a long component. A developer replaces long.class with Long.class in the array passed to getConstructor. The record has no overload taking Long. What happens?",
+   "options": [
+    "Lookup fails with NoSuchMethodException because Long.class does not match long.class.",
+    "Lookup succeeds because the component is primitive, but invocation rejects a boxed Long.",
+    "Lookup fails with IllegalArgumentException because the signature contains a boxed type.",
+    "Lookup succeeds because boxing is allowed, but canAccess rejects the constructor."
+   ],
+   "answer": 0,
+   "explanation": "Constructor lookup matches exact formal parameter types. Unboxing a Long to long is supported during invocation, not during signature lookup."
+  },
+  {
+   "q": "Suppose a mapper sorts the bindings for InvoiceRow alphabetically by input column name but still finds the constructor using the original component order. What happens when it reads a valid row?",
+   "options": [
+    "The row succeeds because reflection moves the boxed Long into the primitive parameter's slot.",
+    "Constructor lookup fails during preparation because the sorted bindings change the canonical signature.",
+    "Invocation reaches the compact constructor because reflection matches the arguments to component names.",
+    "Invocation rejects the arguments before validation because the Long and String occupy the wrong slots."
+   ],
+   "answer": 3,
+   "explanation": "Sorting puts amount_cents before invoice_id, producing arguments in Long, String order. The constructor expects String, long, and reflection does not reorder arguments."
+  },
+  {
+   "q": "A developer changes @Column to use RetentionPolicy.CLASS and recompiles all lesson sources. What is the first failure when the demo runs?",
+   "options": [
+    "Compilation rejects @Column because record components require runtime retention.",
+    "Plan preparation reports a missing column because getAnnotation returns null.",
+    "Plan preparation selects the component names as keys, so read reports a missing value.",
+    "Plan preparation succeeds, but newInstance fails when it cannot read the annotations."
+   ],
+   "answer": 1,
+   "explanation": "CLASS retention keeps the annotation in the class file without making it visible through runtime reflection. The mapper rejects the first component whose annotation it cannot see."
+  },
+  {
+   "q": "The mapper receives a row whose amount_cents is \"-5\" and whose invoice_id is present. Which exception does the caller of read receive?",
+   "options": [
+    "An IllegalArgumentException with the constructor's IllegalArgumentException as its cause.",
+    "An IllegalArgumentException with NumberFormatException as its cause, raised during parsing.",
+    "The constructor's IllegalArgumentException directly, without an additional wrapper.",
+    "An InvocationTargetException with the constructor's IllegalArgumentException as its cause."
+   ],
+   "answer": 0,
+   "explanation": "Long.parseLong accepts the negative integer. The constructor rejects it, reflection wraps that failure in InvocationTargetException, and the mapper wraps the original cause in its own IllegalArgumentException."
+  },
+  {
+   "q": "Two files produce bad rows: one omits amount_cents, and the other supplies \"12.50\". How does the mapper distinguish these failures?",
+   "options": [
+    "The missing value becomes zero; the decimal text fails parsing with a retained NumberFormatException.",
+    "The missing value fails constructor invocation; the decimal text fails parsing without a cause.",
+    "The missing value fails before parsing without a cause; the decimal text fails with a NumberFormatException cause.",
+    "Both values fail during parsing; each reported exception retains a NumberFormatException."
+   ],
+   "answer": 2,
+   "explanation": "The mapper checks for a null lookup result before conversion. The non-null decimal text reaches Long.parseLong, which throws the NumberFormatException preserved by the mapper."
+  },
+  {
+   "q": "InvoiceRow has a static field initializer that logs a message. Assuming nothing else initializes the class, when does the message first appear?",
+   "options": [
+    "When application code evaluates InvoiceRow.class to select the type.",
+    "When the first successfully parsed row reaches constructor.newInstance.",
+    "When forType resolves the canonical constructor with getConstructor.",
+    "When forType checks the public constructor using canAccess(null)."
+   ],
+   "answer": 1,
+   "explanation": "The class literal, metadata lookup, and access check do not initialize the record class. Reflective construction initializes it if necessary before the constructor body runs."
+  },
+  {
+   "q": "A public record lives in another module, in a package that is neither exported nor opened to the mapper. Public constructor lookup succeeds, but canAccess(null) returns false. What should the team do?",
+   "options": [
+    "Retry with setAccessible(true) because that request overrides module boundaries for public constructors.",
+    "Remove the startup access check because a successful public lookup guarantees usable invocation access.",
+    "Switch to getDeclaredConstructor because exact signature lookup grants the caller access to the member.",
+    "Expose the intended public API or provide a typed adapter from a context that can access it."
+   ],
+   "answer": 3,
+   "explanation": "Finding a public member does not guarantee access across a module boundary. The importer should depend on an accessible public contract or an adapter, not on suppressing access checks."
+  },
+  {
+   "q": "A partner needs to declare its file format in a header. Which design preserves the lesson's boundary between input values and application code?",
+   "options": [
+    "Accept a class name from the header and resolve it only if it starts with the billing package name.",
+    "Resolve the header's format identifier against a fixed registry of plans prepared by application code.",
+    "Derive a class name from the header and check its annotations before allowing the first row to be read.",
+    "Accept a class name from the header and resolve it before checking whether it describes a public record."
+   ],
+   "answer": 1,
+   "explanation": "A fixed registry lets input select a supported format without letting it name a Java type. Application code chooses and validates the target classes before processing rows."
+  },
+  {
+   "q": "A developer proposes adding List<String> support by reading the declared generic type of a record component. What would that metadata tell the mapper?",
+   "options": [
+    "It can identify the declared element type and determine how the partner encodes separators.",
+    "It cannot identify the declared element type because erasure removes all generic declarations.",
+    "It can identify the declared element type but cannot determine the partner's input encoding.",
+    "It can identify the element type only after parsing a nonempty list from the input."
+   ],
+   "answer": 2,
+   "explanation": "A declaration can retain generic signature information even though an ordinary list object's runtime class does not reveal its type arguments. The declared element type does not specify delimiters, escaping, or missing-item rules."
+  }
+ ]
+}

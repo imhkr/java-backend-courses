@@ -1,0 +1,115 @@
+{
+ "title": "Idempotent Consumers Quiz",
+ "questions": [
+  {
+   "q": "The producer retries publishing an OrderPaid event, so copies land at offsets 18 and 24. Both rewards-credit and sales-reporting must apply their own effect once. Which receipt key meets both requirements?",
+   "options": [
+    "The topic, partition, and offset of each record",
+    "The producer-assigned event ID and the topic name",
+    "The producer-assigned event ID and stable effect name",
+    "The Kafka group ID and each record's offset"
+   ],
+   "answer": 2,
+   "explanation": "The event ID stays the same across publications, while the effect name keeps one consumer's receipt from suppressing another consumer's work."
+  },
+  {
+   "q": "Two transactions use the lesson's check-then-act SQL. Both see no receipt before either updates the account, and both commit even if their receipt insert affects zero rows. Starting from zero, what persists?",
+   "options": [
+    "One receipt and a balance of 240 points",
+    "Two receipts and a balance of 240 points",
+    "No receipt and a balance of 240 points",
+    "One receipt and a balance of 120 points"
+   ],
+   "answer": 0,
+   "explanation": "PostgreSQL serializes the two account updates, but both still add points. The second receipt insert does nothing; it does not undo the update that already ran."
+  },
+  {
+   "q": "At READ COMMITTED, transaction A inserts a receipt but has not committed. Transaction B attempts the same insert with ON CONFLICT DO NOTHING and waits. A then rolls back. What can B do?",
+   "options": [
+    "Update the account but leave no receipt behind",
+    "Report zero inserted rows and skip the credit",
+    "Fail on a unique-key violation and roll back",
+    "Insert the receipt and proceed with the credit"
+   ],
+   "answer": 3,
+   "explanation": "A rollback removes the competing claim. B can insert the receipt, get an affected-row count of one, and attempt the credit in its own transaction."
+  },
+  {
+   "q": "The service inserts a new receipt, but the account update matches no rows and throws IllegalStateException. The account is created before the event is retried. What happens on that retry?",
+   "options": [
+    "It skips the credit because the receipt already committed.",
+    "It can insert the receipt and credit the new account.",
+    "It fails because the first transaction still owns the receipt.",
+    "It credits the account without inserting a new receipt."
+   ],
+   "answer": 1,
+   "explanation": "The unchecked exception rolls back the whole database transaction, including the receipt insert. The retry can claim the event and update the account now that it exists."
+  },
+  {
+   "q": "The database connection drops while PostgreSQL is responding to COMMIT. The service cannot tell whether the receipt and credit committed. How should the listener handle this?",
+   "options": [
+    "Report failure and let the receipt decide on redelivery.",
+    "Return success because both SQL statements affected one row.",
+    "Delete any matching receipt before allowing the event to retry.",
+    "Retry only the account update in a fresh database transaction."
+   ],
+   "answer": 0,
+   "explanation": "Successful SQL statements do not establish the outcome of COMMIT. On redelivery, a committed receipt prevents a repeat credit; if the transaction did not commit, the consumer can apply the credit."
+  },
+  {
+   "q": "With the lesson's nontransactional listener container and RECORD acknowledgment mode, the record at offset 18 succeeds. On the normal success path, when and what does the container commit?",
+   "options": [
+    "Offset 18 for the partition, after the listener returns",
+    "Offset 19 for the partition, as soon as poll returns",
+    "Offset 19 for the partition, after the listener returns",
+    "Offset 18 for the partition, before the database commits"
+   ],
+   "answer": 2,
+   "explanation": "The synchronous listener returns only after the service's database transaction commits. The container then commits the next offset, 19, as the group's resume position for that partition."
+  },
+  {
+   "q": "A refactor moves both methods into the same bean. The unannotated listener now calls this.credit(event), and only credit has @Transactional. What can break when the account update fails?",
+   "options": [
+    "The receipt rolls back, but the account update can still commit.",
+    "The receipt can commit on its own and suppress a later retry.",
+    "The two writes still share a transaction, but the offset commits first.",
+    "The listener container refuses to invoke a bean with a transactional method."
+   ],
+   "answer": 1,
+   "explanation": "The direct call bypasses the transaction proxy. Without an enclosing transaction, the receipt insert can auto-commit before the update fails, leaving a receipt for a credit that never happened."
+  },
+  {
+   "q": "Two OrderPaid events have different UUIDs but refer to the same order. The business allows one award per order. Which change enforces that rule even if the events are processed concurrently?",
+   "options": [
+    "Store one receipt per event UUID and keep the receipts indefinitely.",
+    "Send both events to the same partition and process them in order.",
+    "Query for an existing award before inserting a ledger row keyed by event ID.",
+    "Insert an award ledger row unique on order ID and credit only if inserted."
+   ],
+   "answer": 3,
+   "explanation": "A unique order ID in the ledger makes the database enforce the business rule, even when event IDs differ. The ledger insert and balance update must commit together."
+  },
+  {
+   "q": "A team renames the stored effect from rewards-credit to rewards-credit-v2 but keeps the same Kafka group, receipt table, and balances. An operator then replays old records. What can happen?",
+   "options": [
+    "The old offsets prevent the replay from reaching the database.",
+    "The new effect name misses existing receipts and can credit again.",
+    "The primary key detects the duplicate because the event UUID is unchanged.",
+    "The first replay moves the existing receipt into the new effect name."
+   ],
+   "answer": 1,
+   "explanation": "The effect name is part of the composite receipt key. Reusing the same group and event ID does not make a receipt under the old name match a claim under the new one."
+  },
+  {
+   "q": "The order topic retains records for seven days, operators replay dead-letter records for 30 days, and archive restores can replay records up to 90 days old. Which receipt cleanup rule fits these supported paths?",
+   "options": [
+    "Delete after seven days if the original consumer group has caught up.",
+    "Delete after 30 days if dead-letter recovery preserves the event ID.",
+    "Keep receipts until the event is outside every supported replay window.",
+    "Delete when the original offset is no longer available in the topic."
+   ],
+   "answer": 2,
+   "explanation": "An archive replay can bring an event back after both Kafka topic windows have closed. Once its receipt is deleted, the consumer has no record of the earlier credit."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Chain of Responsibility Quiz",
+ "questions": [
+  {
+   "q": "In order, what does the standard policy return for a disputed 5,001-cent refund at 31 days, an undisputed 5,000-cent refund at 30 days, and an undisputed 5,001-cent refund at 30 days?",
+   "options": [
+    "DECLINE, APPROVE, MANUAL_REVIEW",
+    "MANUAL_REVIEW, MANUAL_REVIEW, APPROVE",
+    "MANUAL_REVIEW, APPROVE, MANUAL_REVIEW",
+    "DECLINE, MANUAL_REVIEW, MANUAL_REVIEW"
+   ],
+   "answer": 2,
+   "explanation": "Disputes take precedence over age. Both automatic approval limits are inclusive, so the second request qualifies, while the third reaches the manual-review fallback."
+  },
+  {
+   "q": "A refactor moves the small-refund handler ahead of both restrictions. Which pair of requests was not approved before but now gets approved?",
+   "options": [
+    "A disputed 2,800-cent refund at 10 days and an undisputed 2,800-cent refund at 45 days.",
+    "A disputed 5,001-cent refund at 10 days and an undisputed 2,800-cent refund at 45 days.",
+    "A disputed 2,800-cent refund at 10 days and an undisputed 5,001-cent refund at 45 days.",
+    "A disputed 2,800-cent refund at 10 days and an undisputed 2,800-cent refund at 30 days."
+   ],
+   "answer": 0,
+   "explanation": "The amount check now approves any request at or below 5,000 cents before either restriction runs. The disputed request previously went to review, and the expired undisputed request was previously declined."
+  },
+  {
+   "q": "Which request best detects a swap of the dispute and refund-window handlers while keeping the amount handler last?",
+   "options": [
+    "An undisputed 2,800-cent refund at 45 days that must be declined.",
+    "A disputed 2,800-cent refund at 30 days that must go to review.",
+    "An undisputed 5,001-cent refund at 30 days that must go to review.",
+    "A disputed 5,001-cent refund at 45 days that must go to review."
+   ],
+   "answer": 3,
+   "explanation": "The disputed, expired request matches both handlers. With the correct order it goes to review; with the window check first it is declined."
+  },
+  {
+   "q": "The first handler passes, the second returns a present MANUAL_REVIEW, and the third would throw if invoked. What happens?",
+   "options": [
+    "The chain returns MANUAL_REVIEW from its fallback without invoking the third handler.",
+    "The chain returns MANUAL_REVIEW from the second handler without invoking the third handler.",
+    "The chain invokes the third handler and lets its exception reach the caller.",
+    "The chain invokes the third handler but returns the earlier MANUAL_REVIEW decision."
+   ],
+   "answer": 1,
+   "explanation": "A present result ends the search regardless of which decision it contains. The third handler and the fallback are both skipped."
+  },
+  {
+   "q": "A mutable list contains a handler that passes followed by one that approves. After constructing RefundChain, the caller inserts an always-decline handler at the front of the original list. What happens on the next call?",
+   "options": [
+    "The original handlers run in their original order, and the second handler approves.",
+    "The added handler runs first and declines before either original handler can run.",
+    "The chain rejects the call because the caller changed the list after construction.",
+    "The chain returns the review fallback because the input list no longer matches its snapshot."
+   ],
+   "answer": 0,
+   "explanation": "List.copyOf preserves the sequence supplied at construction. Editing the original list does not add, remove, or reorder handlers in the chain."
+  },
+  {
+   "q": "A singleton RefundChain now contains a handler that stores the current request in an instance field and reads it later in the same evaluation. Why can concurrent calls produce wrong decisions?",
+   "options": [
+    "Each virtual thread makes a separate copy of the chain, so its policy order can drift from the original.",
+    "The final list field makes handler references visible, but concurrent iterators still share a cursor.",
+    "Each invocation has its own iterator, but calls share the handler and can overwrite its request field.",
+    "The immutable request protects its own data, but Optional can retain a result from an earlier call."
+   ],
+   "answer": 2,
+   "explanation": "The loop position is local to each call, but the same handler instance can serve multiple calls. An unmodifiable list does not protect mutable fields inside its elements."
+  },
+  {
+   "q": "A payment lookup supplies the dispute flag before RefundRequest is constructed. It times out, and manual reviewers have no way to recover that fact. What should the service do?",
+   "options": [
+    "Set disputed to false, then let the normal refund rules decide whether the request qualifies.",
+    "Return a temporary failure without constructing the request or evaluating the refund policy.",
+    "Set disputed to true, then let the normal dispute rule send the request to review.",
+    "Skip the dispute rule and let the window and amount checks decide the refund outcome."
+   ],
+   "answer": 1,
+   "explanation": "A timeout establishes neither disputed nor undisputed. Since review cannot resolve the missing fact, a temporary failure preserves the distinction between unavailable data and a policy decision."
+  },
+  {
+   "q": "An early handler unexpectedly throws, and a later handler would approve the request. How does the supplied RefundChain implementation behave?",
+   "options": [
+    "It converts the exception to a pass and returns the later handler's approval.",
+    "It catches the exception and returns the same manual-review fallback used after all handlers pass.",
+    "It saves the exception, checks the later handler, and rethrows only if that handler passes.",
+    "It lets the exception escape without calling the later handler or returning the fallback."
+   ],
+   "answer": 3,
+   "explanation": "The dispatcher does not catch exceptions from evaluate. A thrown exception is not an empty Optional, and the fallback is reached only when the loop completes without a decision."
+  },
+  {
+   "q": "Every refund request must be authorized, including requests that go to review. Which placement makes that requirement independent of refund-rule ordering?",
+   "options": [
+    "Place authorization immediately after disputes, so it runs before the window and amount handlers.",
+    "Run authorization before calling decide, so no refund handler can make the check unreachable.",
+    "Run authorization in the fallback, so requests with no deciding handler get checked before review.",
+    "Place authorization immediately before automatic approval, so it runs before any money can move."
+   ],
+   "answer": 1,
+   "explanation": "Any deciding handler can skip later handlers and the fallback. Checking authorization before dispatch makes it a prerequisite instead of a rule that competes to decide."
+  },
+  {
+   "q": "The purchase's region is known before evaluation, and each region has its own ordered refund rules. Which design best reflects the two choices being made?",
+   "options": [
+    "Run all regional policies as a pipeline, then use their last result as the refund decision.",
+    "Use a chain to test regional policies in order, then use one selected strategy for all refund rules.",
+    "Select one regional policy as a strategy, then let that policy's chain find the deciding rule.",
+    "Decorate the refund policy with every region, then let wrapper order select the applicable region."
+   ],
+   "answer": 2,
+   "explanation": "The known region determines which policy to invoke. Within that policy, the first matching rule is discovered during evaluation rather than selected by the caller."
+  }
+ ]
+}

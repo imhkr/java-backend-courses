@@ -1,0 +1,115 @@
+{
+ "title": "Stampede, Penetration and Avalanche Quiz",
+ "questions": [
+  {
+   "q": "A warm-up job gives 20,000 products the same TTL. When those entries expire, each requested ID triggers just one query, but PostgreSQL still overloads. Which diagnosis and response fit?",
+   "options": [
+    "Stampede; coordinate reloads across processes for each product ID.",
+    "Penetration; cache confirmed absence for IDs requested during the burst.",
+    "Avalanche; spread expiration times and cap concurrent database loads.",
+    "Stampede; shorten follower waits so more database permits become available."
+   ],
+   "answer": 2,
+   "explanation": "The burst spans many distinct keys, so merging duplicate lookups does not resolve it. Jitter spreads scheduled expirations, and a concurrency cap protects the database when misses still cluster."
+  },
+  {
+   "q": "The database confirms that product 42 is absent, and Redis stores `missing`. Two seconds later, a writer creates product 42 without invalidating the cache. What does a lookup do while that entry is still usable?",
+   "options": [
+    "Treats the marker as a hit and returns 404 without querying PostgreSQL.",
+    "Treats the marker as a miss and joins or starts a database lookup.",
+    "Treats the marker as provisional and queries PostgreSQL before returning 404.",
+    "Treats the marker as a product name and returns 200 with that name."
+   ],
+   "answer": 0,
+   "explanation": "The marker decodes to `Optional.empty()` and bypasses PostgreSQL. It represents an earlier successful lookup, so a later insert can make the cached 404 stale."
+  },
+  {
+   "q": "Which TTL interval spreads expiration over a 60-second range without retaining a newly cached product answer for more than five minutes?",
+   "options": [
+    "Choose independently from 270 through 330 seconds on each write.",
+    "Choose independently from 300 through 360 seconds on each write.",
+    "Choose independently from 285 through 345 seconds on each write.",
+    "Choose independently from 240 through 300 seconds on each write."
+   ],
+   "answer": 3,
+   "explanation": "The upper bound must be 300 seconds. Choosing independently from 240 through 300 seconds spreads expiry without exceeding that bound."
+  },
+  {
+   "q": "Request A sees a Redis miss and pauses before registering a flight. Request B then loads the product, caches it, and removes its flight. When A resumes and wins a new flight, what prevents another query?",
+   "options": [
+    "The map keeps the completed future available until the cache entry expires.",
+    "The new leader checks Redis again before trying to acquire a database permit.",
+    "The completed database load reserves a permit for that product until expiry.",
+    "The completed future is reused when another request registers the same ID."
+   ],
+   "answer": 1,
+   "explanation": "A's first Redis read is stale by the time it wins the slot. The second read finds the entry B wrote and lets A publish the answer without querying PostgreSQL."
+  },
+  {
+   "q": "All eight database permits are taken. Request A finds a valid cached product. Request B misses Redis and finds an existing flight for its ID. Request C wins a new flight and its second Redis read misses. What happens?",
+   "options": [
+    "A returns its cached answer, B waits on the flight, and C gets 503.",
+    "A returns its cached answer, B gets 503, and C waits for a permit.",
+    "A gets 503, B waits on the flight, and C waits for a permit.",
+    "A returns its cached answer, B gets 503, and C starts its query."
+   ],
+   "answer": 0,
+   "explanation": "Cache hits and followers do not need database permits. C needs one, and `tryAcquire()` rejects immediately rather than queueing."
+  },
+  {
+   "q": "A follower spends 60 milliseconds on its first Redis read, then joins a flight. The leader's database query is still running 300 milliseconds later. What does the follower do?",
+   "options": [
+    "Returns 503 after about 300 milliseconds total and cancels the shared future.",
+    "Returns 503 after about 360 milliseconds total and cancels the leader's query.",
+    "Returns 503 after about 360 milliseconds total and leaves the leader running.",
+    "Starts its own query after about 360 milliseconds total and leaves the leader running."
+   ],
+   "answer": 2,
+   "explanation": "The 300-millisecond wait starts when the follower joins the flight, after its Redis read. The timeout neither cancels shared work nor triggers a fallback query."
+  },
+  {
+   "q": "The database query succeeds and releases its permit, but the leader is still waiting for Redis to acknowledge the cache write. A second request for the same ID reads Redis and misses. What happens next?",
+   "options": [
+    "It takes a new database permit because the first query has already exited.",
+    "It joins the original flight and waits for publication, subject to its deadline.",
+    "It starts a new flight because returning the permit also removed the map entry.",
+    "It joins the original flight, whose future is already complete with the answer."
+   ],
+   "answer": 1,
+   "explanation": "The permit covers the store call, not the Redis write. The flight remains registered and incomplete until the write attempt finishes and the leader publishes the result."
+  },
+  {
+   "q": "A database read throws `DataAccessException` while two followers are waiting. Both have time left on their deadlines. How does the implementation handle that failure?",
+   "options": [
+    "All three callers get 503, and the failed future stays registered until the negative TTL elapses.",
+    "The leader gets 503, and each follower starts a new database lookup immediately.",
+    "The leader gets 503, the followers get 404, and confirmed absence is cached.",
+    "All three callers get 503, nothing is cached, and the failed flight is removed."
+   ],
+   "answer": 3,
+   "explanation": "The leader completes the future exceptionally and removes the flight in `finally`. The followers rethrow the same type of failure, and the controller maps it to 503 without caching absence."
+  },
+  {
+   "q": "A refactor replaces the single Redis write with `SET` followed by `EXPIRE` using the same TTL. What failure does this introduce?",
+   "options": [
+    "A stop between commands can leave the expiration attached without any value.",
+    "A stop between commands can leave the new value with no expiration.",
+    "A timeout on the expiration call proves Redis never stored the new value.",
+    "A timeout on the expiration call guarantees Redis deleted the new value."
+   ],
+   "answer": 1,
+   "explanation": "Redis can apply `SET` before the client stops, leaving a key without a TTL if `EXPIRE` never runs. A single `SET` with an expiration applies both together."
+  },
+  {
+   "q": "A team scales from 10 to 20 application instances, each with one lookup bean and eight permits. Redis is down, and requests target distinct IDs. What happens to the fleet's admission ceiling for concurrent catalog load calls?",
+   "options": [
+    "It stays at eight because all callers share the same Redis namespace.",
+    "It stays at 80 because the original permit budget carries across deployments.",
+    "It rises from 80 to 160 because each instance has its own semaphore.",
+    "It rises from 10 to 20 because each instance admits only one flight."
+   ],
+   "answer": 2,
+   "explanation": "The semaphore is local to the lookup bean, so its ceilings add across instances. This caps calls into the store, including connection acquisition, rather than guaranteeing that 160 SQL statements can run at once."
+  }
+ ]
+}

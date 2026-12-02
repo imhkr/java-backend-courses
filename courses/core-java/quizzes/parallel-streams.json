@@ -1,0 +1,115 @@
+{
+ "title": "Parallel Streams Quiz",
+ "questions": [
+  {
+   "q": "Given `Arrays.stream(ids).filter(rule).parallel().count()`, what does the placement of `parallel()` imply?",
+   "options": [
+    "The filter runs sequentially because it was added before the mode change.",
+    "The filter runs in parallel as soon as the mode change takes effect.",
+    "The mode applies to the entire pipeline, which `count()` evaluates.",
+    "The filter runs on the caller, while the count runs on pool workers."
+   ],
+   "answer": 2,
+   "explanation": "`parallel()` sets the execution mode of the whole pipeline, including stages already added. The terminal `count()` starts evaluation."
+  },
+  {
+   "q": "A parallel `forEach` replaces `matches[0]++` with `matches.incrementAndGet()` on an `AtomicLong`. What issue can remain?",
+   "options": [
+    "Every match still updates one shared location, which can limit scaling.",
+    "Concurrent increments can still overwrite one another when matches are frequent.",
+    "The caller can read the counter before `forEach` finishes its actions.",
+    "The final count can still depend on the encounter order of matches."
+   ],
+   "answer": 0,
+   "explanation": "`AtomicLong` makes each increment indivisible, but all matches still contend on the same counter. `count()` lets ranges accumulate their own counts and combine them."
+  },
+  {
+   "q": "A team replaces every subtraction in a parallel reduction with `Long::sum` but changes the identity to `1L`. What is true of `.reduce(1L, Long::sum)`?",
+   "options": [
+    "It is valid because adding one only changes the initial grouping.",
+    "It is invalid because grouping can change sums that overflow `long`.",
+    "It is valid and contributes exactly one extra unit to every result.",
+    "It is invalid because adding one does not leave a value unchanged."
+   ],
+   "answer": 3,
+   "explanation": "Addition is associative even with Java's wraparound `long` arithmetic, but `1L` is not its identity. A parallel reduction can start separate partial reductions with the supplied identity, so the offset is not guaranteed to occur just once."
+  },
+  {
+   "q": "A specification requires subtracting every value after the first, strictly from left to right. Which implementation preserves that meaning?",
+   "options": [
+    "Start with zero and subtract each value in a sequential stream reduction.",
+    "Start with the first value and subtract the remaining values in a sequential loop.",
+    "Start each parallel range with its first value, then subtract the range totals.",
+    "Start with the first value as the identity and reduce the remaining stream in parallel."
+   ],
+   "answer": 1,
+   "explanation": "The first element is the initial result, not an identity. A sequential loop preserves the required grouping; subtracting partial results can regroup the expression and change its value."
+  },
+  {
+   "q": "A developer adds a `peek` probe to `Arrays.stream(ids).parallel().count()`. In the Java 25 JDK, why might none of the probe calls run?",
+   "options": [
+    "The pipeline preserves the known size, so `count()` can return it without traversal.",
+    "`peek` runs only when the terminal operation returns elements rather than a scalar.",
+    "The array source exposes its size, but only the final range normally runs the probe.",
+    "`count()` skips the probe only when the stream is configured to run in parallel."
+   ],
+   "answer": 0,
+   "explanation": "`peek` does not change the number of elements. If `count()` can get the size without traversing the source, it can skip the probe. The lesson's `filter` makes the output size unknown."
+  },
+  {
+   "q": "While debugging the Java 25 audit, you see two child tasks whose spliterators reference the same `long[]`. Why is this expected?",
+   "options": [
+    "They share a cursor, but the filter ensures each task counts different IDs.",
+    "They each traverse the full array, then discard matches outside their assigned range.",
+    "They traverse separate index ranges of the same array without copying its entries.",
+    "They share the array until traversal begins, then copy their respective ranges."
+   ],
+   "answer": 2,
+   "explanation": "The array spliterator splits by index bounds rather than copying values. Each child traverses its own range, and the array must remain unchanged during the calculation."
+  },
+  {
+   "q": "Which description matches the Java 25 implementation when a reduction task successfully splits the audit's array range?",
+   "options": [
+    "It queues both children and waits without processing either branch.",
+    "It forks one child and continues processing the other branch itself.",
+    "It assigns each child to a fixed worker and merges their results immediately.",
+    "It completes one child before queuing the other for a worker."
+   ],
+   "answer": 1,
+   "explanation": "The task makes one branch available for fork/join scheduling and keeps working on the other. Forking creates schedulable work, not a dedicated thread."
+  },
+  {
+   "q": "A parallel audit starts on an ordinary application thread. All eight sampled predicate calls print that thread's name. What does the trace establish?",
+   "options": [
+    "The runtime built exactly one leaf, so the caller processed the entire array.",
+    "The pipeline fell back to sequential mode before it began traversing the array.",
+    "No worker participated, because a worker would have processed a sampled ID.",
+    "The caller processed those IDs; the trace does not establish who processed the others."
+   ],
+   "answer": 3,
+   "explanation": "The caller can process some of the input during parallel evaluation. Sampling eight IDs reveals only which threads processed those IDs, not how many tasks or workers handled the rest."
+  },
+  {
+   "q": "A parallel predicate reads an audit rule from a `ThreadLocal` set by the request handler. The rule is immutable. Why can the parallel result still be wrong?",
+   "options": [
+    "An immutable rule becomes mutable once more than one worker reads it.",
+    "A worker can read a different thread-local value than the request handler.",
+    "A worker sees the rule only if it handles the first invoice in encounter order.",
+    "A terminal reduction clears the caller's thread-local value before starting."
+   ],
+   "answer": 1,
+   "explanation": "Immutability makes the rule safe to share, but it does not propagate a `ThreadLocal` binding to pool workers. Read the rule on the request thread and capture the immutable value in the predicate."
+  },
+  {
+   "q": "A parallel `forEach` appends to an external log. One action throws after other actions have appended entries. What does the stream guarantee about those completed appends?",
+   "options": [
+    "It undoes appends made by tasks that had not yet reported completion.",
+    "It retains only appends for IDs before the failing ID in source order.",
+    "It provides no rollback for appends that have already taken effect.",
+    "It retains caller-thread appends but undoes appends made by workers."
+   ],
+   "answer": 2,
+   "explanation": "A stream terminal operation does not make side effects transactional. An exception does not undo changes that actions have already made outside the pipeline."
+  }
+ ]
+}

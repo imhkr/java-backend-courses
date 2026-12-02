@@ -1,0 +1,115 @@
+{
+ "title": "Heap, Stack and Metaspace Quiz",
+ "questions": [
+  {
+   "q": "With `-Xmx512m` and a 1 GiB container limit, the quote service reports `Java heap space`. Which observation best supports the diagnosis that the archive is retaining too much data?",
+   "options": [
+    "Heap usage peaks higher between collections but returns to the same level afterward.",
+    "Native stack reservations rise as the service adds workers to handle the replay.",
+    "Heap usage after collections rises as the archive keeps more quotes from earlier requests.",
+    "Committed metaspace rises during startup and levels off before the replay begins."
+   ],
+   "answer": 2,
+   "explanation": "A growing post-collection heap under comparable load points to a growing live set. The archive keeps old quotes reachable, and each quote keeps its preview reachable."
+  },
+  {
+   "q": "A designer wants to reuse `BoundedQuoteArchive` for variable-size previews. It must obey a fixed retained-payload budget while keeping the newest previews that fit. Which change meets both requirements?",
+   "options": [
+    "Track exact payload bytes, skip previews larger than the budget, and evict oldest entries until the new one fits.",
+    "Set the entry cap from the largest preview seen and clear the archive whenever a larger one arrives.",
+    "Track exact payload bytes and evict one oldest entry whenever a new preview would exceed the budget.",
+    "Set the entry cap from the average preview size and evict one entry whenever the cap is reached."
+   ],
+   "answer": 0,
+   "explanation": "An entry count cannot express an exact byte budget for variable-size payloads, and one eviction may not free enough space. Skip any preview that cannot fit by itself, then evict only as many old entries as needed."
+  },
+  {
+   "q": "A diagnostics reader still holds the oldest `Quote` when the bounded archive evicts it. The call that created the quote has already returned. What can the collector reclaim at that point?",
+   "options": [
+    "The quote but not its preview, because the array was allocated separately before the constructor ran.",
+    "Both the quote and its preview, because the archive removed the entry and the creating frame has returned.",
+    "The preview but not the quote, because reading the order ID does not access the preview field.",
+    "Neither the quote nor its preview, because the reader still reaches the quote and the quote reaches the array."
+   ],
+   "answer": 3,
+   "explanation": "Eviction removes one reference path, not every path. As long as the reader holds a live reference to the quote, the collector can also reach the array through the quote's preview field."
+  },
+  {
+   "q": "A student removes `Reference.reachabilityFence(archive)` and argues that the histogram must still show the retained quotes because `main` is blocked and `archive` is still in scope. What is wrong with that argument?",
+   "options": [
+    "A thread blocked in input is skipped during root scanning until it resumes execution.",
+    "Compiled code can stop reporting the local as live when no remaining execution needs it.",
+    "A local remains live only if the blocked method received it as an explicit argument.",
+    "The consumer interface hides the concrete archive type when the collector scans the frame."
+   ],
+   "answer": 1,
+   "explanation": "Source scope does not determine whether a local reference is live at a GC inspection point. The reachability fence keeps the archive reachable through the wait even when no later code reads its entries."
+  },
+  {
+   "q": "Which sequence matches the bytecode-level evaluation of `new Quote(orderId, new byte[8 * 1024])` and the subsequent consumer call?",
+   "options": [
+    "Allocate the quote, allocate the preview array, run the quote constructor, then invoke the consumer.",
+    "Allocate the preview array, allocate the quote, run the quote constructor, then invoke the consumer.",
+    "Allocate the quote, run the quote constructor, allocate the preview array, then invoke the consumer.",
+    "Allocate the preview array, run the quote constructor, allocate the quote, then invoke the consumer."
+   ],
+   "answer": 0,
+   "explanation": "The `new` instruction for `Quote` comes before evaluation of its constructor arguments. The array is allocated while evaluating those arguments, before the constructor runs and the completed quote is passed to the consumer."
+  },
+  {
+   "q": "During a G1 collection, HotSpot needs to find references in compiled `quote` frames and track a store from an old archive into a newly allocated quote. Which pairing is correct?",
+   "options": [
+    "Write barriers identify references in compiled frames; `OopMap` entries track inter-region stores.",
+    "TLAB boundaries identify references in compiled frames; write barriers track inter-region stores.",
+    "`OopMap` entries identify references in compiled frames; write barriers help track inter-region stores.",
+    "`OopMap` entries identify references in compiled frames; TLAB refill records track inter-region stores."
+   ],
+   "answer": 2,
+   "explanation": "An `OopMap` identifies reference locations in stack slots or registers at points where HotSpot can inspect a compiled frame. Write barriers do extra work on reference stores so G1 can track links between regions."
+  },
+  {
+   "q": "The bounded archive lowers post-collection heap usage but produces about the same allocation rate at the same request rate. What best explains the result?",
+   "options": [
+    "The bounded deque transfers old previews to the collector, which counts each transfer as a new allocation.",
+    "The service still allocates a quote and an array per request; eviction changes how long the archive keeps them.",
+    "Synchronized updates keep evicted quotes alive on worker stacks, offsetting the reduction in heap allocation.",
+    "The worker reuses old preview arrays inside its TLAB, but clearing them still counts as allocating them."
+   ],
+   "answer": 1,
+   "explanation": "The allocation happens before `accept` runs. The bounded archive drops old references but neither prevents new allocations nor reuses the evicted preview arrays."
+  },
+  {
+   "q": "An allocation no longer fits in the current thread's TLAB. What can you infer from that fact alone?",
+   "options": [
+    "The Java heap is at its configured maximum and must be collected before the allocation can finish.",
+    "The allocation must occur outside the TLAB to preserve the current buffer for smaller requests.",
+    "The allocating thread must yield until G1 empties the region that contains the current buffer.",
+    "The current buffer's fast path cannot satisfy the request; HotSpot may refill it or allocate outside it."
+   ],
+   "answer": 3,
+   "explanation": "A TLAB is one slice of the shared heap. Hitting its boundary triggers a slower allocation path, but it does not by itself show that the heap is full or that a collection is required."
+  },
+  {
+   "q": "A deep pricing chain overflows the worker stack. The service must also bound how much work one request can trigger. Which change addresses both problems?",
+   "options": [
+    "Use `iterativeTotal` and bound the number of chains processed concurrently by the service.",
+    "Use `iterativeTotal` and reject a chain once its traversal exceeds a validated rule limit.",
+    "Keep `recursiveTotal`, raise `-Xss`, and limit the size of each rule's adjustment.",
+    "Keep `recursiveTotal`, raise `-Xmx`, and cap the number of workers evaluating chains."
+   ],
+   "answer": 1,
+   "explanation": "Iteration makes call depth independent of chain length. A traversal limit bounds work per request; limiting concurrency alone still lets a single request keep walking an arbitrarily long chain."
+  },
+  {
+   "q": "After a reload, the service switches class history to names and closes the old plugin loader. Its idle executor workers still use that loader as their thread context class loader. What must the service do to remove this remaining retention path?",
+   "options": [
+    "Close the old loader again after its last task and keep the workers' context loaders unchanged.",
+    "Create a new plugin loader with the same URLs and leave it unused until the old one unloads.",
+    "Finish work that needs the old loader, then reset the workers' context loaders or retire those workers.",
+    "Lower the metaspace collection threshold and let a collection clear the workers' idle context loaders."
+   ],
+   "answer": 2,
+   "explanation": "Live threads can keep the retired loader reachable through their context class loader fields. Closing the loader releases its loading resources but does not clear those fields."
+  }
+ ]
+}

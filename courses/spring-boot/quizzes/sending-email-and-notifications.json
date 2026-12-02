@@ -1,0 +1,115 @@
+{
+ "title": "Sending Email and Notifications Quiz",
+ "questions": [
+  {
+   "q": "The order update and outbox insert both run, but PostgreSQL rejects the transaction at commit. What can the delivery worker observe for that attempt?",
+   "options": [
+    "A confirmed order with no eligible notification row",
+    "A pending order with an eligible notification row",
+    "Neither a committed order change nor a new notification row",
+    "A confirmed order with a notification row awaiting a lease"
+   ],
+   "answer": 2,
+   "explanation": "The order change and outbox insert are in the same transaction. If the commit fails, neither write becomes visible to the worker."
+  },
+  {
+   "q": "Assume the first call to the injected OrderConfirmation bean commits successfully. What happens when a second call uses the same order ID while the existing email row is still pending?",
+   "options": [
+    "It returns false and leaves the existing email row unchanged.",
+    "It returns false and resets the existing email row's retry time.",
+    "It returns true and leaves the existing email row unchanged.",
+    "It returns true and resets the existing email row's retry time."
+   ],
+   "answer": 0,
+   "explanation": "The guarded update matches only pending orders. The second call finds no matching order, so it returns before writing to the outbox."
+  },
+  {
+   "q": "A worker's claim statement returns a job. The relay then stalls in sender.send. Which database resources does that attempt still hold while waiting on SMTP?",
+   "options": [
+    "It holds the order lock but not the JDBC connection used to confirm it.",
+    "It holds the outbox lock but not the JDBC connection used to claim it.",
+    "It holds the claim's JDBC connection but not the outbox row lock.",
+    "It holds neither the claim's JDBC connection nor the outbox row lock."
+   ],
+   "answer": 3,
+   "explanation": "With auto-commit and no surrounding transaction, the claim statement finishes before SMTP starts. The lease remains in the row, but the worker does not hold a database connection or row lock during the send."
+  },
+  {
+   "q": "A row's retry time is due, but another transaction currently holds a lock on it. How does FOR UPDATE SKIP LOCKED affect the worker's claim?",
+   "options": [
+    "The claim waits for that row before considering any later candidate.",
+    "The claim skips that row and can select another eligible candidate.",
+    "The claim reads that row and takes its lease without acquiring the lock.",
+    "The claim resets that row's retry time and ends without selecting a candidate."
+   ],
+   "answer": 1,
+   "explanation": "SKIP LOCKED lets a claim bypass a row locked by another transaction instead of waiting. Another eligible row can be claimed in the same poll."
+  },
+  {
+   "q": "Worker A's lease expires during a slow submission. Worker B reclaims the row with a new token. A's send then returns normally. What does A's outcome update do?",
+   "options": [
+    "It updates zero rows even though A may have submitted a message.",
+    "It records acceptance and preserves B's lease for the next poll.",
+    "It records acceptance and clears B's lease because A claimed first.",
+    "It updates zero rows because replacing the token cancels A's submission."
+   ],
+   "answer": 0,
+   "explanation": "A's old token no longer matches the row, so its update changes nothing. The token check protects the database state; it cannot cancel an SMTP submission."
+  },
+  {
+   "q": "Consider a bug: a developer adds @Transactional to deliverNext, and Spring applies that transaction around the entire scheduled invocation. What changes?",
+   "options": [
+    "Spring commits the claim immediately before invoking the notification sender.",
+    "The claim transaction is suspended automatically while SMTP performs network I/O.",
+    "The claim's row lock remains held while the worker calls the relay.",
+    "The claim token expires and releases the row lock before SMTP returns."
+   ],
+   "answer": 2,
+   "explanation": "An enclosing transaction keeps the claim's row lock until the invocation commits or rolls back. A lease timestamp does not release a database lock."
+  },
+  {
+   "q": "A job already has three recorded failures. Its next attempt throws a MailException that is not a MailPreparationException, and the failure update succeeds. What gets recorded?",
+   "options": [
+    "PENDING, four failures, and a delay of 40 to 79 seconds",
+    "PENDING, four failures, and a delay of 80 to 159 seconds",
+    "FAILED, four failures, and a delay of 80 to 159 seconds",
+    "PENDING, four failures, and a delay of 160 to 319 seconds"
+   ],
+   "answer": 1,
+   "explanation": "The stop check uses the new failure count, four. The delay uses the previous count: 10 shifted left by three is 80, and the random upper bound of 160 is exclusive."
+  },
+  {
+   "q": "On a job's first attempt, MimeMessageHelper detects a malformed recipient address and throws MessagingException. The worker still owns the claim. What happens next?",
+   "options": [
+    "The adapter skips submission, and the worker keeps the row pending for retry.",
+    "The adapter submits the message, and the worker waits for a relay rejection.",
+    "The adapter skips submission, and the worker leaves the lease to expire.",
+    "The adapter skips submission, and the worker records one failure and stops retrying."
+   ],
+   "answer": 3,
+   "explanation": "The adapter wraps the preparation error in MailPreparationException without calling send. The worker treats that exception as terminal and increments the recorded failure count."
+  },
+  {
+   "q": "The relay replies positively to RCPT TO, but the client times out waiting for the reply after sending the message data. What can the worker conclude?",
+   "options": [
+    "The relay accepted the message because it accepted the envelope recipient.",
+    "The relay may have accepted the message, so a retry can produce a duplicate.",
+    "The relay rejected the message because the client received no final reply.",
+    "The relay did not accept the message, so a retry cannot produce a duplicate."
+   ],
+   "answer": 1,
+   "explanation": "A positive RCPT TO reply accepts an envelope recipient, not the message. The relay may have accepted the message after receiving the data even though the client missed the final reply."
+  },
+  {
+   "q": "The application starts with spring.mail.test-connection set to false. Later, message preparation succeeds, but the first call to send fails because the relay credentials are invalid. Which explanation fits?",
+   "options": [
+    "Startup opens an authenticated transport, but submission uses a second configured sender.",
+    "Startup authenticates the sender, but message creation replaces the authenticated transport.",
+    "Startup wires the sender without probing the relay, and submission opens the transport.",
+    "Startup delays authentication until message preparation, which runs before transport creation."
+   ],
+   "answer": 2,
+   "explanation": "With the startup connection check disabled, creating the sender bean does not validate credentials. The mail session holds configuration; the transport connects and authenticates when the sender submits the message."
+  }
+ ]
+}

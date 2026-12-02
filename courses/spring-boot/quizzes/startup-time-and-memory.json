@@ -1,0 +1,115 @@
+{
+ "title": "Startup Time and Memory Quiz",
+ "questions": [
+  {
+   "q": "A benchmark launches a fresh JVM on each trial, but the host may still have the JAR in its file cache. What can the benchmark legitimately claim?",
+   "options": [
+    "It measures cold disk starts because each JVM opens the JAR again.",
+    "It measures warm JVM starts because class loading can read cached files.",
+    "It measures cold JVM starts without establishing that disk reads are cold.",
+    "It measures cold starts only after excluding the time before main."
+   ],
+   "answer": 2,
+   "explanation": "Each process starts with a fresh JVM, without the application classes or compiled code loaded by the previous JVM. The host can still cache the JAR's file pages, so the disk condition is separate."
+  },
+  {
+   "q": "A readiness probe runs once per second. In one pair of launches, the compact version's first successful probe arrives 40 ms sooner. What does this establish?",
+   "options": [
+    "Observed readiness arrived 40 ms sooner, but polling can account for the difference.",
+    "The internal readiness transition moved at least 40 ms earlier because the probe can only lag it.",
+    "The first quote finished 40 ms sooner because both measurements began with process launch.",
+    "The internal readiness transition moved 40 ms earlier because the polling interval stayed fixed."
+   ],
+   "answer": 0,
+   "explanation": "A probe observes readiness on its next attempt, so the lag between the transition and its observation can differ across runs. One pair of one-second polling observations cannot establish a 40 ms improvement in the transition itself."
+  },
+  {
+   "q": "An engineer fetches /actuator/startup before polling readiness in the original run, but after the first quote in the compact run. What change makes the first-quote comparison fairer?",
+   "options": [
+    "Skip the readiness poll and send the first quote as soon as the TCP connection succeeds.",
+    "Fetch the startup trace after readiness, then subtract its HTTP duration from each quote duration.",
+    "Leave the requests in place, but start each quote timer immediately before sending the request.",
+    "Poll readiness, send the first quote, and fetch the startup trace in that order for both runs."
+   ],
+   "answer": 3,
+   "explanation": "An earlier HTTP request can initialize infrastructure the quote request would otherwise initialize. Use the same readiness poll and request order so both first quotes see a comparable web stack."
+  },
+  {
+   "q": "A developer changes @Profile(\"!materialized\") on BandRateTable to @Profile(\"materialized\"). With no other code changes, what happens when starting with and without the materialized profile?",
+   "options": [
+    "With it, Spring uses MaterializedRateTable; without it, Spring falls back to BandRateTable.",
+    "With it, both RateTable implementations qualify; without it, neither implementation qualifies.",
+    "With it, no RateTable qualifies; without it, both RateTable implementations qualify.",
+    "With it, Spring uses BandRateTable; without it, Spring falls back to MaterializedRateTable."
+   ],
+   "answer": 1,
+   "explanation": "Both components now have the same profile condition. Activating it registers two candidates for the unqualified constructor dependencies; leaving it inactive registers none."
+  },
+  {
+   "q": "A developer changes BAND_WIDTH from 20_000 to 20_001 and leaves the rest of the application unchanged. Which symptom should the team expect?",
+   "options": [
+    "Both profiles pass the startup check, but 20_000 returns 499 rather than 599.",
+    "Both profiles fail the startup check because 99_999 no longer belongs to the last band.",
+    "Only the compact profile misprices 20_000 because the materialized map preserves the old boundary.",
+    "Both profiles pass the startup check, but 20_001 still returns 499 rather than 599."
+   ],
+   "answer": 0,
+   "explanation": "Both implementations use the same width. Integer division still maps 0 and 99_999 to bands zero and four, so the runner passes, but 20_000 now maps to band zero instead of band one."
+  },
+  {
+   "q": "A reviewer says obtainFreshBeanFactory() discards the source definition registered earlier in startup. Which description corrects that claim for this servlet application?",
+   "options": [
+    "SpringApplication creates a separate factory, and refresh copies the source definition into the servlet context.",
+    "The servlet context creates a new factory during refresh, then scans to recover the source definition.",
+    "GenericApplicationContext creates the factory during construction, and refresh obtains that same factory.",
+    "The context retains its factory, but obtainFreshBeanFactory() clears definitions before configuration processing."
+   ],
+   "answer": 2,
+   "explanation": "The servlet context inherits a DefaultListableBeanFactory created by GenericApplicationContext. Refresh obtains the existing factory, so the source definition remains available for configuration processing."
+  },
+  {
+   "q": "With the materialized profile active and lazy initialization disabled, what order should breakpoints show for Tomcat initialization, table construction, connector startup, and the quote runner?",
+   "options": [
+    "The table is built, Tomcat initializes, the connector opens, and the runner executes.",
+    "Tomcat initializes, the table is built, the connector opens, and the runner executes.",
+    "Tomcat initializes, the connector opens, the table is built, and the runner executes.",
+    "Tomcat initializes, the table is built, the runner executes, and the connector opens."
+   ],
+   "answer": 1,
+   "explanation": "The context creates Tomcat in onRefresh(), constructs eager singletons before finishRefresh(), and then starts the connector through the web server lifecycle. Boot calls the runner after refresh returns."
+  },
+  {
+   "q": "A debugger pauses the startup thread at the start of QuoteStartupCheck.run(), while server request threads continue. What can a direct caller observe during the pause?",
+   "options": [
+    "The TCP connection succeeds, but Spring queues quote requests until readiness changes.",
+    "The readiness probe succeeds because Boot has already logged that the application started.",
+    "The readiness probe returns 503 because Tomcat has not opened the application connector.",
+    "The readiness probe returns 503, but a direct quote request can still succeed."
+   ],
+   "answer": 3,
+   "explanation": "Tomcat already accepts requests when the runner executes, but Boot has not published the accepting-traffic state. Readiness advises callers and routers; it does not itself block the quote endpoint."
+  },
+  {
+   "q": "The team enables global lazy initialization but leaves QuoteStartupCheck unchanged. What happens to construction of the materialized table?",
+   "options": [
+    "It moves to the first quote request because Boot publishes readiness before resolving lazy dependencies.",
+    "It still occurs before readiness because Boot invokes the runner that needs the rate bean.",
+    "It runs only if the readiness endpoint resolves the rate table while checking health.",
+    "It runs on a Tomcat worker because the open connector schedules pending singleton creation."
+   ],
+   "answer": 1,
+   "explanation": "Boot must resolve and invoke the runner before declaring the application ready. The runner's dependency on the rate bean keeps table construction on the pre-readiness path even with global laziness."
+  },
+  {
+   "q": "A startup trace reports a 120 ms parent step and two child steps of 45 ms and 30 ms. Which interpretation is justified?",
+   "options": [
+    "The three steps took 195 ms together because each recorded duration represents separate elapsed time.",
+    "The parent did exactly 45 ms of its own work because child timings fully explain the rest.",
+    "The parent took 120 ms, but adding its children's durations can count the same time twice.",
+    "The process needed 120 ms to become ready because the parent bounds all startup activity."
+   ],
+   "answer": 2,
+   "explanation": "A parent step can include time spent in its children, and the recorder can miss other activity. Use the trace to locate expensive work and an outside clock to measure launch-to-readiness time."
+  }
+ ]
+}

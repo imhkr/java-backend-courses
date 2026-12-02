@@ -1,0 +1,115 @@
+{
+ "title": "Distributed Tracing Quiz",
+ "questions": [
+  {
+   "q": "Checkout sends a traceparent header whose span ID is 7c9a2100de635b42. What should Inventory record on its SERVER span?",
+   "options": [
+    "The incoming trace ID, the incoming span ID as its own ID, and no parent ID.",
+    "The incoming trace ID, a new span ID, and Checkout's SERVER span as its parent.",
+    "The incoming trace ID, a new span ID, and the incoming span ID as its parent.",
+    "A new trace ID, a new span ID, and the incoming span ID as its parent."
+   ],
+   "answer": 2,
+   "explanation": "The sender injects the Checkout CLIENT span's context. Inventory continues the same trace, generates its own span ID, and uses the Checkout CLIENT span ID as its parent."
+  },
+  {
+   "q": "A breakpoint is set immediately after RestClient calls retrieve(), before body(String.class) runs. What has happened to the outbound exchange?",
+   "options": [
+    "Response handling has been prepared, but the exchange and client observation have not started.",
+    "The client span has started, but its context will be injected when the body is decoded.",
+    "The request has been sent and observed, but the response body has not been decoded.",
+    "The request has been sent, but the client span will start when the body is decoded."
+   ],
+   "answer": 0,
+   "explanation": "In this call chain, retrieve() prepares response handling. The terminal body(String.class) call triggers the exchange, including the client observation and header injection."
+  },
+  {
+   "q": "A refactor replaces the injected RestClient.Builder with RestClient.builder(). The response is still available=7. With no other HTTP instrumentation, what changes?",
+   "options": [
+    "Checkout keeps its CLIENT span, and Inventory continues the checkout trace.",
+    "Checkout keeps its CLIENT span, but Inventory starts a separate trace.",
+    "Checkout loses its CLIENT span, but Inventory continues the checkout trace.",
+    "Checkout loses its CLIENT span, and Inventory starts a separate trace."
+   ],
+   "answer": 3,
+   "explanation": "The static builder bypasses Boot's configured observation registry. The client neither creates an outbound span nor injects trace context, so Inventory starts a new root."
+  },
+  {
+   "q": "Inventory adds a log statement immediately after Observation.observe(...) returns. How should its correlation IDs compare with the log inside the lookup lambda?",
+   "options": [
+    "Both logs use the lookup span ID because the servlet request is still active.",
+    "Both logs share the trace ID, but the later log uses the Inventory SERVER span ID.",
+    "Both logs share the trace ID, but the later log has no current span ID.",
+    "Both logs share the trace ID, but the later log uses the Checkout CLIENT span ID."
+   ],
+   "answer": 1,
+   "explanation": "The lookup runs with its INTERNAL span current. Closing that scope restores the enclosing Inventory SERVER span before execution proceeds to the next statement."
+  },
+  {
+   "q": "Inventory submits follow-up work to a plain thread pool. The worker calls tracer.nextSpan(), and the follow-up appears in a different trace. What change addresses the cause?",
+   "options": [
+    "Capture the parent on the submitting thread, then create and scope a child on the worker.",
+    "Capture the trace ID from the submitting thread's MDC, then call tracer.nextSpan() on the worker.",
+    "Keep the request's span scope open until the worker calls tracer.nextSpan().",
+    "Pass the request's ObservationRegistry to the worker, then call tracer.nextSpan() there."
+   ],
+   "answer": 0,
+   "explanation": "A plain executor does not transfer the current span. Capture the parent before submission, create a child from that parent on the worker, and close the worker's scope when the task ends."
+  },
+  {
+   "q": "A follow-up is submitted at 0 ms, begins running at 120 ms, and finishes at 135 ms. What does the submitWithParent helper's child span measure?",
+   "options": [
+    "About 120 ms, covering submission through the moment the worker starts.",
+    "About 135 ms, covering submission through the moment the worker finishes.",
+    "About 15 ms, covering worker execution; the queue delay needs a separate measurement.",
+    "About 15 ms, covering worker execution; the previous sibling's end gives the queue delay."
+   ],
+   "answer": 2,
+   "explanation": "The helper starts the span on the worker just before running the task. It does not record when the task was submitted, so the 120 ms spent in the queue must be measured separately."
+  },
+  {
+   "q": "Inventory's server span reaches the collector before Checkout's root span. The span data shows the expected trace ID and parent IDs. What best explains the arrival order?",
+   "options": [
+    "Inventory's parent ID is provisional until Checkout sends the root span.",
+    "Each process exports ended spans independently, so the root can arrive later.",
+    "Inventory's server span must be a root while the Checkout root is absent.",
+    "The spans need timestamp sorting before their parent IDs can be interpreted."
+   ],
+   "answer": 1,
+   "explanation": "Export is independent of request handling and of the other service's export schedule. The backend can reconstruct parent edges from span IDs once the spans arrive, regardless of arrival order."
+  },
+  {
+   "q": "Inventory uses a parent-based sampler with a local root probability of 1.0. It receives valid remote context with the sampled bit unset. What should it do?",
+   "options": [
+    "Continue the trace and sample the server span because Inventory's local probability is 1.0.",
+    "Continue the trace without sampling the server span but sample the lookup as a local root.",
+    "Start a new sampled trace because an unsampled parent cannot be continued across HTTP.",
+    "Continue the trace without exporting a sampled server span because the parent was unsampled."
+   ],
+   "answer": 3,
+   "explanation": "A parent-based sampler follows the upstream decision for child spans. The local probability applies to new roots, and unsampled context can still propagate."
+  },
+  {
+   "q": "With sampling set to 1.0, the SDK's bounded export queue fills while Checkout is serving requests. What happens to a finished sampled span that cannot enter the queue?",
+   "options": [
+    "The request thread waits until the collector acknowledges enough spans to free a slot.",
+    "The SDK drops the span, so the business response can succeed while the trace has a gap.",
+    "The request thread bypasses the queue and sends the finished span directly to the collector.",
+    "The SDK switches the entire trace to unsampled and retracts any spans already queued."
+   ],
+   "answer": 1,
+   "explanation": "Sampling decides whether to record spans, not whether the export pipeline can deliver them. A full bounded queue can drop a finished span without blocking the request on collector I/O."
+  },
+  {
+   "q": "A service starts 10,000 locally rooted traces per second. Each sampled trace produces six recorded spans, and the head sampling rate is 5%. What export load should you size for before losses?",
+   "options": [
+    "About 500 spans/s, by applying the sampling rate to root spans only.",
+    "About 6,000 spans/s, by multiplying sampled traces by six for each service.",
+    "About 3,000 spans/s, by multiplying sampled traces by six spans each.",
+    "About 60,000 spans/s, by applying the sampling rate only after export."
+   ],
+   "answer": 2,
+   "explanation": "Five percent of 10,000 roots gives about 500 sampled traces per second. Six recorded spans per sampled trace yields about 3,000 spans per second before export losses."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "The Spring TestContext Framework Quiz",
+ "questions": [
+  {
+   "q": "You remove @Transactional from TransferService.transfer and rerun the success, exception-only, and boundary tests. What happens with the lesson's configuration?",
+   "options": [
+    "Only the success test fails; the service cannot join the fixture's transaction.",
+    "Only the exception-only test fails; the destination check now throws a different exception.",
+    "Only the boundary test fails; its post-call read finds 600 cents.",
+    "All three tests pass; TestContext still rolls back each test's database writes."
+   ],
+   "answer": 2,
+   "explanation": "The success and exception-only tests still run inside test-managed transactions. The boundary test has no outer transaction, so the debit commits before the missing-destination exception and its balance assertion fails."
+  },
+  {
+   "q": "What happens if TransferBoundaryTest keeps its original fixture and assertions but adds @Transactional to the test class?",
+   "options": [
+    "The service joins the test transaction, and the balance assertion can see 600 cents before teardown.",
+    "The service opens a separate transaction, and the balance assertion still sees 1,000 cents after rollback.",
+    "The test listener rolls back as soon as the service throws, so the balance query finds no row.",
+    "The service marks the transaction rollback-only, so the balance query reads the last committed value."
+   ],
+   "answer": 0,
+   "explanation": "Default REQUIRED propagation joins the test transaction. Marking it rollback-only does not undo its writes immediately. The test can still read the debited balance on the same connection before the listener rolls back."
+  },
+  {
+   "q": "The test injects a TransferService bean but calls new TransferService(jdbc) instead. When it invokes that object from a test-managed transaction, what changes?",
+   "options": [
+    "The call bypasses the proxy, and JdbcTemplate opens a separate connection for each update.",
+    "The call reaches the proxy because the class is configured for class-based transaction advice.",
+    "The call reaches the proxy because the original bean and the new object share a JdbcTemplate.",
+    "The call bypasses the proxy, but JdbcTemplate can still use the test's bound connection."
+   ],
+   "answer": 3,
+   "explanation": "An object created with new does not receive Spring's proxy advice. JdbcTemplate still looks up the connection bound to the current thread for its DataSource, so the writes can participate in the test transaction."
+  },
+  {
+   "q": "A configuration change gives JdbcTemplate a different DataSource instance that is not backed by the manager's DataSource. Both point to the same H2 database. Why can the writes escape rollback?",
+   "options": [
+    "The transaction manager binds a connection by test instance, but JdbcTemplate requests it by thread.",
+    "The transaction manager binds a connection under its DataSource key, which JdbcTemplate no longer uses.",
+    "The transaction manager binds a connection by database URL, but JdbcTemplate requests it by bean name.",
+    "The transaction manager binds a connection under the service proxy, which JdbcTemplate no longer invokes."
+   ],
+   "answer": 1,
+   "explanation": "The thread-bound connection is associated with the manager's DataSource key. Pointing a separate DataSource at the same database does not make JdbcTemplate use the connection that the manager will roll back."
+  },
+  {
+   "q": "Two classes use the same TransferTestConfig in one JVM. Their merged configurations are otherwise identical, but one declares a different active profile. What should you expect?",
+   "options": [
+    "They use separate contexts because the active profile changes the cache key.",
+    "They share one context but refresh its beans whenever the active profile changes.",
+    "They share one context because their configuration class lists match.",
+    "They use separate contexts only if the profile changes which bean definitions are loaded."
+   ],
+   "answer": 0,
+   "explanation": "Active profiles are part of the merged configuration used as the cache key. A difference can prevent reuse even when the two contexts would happen to load the same beans."
+  },
+  {
+   "q": "With no cached context available, how can an @Autowired test constructor receive the service proxy before prepareTestInstance runs?",
+   "options": [
+    "DependencyInjectionTestExecutionListener resolves the constructor parameter while preparing the completed test instance.",
+    "JUnit creates the service while resolving the constructor parameter, then Spring wraps it after construction.",
+    "SpringExtension resolves the constructor parameter from the bean factory, triggering context loading if needed.",
+    "TestContextManager starts a transaction before construction, and the transaction manager supplies the proxy."
+   ],
+   "answer": 2,
+   "explanation": "JUnit asks SpringExtension to resolve the constructor parameter before creating the test instance. That request can load the context and obtain the already-proxied bean; prepareTestInstance follows construction."
+  },
+  {
+   "q": "Where does the test-managed transaction begin and end relative to JUnit's per-test lifecycle methods?",
+   "options": [
+    "It begins after @BeforeEach and ends after @AfterEach.",
+    "It begins before @BeforeEach and ends after @AfterEach.",
+    "It begins before @BeforeEach and ends before @AfterEach.",
+    "It begins after @BeforeEach and ends before @AfterEach."
+   ],
+   "answer": 1,
+   "explanation": "The transaction listener starts and ends the transaction in the extension's before-each and after-each callbacks. Those callbacks surround the lifecycle methods as well as the test body."
+  },
+  {
+   "q": "While debugging TransferSpringTest, which trace matches the successful transfer followed by fixture cleanup?",
+   "options": [
+    "doBegin runs before seedAccounts; the interceptor opens a second transaction and commits it before assertions.",
+    "doBegin runs before seedAccounts; the interceptor joins that transaction, and doRollback follows the fixture check.",
+    "doBegin runs during the transfer; the interceptor owns the transaction, and doRollback follows the fixture check.",
+    "doBegin runs before seedAccounts; the interceptor joins that transaction, and doRollback precedes the fixture check."
+   ],
+   "answer": 3,
+   "explanation": "The listener starts the transaction before fixture setup. The interceptor joins it rather than starting another one. The listener rolls it back before invoking the @AfterTransaction fixture check."
+  },
+  {
+   "q": "Suppose the missing-destination branch throws a checked exception instead. In the boundary test, what source balance should a later read see if rollback rules remain at their defaults?",
+   "options": [
+    "1,000 cents, because a transaction rolls back whenever the proxied method throws.",
+    "600 cents, because the checked exception does not trigger rollback under the default rules.",
+    "1,000 cents, because the credit update matched zero rows and canceled the debit.",
+    "600 cents, because JdbcTemplate performs the debit on a connection outside the service transaction."
+   ],
+   "answer": 1,
+   "explanation": "The debit participates in the service transaction, but a checked exception does not trigger rollback by default. The interceptor commits that transaction before propagating the exception."
+  },
+  {
+   "q": "A transactional test runs transfer inside assertTimeoutPreemptively. Both rows were committed before the test began, and the callback completes successfully. What can remain after the test listener rolls back?",
+   "options": [
+    "Only the debit can remain committed because the timeout detaches the credit from the transaction.",
+    "Neither update can remain committed because the proxy joins the transaction on the test thread.",
+    "Both updates can remain committed because the worker thread starts its own service transaction.",
+    "Both updates are undone because the listener rolls back transactions using the same DataSource."
+   ],
+   "answer": 2,
+   "explanation": "The preemptive timeout runs the callback on another thread. That thread does not inherit the test's JDBC transaction, so the service proxy can start and commit its own transaction independently."
+  }
+ ]
+}

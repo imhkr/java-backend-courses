@@ -1,0 +1,115 @@
+{
+ "title": "Structured Concurrency and Scoped Values Quiz",
+ "questions": [
+  {
+   "q": "The price read is blocked when the stock read fails. Why can the all-required joiner react sooner than an owner that first waits on an independent price handle?",
+   "options": [
+    "The owner reads both handles in fork order, but a failed handle makes the earlier wait interruptible.",
+    "The stock failure interrupts the owner, so the owner can inspect both handles before waiting again.",
+    "The stock failure can decide the scope's outcome without a price result, triggering cancellation of the price read.",
+    "The price handle becomes unavailable when stock fails, so reading it supplies the stock failure as its cause."
+   ],
+   "answer": 2,
+   "explanation": "The joiner observes subtask completions independently of fork order. One failure is enough to cancel unfinished work, though closing the scope still waits for the price thread to exit."
+  },
+  {
+   "q": "The scope opens with a 250 ms timeout. At 180 ms, the owner reaches join(), and stock is still running. With no other outcome, when does the timeout initiate cancellation?",
+   "options": [
+    "About 250 ms after open(), leaving about 70 ms from the start of join().",
+    "About 430 ms after open(), giving join() its own full 250 ms.",
+    "About 250 ms after stock starts, giving the unfinished child its own full budget.",
+    "About 430 ms after open(), because time before join() counts toward cleanup instead."
+   ],
+   "answer": 0,
+   "explanation": "The timeout starts when the scope opens, not when the owner joins or when a child starts. It limits the wait for an outcome, not the time spent cleaning up."
+  },
+  {
+   "q": "A deadline expires while stock is blocked in the lesson's ignoreCancellation method. No more replies will be queued. Which outcome is possible?",
+   "options": [
+    "The caller sees the timeout promptly while the stock thread waits under its inherited binding.",
+    "The join keeps waiting for a stock result because cancellation needs the child to acknowledge interruption.",
+    "The next take() immediately throws again because catching InterruptedException preserves the interrupt status.",
+    "The join throws a timeout, but close() can wait indefinitely because stock resumes waiting."
+   ],
+   "answer": 3,
+   "explanation": "Catching InterruptedException and retrying take() discards the cancellation signal. The owner can reach close() after join() throws, but the timeout cannot reach the caller until the stock thread exits."
+  },
+  {
+   "q": "The owner binds request A, opens a scope, then rebinds the same key to request B and calls fork() inside that inner binding. What happens at fork()?",
+   "options": [
+    "The child starts with A because the captured binding takes precedence over the owner's current binding.",
+    "The fork throws StructureViolationException because the active bindings differ from those captured at open().",
+    "The child starts with B because its binding is captured at fork() rather than at open().",
+    "The child starts unbound because the mismatch prevents either value from being inherited by the child."
+   ],
+   "answer": 1,
+   "explanation": "A task scope captures bindings when it opens and checks them at fork time. Rebinding the key between those operations violates the scope's binding boundary."
+  },
+  {
+   "q": "The owner already has request context A when it calls load() with context B. Stock fails, and price reads RequestContext.current() in a finally block while unwinding. What does price see, and what does the owner see after catching the failure outside load()?",
+   "options": [
+    "Price sees B during cleanup, and the owner sees A after load() unwinds.",
+    "Price sees B during cleanup, and the owner still sees B after load() unwinds.",
+    "Price sees A during cleanup, and the owner sees A after load() unwinds.",
+    "Price sees an unbound key during cleanup, and the owner sees A after load() unwinds."
+   ],
+   "answer": 0,
+   "explanation": "The child inherits B, and cancellation does not remove that binding. The scope waits for the child to exit before the bound call ends and restores A in the owner."
+  },
+  {
+   "q": "An engineer replaces the immutable RequestContext record with a mutable map and has both children update the same entry. Why does a successful join() not make those updates safe?",
+   "options": [
+    "Each child gets a separate map copy, and join() does not merge the copies into one shared map.",
+    "Each scoped lookup serializes access to the map, but join() releases that protection before get().",
+    "Both children get the same map reference, and join() does not order their updates relative to each other.",
+    "The map is shared only if both children run on the same carrier thread during their updates."
+   ],
+   "answer": 2,
+   "explanation": "A scoped binding shares a reference; it neither copies the object nor makes it immutable. The result handoff provides visibility to the owner, not synchronization between sibling writers."
+  },
+  {
+   "q": "A refactor reads price.get() immediately after forking price, before forking stock or calling join(). What change restores the intended behavior?",
+   "options": [
+    "Keep the early get() and join after forking stock; get() is the wait for the price alone.",
+    "Fork both reads, join once, then call get() on both handles to read their successful results.",
+    "Join after forking price, then fork stock and join again; each result needs its own join.",
+    "Fork both reads and call get() on each handle; the later close() replaces the need to join."
+   ],
+   "answer": 1,
+   "explanation": "Subtask.get() reads an available successful outcome; it is not a blocking wait. Fork both reads first, then let join() apply the policy before retrieving their results."
+  },
+  {
+   "q": "The request owner is interrupted while blocked in join(), and neither child has failed. What should the request boundary expect?",
+   "options": [
+    "The owner exits with FailedException because its interrupt is recorded as a failure of the first child.",
+    "The owner can exit with InterruptedException before closing because cancellation transfers cleanup to the children.",
+    "The owner exits with TimeoutException because interruption and deadline expiry use the same outcome.",
+    "The owner can exit with InterruptedException, but the scope closes and waits for started children first."
+   ],
+   "answer": 3,
+   "explanation": "Interruption of the owner can make join() throw InterruptedException. Try-with-resources still closes the scope, canceling unfinished work as needed and waiting for the threads to exit."
+  },
+  {
+   "q": "A custom joiner folds each completed subtask into one mutable accumulator in onComplete(). The owner reads the accumulator only after a successful join(). Which race still needs attention?",
+   "options": [
+    "The owner may run result() before either child starts, so the accumulator must accept reads before initialization.",
+    "Both children may enter onComplete() concurrently, so their updates to the shared accumulator need coordination.",
+    "A child may move to another carrier, so the accumulator must store each outcome by carrier thread.",
+    "The two children may publish outcomes only after close(), so the accumulator needs a separate completion wait."
+   ],
+   "answer": 1,
+   "explanation": "Completing children can call onComplete() on their own threads at nearly the same time. Waiting before the owner reads does not protect concurrent writes by siblings."
+  },
+  {
+   "q": "A price read races equivalent replicas with anySuccessfulResultOrThrow(). East fails first, then West succeeds before the deadline. What does the method return?",
+   "options": [
+    "West's price before scope closure, because a winning result ends the owner's cleanup obligation.",
+    "East's failure after scope closure, because any recorded failure takes precedence over a later success.",
+    "West's price after scope closure, because East's failure does not decide a first-success policy.",
+    "A timeout after scope closure, because the joiner requires the replicas to agree on a price."
+   ],
+   "answer": 2,
+   "explanation": "The joiner looks for the first successful result, not the first completion. West's price satisfies the policy, and the method still closes the scope before returning."
+  }
+ ]
+}

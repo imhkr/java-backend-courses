@@ -1,0 +1,115 @@
+{
+ "title": "Regular Expressions Quiz",
+ "questions": [
+  {
+   "q": "Apply the lesson’s bracketed-reference pattern to `x [job=8C21] tail`. Each call gets a fresh matcher. In the order `matches()`, `lookingAt()`, `find()`, what does each method return for regions `[1,12)` and `[2,17)`, respectively?",
+   "options": [
+    "`false, true, true`; `false, true, true`",
+    "`false, false, true`; `true, true, true`",
+    "`false, false, true`; `false, true, true`",
+    "`false, false, true`; `false, false, true`"
+   ],
+   "answer": 2,
+   "explanation": "The first region starts with a space, so only `find()` can reach the reference. The second starts at the opening bracket but includes trailing text, so `lookingAt()` and `find()` succeed while `matches()` fails."
+  },
+  {
+   "q": "What are the `(job, start, end)` values of the first result from `JobReferences.in(\"🚀 [job=8C21], then [job=1FAB]\")`?",
+   "options": [
+    "`(8C21, 3, 13)`",
+    "`(8C21, 2, 12)`",
+    "`(8C21, 5, 15)`",
+    "`(8C21, 8, 12)`"
+   ],
+   "answer": 0,
+   "explanation": "The rocket occupies two UTF-16 units and the space occupies one, so the reference starts at index 3. The whole bracketed match spans ten units, making its exclusive end 13. The named group supplies only `8C21`."
+  },
+  {
+   "q": "A developer adds the same `Matcher` to a list after each of two successful `find()` calls on `retry [job=8C21], then [job=1FAB]`. Without searching again, they read `group(\"job\")` from each list entry. What values do they get, in order?",
+   "options": [
+    "`8C21`, then `8C21`",
+    "`8C21`, then `1FAB`",
+    "`1FAB`, then `8C21`",
+    "`1FAB`, then `1FAB`"
+   ],
+   "answer": 3,
+   "explanation": "Both entries point to the same matcher, whose current state describes the second match. Copy the captured text and offsets after each successful search to preserve each result."
+  },
+  {
+   "q": "A producer changes the reference format to `[job.8C21]`. Which Java string literal recognizes the new format, keeps the same identifier rules, and captures the identifier as `job`?",
+   "options": [
+    "`\"\\\\[job.(?<job>[A-F0-9]{4,12})\\\\]\"`",
+    "`\"\\\\[job\\\\.(?<job>[A-F0-9]{4,12})\\\\]\"`",
+    "`\"\\\\[job\\\\.(?:[A-F0-9]{4,12})\\\\]\"`",
+    "`\"\\\\Q[job.(?<job>[A-F0-9]{4,12})]\\\\E\"`"
+   ],
+   "answer": 1,
+   "explanation": "The doubled backslashes in Java source deliver a single backslash before each bracket and the dot to the regex compiler. Those escapes make the punctuation literal without disabling the named group."
+  },
+  {
+   "q": "Append a message to `job=123456789ABC status=FAILED message=`. Which message passes the 384-unit check but is rejected solely for exceeding the regex’s message-length limit?",
+   "options": [
+    "160 copies of `🚀` followed by one equals sign.",
+    "159 copies of `🚀` followed by one equals sign.",
+    "160 copies of `🚀` followed by one line feed.",
+    "174 copies of `🚀` followed by one equals sign."
+   ],
+   "answer": 0,
+   "explanation": "The prefix uses 39 UTF-16 units. With 160 rockets and an equals sign, the record uses 360 units, but the message contains 161 characters that match the class. A line feed instead violates the character rule, and 174 rockets plus an equals sign push the record past the initial size check."
+  },
+  {
+   "q": "A new format puts an optional ` status=OK` field after `message`, but a valid message may itself end with ` status=OK`. Which change lets the parser distinguish the two cases without forbidding that text in messages?",
+   "options": [
+    "Make the message greedy so the trailing text is assigned to the message first.",
+    "Make the message reluctant so the trailing text is assigned to the status first.",
+    "Give the message an explicit length or a quoting rule shared by producer and parser.",
+    "Keep the separators and require the expression to match the entire input region."
+   ],
+   "answer": 2,
+   "explanation": "The same input can represent a longer message with no status or a shorter message with a status. Whole-region matching does not resolve that ambiguity, and quantifier preference only picks an interpretation. The format must encode the boundary."
+  },
+  {
+   "q": "In OpenJDK 25, `matches()` runs on a region containing a valid record followed by a line feed. `Pattern.LastNode` is reached at the index of that line feed. Why does it not report success?",
+   "options": [
+    "Whole-region mode requires the current index to equal the end of the original string.",
+    "Whole-region mode requires the current index to equal the end of the matcher’s region.",
+    "The last node requires the final named group to include the region’s line terminator.",
+    "The search root requires the engine to try matching again from the next starting index."
+   ],
+   "answer": 1,
+   "explanation": "The message class cannot consume the line feed, so the engine reaches the final check with part of the region still unmatched. `matches()` requires the region end, which need not be the end of the original string."
+  },
+  {
+   "q": "The static `RECORD` initializer passes a malformed regex in a legal Java string literal to `Pattern.compile`. No code actively uses `JobLineParser` until a request arrives. When can the defect first cause a failure?",
+   "options": [
+    "During Java compilation, when the compiler checks the regex embedded in the string literal.",
+    "During matcher creation, when `RECORD.matcher(line)` first compiles the delayed expression.",
+    "During whole-record matching, when `matches()` first checks the compiled expression for errors.",
+    "During class initialization, when the first active use triggers `Pattern.compile` before parsing."
+   ],
+   "answer": 3,
+   "explanation": "The Java compiler checks the string literal, not its regex syntax. The static initializer calls `Pattern.compile`, which throws a `PatternSyntaxException` before `parse` can run."
+  },
+  {
+   "q": "The validator `[A-Z]+(?:END|!)` accepts `TASKEND` and `TASKEND!` with `matches()`. What happens to those two inputs when `+` changes to `++`?",
+   "options": [
+    "`TASKEND` is still accepted; `TASKEND!` is now rejected.",
+    "`TASKEND` is now rejected; `TASKEND!` is still accepted.",
+    "`TASKEND` is still accepted; `TASKEND!` is still accepted.",
+    "`TASKEND` is now rejected; `TASKEND!` is now rejected."
+   ],
+   "answer": 1,
+   "explanation": "The possessive repetition consumes all the letters and will not give `END` back to the suffix. It cannot consume `!`, so the second input still has a suffix that can match."
+  },
+  {
+   "q": "A team replaces `(?:[A-Z]+)+!` with `(?:[A-Z]{1,12})+!`, claiming the inner bound removes ambiguous repetition. Which review is accurate?",
+   "options": [
+    "The inner bound caps the total letter run at twelve characters, even with the outer repetition.",
+    "The inner bound forces a unique split into blocks of up to twelve letters, removing the overlap.",
+    "A letter run can still be split into different groups; `[A-Z]+!` expresses the run directly.",
+    "The inner bound makes each group possessive, so the engine cannot revise where a block ends."
+   ],
+   "answer": 2,
+   "explanation": "Even a two-letter run can match as one group of two or two groups of one. The bound restricts each group’s size, not the number of ways to partition the run. A single repetition removes that redundant choice."
+  }
+ ]
+}

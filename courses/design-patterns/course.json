@@ -1,0 +1,149 @@
+{
+ "slug": "design-patterns",
+ "title": "Design Principles and Patterns",
+ "description": "SOLID, the patterns interviewers ask about, and where Spring uses each of them.",
+ "chapters": [
+  {
+   "number": 0,
+   "title": "Welcome",
+   "lessons": [
+    {
+     "slug": "course-roadmap",
+     "title": "Course Roadmap",
+     "difficulty": "Beginner",
+     "special": "roadmap"
+    }
+   ]
+  },
+  {
+   "number": 1,
+   "title": "Principles",
+   "lessons": [
+    {
+     "slug": "solid-principles",
+     "title": "SOLID Principles",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "composition-over-inheritance",
+     "title": "Composition over Inheritance",
+     "difficulty": "Beginner"
+    },
+    {
+     "slug": "coupling-cohesion-and-clean-code",
+     "title": "Coupling, Cohesion and Clean Code",
+     "difficulty": "Beginner"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Creational Patterns",
+   "lessons": [
+    {
+     "slug": "singleton",
+     "title": "Singleton",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "factory-method-and-abstract-factory",
+     "title": "Factory Method and Abstract Factory",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "builder",
+     "title": "Builder",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "prototype",
+     "title": "Prototype",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "title": "Structural Patterns",
+   "lessons": [
+    {
+     "slug": "adapter-and-facade",
+     "title": "Adapter and Facade",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "decorator",
+     "title": "Decorator",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "proxy",
+     "title": "Proxy",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "composite",
+     "title": "Composite",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "title": "Behavioural Patterns",
+   "lessons": [
+    {
+     "slug": "strategy",
+     "title": "Strategy",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "template-method",
+     "title": "Template Method",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "observer",
+     "title": "Observer",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "chain-of-responsibility",
+     "title": "Chain of Responsibility",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "command-and-state",
+     "title": "Command and State",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "title": "Backend Architecture",
+   "lessons": [
+    {
+     "slug": "layered-hexagonal-and-clean-architecture",
+     "title": "Layered, Hexagonal and Clean Architecture",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "domain-driven-design-basics",
+     "title": "Domain-Driven Design Basics",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "dtos-mappers-and-boundaries",
+     "title": "DTOs, Mappers and Boundaries",
+     "difficulty": "Advanced"
+    },
+    {
+     "slug": "rest-api-design",
+     "title": "REST API Design",
+     "difficulty": "Advanced"
+    }
+   ]
+  }
+ ]
+}

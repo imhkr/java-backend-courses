@@ -1,0 +1,115 @@
+{
+ "title": "Network Troubleshooting Quiz",
+ "questions": [
+  {
+   "q": "Checkout sees a TCP connect timeout while a laptop receives HTTP 200. What comparison best tests whether the failure is specific to one Inventory address?",
+   "options": [
+    "From the laptop, pin each address while preserving the HTTPS hostname and path.",
+    "From Checkout, send echo requests to each address while holding the interval fixed.",
+    "From Checkout, pin each address while preserving the HTTPS hostname and path.",
+    "From Checkout, run unpinned HTTPS probes while increasing the timeout between attempts."
+   ],
+   "answer": 2,
+   "explanation": "Probing both addresses from Checkout keeps the caller environment, server identity, and endpoint fixed. This isolates the destination address without substituting the laptop's path."
+  },
+  {
+   "q": "`getent` and `dig` both report `.41` and `.42`. Why is that insufficient to show which address served a successful request from the already-running JVM?",
+   "options": [
+    "The JVM may use a cached lookup result or reuse an existing connection.",
+    "The JVM uses the first DNS answer, but `getent` always sorts addresses numerically.",
+    "The JVM waits for both TCP attempts to finish, then selects the faster response.",
+    "The JVM selects its peer during TLS verification, after it has connected."
+   ],
+   "answer": 0,
+   "explanation": "Shell lookups show address candidates, not the peer for a specific Java request. Java may use a cached lookup result or send the request over a connection that is already open."
+  },
+  {
+   "q": "An engineer replaces `https://inventory.example/api/stock/SKU-42` with `https://192.0.2.42/api/stock/SKU-42` to test `.42`. What is the flaw in this comparison?",
+   "options": [
+    "Using the IP makes `curl` skip TLS and send the request as plaintext.",
+    "Using the IP makes `curl` validate the certificate only after sending HTTP.",
+    "Using the IP preserves server identity but changes the default HTTPS port.",
+    "Using the IP changes the expected server identity and can select a different site."
+   ],
+   "answer": 3,
+   "explanation": "The HTTPS URL determines which server identity the client verifies and can affect virtual-host selection. `curl --resolve` changes the connection address without changing the hostname in the URL."
+  },
+  {
+   "q": "A pinned `curl` probe reports `tcp=0.020`, `tls=0.000`, `first=0.000`, and `total=1.001`. It exits with a timeout. What can you conclude from those timings?",
+   "options": [
+    "Name lookup took about 20 ms, but no TCP connection was established.",
+    "TCP completed in about 20 ms, but no completed TLS handshake was recorded.",
+    "TCP and TLS completed in about 20 ms, but HTTP never started.",
+    "TCP completed in about 20 ms, and the body transfer consumed the remaining time."
+   ],
+   "answer": 1,
+   "explanation": "The nonzero TCP milestone records a completed connection. A zero TLS milestone on a failed attempt does not mean TLS was instantaneous; it means completion was not recorded."
+  },
+  {
+   "q": "The controller's `send` call throws `HttpConnectTimeoutException`. What does the sample controller return and log?",
+   "options": [
+    "HTTP 504 and `connect_timeout`, because the specific catch block runs first.",
+    "HTTP 504 and `request_timeout`, because the broader timeout catch takes precedence.",
+    "HTTP 502 and `HttpConnectTimeoutException`, because the I/O catch handles it.",
+    "HTTP 503 and `interrupted`, because a connect deadline interrupts the worker."
+   ],
+   "answer": 0,
+   "explanation": "The controller catches `HttpConnectTimeoutException` before `HttpTimeoutException` and `IOException`. That first matching block returns a gateway timeout and records `connect_timeout`."
+  },
+  {
+   "q": "A trace shows that a caller waited two seconds before `stock()` began. The outbound `HttpRequest` has a three-second timeout. What does the code guarantee about the caller's total wait?",
+   "options": [
+    "The two-second wait leaves one second for Inventory because both stages share a deadline.",
+    "The total wait is capped at three seconds because the request inherits the caller's start time.",
+    "The three-second limit applies to the outbound request, not to the caller's total wait.",
+    "The total wait is capped at four seconds by adding the connect and request limits."
+   ],
+   "answer": 2,
+   "explanation": "The request timeout is configured on the outbound `HttpRequest`. It does not include time spent waiting to enter the controller or establish a deadline for the rest of Checkout's work."
+  },
+  {
+   "q": "Why can `stock()` occupy a Tomcat worker even though Java's HTTP client uses a selector and nonblocking socket connections?",
+   "options": [
+    "The selector makes DNS nonblocking, but the worker still establishes TCP synchronously.",
+    "The selector drives socket I/O, but the synchronous `send` call still waits for the result.",
+    "The selector manages only pooled sockets, so every fresh connection blocks directly in the kernel.",
+    "The selector releases the worker during TCP setup, but TLS always runs on that worker."
+   ],
+   "answer": 1,
+   "explanation": "The client's internal I/O model is separate from its public API. The selector can monitor many channels while the servlet worker remains occupied waiting for `send` to return."
+  },
+  {
+   "q": "Java's selector reports connect readiness for a pending socket. Which next step determines whether the connection actually succeeded?",
+   "options": [
+    "Send the TLS `ClientHello`, because connect readiness already confirms TCP success.",
+    "Restart the request timer, because readiness establishes the socket without another check.",
+    "Read the socket's remote address, because that address exists only after TCP succeeds.",
+    "Call `SocketChannel.finishConnect()`, because readiness can accompany a failed attempt."
+   ],
+   "answer": 3,
+   "explanation": "Connect readiness tells the client to check the operation's outcome. `finishConnect()` can complete the connection or throw when the attempt failed."
+  },
+  {
+   "q": "The lesson's capture filter records an outbound `SYN` and a matching inbound `SYN ACK`, but no final `ACK`. What should you conclude?",
+   "options": [
+    "Checkout left the handshake incomplete because the final acknowledgment did not appear.",
+    "The peer's reply reached the capture point, but the filter cannot show the plain final `ACK`.",
+    "Inventory rejected the connection because it did not acknowledge Checkout's final packet.",
+    "Checkout completed the handshake because the peer's `SYN ACK` proves the final `ACK` arrived."
+   ],
+   "answer": 1,
+   "explanation": "The filter selects packets with `SYN` or `RST` set. It shows that the `SYN ACK` crossed the observation point, but it excludes the final plain `ACK`, so its absence is not evidence of failure."
+  },
+  {
+   "q": "On the Inventory TCP terminator, the port 443 listener's `Recv-Q` climbs near its `Send-Q`, and namespace-wide listen overflow counters rise. What is the most defensible interpretation?",
+   "options": [
+    "The listener is accumulating half-open connections, and the counters prove port 443 is dropping them.",
+    "The listener is accumulating response bytes, and the counters show the HTTP handler is too slow.",
+    "The listener appears backed up awaiting accepts, but the counters alone cannot attribute overflows to it.",
+    "The listener is exhausting source ports, and the counters show connection tracking is also full."
+   ],
+   "answer": 2,
+   "explanation": "For a listening socket, `Recv-Q` shows connections waiting to be accepted and `Send-Q` shows the backlog limit. Rising namespace counters support the queueing hypothesis but combine activity across listeners."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Why Messaging Quiz",
+ "questions": [
+  {
+   "q": "Checkout has saved an order and observed a successful Kafka write. The receipt service is offline. What can checkout truthfully report?",
+   "options": [
+    "The order was saved and the receipt group recorded its progress.",
+    "The order was saved and the receipt service accepted the request.",
+    "The order was saved and Kafka acknowledged the event write.",
+    "The order was saved and the event can survive loss of the broker."
+   ],
+   "answer": 2,
+   "explanation": "The acknowledgment confirms the write under Kafka's configured rules. It does not require a consumer to be running or promise that the event survives broker loss."
+  },
+  {
+   "q": "Checkout must say “Order placed” only after payment approval, but receipt delivery can wait. Which boundary keeps that promise?",
+   "options": [
+    "Wait for payment approval; let the receipt service process the event later.",
+    "Wait for Kafka to acknowledge the payment command; process both outcomes later.",
+    "Wait for the receipt job to exist; let the payment consumer decide later.",
+    "Wait for a payment timeout; treat the missing result as payment approval."
+   ],
+   "answer": 0,
+   "explanation": "Payment approval is part of what the response promises, so checkout needs the actual result. Receipt delivery can happen after the response because it does not change that result."
+  },
+  {
+   "q": "Analytics must count placed orders even when the receipt service is offline. Which design meets that requirement without adding a checkout call?",
+   "options": [
+    "Join the receipt group and count the OrderPlaced records assigned to analytics.",
+    "Follow the receipt group's committed offsets and count each advance as an order.",
+    "Subscribe to SendReceipt with a separate group and count each delivery attempt.",
+    "Subscribe to OrderPlaced with a separate group and track analytics progress independently."
+   ],
+   "answer": 3,
+   "explanation": "Separate groups maintain independent read progress on the same topic. OrderPlaced represents the business fact analytics needs, rather than a request to deliver a receipt."
+  },
+  {
+   "q": "An HTTP handler uses PrematureOrderPlacedPublisher and returns “Accepted by Kafka.” What is the smallest change that makes this response match the demo's success condition?",
+   "options": [
+    "Set acks=all explicitly and return success when send returns normally.",
+    "Observe successful completion of the send future before returning success.",
+    "Wait for the producer buffer to have space before calling send.",
+    "Check that the topic has a partition leader before calling send."
+   ],
+   "answer": 1,
+   "explanation": "A normal return from send does not establish that Kafka accepted the write. The future carries the eventual result, even when acknowledgment settings require the broker to confirm the write."
+  },
+  {
+   "q": "A trace shows OrderPlacedPublisher blocked inside send before it reaches get() on its first publish. Which explanation fits the lesson?",
+   "options": [
+    "The producer is waiting for routing metadata needed to select a partition.",
+    "The producer is waiting for the receipt group to receive a partition assignment.",
+    "The producer is waiting for the receipt reader to commit its next offset.",
+    "The producer is waiting for the produce acknowledgment before returning the future."
+   ],
+   "answer": 0,
+   "explanation": "On a cold send, the calling thread can wait for routing metadata before it can enqueue the record. The broker's produce result is observed through the future, not by waiting for a consumer."
+  },
+  {
+   "q": "With acks=all and replication factor one, the publisher's get() succeeds. What does that establish?",
+   "options": [
+    "The leader and a follower both acknowledged the record in the partition log.",
+    "The record reached disk, so it survives loss of the broker's disk.",
+    "The write met the acknowledgment rules without a second broker confirming it.",
+    "The broker stored the record and confirmed that a reader fetched it."
+   ],
+   "answer": 2,
+   "explanation": "With one replica, there is no second broker to confirm the write. A successful acknowledgment does not imply a physical disk flush or any consumer activity."
+  },
+  {
+   "q": "The reader handles the topic's only record and commitSync() succeeds. No new records arrive, and retention has not removed the record. What happens when readers start later?",
+   "options": [
+    "Both groups read the record because earliest overrides saved group progress.",
+    "The receipt group waits; a fresh group using earliest can read the record.",
+    "The receipt group reads the record; a fresh group waits for the next one.",
+    "Both groups wait because committing the offset removed the record from the topic."
+   ],
+   "answer": 1,
+   "explanation": "The receipt group resumes from its saved next offset. A fresh group has no saved offset, so earliest lets it start at the oldest available record."
+  },
+  {
+   "q": "A poll returns a batch containing orders 4815 and 4816. ReceiptReader prints 4815, then crashes before printing 4816 or calling commitSync(). If the saved offset was before the batch and both records are retained, what can happen on restart?",
+   "options": [
+    "Only 4816 can print because printing 4815 advanced the saved offset.",
+    "Only 4815 can print because the second record was not handled before restart.",
+    "Neither order can print because poll advanced the group's saved offset.",
+    "Both orders can print because the batch's progress was not committed."
+   ],
+   "answer": 3,
+   "explanation": "Polling can advance the client's in-memory position, but it does not save progress in this demo. Restarting from the prior committed offset can repeat the first print and process the second record."
+  },
+  {
+   "q": "A developer tries to fix a missing-event bug by publishing OrderPlaced and waiting for Kafka before committing the order transaction. Which failure can this change introduce?",
+   "options": [
+    "The receipt group can lose its committed offsets if the order transaction rolls back.",
+    "The receipt service can act on an event for an order that never commits.",
+    "The accepted event can move to another partition when the order transaction commits.",
+    "The order can commit before Kafka responds even though checkout waits for the response."
+   ],
+   "answer": 1,
+   "explanation": "Kafka can accept the event before the database commits. If the database rolls back afterward, consumers can still read a fact that never became true in the database."
+  },
+  {
+   "q": "Checkout commits both the order and its outbox row while Kafka is unavailable. What can checkout promise at that point?",
+   "options": [
+    "The order exists and the receipt group has seen the event.",
+    "The order exists and Kafka already has a copy of the event.",
+    "The order exists and the intent to publish is saved in the database.",
+    "The order exists and the receipt job has already been created."
+   ],
+   "answer": 2,
+   "explanation": "The database transaction saves the order and the intent to publish together. The relay can publish later, so checkout does not need to claim Kafka has accepted anything yet."
+  }
+ ]
+}

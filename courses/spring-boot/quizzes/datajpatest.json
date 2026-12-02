@@ -1,0 +1,115 @@
+{
+ "title": "@DataJpaTest Quiz",
+ "questions": [
+  {
+   "q": "A finder test persists an invoice, flushes, clears, and then finds it in the same test transaction. What does the successful lookup establish?",
+   "options": [
+    "Hibernate accepted the object, but PostgreSQL did not have to execute the insert.",
+    "PostgreSQL committed the insert, but a later transaction might not see the row.",
+    "PostgreSQL accepted the insert, and the writing transaction found its own row.",
+    "A new transaction found the row, but it may have reused the writing connection."
+   ],
+   "answer": 2,
+   "explanation": "Flush sends the insert to PostgreSQL, and clear detaches the managed invoice. The writer can read its own uncommitted row, so this does not establish visibility in a later transaction."
+  },
+  {
+   "q": "The finder fixture already contains the target, a paid invoice with the same account and number, and an open invoice with the same number on another account. Which additional row makes the test catch a missing invoice-number predicate?",
+   "options": [
+    "An open invoice with another number on the target account.",
+    "A paid invoice with another number on the target account.",
+    "An open invoice with another number on a different account.",
+    "A paid invoice with the target number on a different account."
+   ],
+   "answer": 0,
+   "explanation": "This decoy passes the account and open-status filters. Only the number predicate excludes it, so dropping that predicate makes the finder match more than one row."
+  },
+  {
+   "q": "Why does the duplicate test use two different invoice IDs and assert PostgreSQL SQLSTATE 23505?",
+   "options": [
+    "Different IDs force separate commits, and the SQLSTATE identifies a commit-time failure.",
+    "Different IDs force Hibernate to bypass its cache, and the SQLSTATE identifies an insert.",
+    "Different IDs let PostgreSQL merge the inserts, and the SQLSTATE identifies a merge failure.",
+    "Different IDs rule out a primary-key collision, and the SQLSTATE identifies a unique violation."
+   ],
+   "answer": 3,
+   "explanation": "A primary-key collision can also produce 23505. Distinct IDs eliminate that explanation in this schema, leaving the duplicate open business key as the reason for the unique violation."
+  },
+  {
+   "q": "Why does the duplicate test put invoices::flush inside the exception assertion instead of asserting on the second call to persist()?",
+   "options": [
+    "Repository flush commits the pending insert, so it catches errors raised only at commit.",
+    "Repository flush sends the pending insert and lets Spring translate the persistence exception.",
+    "Repository flush detaches the duplicate, so PostgreSQL must reload it before checking the index.",
+    "Repository flush checks the derived finder, so it catches a multiple-result error before the insert."
+   ],
+   "answer": 1,
+   "explanation": "With assigned IDs, Hibernate can queue the insert at persist(). Flushing through the repository sends the write and exposes the database rejection as a Spring DataIntegrityViolationException without committing."
+  },
+  {
+   "q": "Flyway creates the invoice table, but the unique index is accidentally left out. Hibernate schema validation passes. Which test most directly exposes the omission?",
+   "options": [
+    "Persist two open invoices with the same business key and distinct IDs, then assert that flush fails.",
+    "Persist a paid and an open invoice with the same business key, then flush.",
+    "Persist a valid open invoice, clear the persistence context, and find it by ID.",
+    "Persist one valid open invoice, commit it, and check that a later transaction finds it."
+   ],
+   "answer": 0,
+   "explanation": "Schema validation does not establish that the partial index exists or has the intended predicate. The duplicate must violate the rule when PostgreSQL executes the second insert."
+  },
+  {
+   "q": "Two independent transactions insert invoices with the same open business key. The second insert is waiting on the first, and the first rolls back. What can happen next?",
+   "options": [
+    "The second insert must wait for a later query to remove the rolled-back index entry.",
+    "The second insert must fail because the first transaction already acquired the unique index entry.",
+    "The second insert can proceed because the first transaction did not retain the conflicting row.",
+    "The second insert can proceed only after its transaction starts with a new persistence context."
+   ],
+   "answer": 2,
+   "explanation": "The second writer can wait for PostgreSQL to learn whether the first row will persist. A rollback removes the conflict; a commit would instead make the second writer face a unique violation."
+  },
+  {
+   "q": "Which design tests whether the second writer waits for the first, rather than merely retesting duplicate rejection?",
+   "options": [
+    "Use one test transaction, put each insert in a separate persistence context, and bound both flush calls.",
+    "Use two independent transactions, allow both to acquire connections, and coordinate their overlap with bounded waits.",
+    "Commit the first insert, start the second transaction afterward, and bound how long its flush may take.",
+    "Use two threads sharing the test transaction, coordinate their flushes, and configure a pool with two connections."
+   ],
+   "answer": 1,
+   "explanation": "Contention requires overlapping transactions and enough connections for both writers. Explicit coordination controls the order without relying on sleeps; a writer that starts after the first commit does not exercise the wait."
+  },
+  {
+   "q": "A test persists an invoice note whose invoice does not exist. The foreign key is declared DEFERRABLE INITIALLY DEFERRED. The flush succeeds and the default rollback finishes cleanly. What change actually tests the foreign key?",
+   "options": [
+    "Flush again after clearing the persistence context and assert that the second flush fails.",
+    "Flush through the repository and assert that Spring translates the exception at flush.",
+    "Roll back the writing transaction and assert that a later lookup cannot find the note.",
+    "Attempt to commit the writing transaction and assert that the commit fails."
+   ],
+   "answer": 3,
+   "explanation": "The deferred foreign key can remain unchecked until commit. A successful flush followed by rollback never reaches the boundary at which this test needs PostgreSQL to check it."
+  },
+  {
+   "q": "In the bulk-update test, markPaid() returns 1 and a subsequent flush succeeds. Why can findById() still return an invoice whose paid flag is false?",
+   "options": [
+    "The derived finder filters out the updated row and substitutes the last matching invoice.",
+    "The persistence context returns the managed instance that the bulk SQL did not update.",
+    "PostgreSQL hides the transaction's own bulk update until the next transaction starts.",
+    "The shared entity cache restores the original state every time a flush completes."
+   ],
+   "answer": 1,
+   "explanation": "Bulk JPQL updates the row without changing the managed Java object. Flush sends pending writes; it does not reload the object. A lookup by ID can therefore return the stale managed instance."
+  },
+  {
+   "q": "The persistence context contains a pending change to an unrelated invoice. What does using @Modifying(flushAutomatically = true, clearAutomatically = true) on markPaid() imply?",
+   "options": [
+    "It flushes only the targeted invoice before the update and detaches only that invoice afterward.",
+    "It can refresh the unrelated invoice before the update and commit the unrelated change afterward.",
+    "It can flush the unrelated change before the update and detach the unrelated invoice afterward.",
+    "It detaches the unrelated invoice before the update and flushes its pending change afterward."
+   ],
+   "answer": 2,
+   "explanation": "The flags operate on the persistence context, not just the row matched by markPaid(). The first flushes pending changes before the bulk update; the second clears managed entities afterward."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "The DispatcherServlet Quiz",
+ "questions": [
+  {
+   "q": "The proxy forwards an authenticated-looking request, Tomcat selects DispatcherServlet, and the client receives 401. A breakpoint in doDispatch never fires. Which explanation fits all three observations?",
+   "options": [
+    "The handler mapping rejects the request before it creates an execution chain.",
+    "An MVC interceptor writes the status before the adapter calls the controller.",
+    "A servlet filter writes the status without continuing the filter chain.",
+    "An argument resolver rejects the credentials before the controller receives them."
+   ],
+   "answer": 2,
+   "explanation": "Selecting a servlet registration does not guarantee that the servlet runs. A filter can send a response and stop the chain before Tomcat calls DispatcherServlet."
+  },
+  {
+   "q": "With the lesson's controller and standard MVC exception handling, what happens to GET /orders/not-a-number with Accept: application/xml?",
+   "options": [
+    "MVC returns 406 during handler selection without attempting to convert the ID.",
+    "MVC returns 400 during argument resolution before checking the response format.",
+    "MVC returns 404 during handler selection because the path variable is not numeric.",
+    "MVC returns 406 during response writing after the controller queries the catalog."
+   ],
+   "answer": 0,
+   "explanation": "The path pattern does not require digits, but the mapping's JSON produces condition excludes an XML-only request. Selection fails before the adapter can attempt long conversion."
+  },
+  {
+   "q": "A startup trace shows that onRefresh() has created embedded Tomcat, but the context is still constructing eager singletons. When does the application begin accepting connections on its configured port?",
+   "options": [
+    "When onRefresh() creates Tomcat, before the eager singleton beans are built.",
+    "When RequestMappingHandlerMapping registers its final controller method.",
+    "When DispatcherServlet initialises its resolver strategies on the first request.",
+    "When WebServerStartStopLifecycle starts the server during finishRefresh()."
+   ],
+   "answer": 3,
+   "explanation": "Boot creates Tomcat in onRefresh() without leaving its connectors listening there. The web server lifecycle starts it during finishRefresh(), after eager singleton construction."
+  },
+  {
+   "q": "DispatcherServlet is configured to initialise on the first request. Which division of work still applies to the mapping for GET /orders/{id}?",
+   "options": [
+    "The servlet registers controller methods during initialisation; the mapping bean scans them again on each lookup.",
+    "The mapping bean registers controller methods during its own initialisation; the servlet gathers its delegates during servlet initialisation.",
+    "The adapter registers controller methods during its own initialisation; the servlet builds a path index during dispatch.",
+    "The mapping bean gathers servlet delegates during its initialisation; the adapter registers controller methods on first use."
+   ],
+   "answer": 1,
+   "explanation": "RequestMappingHandlerMapping discovers and registers controller methods when the bean initialises. DispatcherServlet gathers its strategy components separately when the servlet initialises."
+  },
+  {
+   "q": "Concurrent requests to /orders/42 and /orders/99 select the same controller method. What does MVC share, and what does it keep specific to each request?",
+   "options": [
+    "It shares the mapping registration and stores the captured ID text on each request.",
+    "It shares the resolved argument array and stores the mapping registration on each request.",
+    "It shares the captured ID text and stores the controller method on each request.",
+    "It shares the bound ID and creates a separate controller instance for each request."
+   ],
+   "answer": 0,
+   "explanation": "The pattern and HandlerMethod registration are shared. The mapping exposes each request's captured path-variable text as request attributes, which the adapter uses to resolve that invocation's arguments."
+  },
+  {
+   "q": "Three interceptors are attached in this order: Audit, Gate, and Metrics. Audit.preHandle returns true; Gate.preHandle writes a response and returns false. Which callbacks run next as the dispatch stops?",
+   "options": [
+    "Audit and Gate receive afterCompletion; Metrics and the handler are skipped.",
+    "Gate receives afterCompletion; Audit receives postHandle; Metrics and the handler are skipped.",
+    "Audit receives afterCompletion; Metrics and the handler are skipped.",
+    "Audit and Gate receive postHandle; Metrics and the handler are skipped."
+   ],
+   "answer": 2,
+   "explanation": "A false preHandle stops the chain before the remaining interceptors and handler. Only interceptors whose preHandle completed successfully with true are eligible for afterCompletion on this path."
+  },
+  {
+   "q": "The mapping trace selects OrderController.find for /orders/not-a-number with JSON accepted. The adapter breakpoint fires, but the controller breakpoint does not. Which mechanism explains the 400?",
+   "options": [
+    "The mapping registry retries the path match and rejects the captured text as an unsupported literal.",
+    "The path-variable resolver obtains the captured text, and data binding fails to convert it to long.",
+    "The return-value handler inspects the declared response type and rejects the captured text before invocation.",
+    "The JSON converter tries to deserialize the captured text as an order and rejects the request."
+   ],
+   "answer": 1,
+   "explanation": "The path pattern can match nonnumeric text. The adapter resolves and converts the captured value before invoking the controller, so a failed long conversion produces 400 without entering the method."
+  },
+  {
+   "q": "GET /orders/42 accepts JSON and the controller returns a populated ResponseEntity, but no installed message converter can write the order as JSON. Where does the request fail?",
+   "options": [
+    "In handler lookup, because the produces condition validates converter support before selecting a method.",
+    "In argument resolution, because the adapter validates response serialization before converting path variables.",
+    "In view resolution, because MVC must render a view whenever the selected converter is unavailable.",
+    "In return-value processing, because the selected result still needs a converter that can write it."
+   ],
+   "answer": 3,
+   "explanation": "Matching the produces condition does not guarantee that a converter can write the returned object. HttpEntityMethodProcessor handles the ResponseEntity after invocation and needs a suitable converter for its body."
+  },
+  {
+   "q": "A developer adds an interceptor's postHandle callback to redact a field from every JSON ResponseEntity. What flaw makes this hook unsuitable for that job?",
+   "options": [
+    "The callback runs before argument resolution, so it cannot see the selected controller method.",
+    "The callback runs after the adapter processes the return value, so the converter may already have written the body.",
+    "The callback runs only during view rendering, so requests without a ModelAndView never reach it.",
+    "The callback runs after handler selection but before an adapter is chosen, so the return value does not exist."
+   ],
+   "answer": 1,
+   "explanation": "On a normal synchronous dispatch, postHandle runs after the adapter returns. For a ResponseEntity, the adapter's return-value processing has already handled the response body by then."
+  },
+  {
+   "q": "An MVC resolver observes the IOException thrown by /reports/early after flushBuffer(). Why can the client still receive 200 with an incomplete CSV?",
+   "options": [
+    "The exception causes another dispatch that reruns the endpoint and restores its original status.",
+    "The response media type prevents an MVC resolver from handling the exception at all.",
+    "The flush sends the status and headers, so the exception cannot replace them afterward.",
+    "The return type makes the container ignore errors raised during the controller method."
+   ],
+   "answer": 2,
+   "explanation": "flushBuffer() commits the servlet response. Exception resolution may still run, but it cannot replace the status and headers already sent or turn the partial CSV into a clean error response."
+  }
+ ]
+}

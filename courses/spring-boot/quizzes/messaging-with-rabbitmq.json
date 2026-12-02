@@ -1,0 +1,115 @@
+{
+ "title": "Messaging with RabbitMQ Quiz",
+ "questions": [
+  {
+   "q": "Two shipping workers compete for deliveries from shipping.labels. A new audit service needs its own copy of every new labels.requested message, and checkout must keep publishing exactly as before. What change meets both requirements?",
+   "options": [
+    "Add the audit consumer to shipping.labels and raise the queue's consumer concurrency.",
+    "Bind a separate audit queue to shipping.work with the shipping.labels routing key.",
+    "Bind a separate audit queue to shipping.work with the labels.requested routing key.",
+    "Subscribe the audit consumer to shipping.labels and give it a larger prefetch."
+   ],
+   "answer": 2,
+   "explanation": "The direct exchange routes each publish to every queue whose binding key exactly matches labels.requested. Another consumer on shipping.labels competes for deliveries rather than receiving an independent copy."
+  },
+  {
+   "q": "In an isolated run, shipping.work exists, but the publisher uses a routing key with no matching binding. RabbitMQ returns the mandatory message and sends a positive publisher confirm. How does ShippingPublisher.publish report the result?",
+   "options": [
+    "It fails with Label request was not routed because the return is available during the confirm check.",
+    "It waits for the timeout because a returned message cannot complete the confirm future.",
+    "It fails with Publish failed because the mandatory return converts the confirm into a nack.",
+    "It completes normally because the positive confirm takes precedence over the mandatory return."
+   ],
+   "answer": 0,
+   "explanation": "Spring AMQP makes the returned message available on CorrelationData before completing the confirm future. The callback checks for a return first, so the positive confirm does not make this publish successful."
+  },
+  {
+   "q": "ShippingPublisher spends seven seconds inside rabbit.send before the call returns. No confirm has arrived by then. When does the five-second timeout take effect, and what does expiry establish?",
+   "options": [
+    "It starts before send begins; expiry interrupts the send but leaves broker acceptance unknown.",
+    "It starts before send begins; expiry leaves broker acceptance unknown and does not cancel the publish.",
+    "It starts after send returns; expiry establishes that the broker did not accept the publish.",
+    "It starts after send returns; expiry leaves broker acceptance unknown and does not cancel the publish."
+   ],
+   "answer": 3,
+   "explanation": "The method attaches orTimeout only after rabbit.send returns. Expiry indicates that the caller did not observe a result in time, not that the broker rejected or canceled the publish."
+  },
+  {
+   "q": "A developer changes ShippingWorker.record to catch a database exception from TransactionTemplate, log it, and return normally. The transaction fails and leaves no row. With the lesson's listener settings, what happens next?",
+   "options": [
+    "The container rejects the delivery without requeueing because TransactionTemplate rolled back.",
+    "The container acknowledges the delivery because the listener returned normally despite the failure.",
+    "The container requeues the delivery because the JDBC transaction never committed.",
+    "The container leaves the delivery unacknowledged until the consumer channel closes."
+   ],
+   "answer": 1,
+   "explanation": "Spring's AUTO mode uses the listener invocation's outcome. Swallowing the exception makes the invocation look successful, so the container can acknowledge a delivery whose database effect never committed."
+  },
+  {
+   "q": "A worker process dies after TransactionTemplate commits the insert but before RabbitMQ receives the acknowledgment. The broker stays up, and a replacement worker receives the message. What should happen?",
+   "options": [
+    "The replacement worker attempts the insert; the conflict is a no-op, and normal return allows acknowledgment.",
+    "RabbitMQ dead-letters the delivery on disconnect, so the replacement worker never attempts the insert.",
+    "RabbitMQ clears the delivery on disconnect because the row committed before the original worker stopped.",
+    "The replacement worker attempts the insert; the primary-key conflict throws and sends the delivery to the failure queue."
+   ],
+   "answer": 0,
+   "explanation": "A lost consumer leaves the delivery unacknowledged, not explicitly rejected. On redelivery, ON CONFLICT DO NOTHING leaves the committed row unchanged and lets the listener return normally."
+  },
+  {
+   "q": "Checkout retries a publish after a confirm timeout. Which identity policy gives the retry its own broker correlation while preserving one logical request in the database?",
+   "options": [
+    "Keep the AMQP message ID unchanged, but assign fresh requestId and CorrelationData IDs.",
+    "Keep requestId and the CorrelationData ID unchanged, but assign a fresh AMQP message ID.",
+    "Keep requestId and the AMQP message ID unchanged, but create a fresh CorrelationData ID.",
+    "Keep the CorrelationData ID unchanged, but assign fresh requestId and AMQP message IDs."
+   ],
+   "answer": 2,
+   "explanation": "The worker deduplicates using requestId from the JSON body. The sample copies that ID into the AMQP message ID and uses a separate, fresh CorrelationData ID for each attempt."
+  },
+  {
+   "q": "A relay publishes an outbox message, observes a positive confirm and no return, then dies before marking the row sent. The original message may already have been processed. How should the restarted relay handle the pending row?",
+   "options": [
+    "Mark it sent without publishing, because the committed outbox row proves the broker accepted it.",
+    "Publish it with the original request ID and mark it sent after a successful publish result.",
+    "Wait for RabbitMQ to confirm the old attempt again before making the row eligible for publishing.",
+    "Publish it with a new request ID so the worker can distinguish the replacement delivery."
+   ],
+   "answer": 1,
+   "explanation": "The database still records the row as pending, so the relay may publish it again. Reusing the original request ID lets the worker handle a duplicate without creating a second row."
+  },
+  {
+   "q": "Checkout must record an order as paid and make the label request recoverable after a crash. Which sequence closes the gap between committing payment and recording the intent to publish?",
+   "options": [
+    "Publish inside the payment transaction, then commit the order after a positive confirm and no return.",
+    "Commit the payment first, then insert a pending outbox row in a separate database transaction.",
+    "Commit the pending outbox row first, then let checkout record payment in a separate database transaction.",
+    "Commit the payment and pending outbox row together, then let a relay publish the committed row."
+   ],
+   "answer": 3,
+   "explanation": "The payment update and pending outbox insert share one database transaction, so both commit or neither does. The relay can recover the intent to publish without requiring RabbitMQ to join that transaction."
+  },
+  {
+   "q": "Ten application instances use concurrency 2, max-concurrency 2, and prefetch 8. Every consumer is active, but database calls are slow. What are the configured upper bounds across these instances?",
+   "options": [
+    "Up to 20 simultaneous listener calls and up to 180 unacknowledged deliveries, including calls in progress.",
+    "Up to 20 simultaneous listener calls and up to 160 unacknowledged deliveries, including calls in progress.",
+    "Up to 80 simultaneous listener calls and up to 160 unacknowledged deliveries, including calls in progress.",
+    "Up to 20 simultaneous listener calls and up to 80 unacknowledged deliveries, including calls in progress."
+   ],
+   "answer": 1,
+   "explanation": "Ten instances with two consumers each can run 20 listener calls at once. Prefetch eight applies to each consumer and counts deliveries already being processed, yielding a limit of 160 unacknowledged deliveries."
+  },
+  {
+   "q": "The consumer count is stable, ready messages keep rising, and unacknowledged deliveries stay near the prefetch limit. At the same time, listener threads spend most of their time waiting for database connections. What should you investigate first?",
+   "options": [
+    "Whether the exchange bindings route publishes to an unintended queue before the workers receive them.",
+    "Whether mandatory returns delay publisher confirms and prevent the relay from sending messages fast enough.",
+    "Whether database pool contention limits worker throughput before adding more consumers or increasing prefetch.",
+    "Whether the failure queue needs more retention so rejected messages can wait there for diagnosis."
+   ],
+   "answer": 2,
+   "explanation": "The consumers have deliveries but are blocked waiting for connections. The growing ready backlog shows that work is accumulating faster than those consumers can clear it; more prefetch would not remove the database bottleneck."
+  }
+ ]
+}

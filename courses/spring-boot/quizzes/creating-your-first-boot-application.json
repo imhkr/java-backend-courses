@@ -1,115 +1,115 @@
 {
-  "title": "Creating Your First Boot Application Quiz",
-  "questions": [
-    {
-      "q": "You set the artifact name, add Spring Web and leave every other Initializr field as preselected. How does the project differ from the lesson's?",
-      "options": [
-        "It uses Maven, Java 21 and a YAML configuration file",
-        "It uses Gradle, Kotlin sources and WAR packaging",
-        "It uses Maven, Java 17 and a snapshot version of Boot",
-        "It uses Gradle, Java 17 and a properties configuration file"
-      ],
-      "answer": 3,
-      "explanation": "The preselected values are Gradle, Java 17 and Properties; the lesson uses Maven, 25 and YAML."
-    },
-    {
-      "q": "You call start.spring.io/starter.zip with curl and omit the type parameter. What do you get?",
-      "options": [
-        "A Gradle project",
-        "A Maven project",
-        "Only a pom.xml file",
-        "A WAR-packaged Maven project"
-      ],
-      "answer": 0,
-      "explanation": "The default project type is Gradle, so Maven needs type=maven-project."
-    },
-    {
-      "q": "What is the purpose of the mvnw script?",
-      "options": [
-        "Install a JDK that matches the java.version property",
-        "Build with the project's Maven version without a separate install",
-        "Start Tomcat without compiling the application first",
-        "Convert the Maven build into an equivalent Gradle build"
-      ],
-      "answer": 1,
-      "explanation": "The Maven Wrapper downloads and uses the Maven version the project asks for."
-    },
-    {
-      "q": "Why does the empty contextLoads test still have value?",
-      "options": [
-        "It checks that every endpoint returns status 200",
-        "It verifies that the jar was repackaged correctly",
-        "It fails if the application context cannot start",
-        "It confirms that port 8080 is free on the machine"
-      ],
-      "answer": 2,
-      "explanation": "@SpringBootTest starts the context, exposing broken beans or configuration."
-    },
-    {
-      "q": "Why is spring-boot-starter-webmvc-test declared with test scope?",
-      "options": [
-        "So testing libraries are not shipped with the application",
-        "So it runs before the main code is compiled",
-        "So its version can differ from the parent's version",
-        "So Tomcat is disabled while the application runs"
-      ],
-      "answer": 0,
-      "explanation": "Test-scoped dependencies are available to tests only."
-    },
-    {
-      "q": "Why does TaskService use CopyOnWriteArrayList and AtomicLong?",
-      "options": [
-        "Spring creates a new service instance for every request",
-        "One service instance is shared by concurrent requests",
-        "Jackson can only serialize thread-safe collections",
-        "Records cannot be stored in an ordinary list"
-      ],
-      "answer": 1,
-      "explanation": "The single shared bean's state can be accessed by several threads."
-    },
-    {
-      "q": "The app starts, but GET /tasks returns 404. TaskController is in com.example.web and the main class is in com.example.taskboard. What is wrong?",
-      "options": [
-        "A controller class must be declared in the main class file",
-        "The server.port property must list each controller package",
-        "MockMvcTester has to be enabled before routes are registered",
-        "The controller is outside the package tree that is scanned"
-      ],
-      "answer": 3,
-      "explanation": "Component scanning starts at the main class's package and covers its subpackages."
-    },
-    {
-      "q": "How do you pass a different port when using the Maven run goal?",
-      "options": [
-        "-Dspring-boot.run.server.port.value=9090",
-        "-Dmaven.server.arguments=--server.port=9090",
-        "-Dspring-boot.run.arguments=--server.port=9090",
-        "-Dspring-boot.run.profiles=server.port=9090"
-      ],
-      "answer": 2,
-      "explanation": "spring-boot.run.arguments forwards application arguments."
-    },
-    {
-      "q": "What does the Spring Boot Maven plugin do to the jar during package?",
-      "options": [
-        "Repackages it with dependencies and launch code so java -jar works",
-        "Converts it into a WAR that an external server must load",
-        "Removes the dependency jars to keep the artifact small",
-        "Compiles it to a native binary that needs no Java runtime"
-      ],
-      "answer": 0,
-      "explanation": "The executable jar contains your classes, dependencies and a launcher."
-    },
-    {
-      "q": "After adding a data starter, startup fails with 'Failed to configure a DataSource'. What is the best explanation?",
-      "options": [
-        "The test starter replaced the real database driver at runtime",
-        "The main class must be moved below the repository package",
-        "Boot found database support but lacks usable connection settings",
-        "The embedded Tomcat cannot run alongside a connection pool"
-      ],
-      "answer": 2,
-      "explanation": "Provide connection settings or remove the dependency until needed."
-    }
-  ]
+ "title": "Creating Your First Boot Application Quiz",
+ "questions": [
+  {
+   "q": "Maya adds `spring-boot-starter-webmvc` but omits the Boot Maven plugin. What distinction explains why the project can compile even though `mvn package` does not produce the executable archive shown in the lesson?",
+   "options": [
+    "The starter configures Maven packaging; the plugin supplies Spring MVC and embedded Tomcat.",
+    "The starter registers application beans; the plugin supplies the libraries those beans import.",
+    "The starter supplies the web libraries; the plugin repackages the archive with its runtime dependencies.",
+    "The starter builds the executable archive; the plugin only provides the development run command."
+   ],
+   "answer": 2,
+   "explanation": "The starter makes the web framework and embedded server available as dependencies. The Boot Maven plugin repackages the ordinary JAR into an archive that can launch with those dependencies."
+  },
+  {
+   "q": "Only `GreetingsApplication` moves to `com.example.launch`. Both greeting classes stay in `com.example.greetings`, and there is no explicit scan configuration. What should Maya expect when she calls the correct URL on port `8081`?",
+   "options": [
+    "Startup succeeds, but the request gets `404` because neither greeting component was discovered.",
+    "Startup fails because Spring discovers the controller but cannot resolve its service dependency.",
+    "Startup succeeds, and the request returns `200` because scanning includes sibling packages.",
+    "Startup fails because Tomcat needs at least one discovered controller before opening a port."
+   ],
+   "answer": 0,
+   "explanation": "The default scan is rooted at the entry point's package. `com.example.greetings` is a sibling of `com.example.launch`, so neither greeting bean is registered, but the web server can still start."
+  },
+  {
+   "q": "Maya removes only `@Service` from `GreetingService`. The controller and its constructor are unchanged, and no other configuration registers the service. What happens on startup?",
+   "options": [
+    "Spring constructs the controller and leaves its service field unset until the first request.",
+    "Spring constructs the service automatically because the controller names its concrete Java type.",
+    "Spring skips the controller and starts Tomcat without registering the greeting route.",
+    "Spring fails to construct the controller because its constructor requires an unregistered bean."
+   ],
+   "answer": 3,
+   "explanation": "Constructor injection resolves a managed dependency. The service class is still valid Java without `@Service`, but Spring has no bean to supply to the controller, so startup fails."
+  },
+  {
+   "q": "A client sends `GET /greetings?name=` to the unchanged application. What value crosses the controller-to-service boundary, and what response body does the client receive?",
+   "options": [
+    "The controller passes an empty string, and the client receives `Hello, !`.",
+    "The controller passes `World`, and the client receives `Hello, World!`.",
+    "The controller passes `null`, and the client receives `Hello, null!`.",
+    "The controller is not called, and the client receives an HTTP error."
+   ],
+   "answer": 1,
+   "explanation": "The `@RequestParam` default applies when `name` is empty as well as when it is absent. MVC resolves `World` before calling the controller, and the service formats that value."
+  },
+  {
+   "q": "A debugger pauses in the `GreetingController` constructor during eager singleton creation. For this application, what has already happened to embedded Tomcat, and what has not?",
+   "options": [
+    "Tomcat has been created, but its port will not listen until the later lifecycle start.",
+    "Tomcat has been created, and its port is listening while the controller finishes construction.",
+    "Tomcat has not been created because the controller must exist before `onRefresh()` runs.",
+    "Tomcat has not been created because the first request triggers servlet and server creation together."
+   ],
+   "answer": 0,
+   "explanation": "The servlet context creates Tomcat in `onRefresh()`, and Boot removes its connectors at that stage. `WebServerStartStopLifecycle` starts the server in `finishRefresh()`, after eager singleton creation."
+  },
+  {
+   "q": "A student claims that every call to `obtainFreshBeanFactory()` constructs a new factory for the servlet context. Which account matches the startup sequence in the lesson?",
+   "options": [
+    "The context creates a factory in `onRefresh()`, after configuration processing has finished.",
+    "Boot creates a factory while preparing the environment and passes it to the context.",
+    "The context constructor creates the factory, and refresh obtains that same factory.",
+    "The context constructor creates a temporary factory, and refresh replaces it before scanning."
+   ],
+   "answer": 2,
+   "explanation": "The servlet context inherits from `GenericApplicationContext`, whose constructor creates the `DefaultListableBeanFactory`. Obtaining the factory during refresh does not create or replace it."
+  },
+  {
+   "q": "While tracing startup, Maya wants to distinguish registration of the scanned `GreetingService` from registration of definitions contributed by `@Bean` methods. Which trace should she expect?",
+   "options": [
+    "The configuration reader registers the scanned service; the component scanner registers the `@Bean` definitions.",
+    "The component scanner registers the scanned service; the configuration reader handles `@Bean` definitions.",
+    "The component scanner registers both sets of definitions while walking the package tree.",
+    "The bean factory registers both sets of definitions when it creates their first instances."
+   ],
+   "answer": 1,
+   "explanation": "`ClassPathBeanDefinitionScanner` registers discovered components itself. `ConfigurationClassBeanDefinitionReader` handles definitions from configuration classes and their `@Bean` methods."
+  },
+  {
+   "q": "Spring has registered definitions for `GreetingController` and `GreetingService` but starts constructing the controller before the service instance exists. How can constructor injection still work?",
+   "options": [
+    "The factory constructs the controller first and lets MVC resolve the service during the first request.",
+    "The factory invokes the controller constructor with `null` and fills the field after creating the service.",
+    "The factory passes the service definition to the constructor and replaces it with an instance at runtime.",
+    "The factory resolves the parameter by type and creates the service before invoking the controller constructor."
+   ],
+   "answer": 3,
+   "explanation": "A bean definition gives the factory enough information to create the required instance on demand. The controller constructor receives an actual `GreetingService`, not a placeholder or a definition."
+  },
+  {
+   "q": "The greeting mapping appears in startup logs, but `DispatcherServlet` does not initialize until the first request. How can both observations be true?",
+   "options": [
+    "The servlet registers the greeting mapping during startup but defers reading `server.port` until dispatch.",
+    "The handler mapping builds its registry at startup independently of when the servlet itself initializes.",
+    "Tomcat reads the controller annotations at startup, then transfers the mappings when the servlet initializes.",
+    "The startup log lists potential routes, but the handler mapping scans the controller anew on each request."
+   ],
+   "answer": 1,
+   "explanation": "`RequestMappingHandlerMapping` records controller routes during startup. The `DispatcherServlet` can initialize on the first request and use that existing registry without rescanning the controllers."
+  },
+  {
+   "q": "In a trace of `GET /greetings?name=Maya`, which division of work correctly accounts for route selection, argument binding, and response writing?",
+   "options": [
+    "The handler mapping selects the method; the servlet binds `name`; the controller writes the response bytes.",
+    "The adapter selects the method; the handler mapping binds `name`; a converter chooses the view to render.",
+    "The handler mapping selects the method; the adapter uses a resolver for `name`; a converter writes the body.",
+    "The servlet selects the method; a converter binds `name`; the adapter returns a view for the string."
+   ],
+   "answer": 2,
+   "explanation": "The handler mapping matches the route. The adapter uses `RequestParamMethodArgumentResolver` to bind `name`, then processes the returned string so `StringHttpMessageConverter` can write the plain-text body."
+  }
+ ]
 }

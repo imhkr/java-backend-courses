@@ -1,0 +1,115 @@
+{
+ "title": "Sessions and Remember-Me Quiz",
+ "questions": [
+  {
+   "q": "The app uses the signed remember-me variant. What happens on the first protected request after a restart clears the in-JVM sessions but leaves the key, password hash, and remember-me cookie unchanged?",
+   "options": [
+    "The old session remains usable because the stable key also verifies its ID.",
+    "Both credentials become invalid because the original session no longer exists.",
+    "The old session is gone, but the remember-me cookie can establish a new one.",
+    "The old session is gone, and the cookie works only after a password login."
+   ],
+   "answer": 2,
+   "explanation": "The session was stored in the old JVM. A valid signed remember-me cookie is independent of that session and can rebuild the authentication."
+  },
+  {
+   "q": "An unauthenticated visitor already has an HTTP session when a form login succeeds. In what order do the three relevant operations run?",
+   "options": [
+    "Change the session ID, save the security context, then issue the remember-me cookie.",
+    "Save the security context, change the session ID, then issue the remember-me cookie.",
+    "Change the session ID, issue the remember-me cookie, then save the security context.",
+    "Issue the remember-me cookie, save the security context, then change the session ID."
+   ],
+   "answer": 0,
+   "explanation": "The session authentication strategy runs first. The login filter then saves the context and calls the remember-me success hook."
+  },
+  {
+   "q": "A browser requests a protected endpoint with a valid session cookie. Which event causes the deferred context repository to read the session?",
+   "options": [
+    "The browser sends the cookie, causing the container to resolve the security context.",
+    "The holder filter installs the supplier, causing the repository to resolve it immediately.",
+    "The authorization filter allows the request, causing the repository to resolve it afterward.",
+    "A filter first needs the authentication, causing the deferred lookup to run."
+   ],
+   "answer": 3,
+   "explanation": "Installing the deferred lookup does not load the context. The lookup runs when a consumer first asks for the authentication, which may happen before authorization."
+  },
+  {
+   "q": "A custom login filter sets an authenticated token in `SecurityContextHolder` but never saves the context. No other component saves it, and there is no remember-me cookie. What happens under the default explicit-save setup?",
+   "options": [
+    "The authentication is unavailable now but is saved when the response commits.",
+    "The authentication is available now but is not restored on the next request.",
+    "The authentication is available now and is restored through the request-attribute repository.",
+    "The authentication is unavailable now and is restored only if a session already exists."
+   ],
+   "answer": 1,
+   "explanation": "Setting the holder changes the current request's security context. Without saving that context to a repository that persists across requests, setting the holder alone does not log the user in for the next request."
+  },
+  {
+   "q": "An app sets a 30-minute idle timeout. A browser makes a request that accesses the same session every 20 minutes for two hours. What does the timeout imply?",
+   "options": [
+    "The session can stay active throughout because no idle gap reaches 30 minutes.",
+    "The session stays active only if each request rotates the session ID.",
+    "The session expires 30 minutes after login, regardless of request activity.",
+    "The session stays active only if a remember-me cookie renews it on each request."
+   ],
+   "answer": 0,
+   "explanation": "The setting limits inactivity, not total session lifetime. Requests that access the session keep it from reaching the idle timeout."
+  },
+  {
+   "q": "A login form submits a checked field named `stay-signed-in`. The security configuration calls `.rememberMeParameter(\"remember-me\")` and does not enable always-remember. Credentials are valid. What should you expect?",
+   "options": [
+    "Form login succeeds, and the remember-me cookie is named `stay-signed-in`.",
+    "Form login fails because the remember-me parameter is required when enabled.",
+    "Form login succeeds, but the checkbox does not trigger a remember-me cookie.",
+    "Form login succeeds, and the remember-me cookie is issued on the next request."
+   ],
+   "answer": 2,
+   "explanation": "The remember-me service looks for the configured parameter name. A mismatched checkbox does not opt the user in and does not interfere with password authentication."
+  },
+  {
+   "q": "An administrator resets a user's password. The user's signed remember-me cookie and existing authenticated session are both unexpired, and the application does not explicitly invalidate sessions. What happens?",
+   "options": [
+    "The session and the cookie both stop working on the next protected request.",
+    "The session can continue working, but the cookie fails when used for auto-login.",
+    "The session stops working, but the cookie remains valid until its expiry.",
+    "The session and the cookie both continue working until their respective expirations."
+   ],
+   "answer": 1,
+   "explanation": "Signed remember-me verification depends on the user's current password hash. An already authenticated session holds a saved context and does not recheck the password on each request."
+  },
+  {
+   "q": "On a single instance with a correctly maintained registry, a user already has one session. They log in from a second browser with `maximumSessions(1)` and `maxSessionsPreventsLogin(false)`. What happens?",
+   "options": [
+    "The new login is rejected, and the original session remains usable.",
+    "The new login succeeds, and both browsers are assigned the original session ID.",
+    "The new login succeeds, and the original session remains usable until idle timeout.",
+    "The new login succeeds, and the original session is marked expired."
+   ],
+   "answer": 3,
+   "explanation": "This policy allows the new login and marks the old session expired in the registry. The concurrent-session filter handles the expired session when it is used again."
+  },
+  {
+   "q": "A team moves HTTP sessions to a shared Spring Session store but keeps the default `SessionRegistryImpl` on every instance. Why might users still exceed a limit of one concurrent session across the cluster?",
+   "options": [
+    "Sharing session data causes fixation protection to bypass concurrency checks.",
+    "Sharing session data does not make each instance's session registry global.",
+    "Sharing session data replaces concurrency enforcement with the idle timeout.",
+    "Sharing session data applies the concurrency limit only to remembered logins."
+   ],
+   "answer": 1,
+   "explanation": "The session store and the registry serve different purposes. A local registry cannot enforce a cluster-wide limit; a Spring Session-backed registry can use the shared session data."
+  },
+  {
+   "q": "A browser's HTTP session has expired, but its persistent remember-me cookie is still valid. What happens to the series and token on successful auto-login?",
+   "options": [
+    "The series changes while the token stays the same, and the cookie is reissued.",
+    "The series and token stay the same, and only the cookie expiry is refreshed.",
+    "The series stays the same while the token changes, and the cookie is reissued.",
+    "The series and token both change, and a new row replaces the existing row."
+   ],
+   "answer": 2,
+   "explanation": "The series identifies the existing persistent login record. Successful auto-login rotates the token in that record and sends the replacement token to the browser."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Adapter and Facade Quiz",
+ "questions": [
+  {
+   "q": "A replacement carrier supplies an implementation of CarrierRates that already honors the application's units, currency, and failure meanings. Eligibility and fee rules stay the same. Which change removes an unnecessary layer without pushing work back onto callers?",
+   "options": [
+    "Keep the Northstar adapter and move eligibility and fees into the replacement carrier implementation.",
+    "Remove the facade and let checkout and support sequence the policy and carrier calls.",
+    "Keep the facade and inject the replacement implementation directly as its CarrierRates dependency.",
+    "Replace the facade with a mapper that builds DeliveryQuote from the carrier price."
+   ],
+   "answer": 2,
+   "explanation": "The replacement already satisfies the application contract, so there is nothing for an adapter to translate. The facade still keeps eligibility, pricing, and fee application in the correct order."
+  },
+  {
+   "q": "The facade receives a 20,000-gram parcel. If asked, Northstar returns QUOTED with amountMinor set to 725 and currency set to USD. What happens?",
+   "options": [
+    "The adapter sends 20.000 kg, and the quote totals 8.75 USD.",
+    "The adapter sends 20.000 kg, and the quote totals 7.25 USD.",
+    "The adapter sends 2.000 kg, and the quote totals 8.75 USD.",
+    "The policy rejects the parcel, and no carrier request is sent."
+   ],
+   "answer": 0,
+   "explanation": "The policy rejects only weights above 20,000 grams. The adapter converts 20,000 grams to 20.000 kilograms and 725 cents to 7.25 dollars; the facade adds the 1.50-dollar fee."
+  },
+  {
+   "q": "Northstar sends a JSON body containing only status ADDRESS_NOT_SERVED. What does the adapter throw if the HTTP status is 200, and what does it throw if the HTTP status is 422?",
+   "options": [
+    "ProviderFailure for HTTP 200; AddressNotServed for HTTP 422.",
+    "AddressNotServed for HTTP 200; AddressNotServed for HTTP 422.",
+    "ProviderFailure for HTTP 200; ProviderFailure for HTTP 422.",
+    "AddressNotServed for HTTP 200; ProviderFailure for HTTP 422."
+   ],
+   "answer": 3,
+   "explanation": "With HTTP 200, the adapter checks the address status before validating the amount and currency. With HTTP 422, RestClient raises an exception before normal body mapping, and the adapter wraps it in ProviderFailure."
+  },
+  {
+   "q": "A developer changes NorthstarReply.amountMinor from Long to long and removes the null check. Assume the decoder supplies zero for an omitted primitive field. What happens when an otherwise valid QUOTED reply omits the amount?",
+   "options": [
+    "The adapter returns 0.00 USD, and the facade returns a 0.00 USD total.",
+    "The adapter returns 0.00 USD, and the facade returns a 1.50 USD total.",
+    "The adapter throws ProviderFailure, and the facade returns no delivery quote.",
+    "The adapter throws AddressNotServed, and the facade returns no delivery quote."
+   ],
+   "answer": 1,
+   "explanation": "The primitive field loses the distinction between a missing amount and an explicit zero. Zero passes the nonnegative check, so the facade adds the handling fee to a price the provider never supplied."
+  },
+  {
+   "q": "A refactor moves the synchronous carrier call immediately before requireEligible, with no other changes. For a 20,001-gram parcel, that carrier call throws AddressNotServed. What does the refactored facade do?",
+   "options": [
+    "It propagates AddressNotServed without reaching the check for the parcel's eligibility.",
+    "It catches AddressNotServed and replaces it with the local eligibility exception.",
+    "It wraps AddressNotServed in ProviderFailure before checking the parcel's eligibility.",
+    "It skips the carrier call and throws the local eligibility exception as before."
+   ],
+   "answer": 0,
+   "explanation": "The earlier carrier call throws before execution reaches the policy check. Moving the call changes both whether the network is contacted and which failure the caller sees."
+  },
+  {
+   "q": "Why can a breakpoint inside CarrierConfiguration.carrierRates fire during startup, before anyone requests a quote?",
+   "options": [
+    "The component scanner invokes the factory method to learn the bean type before registering it.",
+    "The configuration reader invokes the factory method to register the adapter instance as a definition.",
+    "The bean factory invokes the factory method to construct the facade's CarrierRates dependency.",
+    "The facade constructor invokes the factory method to resolve the provider and cache its client."
+   ],
+   "answer": 2,
+   "explanation": "Scanning and configuration processing register bean definitions. The bean factory uses the registered factory method to create the adapter and its client; that construction does not execute a quote."
+  },
+  {
+   "q": "An adapter refactor stores the current postal code in a mutable field before building each request. Overlapping quotes can now send the wrong destination. Which change restores per-call isolation while keeping the HTTP client reusable?",
+   "options": [
+    "Make the current postal-code field volatile and keep the HTTP client as a field.",
+    "Build each request from method-local values and keep the HTTP client as a field.",
+    "Move the current postal-code field onto the singleton facade and leave the client in place.",
+    "Read the shared postal-code field into an immutable request record before invoking the client."
+   ],
+   "answer": 1,
+   "explanation": "Each call already has its own postal-code argument. A shared field can be overwritten before a call reads it, even if the field is volatile or the request built from it is immutable."
+  },
+  {
+   "q": "After an adapter refactor, facade tests still pass but Northstar reports that requests use the wrong JSON property for the destination. Which test directly catches the regression?",
+   "options": [
+    "Inject a CarrierRates stand-in and assert that it receives the original postal code.",
+    "Inject a CarrierRates stand-in and assert that an oversize request never reaches it.",
+    "Configure a controlled HTTP server to return 725 cents and assert the mapped dollar amount.",
+    "Send a quote to a controlled HTTP server and assert the received JSON property name."
+   ],
+   "answer": 3,
+   "explanation": "Inspecting the actual outgoing JSON exercises the adapter and HTTP message conversion together. A facade stand-in never serializes the request, and checking the returned price tests the other direction."
+  },
+  {
+   "q": "A new facade operation buys a label over HTTP and then inserts an order row inside a local database transaction. The carrier confirms the purchase, the insert fails, and the database rolls back. No cancellation is sent. What can happen?",
+   "options": [
+    "The purchase rolls back because the HTTP call and insert share one facade invocation.",
+    "The purchase remains completed even though the database does not retain the order row.",
+    "The purchase rolls back when the facade propagates the database exception to its caller.",
+    "The purchase stays pending because the database transaction never reaches its commit phase."
+   ],
+   "answer": 1,
+   "explanation": "The local transaction can undo participating database work, but it cannot undo a completed purchase in the carrier's system. Putting the steps behind one facade does not make them atomic."
+  },
+  {
+   "q": "Checkout has a 700 ms end-to-end budget. At 500 ms, the first carrier attempt fails, and checkout still needs 100 ms for other work. The failure is transient and the quote is safe to repeat. Which retry rule respects the budget?",
+   "options": [
+    "Allow a retry if the HTTP attempt fits within 100 ms, excluding any delay before it.",
+    "Allow a retry if its delay and the entire HTTP attempt fit within the remaining 200 ms.",
+    "Allow a retry only if its delay and the entire HTTP attempt fit within 100 ms.",
+    "Allow a retry if its read timeout is below 100 ms, regardless of connection time."
+   ],
+   "answer": 2,
+   "explanation": "After subtracting elapsed time and reserving time for the remaining work, only 100 ms is available for the retry. Waiting before the retry and establishing a connection both consume that budget."
+  }
+ ]
+}

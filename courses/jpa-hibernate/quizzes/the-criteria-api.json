@@ -1,0 +1,115 @@
+{
+ "title": "The Criteria API Quiz",
+ "questions": [
+  {
+   "q": "Compare a request for PAID orders since November 1 with a request for SHIPPED orders since November 1 containing MUG-RED. Which difference changes the Criteria query shape?",
+   "options": [
+    "Changing the status changes the shape; adding the SKU only adds a bound value.",
+    "Both changes affect the shape because Hibernate binds a different set of values.",
+    "Adding the SKU introduces a subquery; changing the status only changes a bound value.",
+    "Neither change affects the shape because both searches still select PurchaseOrder entities."
+   ],
+   "answer": 2,
+   "explanation": "Both requests use the same status comparison with different parameter values. Supplying a SKU adds an EXISTS predicate and its subquery, changing the structure."
+  },
+  {
+   "q": "A caller passes a valid limit and a non-null Filters record with all three fields set to null. What does find do?",
+   "options": [
+    "It binds no filter values and returns up to the limit in placedAt-descending, id-descending order.",
+    "It binds no filter values and returns up to the limit in id-descending order only.",
+    "It binds null for each filter and returns only orders whose mapped attributes are null.",
+    "It binds no filter values and rejects the request because the predicate list is empty."
+   ],
+   "answer": 0,
+   "explanation": "Null fields omit their predicates and bindings. An empty restriction list leaves the query unrestricted, while the sort and limit still apply."
+  },
+  {
+   "q": "A refactor first calls criteria.where(statusPredicate), then calls criteria.where() with no arguments when the date filter is absent. What happens to the status restriction?",
+   "options": [
+    "It survives because the second call supplies no new condition to append.",
+    "It remains active until an executable query is created and a value is bound.",
+    "It becomes an always-false restriction because the second call supplies no matches.",
+    "It is removed because the second call replaces the restriction with an empty one."
+   ],
+   "answer": 3,
+   "explanation": "A where call sets the restriction rather than appending to it. Calling it with no predicates clears restrictions already set on the query."
+  },
+  {
+   "q": "A developer removes equal(line.get(\"order\"), order) from the SKU subquery but keeps the SKU comparison. With all three filters supplied, what does the broken query do?",
+   "options": [
+    "It keeps only qualifying orders with their own matching line because the association supplies the missing comparison.",
+    "It keeps every order that passes status and date if any line in the database has the SKU.",
+    "It returns one copy of each qualifying order for every matching line anywhere in the database.",
+    "It ignores the SKU comparison because an EXISTS subquery must refer to the outer order."
+   ],
+   "answer": 1,
+   "explanation": "Removing the order comparison makes the subquery independent of the current order. If any line has the SKU, EXISTS is true for every outer order; status and date still apply."
+  },
+  {
+   "q": "A refactor keeps the three ParameterExpression declarations but unconditionally calls setParameter for all three. A caller omits SKU. What is the bug?",
+   "options": [
+    "The SKU parameter was declared but never used in the query, so there is no SKU parameter to bind.",
+    "Binding null converts the omitted SKU into a comparison that PostgreSQL evaluates as unknown.",
+    "Binding null adds a SKU-is-null predicate even though the Criteria tree has no SKU condition.",
+    "The SKU parameter must be bound before createQuery so Hibernate can decide whether to include it."
+   ],
+   "answer": 0,
+   "explanation": "Creating a ParameterExpression does not attach it to the statement. When the SKU predicate is omitted, the executable query has no SKU parameter."
+  },
+  {
+   "q": "On the lesson's fixture, what do countLineMatches(\"MUG-RED\") and countOrders(\"MUG-RED\") return, respectively?",
+   "options": [
+    "4 and 4: both counts include one contribution for each red-mug line.",
+    "3 and 3: both counts collapse matching lines that refer to the same order.",
+    "4 and 3: the join counts red-mug lines, while EXISTS counts orders containing one.",
+    "2 and 1: both methods retain the paid-status and November 1 cutoff conditions."
+   ],
+   "answer": 2,
+   "explanation": "The November 8 order contributes two matching lines, and the November 10 and October 31 orders contribute one each. Neither count method applies the status or date filters."
+  },
+  {
+   "q": "Using the lesson's fixture, a caller supplies PAID and the inclusive November 1 cutoff but omits SKU. Which orders are returned, in order?",
+   "options": [
+    "November 8, then November 9; the two paid November orders qualify.",
+    "November 9, then November 8; the two paid November orders qualify.",
+    "November 10, then November 9, then November 8; all November orders qualify.",
+    "November 9, then November 8, then October 31; all paid orders qualify."
+   ],
+   "answer": 1,
+   "explanation": "The missing SKU lets the blue-mug order qualify. Status still excludes the shipped order, the cutoff still excludes October 31, and the later November 9 order sorts first."
+  },
+  {
+   "q": "Three qualifying orders share a placedAt timestamp and compete for the last two slots. Their IDs are 41, 44, and 47. What does the specified sort guarantee?",
+   "options": [
+    "It returns 41 and 44 in that order and preserves those slots after a new order is inserted.",
+    "It returns 44 and 47 in that order for a given view, but new inserts can change the result.",
+    "It returns 47 and 44 in that order and preserves those slots after a newer order is inserted.",
+    "It returns 47 and 44 in that order for a given view, but new inserts can change the result."
+   ],
+   "answer": 3,
+   "explanation": "The secondary sort orders equal timestamps by descending ID. That resolves ties for the data the query sees; it does not freeze the results across requests."
+  },
+  {
+   "q": "A developer changes order.get(\"placedAt\") to order.get(\"placed_at\") and keeps the assignment to Path<Instant>. What happens?",
+   "options": [
+    "Compilation fails because Path<Instant> restricts the string to mapped Instant attributes.",
+    "Compilation succeeds, but Hibernate rejects the name when resolving the mapped attribute.",
+    "Compilation succeeds, and Hibernate resolves the column name back to its Java attribute.",
+    "Compilation succeeds, but PostgreSQL rejects the name when executing the generated SELECT."
+   ],
+   "answer": 1,
+   "explanation": "The generic type makes the resulting expression usable as an Instant path, but it does not validate the string. Hibernate looks for the Java attribute placedAt, not the SQL column placed_at."
+  },
+  {
+   "q": "Which sequence correctly describes the lesson's Criteria search from application startup through execution?",
+   "options": [
+    "Startup builds mapping metadata; the method builds an SQM tree; Hibernate renders JPQL and parses it before generating SQL.",
+    "Startup builds the SQM tree for each filter combination; the method selects a tree; Hibernate translates it through a SQL tree.",
+    "Startup builds mapping metadata; the method builds an SQM tree; Hibernate translates it through a SQL tree when needed.",
+    "Startup builds mapping metadata; the method builds a SQL tree; Hibernate infers the entity-level SQM from the returned rows."
+   ],
+   "answer": 2,
+   "explanation": "Hibernate records the mappings at startup. The Criteria calls build an entity-level SQM tree at runtime, which Hibernate can translate to a SQL tree without a JPQL round trip."
+  }
+ ]
+}

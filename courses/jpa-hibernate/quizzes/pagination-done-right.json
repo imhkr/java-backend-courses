@@ -1,0 +1,115 @@
+{
+ "title": "Pagination Done Right Quiz",
+ "questions": [
+  {
+   "q": "At offset 780 with a page size of 20, PostgreSQL uses a matching index scan directly under a Limit node. If enough rows match, what happens?",
+   "options": [
+    "The index scan skips directly to match 781 and produces 20 rows.",
+    "The index scan produces 780 rows, and Limit fetches 20 more itself.",
+    "The index scan produces 800 rows, and Limit discards the first 780.",
+    "The index scan returns 800 rows over JDBC, and Hibernate discards 780."
+   ],
+   "answer": 2,
+   "explanation": "Limit must pull and discard the first 780 qualifying rows from its child before returning the next 20. The page size bounds the output, not the work needed to reach it."
+  },
+  {
+   "q": "Four published posts share the same createdAt, and a page boundary falls between them. The dataset does not change between requests. Which change preserves newest-first ordering and makes the boundary deterministic?",
+   "options": [
+    "Sort by createdAt DESC and append id DESC.",
+    "Sort by createdAt DESC and append published DESC.",
+    "Sort by id DESC and append createdAt DESC.",
+    "Sort by createdAt DESC and reduce the page size."
+   ],
+   "answer": 0,
+   "explanation": "Making the unique ID the final sort key gives tied timestamps a defined order. Putting ID first would order by ID rather than by creation time."
+  },
+  {
+   "q": "A Page query with no collection fetch join uses PageRequest.of(3, 20) and returns seven posts. What does Spring Data do with the count supplier?",
+   "options": [
+    "It defers the supplier until getTotalElements() is called.",
+    "It skips the supplier and reports a total of 80.",
+    "It runs the supplier because the request has a nonzero offset.",
+    "It skips the supplier and reports a total of 67."
+   ],
+   "answer": 3,
+   "explanation": "The zero-based page number gives an offset of 60. A nonempty short page lets Spring Data infer the total as 60 plus 7 without executing the count supplier."
+  },
+  {
+   "q": "A Slice query is called with PageRequest.of(2, 20). The database has 21 matching rows after the offset. What does the caller receive?",
+   "options": [
+    "Offset 40, up to 20 fetched, 20 returned, hasNext() false.",
+    "Offset 40, up to 21 fetched, 20 returned, hasNext() true.",
+    "Offset 42, up to 21 fetched, 21 returned, hasNext() true.",
+    "Offset 42, up to 21 fetched, 20 returned, hasNext() false."
+   ],
+   "answer": 1,
+   "explanation": "The requested size of 20 determines the offset of 40. Spring Data fetches one extra row to detect a next slice and removes that row from the returned content."
+  },
+  {
+   "q": "A service assigns findByPublishedTrue(pageable), declared to return Page<Post>, to a Slice<Post> variable. The query returns a full page. What happens to the count?",
+   "options": [
+    "The proxy keeps page execution and runs the count for the full page.",
+    "The proxy skips the count because the service uses only hasNext().",
+    "The proxy postpones the count until the result is cast back to Page.",
+    "The proxy switches to slice execution based on the receiving variable."
+   ],
+   "answer": 0,
+   "explanation": "The repository method's declared return type selects the execution strategy. Assigning the result to a Slice variable doesn't change the query Spring Data already executed."
+  },
+  {
+   "q": "An admin table must show exact totals and support direct jumps to shallow numbered pages. Each row also shows the author's name. Which design meets those requirements without a separate author query per post?",
+   "options": [
+    "Use a capped, sorted Slice with a to-one fetch join and infer the total from hasNext().",
+    "Use a capped keyset list with a to-one fetch join and derive page numbers from IDs.",
+    "Use a capped, sorted Page with a to-one fetch join and an explicit count query.",
+    "Use a capped, sorted Page with a collection fetch join and leave authors lazy."
+   ],
+   "answer": 2,
+   "explanation": "A Page supports numbered offsets and provides the total. Fetching the author does not multiply post rows, and the explicit count can count matching posts without fetching authors."
+  },
+  {
+   "q": "A feed uses ORDER BY created_at DESC, id DESC. The cursor holds the last row's timestamp and ID. Which predicate finds rows after that cursor without losing tied timestamps?",
+   "options": [
+    "created_at < :time AND id < :id",
+    "created_at < :time OR (created_at = :time AND id < :id)",
+    "created_at < :time OR id < :id",
+    "created_at < :time OR (created_at = :time AND id > :id)"
+   ],
+   "answer": 1,
+   "explanation": "Every older timestamp comes after the cursor regardless of ID. At the same timestamp, only smaller IDs come later because the tiebreaker is descending."
+  },
+  {
+   "q": "A feed reads published posts in id ASC order and shows a 'load more' button only when another row exists. With a server-capped page size, which keyset implementation does that without counting?",
+   "options": [
+    "Fetch exactly size after the cursor and show the button only when the batch is short.",
+    "Fetch size + 1 after the cursor, trim the extra row, and resume after that extra row.",
+    "Fetch exactly size after the cursor and show the button whenever the batch is full.",
+    "Fetch size + 1 after the cursor, trim the extra row, and resume after the last returned row."
+   ],
+   "answer": 3,
+   "explanation": "The extra row proves there is more data, but it was not delivered. Resuming after the last delivered row lets the next request include the lookahead row."
+  },
+  {
+   "q": "A paginated query uses select distinct p from Post p join fetch p.comments. It also has an explicit count query. Why is the data query still unsafe to page?",
+   "options": [
+    "The explicit count forces Hibernate to apply both queries' limits to comment rows.",
+    "The join can produce several SQL rows per post, even if Hibernate returns distinct posts.",
+    "The distinct keyword removes the post ID from the SQL row before ordering.",
+    "The collection mapping forces one SQL query per comment before the limit applies."
+   ],
+   "answer": 1,
+   "explanation": "A post with multiple comments spans multiple joined SQL rows. Distinct root results don't turn a limit on those rows into a limit on posts, and the count query doesn't change the data query."
+  },
+  {
+   "q": "On Hibernate 7.4, the same collection-fetch JPQL runs first without pagination and later with setMaxResults(20). Which observation matches the cached-plan pitfall described in the lesson?",
+   "options": [
+    "The paged call uses the limit but changes the count to include all comments.",
+    "The paged call throws an exception because the earlier query did not set a limit.",
+    "The paged call can return all matching posts despite the requested limit of 20.",
+    "The paged call fetches only 20 posts but leaves all their comments uninitialized."
+   ],
+   "answer": 2,
+   "explanation": "Reusing a plan built for the unpaged collection fetch can silently defeat the later limit. Page parent IDs before loading collections instead of relying on this query shape."
+  }
+ ]
+}

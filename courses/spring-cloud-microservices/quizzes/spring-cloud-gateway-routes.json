@@ -1,0 +1,115 @@
+{
+ "title": "Spring Cloud Gateway Routes Quiz",
+ "questions": [
+  {
+   "q": "The gateway has only the two demo routes and no other handler for `/api/orders`. What happens when the client sends `GET /api/orders`?",
+   "options": [
+    "The gateway selects `create-order` by path and forwards the GET to the order service.",
+    "The gateway rejects the method with a 405 without contacting the order service.",
+    "The gateway finds no matching route and returns 404 without contacting either service.",
+    "The gateway forwards the unchanged path, and the order service returns a 404."
+   ],
+   "answer": 2,
+   "explanation": "The path matches, but the POST predicate fails. A method predicate makes a route ineligible rather than generating a 405. With no other handler, the gateway returns 404."
+  },
+  {
+   "q": "A route with order `-10` matches `Path=/api/catalog/**` and has no method predicate. The original `catalog-product` route has order `0`. What happens to `GET /api/catalog/products/sku-42`?",
+   "options": [
+    "The broad route wins because it matches and has the lower order value.",
+    "The product route wins because its path pattern describes the request more precisely.",
+    "The product route wins because it matches both a path and a method.",
+    "Both routes forward the request, but only the product response reaches the client."
+   ],
+   "answer": 0,
+   "explanation": "The gateway considers smaller order values first and stops at the first match. Neither path specificity nor the number of matching predicates overrides that ordering."
+  },
+  {
+   "q": "The demo catalog route keeps its original predicates and URI, but `StripPrefix=2` changes to `StripPrefix=1`. What happens to `GET /api/catalog/products/sku-42`?",
+   "options": [
+    "No route matches because the path predicate sees `/catalog/products/sku-42` instead.",
+    "The route matches, and the catalog returns 200 for `/products/sku-42` as before.",
+    "The route matches, and the catalog returns 404 for `/api/catalog/products/sku-42`.",
+    "The route matches, and the catalog returns 404 for `/catalog/products/sku-42`."
+   ],
+   "answer": 3,
+   "explanation": "The predicate evaluates the original public path. After selection, the filter removes only the `api` segment, leaving a path the demo catalog does not serve."
+  },
+  {
+   "q": "A team moves the demo gateway and backends into separate containers. The catalog URI is still `http://localhost:8081`. Logs show that `catalog-product` matches and the path is rewritten correctly, but the connection fails. What should the team change first?",
+   "options": [
+    "Change the public path predicate to use the catalog container's internal endpoint.",
+    "Change the route URI to use a catalog address reachable from the gateway container.",
+    "Increase the response timeout while continuing to use the gateway container's loopback address.",
+    "Append the downstream endpoint to the route URI while retaining the loopback host."
+   ],
+   "answer": 1,
+   "explanation": "Inside the gateway container, `localhost` refers to that container rather than the catalog container. The route needs a reachable destination; the public predicate and path rewrite can stay the same."
+  },
+  {
+   "q": "Which description correctly traces how the catalog route's YAML becomes executable in the Server WebFlux gateway?",
+   "options": [
+    "`RouteDefinitionRouteLocator` uses factories to build routes, and `CachingRouteLocator` caches them in order.",
+    "`PropertiesRouteDefinitionLocator` exposes executable routes, and `RouteDefinitionRouteLocator` sorts them for matching.",
+    "`GatewayProperties` holds definitions, and `FilteringWebHandler` builds their predicates after a route is selected.",
+    "`CachingRouteLocator` compiles path patterns, and `PathRoutePredicateFactory` chooses which route to forward."
+   ],
+   "answer": 0,
+   "explanation": "`PropertiesRouteDefinitionLocator` exposes the bound definitions. `RouteDefinitionRouteLocator` uses factories to turn them into executable routes, and `CachingRouteLocator` keeps an ordered sequence for matching."
+  },
+  {
+   "q": "A second route matches `GET /products/{sku}`. The original catalog route matches `GET /api/catalog/products/sku-42` and rewrites its path to `/products/sku-42`. What happens next?",
+   "options": [
+    "Both routes remain selected, and their route-specific filters run in a combined chain.",
+    "The second route replaces the original because its predicate now matches the rewritten path.",
+    "The original route stays selected, and the rewritten path is used to build its outbound URL.",
+    "The gateway rejects the request because the rewritten path no longer matches the original predicate."
+   ],
+   "answer": 2,
+   "explanation": "`RoutePredicateHandlerMapping` stores the selected route before filters execute. Mutating the request path does not restart route lookup; the new path is used when building the outbound URL for the selected route."
+  },
+  {
+   "q": "You stop at `RouteToRequestUrlFilter.filter` while debugging the original catalog request. Which combination should you expect as this filter builds the outbound URL?",
+   "options": [
+    "The public path is still present, and the outbound URL keeps that path on port 8081.",
+    "The rewritten path is present, and the outbound URL combines it with the catalog authority on port 8081.",
+    "The public path is still present, and the outbound URL uses a rewritten path on port 8081.",
+    "The rewritten path is present, and the outbound URL keeps the gateway authority on port 8080."
+   ],
+   "answer": 1,
+   "explanation": "`StripPrefix` has already changed the exchange request path to `/products/sku-42`. `RouteToRequestUrlFilter` combines that path with the selected route URI and stores the result in `GATEWAY_REQUEST_URL_ATTR`."
+  },
+  {
+   "q": "A developer adds a synchronous HTTP call to a catalog-only predicate. Under load, order requests slow down even though the order service is healthy. What best explains the slowdown?",
+   "options": [
+    "The catalog call changes the cached route order, so order traffic is sent to the catalog first.",
+    "The catalog call makes `NettyWriteResponseFilter` wait for catalog responses before writing order responses.",
+    "The catalog call forces `StripPrefix` to hold each order body until catalog matching finishes.",
+    "The catalog call can block an event-loop thread that also serves connections carrying order traffic."
+   ],
+   "answer": 3,
+   "explanation": "An event-loop thread handles events for multiple connections. A synchronous wait in a predicate can delay unrelated requests on those connections, even if their backends are healthy."
+  },
+  {
+   "q": "The storefront must publish exactly two catalog endpoints: `GET /api/catalog/products/{sku}` and `GET /api/catalog/legacy/{sku}`. The endpoints go to different services. Which change enforces that boundary?",
+   "options": [
+    "Keep the product route first and add a lower-priority GET route for `/api/catalog/**`.",
+    "Keep the product route and add a separate GET route for `/api/catalog/legacy/{sku}`.",
+    "Keep the product route first and add a GET route for `/api/catalog/legacy/**`.",
+    "Keep the product route first and add a method-independent route for `/api/catalog/legacy/{sku}`."
+   ],
+   "answer": 1,
+   "explanation": "An explicit one-segment legacy path and a GET predicate admit only the intended legacy requests. Reordering a wildcard does not narrow it, and omitting the method predicate admits other methods."
+  },
+  {
+   "q": "Which statement correctly distinguishes the demo's `connect-timeout: 500` from its `response-timeout: 2s`?",
+   "options": [
+    "The 500 ms limit applies to waiting for a pooled connection; the 2 s limit covers the entire client exchange.",
+    "The 500 ms limit applies to reading the response; the 2 s limit covers establishing the outbound connection.",
+    "The 500 ms limit applies to connecting; the 2 s limit bounds downstream response waiting, not total client-visible time.",
+    "The 500 ms limit applies to matching a route; the 2 s limit covers all time spent in the filter chain."
+   ],
+   "answer": 2,
+   "explanation": "The connect timeout limits outbound connection establishment. The response timeout bounds waiting for the downstream response and should not be treated as an end-to-end latency budget."
+  }
+ ]
+}

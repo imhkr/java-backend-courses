@@ -1,0 +1,115 @@
+{
+ "title": "CompletableFuture Quiz",
+ "questions": [
+  {
+   "q": "Both `items` and `shipping` have already been submitted as `CompletableFuture<Long>` instances. `totalWithTax(long)` returns `CompletionStage<Long>`. Which expression produces a stage for the final amount without blocking a worker?",
+   "options": [
+    "`items.thenCombine(shipping, Math::addExact).thenApply(this::totalWithTax)`",
+    "`items.thenCompose(price -> shipping.thenApply(fee -> totalWithTax(Math.addExact(price, fee))))`",
+    "`items.thenCombine(shipping, Math::addExact).thenCompose(this::totalWithTax)`",
+    "`items.thenCombine(shipping, (price, fee) -> totalWithTax(Math.addExact(price, fee)))`"
+   ],
+   "answer": 2,
+   "explanation": "`thenCombine` produces the subtotal after both amounts succeed. `thenCompose` links the tax stage's outcome to the returned stage instead of producing a stage whose value is another stage."
+  },
+  {
+   "q": "In the thread trace, the latch keeps the supplier from finishing until `early = source.thenApply(...)` has been registered. After releasing the latch, `main` calls `early.join()`, attaches another `thenApply`, and then attaches `thenApplyAsync` with the same single-thread executor. Which sequence prints?",
+   "options": [
+    "`quote-worker`, then `main`, then `quote-worker`",
+    "`quote-worker`, then `quote-worker`, then `main`",
+    "`main`, then `main`, then `quote-worker`",
+    "`main`, then `quote-worker`, then `quote-worker`"
+   ],
+   "answer": 0,
+   "explanation": "The worker completes the source and runs the early action. The late non-async action runs inline on `main` because the source is already complete. The explicit executor runs the final action on its worker."
+  },
+  {
+   "q": "A supplier initializes a mutable quote object and returns it. A continuation observes the completed future, but a different thread may also be updating that object after completion. What does OpenJDK's publication of the result establish?",
+   "options": [
+    "The initialization needs separate synchronization unless the consumer reads the result with `join()`.",
+    "The initialization is visible only to a continuation that runs on the supplier's executor.",
+    "The initialization and later updates are visible to every continuation once the future completes.",
+    "The initialization is visible, but visibility and safety of later updates require separate coordination."
+   ],
+   "answer": 3,
+   "explanation": "Publishing the outcome through the volatile result field makes writes before completion visible to threads that observe the outcome. It does not make subsequent mutations of the returned object thread-safe."
+  },
+  {
+   "q": "One thread registers a `thenApply` action while another successfully completes its source. Which statement can a reviewer rely on without assuming a particular winner of the race?",
+   "options": [
+    "The action runs once on the completer, and sibling actions run in registration order.",
+    "The action runs once, but neither its executing thread nor sibling order is fixed by registration.",
+    "The action runs once on the registrar, and sibling actions run in reverse registration order.",
+    "The action can run on both threads, but only one mapped value is published."
+   ],
+   "answer": 1,
+   "explanation": "Registration can notice readiness and help fire the action, while completion can drain pending actions. The implementation coordinates those paths so the action is not invoked twice, and registration order does not guarantee sibling execution order."
+  },
+  {
+   "q": "A reviewer sees `thenApplyAsync(blockingMapper, executor)` and concludes that `blockingMapper` cannot run on a request thread. Which check directly tests that assumption?",
+   "options": [
+    "Check whether the executor runs submitted work inline, including under a caller-runs policy.",
+    "Check whether the source completes before registration; a ready source bypasses async dispatch.",
+    "Check whether the source and mapper share a value type; matching types can bypass dispatch.",
+    "Check whether the executor reuses workers; reused workers run ready actions on the registrar."
+   ],
+   "answer": 0,
+   "explanation": "`Async` means the action is dispatched through an executor. If that executor runs a submitted task inline, the dispatching thread can execute the blocking mapper itself."
+  },
+  {
+   "q": "A one-worker executor with a queue runs a task that computes a shipping zone, submits a shipping lookup to that same executor, and returns `lookup.join()`. Which change removes the starvation cycle while keeping both steps on that executor?",
+   "options": [
+    "Return the zone from the first task, then use `thenApplyAsync` to submit and join the lookup.",
+    "Keep the nested submission and increase the queue capacity so the lookup is admitted immediately.",
+    "Return the zone from the first task, then use `thenCompose` to return the lookup stage.",
+    "Keep the nested submission and replace `join()` with an untimed `get()` that handles interruption."
+   ],
+   "answer": 2,
+   "explanation": "Composition submits the lookup and returns without waiting for it. The worker becomes available to run the queued lookup; changing the queue size or the blocking wait does not free that worker."
+  },
+  {
+   "q": "All shipping workers are busy and their bounded queue is full. The executor uses `AbortPolicy`. A request handler calls `CompletableFuture.supplyAsync(shippingCall, executor).exceptionally(this::recover)`. Where should the handler account for rejection of this initial submission?",
+   "options": [
+    "In `recover`, because `supplyAsync` returns a failed stage before attaching the handler.",
+    "Around `supplyAsync`, because the submission can throw before it returns a future.",
+    "At the final `join()`, because the rejection remains pending until someone reads the result.",
+    "Inside `shippingCall`, because the executor reports rejection when the supplier starts running."
+   ],
+   "answer": 1,
+   "explanation": "The executor rejects the task during submission. If `supplyAsync` throws at that point, the handler never receives a future on which to register `exceptionally`."
+  },
+  {
+   "q": "Two callers share a shipping future. One stops waiting after 300 ms; the other still needs the result. The underlying call succeeds after 450 ms. Which expression gives the first caller a stage that reports its own timeout while preserving success for the other caller?",
+   "options": [
+    "`shared.orTimeout(300, TimeUnit.MILLISECONDS).copy()`",
+    "`shared.completeOnTimeout(0L, TimeUnit.MILLISECONDS.toMillis(300), TimeUnit.MILLISECONDS).copy()`",
+    "`shared.copy().completeOnTimeout(0L, 300, TimeUnit.MILLISECONDS)`",
+    "`shared.copy().orTimeout(300, TimeUnit.MILLISECONDS)`"
+   ],
+   "answer": 3,
+   "explanation": "`orTimeout` acts on its receiver, so copying first confines the exceptional outcome to the first caller's view. `completeOnTimeout` publishes a normal fallback rather than a timeout failure."
+  },
+  {
+   "q": "Compare two separate runs with fresh shipping futures. In one, `get(300, TimeUnit.MILLISECONDS)` times out. In the other, `orTimeout(300, TimeUnit.MILLISECONDS)` wins the completion race. In both runs the supplier later succeeds. What can another consumer observe from the same future?",
+   "options": [
+    "The value in both runs, because neither timeout can stop the supplier from returning.",
+    "The value in the timed-`get` run and the stored timeout failure in the `orTimeout` run.",
+    "The stored timeout failure in both runs, because both timeouts complete the future.",
+    "The stored timeout failure in the timed-`get` run and the value in the `orTimeout` run."
+   ],
+   "answer": 1,
+   "explanation": "Timed `get` ends only that invocation's wait. `orTimeout` supplies the future's terminal outcome if it wins. A later successful supplier return cannot replace that outcome."
+  },
+  {
+   "q": "A successful stage is followed by `whenComplete`, whose metrics callback throws an `IllegalStateException`, and then by `handle`, which returns a fallback on failure. What can the caller observe?",
+   "options": [
+    "The source fails, and `handle` returns its fallback from that modified source outcome.",
+    "The source succeeds, and `handle` sees success because an observer cannot alter any outcome.",
+    "The source succeeds, but the observer's returned stage fails, so `handle` returns its fallback.",
+    "The source succeeds, and the observer's exception escapes without reaching the attached `handle`."
+   ],
+   "answer": 2,
+   "explanation": "`whenComplete` does not rewrite the source. When its observer throws after a successful source outcome, the dependent stage fails, and the next `handle` receives that failure."
+  }
+ ]
+}

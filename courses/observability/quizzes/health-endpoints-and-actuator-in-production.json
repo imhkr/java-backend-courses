@@ -1,0 +1,115 @@
+{
+ "title": "Health Endpoints and Actuator in Production Quiz",
+ "questions": [
+  {
+   "q": "PostgreSQL stops accepting connections. A completed JDBC health check reports DOWN, but the main listener remains responsive and the application availability states do not change. With the lesson's original group configuration, what should the three endpoints return?",
+   "options": [
+    "/livez returns 200, /readyz returns 503, and /actuator/health returns 503.",
+    "/livez returns 503, /readyz returns 200, and /actuator/health returns 503.",
+    "/livez returns 200, /readyz returns 200, and /actuator/health returns 503.",
+    "/livez returns 200, /readyz returns 200, and /actuator/health returns 200."
+   ],
+   "answer": 2,
+   "explanation": "The overall endpoint includes the JDBC contributor and maps its aggregate DOWN status to 503. Neither probe group selects JDBC, so both probes still return 200 while their availability indicators remain healthy and the main listener answers."
+  },
+  {
+   "q": "Actuator listens on loopback at port 8081, and the additional probe paths are enabled. A Deployment probes /actuator/health/liveness on port 8080. Which change preserves the intent to check the application listener for liveness?",
+   "options": [
+    "Use /livez on port 8080 and leave the management listener unchanged.",
+    "Use /actuator/health/liveness on port 8081 and leave the management listener unchanged.",
+    "Use /readyz on port 8080 and leave the management listener unchanged.",
+    "Use /actuator/health on port 8081 and bind the management listener to the Pod IP."
+   ],
+   "answer": 0,
+   "explanation": "The additional path /livez serves the liveness group on the main listener. The default Actuator group path is on the management listener, which the kubelet cannot reach through the Pod IP while it is bound only to loopback."
+  },
+  {
+   "q": "The context has refreshed, Boot has published LivenessState.CORRECT, and a command-line runner is still executing. Assuming prompt HTTP responses, what happens once the startup probe first calls /livez successfully?",
+   "options": [
+    "Startup remains pending until the runner finishes, even though /livez returns 200.",
+    "Startup succeeds and both steady-state probes pass because the main port is open.",
+    "Startup succeeds and steady-state liveness begins, but readiness probes remain disabled.",
+    "Startup succeeds and both steady-state probes begin, but /readyz can still return 503."
+   ],
+   "answer": 3,
+   "explanation": "The startup probe succeeds on the /livez response and releases both steady-state probes. Boot does not publish ACCEPTING_TRAFFIC until the runners finish, so readiness can still fail."
+  },
+  {
+   "q": "Several readiness requests run between two operator requests to overall health. Only the overall endpoint selects the JDBC contributor, and there is no custom caching or polling. Which requests evaluate the JDBC check?",
+   "options": [
+    "The readiness requests evaluate it after the first operator request initializes the contributor.",
+    "The operator requests evaluate it; the intervening readiness requests do not select it.",
+    "The first operator request evaluates it; both endpoints then reuse its startup result.",
+    "Neither type evaluates it directly; both read results from Actuator's background polling."
+   ],
+   "answer": 1,
+   "explanation": "Boot builds the registry and group definitions at startup. On the servlet request path, Actuator evaluates the contributors selected by the requested group. The presence of JDBC in the registry does not make it run on /readyz."
+  },
+  {
+   "q": "A readiness group contains several UP contributors and one contributor reporting OUT_OF_SERVICE. What does the kubelet observe under the default aggregation and HTTP mapping?",
+   "options": [
+    "The group becomes OUT_OF_SERVICE, and the kubelet sees HTTP 503.",
+    "The group becomes OUT_OF_SERVICE, but the kubelet sees HTTP 200.",
+    "The group becomes UP by majority, and the kubelet sees HTTP 200.",
+    "The group becomes DOWN, and the kubelet sees HTTP 503."
+   ],
+   "answer": 0,
+   "explanation": "The default aggregator uses status ordering, not a majority vote. OUT_OF_SERVICE takes precedence over UP and maps to HTTP 503 without being renamed to DOWN."
+  },
+  {
+   "q": "A team adds a custom status that the readiness group aggregates to DEGRADED. The response body contains that status, but the endpoint still returns HTTP 200. Which change makes the kubelet treat the response as a failed probe while preserving DEGRADED in the body?",
+   "options": [
+    "Show contributor statuses for readiness and verify that DEGRADED appears in the component list.",
+    "Rank DEGRADED ahead of UP and verify the aggregate returned in the response body.",
+    "Map DEGRADED to HTTP 503 and verify the status returned by the probe URL.",
+    "Lower the readiness failure threshold and verify how often the probe receives DEGRADED."
+   ],
+   "answer": 2,
+   "explanation": "The kubelet uses the HTTP response code, not the health status in the JSON body. If the group already aggregates to DEGRADED, changing its ordering or visibility does not make HTTP 200 fail."
+  },
+  {
+   "q": "In a variation of the lesson, an HTTP probe invokes a JDBC indicator and has a two-second timeout. Server traces show the indicator still waiting for a pooled connection after the kubelet reports failure. Which diagnosis fits both observations?",
+   "options": [
+    "The timeout bounds pool acquisition, but the server can continue waiting for the database query.",
+    "The timeout bounds the kubelet's wait, but the server's JDBC work can continue independently.",
+    "The timeout causes Actuator to retry the same indicator on another server request thread.",
+    "The timeout stops the indicator, but Actuator holds the request thread to aggregate partial results."
+   ],
+   "answer": 1,
+   "explanation": "A kubelet timeout ends the caller's wait. It is not a server-side deadline for pool acquisition or a database operation, so those waits need their own bounds."
+  },
+  {
+   "q": "A replica has never installed a routing snapshot. Its loader calls install with an empty set, catches the exception, and lets startup finish. If checkoutRouting is included only in readiness among the probe groups, what happens once Boot accepts traffic?",
+   "options": [
+    "/livez returns 200 and /readyz returns 200 because the loader handled the exception.",
+    "/livez returns 200 and /readyz returns 200 because the empty set was published.",
+    "/livez returns 503 and /readyz returns 503 because the empty snapshot was rejected.",
+    "/livez returns 200 and /readyz returns 503 because no snapshot was published."
+   ],
+   "answer": 3,
+   "explanation": "The empty-set validation throws before the atomic reference is updated. The routing indicator reports OUT_OF_SERVICE, which makes readiness return 503, but liveness does not select that indicator."
+  },
+  {
+   "q": "Checkout installs a valid routing snapshot. A later refresh fails before publishing a replacement, and neither health nor request handling enforces a freshness limit. What does the code do after the failed refresh?",
+   "options": [
+    "The indicator reports OUT_OF_SERVICE, but country lookups still use the last installed set.",
+    "The indicator stays UP, and country lookups still use the last installed set.",
+    "The indicator stays UP, but country lookups reject requests until the next successful refresh.",
+    "The indicator reports OUT_OF_SERVICE, and country lookups reject requests because the set is cleared."
+   ],
+   "answer": 1,
+   "explanation": "A failed refresh does not clear the atomic reference. The indicator checks whether a set is installed, and the request path continues to read that same set. If freshness is required, both paths need to enforce it."
+  },
+  {
+   "q": "All checkout replicas share PostgreSQL. During an outage they can still display existing carts and return prompt, controlled failures for order writes. The team wants clients to keep that behavior and operators to see the database fault. Where should the JDBC check be used?",
+   "options": [
+    "Include it in readiness and overall health so Kubernetes routes away from failed order writes.",
+    "Include it in startup and overall health so new replicas wait for PostgreSQL before serving carts.",
+    "Include it in overall health but not in probe groups so Kubernetes keeps routing useful requests.",
+    "Include it in liveness and overall health so stalled writes trigger container replacement."
+   ],
+   "answer": 2,
+   "explanation": "Because every replica shares the failure, putting JDBC in readiness can remove every replica and lose cart access. Keeping JDBC diagnostic preserves that useful behavior without making a shared outage a restart signal."
+  }
+ ]
+}

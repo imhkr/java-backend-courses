@@ -1,0 +1,115 @@
+{
+ "title": "@ConfigurationProperties Quiz",
+ "questions": [
+  {
+   "q": "The YAML sets `warehouse.client.request-timeout` to `750ms`. You start the app with `--warehouse.client.request-timeout=2s`, then call `isInStock`. What happens?",
+   "options": [
+    "The YAML value wins, so the request is built with a 750 ms timeout.",
+    "The override reaches the record, but the request still uses the 750 ms default.",
+    "The command-line value wins, so the request is built with a two-second timeout.",
+    "The two explicit values conflict, so startup fails before a request can be built."
+   ],
+   "answer": 2,
+   "explanation": "The command-line property takes precedence over the YAML value. Boot binds it as a two-second `Duration`, and the client passes that duration to the request builder."
+  },
+  {
+   "q": "Two YAML files each supply a valid `warehouse.client.base-url`. The first also sets `warehouse.client.request-timout` to `2s`; the second instead sets `warehouse.request-timeout` to `2s`. Each file is used in a separate run, and no other source sets the timeout. What happens?",
+   "options": [
+    "The first run fails; the second starts with the 750 ms default.",
+    "Both runs fail because neither timeout-like key binds to the record.",
+    "The first run starts with the 750 ms default; the second fails.",
+    "Both runs start because both records receive the 750 ms default."
+   ],
+   "answer": 0,
+   "explanation": "Strict binding rejects the typo under `warehouse.client`. The second key is outside that prefix, so it neither triggers the strict check nor supplies the timeout. The default applies."
+  },
+  {
+   "q": "A debugger breakpoint is set inside the compact constructor. In separate runs with a valid base URL, you set `request-timeout` to `fast` and `0ms`. What happens?",
+   "options": [
+    "Both values fail conversion before the constructor has a chance to check them.",
+    "Both values reach the constructor, which rejects them as invalid timeouts.",
+    "`fast` reaches the constructor and is rejected; `0ms` fails during conversion.",
+    "`fast` fails during conversion; `0ms` reaches the constructor and is rejected."
+   ],
+   "answer": 3,
+   "explanation": "`fast` cannot be converted to a `Duration`. `0ms` converts successfully, but the constructor rejects a duration of zero."
+  },
+  {
+   "q": "Assuming a valid timeout, which `base-url` passes the record's HTTPS origin check unchanged?",
+   "options": [
+    "https://warehouse.example.com/partner",
+    "https://warehouse.example.com:8443",
+    "https://warehouse.example.com/?region=1",
+    "https://operator@warehouse.example.com"
+   ],
+   "answer": 1,
+   "explanation": "The constructor accepts an HTTPS host with an optional port and an empty path or `/`. It rejects a path prefix, a query string, and embedded user information."
+  },
+  {
+   "q": "A teammate removes `@EnableConfigurationProperties` and adds `@Component` to the record, leaving `@ConfigurationProperties` in place. The record is found by component scanning, and there are no `URI` or `Duration` beans. What does Spring try to do?",
+   "options": [
+    "Resolve the record's constructor arguments as bean dependencies, which are missing from the context.",
+    "Bind the canonical constructor from the environment because the record still has a configuration prefix.",
+    "Construct the record with no arguments and then populate its components from the environment.",
+    "Bind the `URI` from the environment and resolve only the `Duration` as a bean dependency."
+   ],
+   "answer": 0,
+   "explanation": "Ordinary component registration treats the constructor arguments as dependencies. The record in this lesson needs configuration-properties registration so Boot constructs it from external values instead."
+  },
+  {
+   "q": "After Boot prepares the environment, how does `@EnableConfigurationProperties` lead to a `WarehouseClientProperties` instance that can be injected?",
+   "options": [
+    "The registrar binds and constructs the record while processing the annotation, then registers the finished instance.",
+    "The bean factory autowires the record first, then the binder fills in any components left unset.",
+    "The registrar registers a bean definition whose instance supplier calls the binder to construct the record.",
+    "The binder registers the bean definition, and the registrar resolves its values when a lookup occurs."
+   ],
+   "answer": 2,
+   "explanation": "The registrar adds a recipe for creating the bean, not an instance. When the bean factory uses that recipe, the instance supplier invokes the binding path that converts the values and calls the canonical constructor."
+  },
+  {
+   "q": "After removing the annotation processor path from the Maven build, the app still binds its settings, but the build stops generating configuration metadata. What restores that output without adding a runtime dependency?",
+   "options": [
+    "Register the processor as a Spring bean so it describes the properties during context refresh.",
+    "Restore `spring-boot-configuration-processor` on the Maven compiler's annotation processor path.",
+    "Add the processor in test scope so the binding tests generate metadata for the main build.",
+    "Switch to `@ConfigurationPropertiesScan` so package scanning generates metadata for the registered types."
+   ],
+   "answer": 1,
+   "explanation": "The configuration processor runs during compilation and produces metadata that editors can use. Startup binding does not depend on that metadata."
+  },
+  {
+   "q": "Someone removes `.timeout(properties.requestTimeout())` from the request builder. The binding tests still pass. Which check detects the regression without relying on network timing?",
+   "options": [
+    "Read the properties bean from the context and assert that it contains the expected timeout.",
+    "Return an immediate `204` from a test double and assert that the method returns `true`.",
+    "Inspect the request URI and verify that it contains the item ID under the configured origin.",
+    "Capture the `HttpRequest` passed to `HttpClient` and assert that its timeout equals the bound duration."
+   ],
+   "answer": 3,
+   "explanation": "The record can bind correctly even when the client ignores its timeout. Inspecting the outgoing request verifies that the client actually applies the setting."
+  },
+  {
+   "q": "The app starts with `750ms`. You edit the YAML file to say `2s`, make one lookup, then restart the app and make another lookup. No other source sets the timeout. Which timeouts are applied?",
+   "options": [
+    "Two seconds before the restart and two seconds after it.",
+    "750 ms before the restart and two seconds after it.",
+    "Two seconds before the restart and 750 ms after it.",
+    "750 ms before the restart and 750 ms after it."
+   ],
+   "answer": 1,
+   "explanation": "The running client keeps the record created at startup; editing the file does not rebind it. The restarted app creates a new record from the updated file."
+  },
+  {
+   "q": "A new release adds `warehouse.client.max-attempts` with a default. Both releases use strict binding and must be able to start during a rollout or rollback. How should you deliver an explicit value for the new key?",
+   "options": [
+    "Add the key to shared configuration once all old instances are stopped, even while rollback remains possible.",
+    "Add the key to shared configuration when rollout begins, but set it to the new release's default.",
+    "Supply the key only to the new release and keep the shared configuration readable by both releases.",
+    "Add the key to shared configuration and override its value only when launching the new release."
+   ],
+   "answer": 2,
+   "explanation": "The old release cannot bind the new key, regardless of its value or whether it is optional in the new release. Configuration used by an older binary must remain compatible for as long as that binary might start."
+  }
+ ]
+}

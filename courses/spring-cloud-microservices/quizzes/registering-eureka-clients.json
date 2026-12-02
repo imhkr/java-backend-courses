@@ -2,114 +2,114 @@
  "title": "Registering Eureka Clients Quiz",
  "questions": [
   {
-   "q": "What is needed for a Spring Boot application to register with Eureka?",
+   "q": "A diagnostic application must read the Eureka registry without appearing on the dashboard. Which client configuration does that?",
    "options": [
-    "@EnableEurekaServer plus a list of every other service address",
-    "A hand-written heartbeat scheduler and a registration controller",
-    "A database table that the application shares with the server",
-    "The Eureka client starter, an application name and the server URL"
+    "Set register-with-eureka to true and fetch-registry to false; leave the client enabled.",
+    "Set register-with-eureka to false and fetch-registry to true; disable the client.",
+    "Set register-with-eureka to false and fetch-registry to true; leave the client enabled.",
+    "Set register-with-eureka to true and fetch-registry to true; leave the client enabled."
+   ],
+   "answer": 2,
+   "explanation": "Registration and fetching are independent. Disabling registration keeps the diagnostic process out of the registry while the enabled client continues to fetch it."
+  },
+  {
+   "q": "Inside a container, inventory sets eureka.client.service-url.default-zone to http://discovery-server:8761/eureka/. Its logs still show attempts to contact localhost:8761. Which change addresses the mistake?",
+   "options": [
+    "Rename the default-zone map key to defaultZone while leaving the URL unchanged.",
+    "Remove the trailing slash while leaving the default-zone map key unchanged.",
+    "Move the URL under eureka.instance while leaving the map key unchanged.",
+    "Rename service-url to serviceUrl while leaving the default-zone map key unchanged."
+   ],
+   "answer": 0,
+   "explanation": "The service-url property is a map, and its default entry is keyed by the exact spelling defaultZone. Using default-zone can leave the built-in localhost entry in effect."
+  },
+  {
+   "q": "Two inventory processes on the same host both use server.port: 0. Each serves HTTP on a different port, but Eureka shows only one entry. Which change preserves random port assignment and lets Eureka keep both entries?",
+   "options": [
+    "Keep the shared application name and disable registry fetching on both inventory processes.",
+    "Keep the shared application name and configure a different lease renewal interval for each process.",
+    "Keep the shared application name and enable eureka.instance.prefer-ip-address on both processes.",
+    "Keep the shared application name and assign each process a distinct eureka.instance.instance-id."
    ],
    "answer": 3,
-   "explanation": "The starter auto-configures registration. No annotation or custom code is needed."
+   "explanation": "The server can assign different listening ports while the default instance IDs still collide because both use the configured port value of 0. Explicitly distinct IDs let Eureka store both under the same service name."
   },
   {
-   "q": "Which property determines the name that other services use to look an instance up?",
+   "q": "The order probe lists inventory at http://inventory-box:8082. From the order process's network, that hostname does not resolve, but the endpoint responds when called by its IP address. Which change targets the failure?",
    "options": [
-    "eureka.client.service-url",
-    "spring.application.name",
-    "spring.profiles.active",
-    "server.servlet.context-path"
+    "Set prefer-ip-address on order so it replaces inventory's hostname during lookup.",
+    "Set prefer-ip-address on inventory so it advertises the IP that order can reach.",
+    "Set a new instance ID on inventory so Eureka rebuilds its advertised hostname.",
+    "Set defaultZone on order to the IP address of the reachable inventory process."
    ],
    "answer": 1,
-   "explanation": "The application name becomes the logical service name."
+   "explanation": "Inventory controls the address it publishes. Advertising its reachable IP fixes this hostname-resolution problem without changing the separate URL order uses to contact Eureka."
   },
   {
-   "q": "You start a second inventory instance with --server.port=8083. What does the dashboard show?",
+   "q": "An inventory copy appears as UP on the Eureka dashboard, but the order probe still returns an empty list. Both clients use the same server and the expected service name. Which explanation best fits a brief delay?",
    "options": [
-    "Two applications, one named after each port number",
-    "Only the newest instance, replacing the first one",
-    "One INVENTORY-SERVICE application with two instances",
-    "An error, since the application name is already taken"
-   ],
-   "answer": 2,
-   "explanation": "Instances with the same name are grouped, and their IDs differ by port."
-  },
-  {
-   "q": "Two instances use server.port: 0 on one host and only one appears. What is the fix?",
-   "options": [
-    "Set eureka.instance.instance-id with a random.value suffix",
-    "Set eureka.client.fetch-registry to false on both instances",
-    "Give each instance a different spring.application.name value",
-    "Set the lease renewal interval to a lower number of seconds"
+    "The registry response cache and order's periodic refresh can delay the entry's visibility to order.",
+    "Order refreshes its registry only after a successful stock request to that inventory copy.",
+    "Order filters out new UP registrations until it observes the inventory copy's first heartbeat.",
+    "Inventory cannot appear in order's lookup until inventory has downloaded order's own registration."
    ],
    "answer": 0,
-   "explanation": "The default ID uses the configured port 0, so the two collide."
+   "explanation": "The dashboard can reflect the server's registry before the server's cached responses and order's local copy catch up. An UP registration does not need its first heartbeat to become eligible for lookup."
   },
   {
-   "q": "What is wrong with calling discoveryClient.getInstances(\"inventory-service\").getFirst() directly?",
+   "q": "Eureka becomes unreachable after one order process has cached inventory addresses. Inventory remains reachable, and a second order process starts during the outage and finishes starting with an empty registry. What can happen on the same stock request?",
    "options": [
-    "getInstances returns a single instance, not a list",
-    "Lookups must always use the upper case service name",
-    "It forces a call to the Eureka server on every request",
-    "An empty list makes it throw NoSuchElementException"
+    "Both processes can return stock because each resolves inventory directly through the Eureka URL.",
+    "The older process can return 503 for an empty lookup, while the newer process can return stock.",
+    "The older process can return stock, while the newer process can return 503 for an empty lookup.",
+    "Both processes can return 503 because every stock call requires a successful Eureka round trip."
+   ],
+   "answer": 2,
+   "explanation": "The older process can call a reachable address it already has. The newer process has no cached address and cannot obtain one from the unavailable server."
+  },
+  {
+   "q": "Order's cached list contains port 8082 first and port 8083 second. Port 8082 has stopped, and the stock call to it throws ResourceAccessException. What does the shown endpoint do for that request?",
+   "options": [
+    "It tries 8083 next and returns 503 only if that call also fails.",
+    "It returns the selected-instance 503 without making a stock call to port 8083.",
+    "It returns the empty-lookup 503 because the failed address is removed before selection.",
+    "It refreshes the registry and makes one more call against the refreshed list."
+   ],
+   "answer": 1,
+   "explanation": "The list was nonempty, so the endpoint selected its first entry. Its exception handler maps the I/O failure to a 503 without refreshing the registry or trying another instance."
+  },
+  {
+   "q": "An inventory process exits cleanly, and Eureka processes its cancellation. Order still lists the stopped process for a short time. What best explains the two observations?",
+   "options": [
+    "Cancellation marks the lease for later expiry, while order reads the unchanged server registry.",
+    "Cancellation removes the lease only when order acknowledges it on the next stock request.",
+    "Cancellation clears order's local entry, while a stock call recreates it from the last advertised URI.",
+    "Cancellation removes the server entry, while order can retain its address until a refresh sees the removal."
    ],
    "answer": 3,
-   "explanation": "The list can be empty at startup or during a failed deployment, so check it."
+   "explanation": "An explicit cancellation removes the server entry without waiting for lease expiry. Order can still use its older local view until a later refresh reflects the removal."
   },
   {
-   "q": "Lookups succeed between containers, but calls fail because the hostname cannot be resolved. What helps?",
+   "q": "An instance is killed immediately after a successful renewal and sends no cancellation. With default lease settings, why can it still appear on the Eureka server more than 90 seconds later?",
    "options": [
-    "eureka.client.register-with-eureka: false",
-    "eureka.client.healthcheck.enabled: true",
-    "eureka.instance.prefer-ip-address: true",
-    "eureka.server.enable-self-preservation: false"
-   ],
-   "answer": 2,
-   "explanation": "The instance then registers its IP address in place of the hostname."
-  },
-  {
-   "q": "The discovery server goes down while order-service is running. What can order-service do?",
-   "options": [
-    "Keep calling the addresses in its cached copy of the registry",
-    "Nothing, because each call first asks the server for an address",
-    "Discover new instances by broadcasting on the local network",
-    "Promote itself to be the registry for all the other services"
-   ],
-   "answer": 0,
-   "explanation": "The local copy survives an outage but receives no updates."
-  },
-  {
-   "q": "Actuator reports an instance as DOWN, yet Eureka still shows it UP. Why?",
-   "options": [
-    "Eureka reads health only after the instance has been restarted once",
-    "Health is not propagated unless eureka.client.healthcheck.enabled is true",
-    "The server polls Actuator once a day and has not reached it yet",
-    "A DOWN instance cannot send any change to the discovery server"
+    "The normal expiry check is 90 seconds after renewal, but order's local cache determines when the server removes the lease.",
+    "The normal expiry check is roughly 180 seconds after renewal, and eviction timing or self-preservation can delay removal further.",
+    "The normal expiry check is 30 seconds after renewal, but eviction waits until a caller attempts the advertised address.",
+    "The normal expiry check is 90 seconds after renewal, but eviction requires a subsequent health update from the stopped process."
    ],
    "answer": 1,
-   "explanation": "By default only heartbeats decide the status."
+   "explanation": "After a successful renewal, Netflix's lease code accounts for the configured duration both when storing the renewal timestamp and when checking expiry. Removal also depends on when eviction runs and whether self-preservation allows it."
   },
   {
-   "q": "What is the risk of enabling health propagation when every instance checks one shared database?",
+   "q": "Both inventory copies can still renew their leases, but a shared database outage makes Actuator report both as DOWN. What can happen after enabling Eureka health propagation?",
    "options": [
-    "The database receives a new registration for every heartbeat sent",
-    "Instances can no longer cancel their registration on shutdown",
-    "A database outage can remove all instances from discovery at once",
-    "The registry starts to store the rows of the shared database"
+    "Both copies remain eligible because each successful renewal overrides the propagated DOWN status.",
+    "The first copy is filtered out, but Eureka keeps the second eligible as a fallback.",
+    "Both copies can disappear from default discovery results once their DOWN statuses propagate.",
+    "Both copies remain eligible until their lease durations elapse, even after the DOWN updates arrive."
    ],
    "answer": 2,
-   "explanation": "Correlated health failures take every instance out together."
-  },
-  {
-   "q": "You kill an instance with kill -9. How does it leave the registry?",
-   "options": [
-    "No cancel is sent, so it depends on lease expiry and eviction",
-    "The JVM sends a cancel request before the process is destroyed",
-    "The caller removes it from the server after one failed request",
-    "The operating system notifies the server that the port closed"
-   ],
-   "answer": 0,
-   "explanation": "Only a clean shutdown cancels the registration."
+   "explanation": "Lease renewal and application health are separate. Once the DOWN updates reach the caller's view, default discovery can exclude both copies even though their leases are still being renewed."
   }
  ]
 }

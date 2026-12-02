@@ -2,114 +2,114 @@
  "title": "Conditional Annotations Deep Dive Quiz",
  "questions": [
   {
-   "q": "When does Spring evaluate a conditional annotation such as @ConditionalOnProperty?",
+   "q": "The service must start on a laptop without a ManifestWriter. A proposed fix keeps the writer bean registered but adds an enabled check at the start of write(). Why does this miss the requirement?",
    "options": [
-    "On every HTTP request that reaches a controller",
-    "Each time a bean method is called from application code",
-    "While the application context is being built during startup",
-    "Continuously, whenever a configuration property changes at runtime"
+    "It prevents the writer from being created but still resolves its constructor arguments.",
+    "It skips the file write and makes the bean unavailable only during provider lookups.",
+    "It skips the file write but leaves the writer and its dependencies eligible for creation.",
+    "It delays the registration decision until the context creates the writer's first dependency."
    ],
    "answer": 2,
-   "explanation": "Conditions are checked while Spring processes configuration and registers bean definitions. They are not re-evaluated after startup, on requests, or when method calls occur."
+   "explanation": "A check inside write() runs only after a caller invokes the object. It does not prevent Spring from registering or creating the writer or resolving its dependencies."
   },
   {
-   "q": "Which annotation should a starter use so that a default bean backs off when the user has already declared a bean of the same type?",
+   "q": "The default writer currently requires havingValue = \"true\". Someone removes havingValue but leaves every other setting unchanged. No replacement exists, the directory is configured, and enabled is set to \"treu\". What changes?",
    "options": [
-    "@ConditionalOnMissingBean",
-    "@ConditionalOnBean",
-    "@ConditionalOnClass",
-    "@ConditionalOnWebApplication"
+    "The default was absent before the change but now registers because the value is not false.",
+    "The default registers in both versions because the property is present and not false.",
+    "The default stays absent in both versions because the property is not a valid boolean.",
+    "The default previously failed at bean creation but now fails when the condition runs."
    ],
    "answer": 0,
-   "explanation": "@ConditionalOnMissingBean checks whether a matching bean is absent, which lets a default be replaced by user configuration. The other annotations check for a present bean, a class on the classpath, or a web application context."
+   "explanation": "The explicit value requires a match with true. Without havingValue, a present value other than false matches; neither form treats the typo as a validation error."
   },
   {
-   "q": "A bean uses @ConditionalOnProperty(prefix = \"app.notification\", name = \"channel\", havingValue = \"email\", matchIfMissing = true). The application sets app.notification.channel=push. Which outcome is expected?",
+   "q": "The warehouse sets enabled=false, but ordinary application configuration supplies the only ManifestWriter. No default directory is configured. What happens when ManifestDelivery.deliver() is called?",
    "options": [
-    "The email bean is registered because matchIfMissing applies to any unrecognised value",
-    "The SMS bean is registered because it is the only other option in the configuration",
-    "Both email and SMS beans are registered and the injection point receives the first one",
-    "Neither the email nor the SMS bean matches, so no NotificationService may be available"
+    "It returns an empty result because the property disables selection of every writer.",
+    "It returns an empty result because the provider can see only auto-configured writers.",
+    "It fails during lookup because the application writer still needs the default directory.",
+    "It invokes the application writer because the property gates only the built-in configuration."
    ],
    "answer": 3,
-   "explanation": "matchIfMissing only applies when the property is absent. An unsupported value such as push matches neither condition, so an injection point requiring the interface may fail at startup."
+   "explanation": "The property condition skips the built-in configuration, not the application's writer. ManifestDelivery looks up the bean without checking the property or resolving the built-in directory."
   },
   {
-   "q": "A developer puts @ConditionalOnMissingBean on a bean in an ordinary user @Configuration class, expecting it to back off for a user bean declared in a different user configuration class. What is the main concern?",
+   "q": "A library now exposes a type required by an optional manifest transport. The transport should load only when that type is available and the operator explicitly enables it. Which conditions express both requirements?",
    "options": [
-    "The annotation can only check beans declared in the same class, so it never sees other classes",
-    "Ordering between competing user configuration classes is not a reliable basis for missing-bean decisions",
-    "Missing-bean checks cannot be applied to methods that return interface types in any context",
-    "The annotation is removed by Spring during compilation and therefore has no effect"
+    "Require the dependency class to be present and a transport bean to be missing.",
+    "Require the dependency class to be present and the enable property to match true.",
+    "Require a transport bean to be missing and the enable property to match true.",
+    "Require a transport bean to exist and the enable property to match true."
    ],
    "answer": 1,
-   "explanation": "Missing-bean conditions depend on which bean definitions have already been registered. Spring Boot processes auto-configuration after application configuration, which is why the pattern is predictable there but not when arranging competing user configuration."
+   "explanation": "Class availability and operator intent are separate. @ConditionalOnClass checks for the dependency type, while @ConditionalOnProperty with havingValue = \"true\" checks for explicit opt-in."
   },
   {
-   "q": "A class annotated with @ConditionalOnProperty is skipped during startup because the condition does not match. What happens to the bean methods declared inside that class?",
+   "q": "The built-in feature gains a second bean that should be registered whenever the feature is enabled, even if the application replaces the writer. Which placement preserves that behavior?",
    "options": [
-    "They are not processed, so none of their beans are registered",
-    "They are registered and invoked lazily the first time a bean is requested",
-    "They are registered but marked as disabled until the property changes",
-    "They are registered with a null value so injection points still resolve"
+    "Put the property condition on the class and the missing-bean condition on the default writer method.",
+    "Put both conditions on the configuration class so its beans share one eligibility decision.",
+    "Put the missing-bean condition on the class and the property condition on both bean methods.",
+    "Put the property condition on the default writer method and the missing-bean condition on the second method."
    ],
    "answer": 0,
-   "explanation": "A class-level condition applies to the whole configuration class. When it is skipped, its bean methods are not processed and no bean definitions from that class enter the context."
+   "explanation": "The class-level property condition gates the whole feature. The method-level missing-bean condition makes only the default writer back off when an application writer is present."
   },
   {
-   "q": "A team changes app.notification.channel from email to sms while the application is running and expects the active NotificationService bean to switch immediately. What is the correct understanding?",
+   "q": "An ordinary application @Bean named warehouseWriter returns a DirectoryManifestWriter but declares its return type as Object. The built-in feature is enabled and its directory is configured. Why might both writers be registered?",
    "options": [
-    "The change takes effect only after the garbage collector removes the old bean definition",
-    "Spring re-evaluates the condition on the next request and replaces the singleton automatically",
-    "Conditions are evaluated only at startup, so the bean set does not change without a new context",
-    "Spring Boot Actuator reloads the condition and adds the SMS bean without restarting"
+    "The different bean names prevent the default's missing-bean condition from matching the replacement.",
+    "The concrete instance is visible during registration, but the condition only accepts exact interface types.",
+    "The declared return type hides the writer contract when the default checks the known bean types.",
+    "The replacement is registered early enough, but auto-configuration checks only its own definitions."
    ],
    "answer": 2,
-   "explanation": "Conditional annotations decide which bean definitions enter the context during startup. Changing a property later does not add, remove, or replace beans in the running context."
+   "explanation": "The missing-bean check uses type information available before the replacement factory method runs. Declaring ManifestWriter rather than Object exposes the contract at the time of the check."
   },
   {
-   "q": "Which tool or setting shows which auto-configuration conditions matched or did not match at startup?",
+   "q": "DispatchAutoConfiguration has an @ConditionalOnBean(ManifestWriter.class) bean method. In this deployment, ManifestAutoConfiguration supplies the only writer. Which change makes that writer visible when the dispatch condition runs?",
    "options": [
-    "The @Profile annotation with the value report applied to the main class",
-    "The ConditionEvaluationReport, enabled with --debug or debug: true",
-    "The spring.main.banner-mode property set to log",
-    "The @EnableAutoConfiguration annotation with the trace attribute"
+    "Mark the writer as primary so Spring considers its definition before other definitions.",
+    "Order DispatchAutoConfiguration after ManifestAutoConfiguration so the writer definition is registered first.",
+    "Order ManifestAutoConfiguration after DispatchAutoConfiguration so the writer starts before dispatch.",
+    "Inject ManifestWriter into the dispatch factory method to make its condition run later."
    ],
    "answer": 1,
-   "explanation": "Spring Boot records auto-configuration condition outcomes in a ConditionEvaluationReport. Running with debug enabled makes positive and negative matches visible when investigating a missing bean."
+   "explanation": "A bean condition sees definitions known when it runs. Ordering the dependent auto-configuration after the writer's auto-configuration makes the definition visible; injection expresses an object dependency but does not reorder the condition checks."
   },
   {
-   "q": "A library's auto-configuration uses @ConditionalOnClass for an optional vendor library. Which situation can still cause a class-loading failure when that library is absent?",
+   "q": "The feature is enabled, no application writer exists, and the directory property is missing. With the lesson's configuration, which sequence should you expect?",
    "options": [
-    "The bean method returns a plain application interface rather than a vendor type",
-    "The condition uses the class name attribute rather than a class literal in its annotation",
-    "The configuration class is registered in the imports file under its fully qualified name",
-    "A method signature in the configuration exposes a vendor type that is not on the classpath"
+    "The property condition matches, but the missing-bean condition skips the method because its argument is unavailable.",
+    "The property condition fails, the default definition is skipped, and the context starts without a writer.",
+    "Both conditions match, the default definition is registered, and the directory is resolved on the first delivery.",
+    "Both conditions match, the default definition is registered, and bean creation fails resolving the directory."
    ],
    "answer": 3,
-   "explanation": "A condition cannot protect code that Spring must load before evaluating it. Exposing optional vendor types in unguarded signatures or configuration classes can fail even when the bean itself would be skipped."
+   "explanation": "The property condition checks only enabled, and the missing-bean condition finds no writer to back off for. Spring resolves the required directory placeholder later, when it creates the default singleton."
   },
   {
-   "q": "Several conditions are placed on one bean method: @ConditionalOnProperty, @ConditionalOnMissingBean, and @ConditionalOnClass. How are they combined?",
+   "q": "A breakpoint is set inside ManifestAutoConfiguration.manifestWriter(). The feature is enabled and a correctly typed application replacement is registered. What should the debugger show during refresh?",
    "options": [
-    "Any single matching condition is enough to include the bean definition",
-    "Every applicable condition must match for the bean definition to be included",
-    "Only the first condition listed in the source file is evaluated and the rest are ignored",
-    "The conditions are evaluated in parallel and the majority result decides inclusion"
+    "The method runs once so Spring can confirm the default type, then discards the result.",
+    "The method is never entered because its condition stops the default definition from registering.",
+    "The method runs only after the replacement is created so Spring can compare the instances.",
+    "The method is never entered during refresh but runs when ObjectProvider first looks up the replacement."
    ],
    "answer": 1,
-   "explanation": "Conditions on the same element are combined so that all of them must match. If any one fails, the bean definition is skipped."
+   "explanation": "Spring can find the replacement from its declared bean type. It skips the default definition without invoking its factory method, and a later lookup does not restore that skipped definition."
   },
   {
-   "q": "A user defines a NotificationService bean named customSender. The auto-configuration's default bean is named smsNotificationService. What happens with @ConditionalOnMissingBean(NotificationService.class)?",
+   "q": "Two application-defined ManifestWriter beans are eligible, and Spring has no way to choose between them. The default correctly backs off. What is the result of calling deliver()?",
    "options": [
-    "Both beans are registered because the names differ, and injection fails on ambiguity",
-    "The default is registered and the user bean is ignored because names take priority",
-    "The default is skipped because a bean of that type already exists, regardless of name",
-    "The default is registered first and then replaced by the user bean at the end of startup"
+    "It returns an empty result because the provider treats ambiguous candidates as absent.",
+    "It invokes the first registered writer because the lookup happens after initialization.",
+    "It reports an ambiguous dependency because the provider cannot select a single writer.",
+    "It invokes both registered writers and returns the path produced by the first one."
    ],
    "answer": 2,
-   "explanation": "The missing-bean check uses bean type, not bean name. A user bean of the matching type causes the default to back off even though the names differ."
+   "explanation": "ObjectProvider.getIfAvailable() returns null for no candidate, not for multiple candidates Spring cannot disambiguate. The missing-bean condition prevents an extra default, not conflicts between application writers."
   }
  ]
 }

@@ -1,0 +1,115 @@
+{
+ "title": "Building an Order Platform: Architecture Quiz",
+ "questions": [
+  {
+   "q": "An order has reached CONFIRMED, but the customer never received the checkout response. What should happen when the customer resubmits the same valid checkout with the original key?",
+   "options": [
+    "Return 200 with the current order status and append no placement event.",
+    "Return 202 with the original receipt and append a fresh placement event.",
+    "Return 202 with the original receipt and append no placement event.",
+    "Return 409 because the order is no longer pending and append no event."
+   ],
+   "answer": 2,
+   "explanation": "Checkout replay returns the original acceptance receipt. The resource at its Location reports current status, and only the winning insert appends OrderPlaced."
+  },
+  {
+   "q": "Two authenticated accounts use the same UUID as their request key for identical valid checkouts. What does the orders schema permit?",
+   "options": [
+    "Both accounts can create orders because uniqueness includes the account ID.",
+    "Only one account can create an order because request keys are globally unique.",
+    "Only one account can create an order because matching request bodies are deduplicated.",
+    "Both accounts can create orders only if their checkout quantities differ."
+   ],
+   "answer": 0,
+   "explanation": "The unique constraint covers the pair of account ID and request key. The same UUID under another account is a different key for order acceptance."
+  },
+  {
+   "q": "Two transactions attempt the same checkout concurrently. The second insert waits on the first, whose outbox insert then fails and causes a rollback. What can the waiting transaction do?",
+   "options": [
+    "Return the first order's receipt because its insert ran before the rollback.",
+    "Return 409 because the first transaction already attempted to use the key.",
+    "Insert the order but omit the event because the first transaction attempted it.",
+    "Insert its own order and append the event in the same transaction."
+   ],
+   "answer": 3,
+   "explanation": "The rollback removes the first transaction's claim on the unique key. The waiting insert can win and must write its own outbox row before committing."
+  },
+  {
+   "q": "A developer combines INSERT ... ON CONFLICT DO NOTHING and the fallback lookup into one SQL statement. What can happen if the competing insert commits while this statement waits under READ COMMITTED?",
+   "options": [
+    "The insert can ignore the committed conflict and create a duplicate order.",
+    "The insert can skip the row while the lookup still cannot see the winner.",
+    "The lookup can see the winner only while the competing insert remains uncommitted.",
+    "The lookup can refresh its snapshot but read only the winner's outbox row."
+   ],
+   "answer": 1,
+   "explanation": "The unique index can detect a conflict with a row that is not visible in the statement's snapshot. A separate lookup statement gets a fresh snapshot and can see the committed winner."
+  },
+  {
+   "q": "The service is refactored so the controller calls a nontransactional wrapper on OrderAcceptance, which calls this.accept(...). What happens to the transaction declared on accept?",
+   "options": [
+    "It does not start because the internal call never passes through the proxy.",
+    "It starts at the internal call because accept remains public and non-final.",
+    "It starts at the first JdbcTemplate update and covers both database writes.",
+    "It starts at wrapper entry because another public method on the bean is annotated."
+   ],
+   "answer": 0,
+   "explanation": "The transaction interceptor runs when a call to an advised method crosses the proxy. Calling this.accept(...) on the target bypasses the interceptor."
+  },
+  {
+   "q": "OrderAcceptance submits the outbox insert to an executor and waits for it before returning. Why does waiting fail to preserve the original atomic write?",
+   "options": [
+    "The executor changes the order transaction's isolation even while the caller waits.",
+    "JdbcTemplate releases the transaction's connection before the worker starts.",
+    "The worker does not inherit the request thread's bound JDBC connection.",
+    "The proxy commits the order as soon as the executor accepts the task."
+   ],
+   "answer": 2,
+   "explanation": "Spring binds the transaction's JDBC connection to the request thread. Waiting for another thread does not enlist that thread's JDBC work in the same transaction."
+  },
+  {
+   "q": "The database connection drops during COMMIT, and checkout never returns a receipt. The customer still intends to make the purchase once. What should the client do?",
+   "options": [
+    "Resubmit the same checkout with a newly generated request key.",
+    "Resubmit the same checkout with the original request key.",
+    "Cancel the checkout because the connection failure proves it rolled back.",
+    "Treat the checkout as accepted because the commit command was sent."
+   ],
+   "answer": 1,
+   "explanation": "A dropped connection can hide either outcome. Reusing the key recovers the original receipt if the transaction committed or allows the retry to create the order if it did not."
+  },
+  {
+   "q": "A relay commits published_at as part of its claim transaction and crashes before sending to Kafka. What happens after the lease expires?",
+   "options": [
+    "Another relay clears the marker because the lease has expired.",
+    "Another relay retries the send because Kafka never acknowledged it.",
+    "The placement consumer reconstructs the missing event from the order row.",
+    "The normal claim query skips the row because it is already marked published."
+   ],
+   "answer": 3,
+   "explanation": "The claim query selects only rows whose published_at is null. Setting the marker before acknowledgment can make a never-sent event ineligible for retry."
+  },
+  {
+   "q": "Relay A's lease expires while its send is in flight. Relay B reclaims the row with a new token. Kafka then acknowledges A's send. What does A's mark statement do?",
+   "options": [
+    "It marks the row published and clears the token currently stored by relay B.",
+    "It updates zero rows because relay A's claim token no longer matches.",
+    "It updates published_at but keeps relay B's claim token in place.",
+    "It waits for relay B's lease to expire, then marks the row published."
+   ],
+   "answer": 1,
+   "explanation": "The mark statement requires the event ID and the current claim token to match. A stale acknowledgment cannot mark a row that another attempt has reclaimed, even if Kafka accepted the earlier send."
+  },
+  {
+   "q": "A consumer has durably enqueued work for a later Kafka record, but an earlier record in the same partition is not yet handled. When can it save a position past the later record?",
+   "options": [
+    "As soon as the later record's workflow row is durable.",
+    "As soon as the earlier record has been delivered to a worker.",
+    "Once the earlier record's required local work is also durable.",
+    "Once both orders have reached a terminal customer-visible status."
+   ],
+   "answer": 2,
+   "explanation": "Saving a position past the later record would also skip the earlier one on restart. The consumer waits for durable local handling of earlier records, not for the workflows to finish."
+  }
+ ]
+}

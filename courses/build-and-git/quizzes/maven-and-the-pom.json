@@ -1,0 +1,115 @@
+{
+ "title": "Maven and the POM Quiz",
+ "questions": [
+  {
+   "q": "The team changes only the groupId from com.example.shipping to com.example.fulfillment. What changes on the next successful build?",
+   "options": [
+    "The default JAR filename changes, but the repository coordinate and Java package stay the same.",
+    "The Java package changes, but the repository coordinate and default JAR filename stay the same.",
+    "The repository coordinate changes, but the default JAR filename and Java package stay the same.",
+    "The repository coordinate and default JAR filename change, but the Java package stays the same."
+   ],
+   "answer": 2,
+   "explanation": "The group ID is part of the repository coordinate. The default JAR filename uses the artifact ID and version, and the Java package comes from the source declaration."
+  },
+  {
+   "q": "The team changes the artifactId to delivery-quote and the version to 0.2.0-SNAPSHOT. Which coordinate and default JAR filename result?",
+   "options": [
+    "com.example.shipping:delivery-quote:0.2.0-SNAPSHOT; target/delivery-quote-0.2.0-SNAPSHOT.jar",
+    "com.example.shipping:shipping-quote:0.2.0-SNAPSHOT; target/delivery-quote-0.2.0-SNAPSHOT.jar",
+    "com.example.shipping:delivery-quote:0.2.0-SNAPSHOT; target/delivery-quote-0.2.0.jar",
+    "com.example.shipping:delivery-quote:0.2.0-SNAPSHOT; target/shipping-quote-0.2.0-SNAPSHOT.jar"
+   ],
+   "answer": 0,
+   "explanation": "The group ID stays the same. Both the coordinate and the default local filename use the new artifact ID and the full version, including the snapshot suffix."
+  },
+  {
+   "q": "A laptop and a fresh CI worker resolve different pricing-rules JARs from the same snapshot coordinate. Which explanation fits?",
+   "options": [
+    "The Maven Wrapper binds snapshot coordinates to the JDK version reported on each machine.",
+    "The clean lifecycle refreshes snapshots on CI but preserves previously downloaded releases on the laptop.",
+    "The verify phase refreshes snapshots, while the package phase always keeps the first downloaded build.",
+    "The local cache and repository update policy can leave the laptop using an older snapshot build."
+   ],
+   "answer": 3,
+   "explanation": "A snapshot coordinate can point to newer bytes over time. A warm cache and the repository's snapshot update policy can explain why the laptop and CI resolve different builds."
+  },
+  {
+   "q": "Version 0.1.0 has already been published. The team changes the free-shipping threshold. Which publication plan avoids giving different consumers different rules under the old release coordinate?",
+   "options": [
+    "Republish 0.1.0 after attaching a new Git tag, then ask consumers to keep their dependency declarations unchanged.",
+    "Build the change under a new snapshot version, then publish the finished change under a new release version.",
+    "Republish 0.1.0 from a clean build, then ask consumers to run their clean lifecycle before resolving dependencies.",
+    "Republish 0.1.0 with an updated POM, then ask consumers to use -U without changing their dependency declarations."
+   ],
+   "answer": 1,
+   "explanation": "A release coordinate should continue to identify the same published bytes. A new release version gives the changed behavior a distinct coordinate; neither a Git tag nor a consumer-side command provides that distinction."
+  },
+  {
+   "q": "One teammate deletes the packaging element. Another replaces its value with pom. Which comparison is correct?",
+   "options": [
+    "Omitting packaging defaults to jar; setting it to pom changes the main artifact and default lifecycle bindings.",
+    "Omitting packaging leaves the main artifact undefined; setting it to pom retains the ordinary JAR lifecycle.",
+    "Omitting packaging infers jar from App.java; setting it to pom changes only the build output directory.",
+    "Omitting packaging defaults to pom; setting it to pom disables only the main compilation goal."
+   ],
+   "answer": 0,
+   "explanation": "Maven defaults to jar when packaging is omitted. With pom packaging, the POM is the main artifact and Maven uses a different set of default phase-to-goal bindings."
+  },
+  {
+   "q": "After installing Maven, a teammate sees Java 25 from java -version but Java 21 from mvn -v. What should they check first?",
+   "options": [
+    "Move Maven's bin directory ahead of Java's on PATH and rerun java -version to confirm Maven's runtime.",
+    "Set JAVA_HOME to the JDK 25 bin directory and rerun javac -version to confirm Maven's runtime.",
+    "Set JAVA_HOME to the JDK 25 root and rerun mvn -v to confirm Maven's runtime.",
+    "Change maven.compiler.release to 21 and rerun mvn -v to select the Java 25 runtime."
+   ],
+   "answer": 2,
+   "explanation": "The shell and Maven can select Java differently. JAVA_HOME should point to the JDK directory, and mvn -v reports the Java runtime Maven actually uses."
+  },
+  {
+   "q": "A teammate has JDK 25 but no system Maven installation. The repository contains the committed only-script wrapper. What can they do?",
+   "options": [
+    "Install Maven 3.9.11 first so the wrapper can call it, then run the wrapper with JDK 25.",
+    "Run the checked-in wrapper directly if it can reach the pinned distribution or find it locally.",
+    "Regenerate the wrapper with the archetype plugin first so it can locate the project's pinned distribution.",
+    "Run the wrapper offline on the first checkout because the wrapper properties contain the Maven distribution."
+   ],
+   "answer": 1,
+   "explanation": "The wrapper selects the configured Maven distribution and downloads it if needed. The only-script form needs neither a system Maven installation nor a committed wrapper JAR, but it still needs a JDK."
+  },
+  {
+   "q": "An engineer wants the same starter layout and coordinates, but plans to replace the generated POM. Which account of the archetype command is correct?",
+   "options": [
+    "Plugin version 1.5 runs template version 3.4.1, and both versions become part of the generated project coordinate.",
+    "Plugin version 3.4.1 runs template version 1.5, and each normal build restores the original generated files.",
+    "Template version 1.5 selects the Maven distribution, while plugin version 3.4.1 selects the generated Java release.",
+    "Plugin version 3.4.1 runs its generate goal with template version 1.5, and the generated files can be edited."
+   ],
+   "answer": 3,
+   "explanation": "The Archetype Plugin and the Quickstart template have independent versions. The generate goal writes editable starter files once; later lifecycle builds do not regenerate them."
+  },
+  {
+   "q": "A teammate notices different version values in the wrapper, the project coordinates, and the POM's modelVersion. What should they do about modelVersion?",
+   "options": [
+    "Set it to 3.9.11 because it must agree with the Maven distribution chosen by the wrapper.",
+    "Keep it at 4.0.0 because it describes the POM format, independent of the other versions.",
+    "Set it to 0.1.0-SNAPSHOT because it is the version Maven uses when it publishes the project.",
+    "Set it to 25 because it determines the Java APIs available during compilation of the project."
+   ],
+   "answer": 1,
+   "explanation": "The model version describes the POM format. Maven's executable version, the project's artifact version, and the Java compilation target are configured separately."
+  },
+  {
+   "q": "The POM lists the JAR Plugin with a version but no executions. Why does its jar goal still run during ./mvnw package?",
+   "options": [
+    "Maven matches the plugin's artifact ID to the project's packaging and runs its first available goal.",
+    "Every plugin in build/plugins runs its primary goal at package unless that plugin lists an execution.",
+    "The default lifecycle for jar packaging binds that goal to package; the plugin declaration pins its version.",
+    "The packaging element names the file type, but the plugin declaration itself binds the goal to package."
+   ],
+   "answer": 2,
+   "explanation": "Jar packaging provides the default phase-to-goal binding. Merely listing a plugin and version does not schedule an otherwise unbound goal."
+  }
+ ]
+}

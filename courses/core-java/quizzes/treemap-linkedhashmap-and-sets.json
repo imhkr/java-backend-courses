@@ -1,0 +1,115 @@
+{
+ "title": "TreeMap, LinkedHashMap and Sets Quiz",
+ "questions": [
+  {
+   "q": "A service does exact-ID lookups and updates throughout the day. Only a nightly report needs IDs in sorted order. Which design avoids maintaining an order on every write?",
+   "options": [
+    "Keep a TreeMap and traverse its sorted keys when generating the report.",
+    "Keep a LinkedHashMap and traverse its insertion order for the report.",
+    "Keep a HashMap and sort a copy of its keys for the report.",
+    "Keep an access-order LinkedHashMap and report keys from least to most recent."
+   ],
+   "answer": 2,
+   "explanation": "A HashMap supports exact-key lookups without maintaining a traversal order. Sorting a copy at report time pays for sorting only when the order is needed."
+  },
+  {
+   "q": "A NavigableMap has keys 10:00, 10:30, and 11:00. What keys do ceilingEntry(10:30) and higherEntry(10:30) return, respectively?",
+   "options": [
+    "10:30 and 11:00",
+    "10:30 and 10:30",
+    "11:00 and 11:00",
+    "10:00 and 10:30"
+   ],
+   "answer": 0,
+   "explanation": "ceilingEntry accepts an exact match. higherEntry excludes the requested key and returns the smallest key strictly greater than it."
+  },
+  {
+   "q": "A TreeMap contains keys 10:00, 10:30, and 11:00. You take a subMap view from 10:00 inclusive to 11:00 exclusive, then construct an independent TreeMap from the view. You remove 10:30 through the view and add 10:45 to the original. Which keys do the view and the copy now contain?",
+   "options": [
+    "View: [10:00, 10:30]; copy: [10:00, 10:30]",
+    "View: [10:00, 10:30]; copy: [10:00, 10:45]",
+    "View: [10:00, 10:45]; copy: [10:00, 10:45]",
+    "View: [10:00, 10:45]; copy: [10:00, 10:30]"
+   ],
+   "answer": 3,
+   "explanation": "Removing through the view changes the original, and the new in-range key appears in the view. The copy retains the mappings it held when it was constructed."
+  },
+  {
+   "q": "A TreeMap comparator considers only opening time. The map stores a key object for East at 10:30 with value \"east schedule\". A put with a distinct key object for West at 10:30 supplies \"west schedule\". Which key object and value remain in the map?",
+   "options": [
+    "The West key object with the value \"east schedule\".",
+    "The East key object with the value \"west schedule\".",
+    "The East key object with the value \"east schedule\".",
+    "The West key object with the value \"west schedule\"."
+   ],
+   "answer": 1,
+   "explanation": "The keys compare as zero, so TreeMap replaces the value at the existing position. It keeps the original key object."
+  },
+  {
+   "q": "In an OpenJDK TreeMap, ceilingEntry searches for 10:15. It reaches 10:00, which has no right child and is the left child of 10:30. What does the search do next?",
+   "options": [
+    "Follows the parent link and returns the entry at 10:30.",
+    "Descends to the largest key in the left subtree of 10:00.",
+    "Returns the current entry because it has no right child.",
+    "Returns null because it cannot descend to a larger child."
+   ],
+   "answer": 0,
+   "explanation": "10:00 is too early, but the missing right child does not end the search. The parent link leads to 10:30, the first qualifying ancestor."
+  },
+  {
+   "q": "A default LinkedHashMap receives put calls for S-204 and S-101 in that order. A second put updates S-204. The code then removes S-204 and puts it back. What is the key order after the update and after the reinsertion, respectively?",
+   "options": [
+    "[S-101, S-204] after the update; [S-101, S-204] after reinsertion.",
+    "[S-101, S-204] after the update; [S-204, S-101] after reinsertion.",
+    "[S-204, S-101] after the update; [S-101, S-204] after reinsertion.",
+    "[S-204, S-101] after the update; [S-204, S-101] after reinsertion."
+   ],
+   "answer": 2,
+   "explanation": "Replacing the value for an existing key leaves its position unchanged. Removing the key and putting it back counts as a new insertion at the end."
+  },
+  {
+   "q": "An access-order LinkedHashMap currently traverses as [S-204, S-101, S-305]. The caller runs get(\"S-101\"), then get(\"S-999\"), then get(\"S-101\") again. What is the final order?",
+   "options": [
+    "[S-305, S-204, S-101]",
+    "[S-204, S-305, S-101]",
+    "[S-101, S-204, S-305]",
+    "[S-204, S-101, S-305]"
+   ],
+   "answer": 1,
+   "explanation": "The first hit moves S-101 to the tail. The miss does not move anything, and the final hit finds S-101 already at the tail."
+  },
+  {
+   "q": "A shared access-order LinkedHashMap has a strict entry limit. Iteration must not overlap mutations, and callers must not observe an intermediate over-limit state. Which locking strategy satisfies both requirements?",
+   "options": [
+    "Lock iteration and each update separately, but leave successful lookups outside the lock.",
+    "Lock lookups and the full update-and-evict sequence, but leave iteration outside the lock.",
+    "Use one lock for lookups and iteration, but release it between insertion and eviction.",
+    "Use one lock for lookups, the whole traversal, and the complete update-and-evict sequence."
+   ],
+   "answer": 3,
+   "explanation": "A successful lookup can relink entries, so it needs the same protection as writes and traversal. Holding the lock across insertion, the size check, and eviction hides the intermediate state."
+  },
+  {
+   "q": "An OpenJDK LinkedHashMap resizes after an insertion. Why can its existing entries move to different buckets without changing their relative traversal order?",
+   "options": [
+    "Traversal scans the resized buckets and reconstructs insertion order from key hashes.",
+    "Traversal follows a separate linked list rather than using the bucket layout.",
+    "Traversal follows bucket chains whose array positions are fixed at insertion time.",
+    "Traversal sorts the entries by bucket position before exposing them to the caller."
+   ],
+   "answer": 1,
+   "explanation": "Buckets locate entries by key. Traversal uses the separate before and after links, so redistributing entries across buckets does not reorder them."
+  },
+  {
+   "q": "In OpenJDK 25, what happens inside a LinkedHashSet when ordinary add receives an element equal to one it already stores?",
+   "options": [
+    "It appends the candidate as a new key and reports that the set changed.",
+    "It scans the traversal links before deciding whether to insert the candidate as a value.",
+    "It puts the element as a backing-map key and uses the previous placeholder to detect the duplicate.",
+    "It updates a per-element placeholder and moves the matching key to the tail."
+   ],
+   "answer": 2,
+   "explanation": "The set stores elements as keys in a LinkedHashMap, with a shared placeholder as the mapped value. A previous placeholder means the element was already present, so add returns false and leaves the order unchanged."
+  }
+ ]
+}

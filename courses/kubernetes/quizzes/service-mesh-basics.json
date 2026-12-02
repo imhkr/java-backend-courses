@@ -1,0 +1,115 @@
+{
+ "title": "Service Mesh Basics Quiz",
+ "questions": [
+  {
+   "q": "A pilot is configured to use corp.internal as its Kubernetes DNS suffix, but its Istio trust domain remains cluster.local. The inventory Service stays in the shop namespace. Which changes preserve the lab's routing and authorization?",
+   "options": [
+    "Keep the service host in the URL and both VirtualService host fields; change the checkout principal's domain.",
+    "Change the service host in the URL and the checkout principal's domain; keep both VirtualService host fields.",
+    "Change the service host in the URL and both VirtualService host fields; keep the checkout principal unchanged.",
+    "Change the service host in the URL and both VirtualService host fields; change the checkout principal's domain too."
+   ],
+   "answer": 2,
+   "explanation": "The DNS suffix names the network destination in the URL and VirtualService. The authorization principal names the authenticated workload, so it still uses the unchanged Istio trust domain."
+  },
+  {
+   "q": "Checkout is redeployed under a different meshed ServiceAccount in the same namespace. Its certificate is valid and trusted, and the lab policies are unchanged. What happens when checkout requests stock?",
+   "options": [
+    "Inventory Envoy returns 403, and checkout's RestClient raises an exception rather than automatically relaying the status.",
+    "Inventory Envoy rejects the TLS handshake, so checkout's RestClient receives no HTTP authorization response from inventory.",
+    "Inventory Envoy returns 403, and checkout's controller automatically relays that status to its own HTTP client.",
+    "Inventory Envoy forwards the request, because a valid certificate from the same namespace satisfies the allow rule."
+   ],
+   "answer": 0,
+   "explanation": "A trusted workload certificate can satisfy mTLS without matching the specific principal in the allow rule. Inventory Envoy denies the HTTP request before it reaches Java, and the sample controller does not map the upstream 403 to its own response."
+  },
+  {
+   "q": "Inventory adds a POST handler under /stock/ and extends the existing allow rule to permit POST from checkout. The VirtualService is unchanged. How does the mesh handle a matching POST from checkout?",
+   "options": [
+    "The inventory proxy allows POST, but the 500 ms route timeout remains exclusive to GET requests.",
+    "The inventory proxy allows POST, but the checkout proxy needs a separate POST route to forward it.",
+    "The checkout proxy matches POST, but the receiving proxy starts the 500 ms timer after invoking Java.",
+    "The checkout proxy applies the same 500 ms route timeout, and the inventory proxy allows the request."
+   ],
+   "answer": 3,
+   "explanation": "The VirtualService route matches the URI prefix without testing the method. The receiving proxy evaluates the method independently under the updated authorization rule."
+  },
+  {
+   "q": "Checkout Envoy has received the complete stock GET and forwards it on an established upstream connection. Inventory sends no response bytes for 600 ms. With the lab's settings, what should happen first?",
+   "options": [
+    "The Java connect timeout fires around 250 ms because the upstream has not returned response bytes.",
+    "Checkout Envoy stops waiting around 500 ms, without guaranteeing that the inventory handler stops running.",
+    "The Java read timeout fires around 500 ms because RestClient inherits the mesh route's response timeout.",
+    "Inventory Envoy cancels the Java handler around 500 ms because it enforces the route's response timeout."
+   ],
+   "answer": 1,
+   "explanation": "The 500 ms route timeout is enforced by checkout Envoy and expires before the 750 ms Java read timeout in this scenario. The connect timeout does not govern an established connection, and a proxy timeout is not a guarantee of application cancellation."
+  },
+  {
+   "q": "After an inventory rollout, checkout's connection to its local proxy succeeds quickly, but calls fail upstream. The expected route is present. Which inspection directly tests whether checkout Envoy still has old inventory Pod addresses?",
+   "options": [
+    "Inspect checkout Envoy's inventory cluster endpoints and compare them with the current inventory Pod addresses.",
+    "Inspect checkout Envoy's listeners and compare their bind addresses with the current inventory Pod addresses.",
+    "Inspect inventory Envoy's certificate status and compare its workload identity with the checkout ServiceAccount.",
+    "Inspect checkout Envoy's HTTP routes and compare their destination host with the inventory Service DNS name."
+   ],
+   "answer": 0,
+   "explanation": "Checkout Envoy selects a backend from its configured upstream endpoints. Its listener and route can be correct while the endpoint list is stale, and a successful local connection says nothing about upstream reachability."
+  },
+  {
+   "q": "Istiod becomes unreachable while both existing sidecars have synchronized configuration and valid certificates. A new inventory replica starts during the outage. What can the team reasonably expect?",
+   "options": [
+    "Existing calls stop on the next request, but the new replica can get initial proxy configuration from Kubernetes.",
+    "Existing calls work only on already-open TLS connections, because new handshakes require a live istiod connection.",
+    "Existing proxies can keep using accepted configuration, but they may miss the new endpoint and its proxy may lack configuration.",
+    "Existing calls and endpoint updates continue normally, because running Envoys watch Kubernetes Services for their own changes."
+   ],
+   "answer": 2,
+   "explanation": "Istiod distributes configuration rather than participating in every request or handshake. Configured proxies with valid credentials can generally continue forwarding, but endpoint updates and initial configuration for new proxies can be delayed."
+  },
+  {
+   "q": "Both Deployments already have running Pods when an operator labels the namespace for default sidecar injection. The running Pods still contain only their Java containers. What change is needed?",
+   "options": [
+    "Restart the Java containers inside the existing Pods so the webhook can attach sidecars as those containers start.",
+    "Replace the Pods through their Deployments so the admission webhook can inject sidecars into the new Pod specifications.",
+    "Reapply the unchanged Deployment manifests so the API server can inject sidecars into the existing Pod specifications.",
+    "Apply strict peer authentication so the mesh can add sidecars to running Pods that lack workload certificates."
+   ],
+   "answer": 1,
+   "explanation": "Injection changes a new Pod's specification at admission. Adding the namespace label neither modifies existing Pods nor causes an unchanged Deployment to replace them."
+  },
+  {
+   "q": "Java allows one inventory retry per checkout request. For every Java attempt, Envoy allows retries.attempts: 2 on the inventory route. If all failures qualify and both layers exhaust their budgets, how many calls can reach inventory?",
+   "options": [
+    "Three: one original upstream call followed by two retries shared between Java and Envoy.",
+    "Four: two Java attempts, with at most two total upstream attempts for each Java attempt.",
+    "Five: one original upstream call plus two additional upstream attempts for each Java attempt.",
+    "Six: two Java attempts, with one initial upstream attempt and two retries for each."
+   ],
+   "answer": 3,
+   "explanation": "One Java retry makes two Java attempts. Each attempt can produce an initial upstream call and two Envoy retries, giving an upper bound of two times three."
+  },
+  {
+   "q": "Inventory can commit a reservation and crash before sending the response. Which design lets checkout repeat that logical operation without reserving stock twice and still recover its original result?",
+   "options": [
+    "Reuse one key and store its request binding and outcome in a separate transaction after committing the reservation.",
+    "Reuse one key and commit its request binding and outcome atomically with the reservation in inventory.",
+    "Reuse one key and store the outcome in checkout after it receives the first successful inventory response.",
+    "Generate a new key for each attempt and commit each key, request binding, and outcome with its reservation."
+   ],
+   "answer": 1,
+   "explanation": "A stable key identifies the same operation across attempts. An atomic commit closes the gap where stock could be reserved without a durable result for deduplication, and the request binding prevents the same key from silently standing in for a different request."
+  },
+  {
+   "q": "During migration, inventory accepts both plaintext and mTLS. A legacy plaintext job currently succeeds. The team wants to apply an allow policy requiring checkout's authenticated principal before switching to strict mTLS. What risk should they expect?",
+   "options": [
+    "The job remains authorized until strict mode, because permissive transport exempts plaintext requests from identity-based rules.",
+    "The job remains authorized if it runs in shop, because the receiving proxy derives its principal from the namespace.",
+    "The job can lose access immediately, because permissive transport accepts plaintext without giving it an authenticated principal.",
+    "The job can lose access only after restarting, because the allow rule takes effect when calling Pods are admitted."
+   ],
+   "answer": 2,
+   "explanation": "Transport acceptance and request authorization are separate. Permissive mTLS lets plaintext reach the authorization check, but it does not give the plaintext caller a principal that can satisfy the rule."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Writing Your Own Starter Quiz",
+ "questions": [
+  {
+   "q": "Checkout and returns need different prefixes but the same default behavior. Some consumers also need to replace the formatter. Which design keeps those decisions with the applications?",
+   "options": [
+    "Publish a starter per prefix and let consumers pick one dependency.",
+    "Publish one formatter JAR and let consumers copy its bean setup.",
+    "Publish one starter with a conditional default and an application-owned prefix.",
+    "Publish one starter with a fixed formatter and application-owned aliases."
+   ],
+   "answer": 2,
+   "explanation": "The shared auto-configuration binds each application's prefix and backs off when the application supplies an eligible formatter. Neither choice requires a separate starter."
+  },
+  {
+   "q": "A build declares only the `reference-spring-boot-autoconfigure` JAR, not the starter, and has no other Boot dependencies. What follows from the integration module's optional dependency on `spring-boot-autoconfigure`?",
+   "options": [
+    "The integration module can compile against Boot, but this consumer does not get Boot through that dependency.",
+    "The integration module can test against Boot, but its own main sources cannot compile against that dependency.",
+    "The integration module can compile against Boot, and this consumer gets Boot only on its runtime classpath.",
+    "The integration module can compile against Boot, and this consumer gets Boot only on its test classpath."
+   ],
+   "answer": 0,
+   "explanation": "Maven makes an optional dependency available to the declaring module without propagating it to consumers. In the lesson, the starter brings Boot in through a separate dependency."
+  },
+  {
+   "q": "A consumer imports a BOM that manages `com.example:reference-spring-boot-starter:1.0.0` but never declares the starter. Why doesn't the consumer get a default formatter?",
+   "options": [
+    "The BOM adds only the integration JAR, which does not contain a formatter implementation.",
+    "The BOM adds the starter only to tests, so the formatter is absent at runtime.",
+    "The BOM adds both JARs, but the consumer still has to scan the integration package.",
+    "The BOM supplies a version, but it does not add the starter or its dependencies."
+   ],
+   "answer": 3,
+   "explanation": "Importing a BOM manages versions for dependencies that are declared elsewhere. It does not make the starter or its integration JAR part of the application."
+  },
+  {
+   "q": "The library modules are configured with `maven.compiler.release=25`. A team proposes consuming the published JARs on Java 21 because the formatter uses only simple string operations. What is the flaw?",
+   "options": [
+    "The setting controls source syntax only; the consumer must also set its source level to 25.",
+    "The build targets Java 25 class files even when the source uses no Java 25 features.",
+    "The setting controls Maven's JVM only; the consumer must run Maven 3.9 on Java 25.",
+    "The build targets Java 25 only for tests, so runtime compatibility depends on the test starter."
+   ],
+   "answer": 1,
+   "explanation": "The compiler's release setting sets the class-file target as well as the source and platform API level. Simple source code does not make a Java 25 class file load on Java 21."
+  },
+  {
+   "q": "Checkout scans `com.example.checkout`, while the starter's configuration lives in `com.example.reference`. Which mechanism makes the configuration available without broadening checkout's scan?",
+   "options": [
+    "The auto-configuration import selector reads the configuration name from the integration JAR.",
+    "Checkout's component scanner also searches sibling packages in every dependency JAR.",
+    "The starter's generated configuration metadata lists the configuration as a bean source.",
+    "The properties binder finds the configuration class by resolving the configured prefix."
+   ],
+   "answer": 0,
+   "explanation": "Boot reads candidate class names from `AutoConfiguration.imports` in dependency JARs. That discovery path is independent of checkout's component-scan boundary."
+  },
+  {
+   "q": "The integration JAR still publishes `AutoConfiguration.imports`, but both generated and additional configuration metadata are removed. What changes for checkout with `example.reference.prefix=ORD`?",
+   "options": [
+    "The formatter is absent because Boot no longer recognizes the enable property.",
+    "The formatter prints `REF-1234` because the configured prefix is no longer described.",
+    "The formatter still prints `ORD-1234`, but editors lose the library's property metadata.",
+    "The formatter is absent because Boot no longer has a list of configuration candidates."
+   ],
+   "answer": 2,
+   "explanation": "Property metadata supports editors. Boot uses the imports resource for discovery, reads the enable switch from the environment, and binds the prefix using the properties record."
+  },
+  {
+   "q": "In the unmodified checkout consumer, configuration sets `example.reference.enabled` to the quoted string `\"yes\"`, and no application formatter exists. What happens?",
+   "options": [
+    "Startup fails while binding `yes` to a boolean field in `ReferenceProperties`.",
+    "Startup fails because the condition skips registration and the runner needs a formatter.",
+    "Startup succeeds because the runner receives a formatter with the default prefix.",
+    "Startup succeeds because `matchIfMissing` treats unrecognized enable values as absent."
+   ],
+   "answer": 1,
+   "explanation": "The condition compares the present value with `true`; it does not bind it to a boolean field. The default is skipped, leaving the runner's required dependency unresolved."
+  },
+  {
+   "q": "Checkout accidentally sets `example.reference.enabeld: false` and correctly sets `example.reference.prefix: RET`. With no override, what does the runner do?",
+   "options": [
+    "It fails because the misspelled key prevents the properties record from being bound.",
+    "It fails because the condition interprets the misspelled key as a request to disable formatting.",
+    "It prints `REF-1234` because the misspelled key makes Boot discard the whole prefix group.",
+    "It prints `RET-1234` because the actual enable key is absent and the prefix still binds."
+   ],
+   "answer": 3,
+   "explanation": "The condition looks for the exact `enabled` key. Its absence is a match, and the correctly named `prefix` key binds independently."
+  },
+  {
+   "q": "Why can `@ConditionalOnMissingBean(ReferenceFormatter.class)` back off for a typed application `@Bean` method even if that method has not been called yet?",
+   "options": [
+    "The condition calls application factory methods during parsing to check the instances they return.",
+    "The condition can match the type declared by an application bean definition already registered.",
+    "The condition scans method names and treats every method ending in `Formatter` as a candidate.",
+    "The condition waits until singleton initialization and then removes any duplicate definitions."
+   ],
+   "answer": 1,
+   "explanation": "The missing-bean condition checks eligible bean definitions known so far. A factory method with a declared `ReferenceFormatter` return type exposes enough type information without creating the bean."
+  },
+  {
+   "q": "The debug condition report shows `ReferenceAutoConfiguration` matching but `ReferenceAutoConfiguration#referenceFormatter` not matching. The application has one eligible, typed formatter bean. What best explains the report?",
+   "options": [
+    "The imports resource loaded the class, but Boot needs a separate entry for its factory method.",
+    "The enable condition passed at first, but binding the prefix caused the method to be skipped.",
+    "The class-level enable condition passed, but the method-level missing-bean condition did not.",
+    "The factory method ran, but Spring discarded the result in favor of the application instance."
+   ],
+   "answer": 2,
+   "explanation": "The conditions govern different registrations. An enabled configuration can still register its properties bean while its default formatter definition backs off."
+  }
+ ]
+}

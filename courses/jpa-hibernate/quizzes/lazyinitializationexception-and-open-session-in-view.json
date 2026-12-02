@@ -1,0 +1,115 @@
+{
+ "title": "LazyInitializationException and Open Session in View Quiz",
+ "questions": [
+  {
+   "q": "With Open Session in View off, a fresh service transaction loads order 42 through findById and returns it without touching its lines. What can the caller observe after the transaction ends?",
+   "options": [
+    "Reading the number works, but calling getLines() throws before returning a wrapper.",
+    "Reading the number and iterating the lines both work because the order was found.",
+    "Reading the number works, but iterating the unloaded lines throws an exception.",
+    "Reading the number works, but iterating the unloaded lines yields an empty list."
+   ],
+   "answer": 2,
+   "explanation": "Detachment does not erase the loaded order number. The getter returns a wrapper, but iteration needs its contents. Hibernate cannot fetch them through the closed session, and an unloaded collection is not an empty one."
+  },
+  {
+   "q": "A developer adds @Transactional to the entity-returning controller method. The annotation is applied through a proxy, and Open Session in View remains off. Why can the response still fail?",
+   "options": [
+    "The controller transaction ends on method return, before MVC invokes the message converter.",
+    "The inner service commits its own transaction, detaching the order before the controller returns.",
+    "The message converter suspends the controller transaction while it invokes the entity's getters.",
+    "The controller transaction covers repository calls, but it cannot own the entity they return."
+   ],
+   "answer": 0,
+   "explanation": "The service can participate in the controller's transaction, but the controller proxy still completes that transaction when the method returns. Normal MVC response conversion happens afterward."
+  },
+  {
+   "q": "With Open Session in View enabled, the entity endpoint succeeds and the line select appears after the service commit. Which explanation fits that trace?",
+   "options": [
+    "The service closes its context at commit, and MVC opens a replacement for the detached order.",
+    "The request context stays open, and MVC starts a second Spring transaction before writing JSON.",
+    "The service defers its real commit, and request completion commits both the order and line reads.",
+    "The service commits using the request context, which remains open when Jackson needs the lines."
+   ],
+   "answer": 3,
+   "explanation": "The interceptor owns the request-bound EntityManager. The service transaction uses that manager but does not close it at commit, so Hibernate can issue the line select outside the completed service transaction."
+  },
+  {
+   "q": "In the synchronous DTO endpoint with Open Session in View off, what lets Spring Data JPA use the same EntityManager that JpaTransactionManager opened?",
+   "options": [
+    "The request dispatcher passes the EntityManager from the controller into each repository invocation.",
+    "The shared EntityManager proxy resolves the holder bound to the current thread under the factory key.",
+    "The repository stores the service's EntityManager in a field and replaces it at each transaction start.",
+    "The shared EntityManager proxy selects a context by inspecting the entity type in the repository method."
+   ],
+   "answer": 1,
+   "explanation": "JpaTransactionManager binds an EntityManagerHolder to the current thread under the EntityManagerFactory key. The shared EntityManager proxy resolves that bound manager when the repository invokes it."
+  },
+  {
+   "q": "Order 42 has two lines. Why does findDetailById return one PurchaseOrder with two lines even though the SQL result repeats the order columns?",
+   "options": [
+    "Hibernate uses persistence-context identity to reuse the order instance and assemble its collection.",
+    "Spring Data keeps only the first joined row and loads both lines in a follow-up query.",
+    "PostgreSQL groups the joined rows into one order row with both lines in an array.",
+    "The Optional return type merges multiple order instances after Hibernate has returned the query result."
+   ],
+   "answer": 0,
+   "explanation": "The joined rows repeat the same order identity and carry different line data. Hibernate assembles one managed order instance and populates its collection from those rows."
+  },
+  {
+   "q": "A developer replaces left join fetch with join fetch in findDetailById. The test for order 42 still passes. What happens when the endpoint requests an existing order with no lines?",
+   "options": [
+    "The query returns the order with an empty collection, and the endpoint responds with 200.",
+    "The query returns the order with a null collection, and the mapper fails while streaming it.",
+    "The query returns no order, and the service responds with 404 for that existing ID.",
+    "The query returns the order with an unloaded collection, and the mapper issues a second select."
+   ],
+   "answer": 2,
+   "explanation": "An inner join requires a matching line, so the query omits an order that has none. An empty repository result triggers the service's not-found response. A left fetch join preserves the order."
+  },
+  {
+   "q": "A refactor keeps the fetch join but replaces List<OrderDetail.Line> with List<OrderLine> and still calls List.copyOf. What boundary guarantee has been lost?",
+   "options": [
+    "Copying the list detaches the line entities before the transaction can finish assembling their fields.",
+    "The list container is copied, but its entity elements can still expose persistence-managed state.",
+    "Copying the list resets Hibernate's initialization flag, so iteration reloads the fetched collection.",
+    "The list becomes a projection, but Jackson must fetch each line's scalar fields again."
+   ],
+   "answer": 1,
+   "explanation": "List.copyOf copies the container, not its elements. The result still carries OrderLine entities, so it no longer guarantees that only plain response values cross the service boundary."
+  },
+  {
+   "q": "A list endpoint now maps to DTOs inside its service transaction with Open Session in View off. A fresh context loads 50 orders in one query, then loads each lines collection separately. What does a trace of 51 selects show?",
+   "options": [
+    "The writer still fetches the lines after commit, so the DTO mapping has leaked collection wrappers.",
+    "The order query fetched the collections, but copying them into DTOs caused Hibernate to reload them.",
+    "The request used 51 persistence contexts because the loop ran after the order query returned.",
+    "The endpoint moved N+1 into the service transaction, so it still needs a different fetch plan."
+   ],
+   "answer": 3,
+   "explanation": "The DTO boundary prevents late SQL during response writing. It does not prevent lazy initialization during mapping: one root query plus 50 separate collection loads is still N+1."
+  },
+  {
+   "q": "A Hibernate 7.4 endpoint must return 20 orders per page in a stable order, with each order's complete line collection. Which design avoids relying on collection fetch-join pagination?",
+   "options": [
+    "Limit the joined SQL result to 20 rows, then group the returned lines by order ID.",
+    "Page order IDs in stable order, fetch details for those IDs, then restore the ID-page order.",
+    "Run the collection fetch join unpaged first, then run the same JPQL with a page limit.",
+    "Page orders with a left collection fetch join, then remove duplicate root references in Java."
+   ],
+   "answer": 1,
+   "explanation": "Paging IDs applies the limit to orders before a join multiplies rows. Fetching details by ID then retrieves complete collections. The application restores the first query's order because IN does not preserve input order."
+  },
+  {
+   "q": "A team merges several reads into one join over multiple to-many associations. The statement count drops, but the endpoint slows down. What should the team check first?",
+   "options": [
+    "Whether @OrderBy changed the order of root entities before the DTO mapping began.",
+    "Whether the DTO's list copy caused Hibernate to reload each already initialized collection.",
+    "Whether the join multiplied rows and repeated wide order columns across the JDBC result.",
+    "Whether identity tracking returned a separate managed order instance for every joined row."
+   ],
+   "answer": 2,
+   "explanation": "Joining several to-many associations can multiply the result rows, even if Hibernate assembles only one Java instance for each order identity. Measure result size as well as statement count."
+  }
+ ]
+}

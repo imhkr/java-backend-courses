@@ -1,0 +1,115 @@
+{
+ "title": "CI and CD Explained Quiz",
+ "questions": [
+  {
+   "q": "Two developers change the loan rules, and each branch passes its tests alone. Which check best addresses the risk that the changes break a rule only when combined?",
+   "options": [
+    "Run both branches' checks in parallel and compare the results.",
+    "Rerun each branch's checks on a freshly provisioned runner.",
+    "Run the checks on a candidate revision containing both changes.",
+    "Compare the test reports produced by the two branches."
+   ],
+   "answer": 2,
+   "explanation": "Separate runs never execute the two changes together. Checking a revision that contains both can expose an interaction, provided a test covers the affected behavior."
+  },
+  {
+   "q": "The pull request's verification job reports a failure, but a reviewer can still merge the change. What should the team change to make that failure block the merge?",
+   "options": [
+    "Require the verification check in the repository's merge rules.",
+    "Add a second verification job triggered by pushes to main.",
+    "Restrict artifact uploads to jobs that finish without errors.",
+    "Require a reviewer to approve any candidate before deployment."
+   ],
+   "answer": 0,
+   "explanation": "A workflow reports whether a check passed. Repository rules determine whether that result is required for merging."
+  },
+  {
+   "q": "A mergeable pull request targets main, and the lesson's checkout step does not specify a ref. Which revision does its pull request run normally check out?",
+   "options": [
+    "The contributor branch's head without the target branch's changes.",
+    "The target branch's head without the contributor branch's changes.",
+    "The most recent revision on main that published a candidate.",
+    "GitHub's proposed merge revision combining the source and target."
+   ],
+   "answer": 3,
+   "explanation": "The default checkout for this pull request event uses the proposed merge revision, so the check can exercise the proposed change together with the target branch."
+  },
+  {
+   "q": "A pull request passed yesterday. Another change lands on main before the pull request is merged today. Why still verify the resulting revision on main?",
+   "options": [
+    "The pull request check cannot execute tests before reviewers approve the change.",
+    "The revision that actually lands can differ from the revision already checked.",
+    "The pull request check compiles sources but cannot reach Maven's package phase.",
+    "The main run confirms that the pull request's earlier JAR is still downloadable."
+   ],
+   "answer": 1,
+   "explanation": "The target branch can change while a pull request is under review. The main run verifies the revision that actually landed and builds the candidate from that revision."
+  },
+  {
+   "q": "Priya accidentally changes `activeLoans < MAX_ACTIVE_LOANS` to `activeLoans <= MAX_ACTIVE_LOANS`. With the limit still set to five, what happens to the two tests?",
+   "options": [
+    "The sixth-loan test fails because five active loans now allow another.",
+    "The fifth-loan test fails because four is below the new boundary.",
+    "Both tests pass because neither input is greater than five.",
+    "Both tests fail because both inputs are evaluated with a different operator."
+   ],
+   "answer": 0,
+   "explanation": "Four still satisfies `4 <= 5`, so the fifth-loan test passes. Five now also satisfies `5 <= 5`, so the assertion that rejects the sixth loan fails."
+  },
+  {
+   "q": "A maintainer adds no new plugins or phase bindings and wants to know whether running Maven `verify` adds a second test run. What does the lesson's POM do?",
+   "options": [
+    "It runs Surefire in `test` and reruns the same suite automatically in `verify`.",
+    "It packages the JAR first, then runs Surefire for the first time in `verify`.",
+    "It runs Surefire in `test`, packages the JAR, and adds no second test run.",
+    "It runs Surefire in `test` but skips packaging because only `verify` was requested."
+   ],
+   "answer": 2,
+   "explanation": "Maven reaches the test and package phases on its way to `verify`. Reaching `verify` does not by itself discover or rerun tests; any additional verification work must be bound to the lifecycle."
+  },
+  {
+   "q": "Maven finishes successfully in a pull request run targeting main. Why can `target/library-1.0.0.jar` exist on the runner without appearing among the run's artifacts?",
+   "options": [
+    "The wrapper leaves the JAR on disk but marks pull request outputs as nonpublishable.",
+    "Maven packages the JAR locally, but the upload condition requires a main push.",
+    "The job's repository permission denies writes to the workflow's artifact storage.",
+    "The runner clears the build directory before evaluating any later action step."
+   ],
+   "answer": 1,
+   "explanation": "Both event types run the same Maven build. The workflow uploads the resulting JAR only after a successful push run on `refs/heads/main`."
+  },
+  {
+   "q": "On a successful Maven build for a main push, packaging has been reconfigured to write the JAR under a different name. The upload step still points to the original path. What result should the team expect?",
+   "options": [
+    "The job passes, and the upload step silently skips the missing file.",
+    "The job fails, because Maven compares its output path with the workflow.",
+    "The job passes, and the upload step selects the renamed JAR from `target`.",
+    "The job fails, because the upload step treats the missing file as an error."
+   ],
+   "answer": 3,
+   "explanation": "The upload step uses the configured path and sets `if-no-files-found: error`. Maven can succeed while the job fails during the later upload step."
+  },
+  {
+   "q": "A team moves delivery into a later job. That job knows the source revision but cannot find `target/library-1.0.0.jar`. How should it obtain the exact candidate already built?",
+   "options": [
+    "Check out the recorded commit and rerun `clean verify` in the delivery job.",
+    "Retrieve the stored artifact from the build run that produced the candidate.",
+    "Check out main and read the previous job's output from the `target` directory.",
+    "Read the Maven dependency cache and select the JAR by project version."
+   ],
+   "answer": 1,
+   "explanation": "Steps in one job can share workspace files, but a later job should not assume it has that workspace. Retrieving the stored artifact preserves the build output rather than recreating it."
+  },
+  {
+   "q": "Someone changes the build step to `./mvnw -B -ntp clean verify || true`. A test fails, but the step is green. What caused the mismatch?",
+   "options": [
+    "`-B` makes test failures informational when Maven runs without an interactive shell.",
+    "`-ntp` hides the output the runner needs to identify the failed assertion.",
+    "`true` runs after Maven fails and makes the shell return a zero exit status.",
+    "`verify` reports a successful package even when the earlier test phase fails."
+   ],
+   "answer": 2,
+   "explanation": "The runner uses the shell's exit status to decide whether the step failed. When Maven returns nonzero, `|| true` makes the overall command succeed even though the test failure remains in the log."
+  }
+ ]
+}

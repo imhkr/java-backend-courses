@@ -1,0 +1,115 @@
+{
+ "title": "API Contracts Between Services Quiz",
+ "questions": [
+  {
+   "q": "Inventory receives `GET /v1/inventory/SKU-99/availability?quantity=0`. What does the controller do?",
+   "options": [
+    "Looks up the SKU and returns an empty `404` because the SKU is unknown.",
+    "Looks up the SKU and returns an empty `400` after validating the quantity.",
+    "Skips the stock lookup and returns an empty `400` because the quantity is invalid.",
+    "Skips the stock lookup and returns an empty `404` because the SKU is unknown."
+   ],
+   "answer": 2,
+   "explanation": "The controller validates quantity before calling the stock service. Zero is outside the allowed range of 1 to 99, so the controller returns `400` without checking whether the SKU exists."
+  },
+  {
+   "q": "With the sample stock map, how do requests for one unit of `SKU-17` and one unit of `SKU-99` differ?",
+   "options": [
+    "`SKU-17` gets `200` with `available: false`, while `SKU-99` gets an empty `404`.",
+    "Both get `200` with `available: false`, each echoing the SKU from its request.",
+    "Both get an empty `404`, because neither request can be fulfilled from stock.",
+    "`SKU-17` gets an empty `404`, while `SKU-99` gets `200` with `available: false`."
+   ],
+   "answer": 0,
+   "explanation": "`SKU-17` is present in the map with a count of zero, which is enough information to answer the availability question negatively. `SKU-99` is absent, so Inventory returns `404`."
+  },
+  {
+   "q": "Two Checkout requests each ask for the last sellable unit. Both get `available: true`. When can both responses be correct?",
+   "options": [
+    "Both checks returned `200`; shortage is reported separately as an empty `404` response.",
+    "Both checks found a known SKU; `true` reports existence even after its count reaches zero.",
+    "Both checks used the same quantity; repeating a valid request guarantees the same result.",
+    "Both checks saw the unit before either purchase consumed it; neither check reserved it."
+   ],
+   "answer": 3,
+   "explanation": "Each answer describes the stock Inventory observed for that request. The endpoint does not set stock aside, so both callers can observe the same unit without either acquiring it."
+  },
+  {
+   "q": "Which change can break Checkout's business decision while preserving the route, status codes, JSON field names, and JSON types?",
+   "options": [
+    "Read stock from a database while still comparing the current sellable count to the requested quantity.",
+    "Set `available` whenever any units remain, regardless of how many units Checkout requests.",
+    "Add `sellableUnits` while still returning the requested SKU and the same availability decision.",
+    "Rename the controller method while keeping its mapping, request handling, and response behavior unchanged."
+   ],
+   "answer": 1,
+   "explanation": "For a request of three units when only one remains, the revised rule returns `true` even though the original contract requires `false`. An unchanged JSON shape does not preserve the meaning of the answer."
+  },
+  {
+   "q": "Checkout requests `SKU-42` and receives `200` with `{\"sku\":\"SKU-17\",\"available\":true,\"sellableUnits\":5}`. What does the shown client do?",
+   "options": [
+    "Decodes the body, then throws `IllegalStateException` because the SKU does not match.",
+    "Returns `UNKNOWN_SKU` because the response identifies a different SKU than the one requested.",
+    "Returns `AVAILABLE` because it ignores extra fields and the availability flag is true.",
+    "Rejects the response during JSON decoding because `sellableUnits` is not a record component."
+   ],
+   "answer": 0,
+   "explanation": "The record ignores the extra `sellableUnits` field, but the validation after decoding requires the echoed SKU to match the request. A mismatched body is not evidence that the requested SKU is unknown."
+  },
+  {
+   "q": "A refactor changes the consumer's `available` component to primitive `boolean` and removes only the null check for that component. The mapper ignores extra fields and defaults missing primitives. What happens when the provider sends `{\"sku\":\"SKU-42\",\"inStock\":true}` for `SKU-42`?",
+   "options": [
+    "Checkout returns `AVAILABLE` because the true value transfers to the remaining boolean component.",
+    "Checkout rejects the body because validating the echoed SKU also checks the flag's presence.",
+    "Checkout returns `INSUFFICIENT` because the missing `available` component defaults to `false`.",
+    "Checkout rejects the body because ignoring `inStock` forces an error for the missing component."
+   ],
+   "answer": 2,
+   "explanation": "Under the stated mapper behavior, `inStock` is ignored and the missing primitive becomes `false`. The client then mistakes an incomplete response for a valid insufficient-stock answer."
+  },
+  {
+   "q": "During a rollout, a router can return the same empty `404` as Inventory. Checkout must still report unknown SKUs distinctly. What change addresses the ambiguity?",
+   "options": [
+    "Send `Accept: application/json` and use a matching content type to identify Inventory's unknown-SKU response.",
+    "Add a documented marker to Inventory's unknown-SKU response and verify it before returning `UNKNOWN_SKU`.",
+    "Retry the same request and treat a second empty `404` as confirmation that the SKU is unknown.",
+    "Check that the requested URL has the expected path before treating an empty `404` as an unknown SKU."
+   ],
+   "answer": 1,
+   "explanation": "The status alone does not distinguish an unknown SKU from an absent route. A documented, distinguishable error body lets Checkout verify the domain outcome instead of assuming every `404` came from Inventory's lookup."
+  },
+  {
+   "q": "Which statement correctly distinguishes application startup from the handling of an actual availability call?",
+   "options": [
+    "Inventory resolves the real path arguments at startup; Checkout configures its message converters after reading the response.",
+    "Inventory selects a handler at startup for each known SKU; Checkout resolves the base URL from the first response.",
+    "Inventory scans controller annotations on each request; Checkout verifies the route when its client bean is constructed.",
+    "Inventory registers mapping conditions at startup; Checkout builds its client without verifying that the remote route exists."
+   ],
+   "answer": 3,
+   "explanation": "Spring MVC registers the mapping at startup and matches individual requests later. Building the `RestClient` configures it for use but does not make a request to Inventory."
+  },
+  {
+   "q": "In the deployment where an endpoint `404` reliably means unknown SKU, what does the shown client do with an empty `404` and an empty `500`?",
+   "options": [
+    "Attempts success-body validation for both and rejects both because the response body is absent.",
+    "Returns `UNKNOWN_SKU` for the `404` and propagates the response exception for the `500`.",
+    "Returns `UNKNOWN_SKU` for the `404` and `INSUFFICIENT` for the `500`, without decoding either body.",
+    "Returns `UNKNOWN_SKU` for the `404` and runs success-body validation for the `500`."
+   ],
+   "answer": 1,
+   "explanation": "`retrieve()` applies error-status handling before successful-body decoding. The client's catch block handles `404` specially and rethrows the response exception for `500`."
+  },
+  {
+   "q": "A new Checkout release cannot make a correct decision without `sellableUnits`. Old Inventory instances omit it, and old Checkout instances ignore it. Which rollout plan handles both rollout and rollback?",
+   "options": [
+    "Roll out both services together, then allow independent rollback; separate successful deployments establish compatibility.",
+    "Roll out the consumers first, then the new providers; use zero when an older response omits the field.",
+    "Roll out the providers first, then the new consumers; prevent rollback to providers that omit the field while those consumers remain deployed.",
+    "Roll out the providers first, then the new consumers; allow independent rollback because the original required fields remain."
+   ],
+   "answer": 2,
+   "explanation": "Older Checkout readers can ignore the addition, but the new Checkout cannot use a response without it. Any Inventory version that new Checkout can reach, including after rollback, must supply the field."
+  }
+ ]
+}

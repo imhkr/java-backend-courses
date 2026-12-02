@@ -1,0 +1,115 @@
+{
+ "title": "Enums and Annotations Quiz",
+ "questions": [
+  {
+   "q": "ShipmentStatus is renamed from IN_TRANSIT to ON_ROUTE while its external code stays \"in-transit\". All application sources have been updated and recompiled. Which pair of calls now succeeds?",
+   "options": [
+    "fromCode(\"ON_ROUTE\") and valueOf(\"in-transit\")",
+    "fromCode(\"in-transit\") and valueOf(\"IN_TRANSIT\")",
+    "fromCode(\"in-transit\") and valueOf(\"ON_ROUTE\")",
+    "fromCode(\"IN_TRANSIT\") and valueOf(\"ON_ROUTE\")"
+   ],
+   "answer": 2,
+   "explanation": "fromCode looks up the unchanged external code, while valueOf looks up the current Java constant name."
+  },
+  {
+   "q": "A developer adds RETURNED and recompiles ShipmentTransitions.allows without changing it. What does the compiler force the developer to address?",
+   "options": [
+    "The missing case where RETURNED is the current status.",
+    "The missing comparison where RETURNED is the next status.",
+    "The missing case where the current status might be null.",
+    "The missing default case for unrecognized external codes."
+   ],
+   "answer": 0,
+   "explanation": "The switch selects on current, and its expression must cover every enum constant. Exhaustiveness does not check which destinations the individual branches allow."
+  },
+  {
+   "q": "A carrier lets operators add status codes without deploying software. Your shipping service should retain unrecognized carrier codes without treating them as known shipment statuses. Which model fits?",
+   "options": [
+    "Add carrier codes to the domain enum, and retain unknown codes under QUEUED.",
+    "Use external strings for domain transitions, and reserve the enum for display labels.",
+    "Use enum names as carrier codes, and reject any carrier value that does not match.",
+    "Keep the raw carrier code at the boundary, and map recognized codes to the domain enum."
+   ],
+   "answer": 3,
+   "explanation": "The carrier vocabulary can grow independently of the service's closed domain vocabulary. Keeping the raw code at the boundary preserves unknown values without inventing a domain meaning for them."
+  },
+  {
+   "q": "A carrier sends \"in-transit\", and a developer puts @HandlesStatus(ShipmentStatus.fromCode(\"in-transit\")) on a handler. What happens?",
+   "options": [
+    "Compilation succeeds, and the compiler stores IN_TRANSIT as the annotation element.",
+    "Compilation fails, because the enum-valued element requires a constant written directly.",
+    "Compilation succeeds, and value() calls fromCode when the registry reads the element.",
+    "Compilation fails, because an enum-valued element cannot use the shorthand value syntax."
+   ],
+   "answer": 1,
+   "explanation": "An enum-valued annotation element must name a constant directly. A method call is invalid even when it reliably returns that constant; the value shorthand is not the problem."
+  },
+  {
+   "q": "A refactor removes @Retention from HandlesStatus but leaves @Target and the handler declaration unchanged. What happens when the registry is constructed with an InTransitHandler?",
+   "options": [
+    "Construction fails because reflection reports no directly declared HandlesStatus annotation.",
+    "Construction succeeds because the annotation is still recorded in the handler class file.",
+    "Construction succeeds, but the first lookup fails when the annotation value is needed.",
+    "Compilation fails because annotation declarations must specify a retention policy."
+   ],
+   "answer": 0,
+   "explanation": "The default retention is CLASS. The annotation remains in the class file but is not visible to ordinary runtime reflection, so the constructor reports missing metadata."
+  },
+  {
+   "q": "A team adds @Inherited to HandlesStatus, makes InTransitHandler non-final, and passes an unannotated subclass to the unchanged HandlerRegistry. What happens?",
+   "options": [
+    "Construction succeeds because @Inherited copies the annotation onto the subclass declaration.",
+    "Construction succeeds because handler.getClass() resolves the nearest annotated superclass.",
+    "Construction fails because getDeclaredAnnotation still checks only the subclass itself.",
+    "Construction fails because @Inherited prevents annotation lookup on concrete handler types."
+   ],
+   "answer": 2,
+   "explanation": "@Inherited can affect Class.getAnnotation for superclass metadata. It does not change Class.getDeclaredAnnotation, and handler.getClass() returns the subclass."
+  },
+  {
+   "q": "A dashboard deployment requires a handler for every ShipmentStatus. The supplied list contains one correctly annotated InTransitHandler and nothing else. How should the registry make that requirement fail at startup?",
+   "options": [
+    "Before indexing the supplied handlers, verify that the list contains at least one handler.",
+    "After indexing the supplied handlers, verify that the map contains every value from ShipmentStatus.values().",
+    "After freezing the map, defer verification until requireHandler is first called for each status.",
+    "Before freezing the map, verify that every supplied handler declares a distinct status."
+   ],
+   "answer": 1,
+   "explanation": "The existing registry validates supplied handlers but permits missing statuses. A constructor check against all enum values enforces full coverage before serving requests."
+  },
+  {
+   "q": "Two instances of InTransitHandler are passed to the same registry. The team argues this is safe because both produce the same label. How does the implementation behave?",
+   "options": [
+    "It retains both handlers and chooses one when the label is requested.",
+    "It keeps the first handler because their labels are indistinguishable.",
+    "It replaces the first handler because the second claims the same status.",
+    "It rejects the second handler because the status is already in the index."
+   ],
+   "answer": 3,
+   "explanation": "The registry indexes by ShipmentStatus. putIfAbsent returns the existing handler for the duplicate key, and the constructor throws without comparing the handlers or their labels."
+  },
+  {
+   "q": "A stateful handler increments an ordinary shared counter each time displayLabel() runs. The registry publishes its map with Map.copyOf. What still needs attention?",
+   "options": [
+    "The registry must read the handler annotation again before each counter update.",
+    "The handler needs a concurrency policy because requests can share the same instance.",
+    "The registry must preserve EnumMap to make updates atomic for one status.",
+    "The handler needs to be copied because Map.copyOf leaves the map structurally mutable."
+   ],
+   "answer": 1,
+   "explanation": "Map.copyOf makes the map unmodifiable, not its values immutable or thread-safe. Concurrent callers can get the same handler and race on its mutable counter."
+  },
+  {
+   "q": "The team recompiles ShipmentStatus with ON_ROUTE in place of IN_TRANSIT, retaining the same code and position. It does not rebuild a handler whose class file still names IN_TRANSIT in @HandlesStatus. What can happen when the registry calls annotation.value()?",
+   "options": [
+    "It can return ON_ROUTE because the annotation resolves the unchanged declaration position.",
+    "It can return ON_ROUTE because the annotation resolves the unchanged external code.",
+    "It can throw EnumConstantNotPresentException because the stored constant name no longer exists.",
+    "It can return null because the missing enum name makes the annotation element optional."
+   ],
+   "answer": 2,
+   "explanation": "The class file stores the enum type and constant name, not the constant's ordinal or external code. Stable storage codes do not keep stale annotation metadata compatible."
+  }
+ ]
+}

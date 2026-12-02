@@ -1,0 +1,115 @@
+{
+ "title": "Liveness, Readiness and Startup Probes Quiz",
+ "questions": [
+  {
+   "q": "The startup probe has succeeded. The readiness probe reaches its success threshold before the liveness probe has recorded a result. All other Pod readiness requirements are met. What can happen?",
+   "options": [
+    "The Pod remains unready until liveness records its first success.",
+    "The Pod becomes ready only after another startup probe succeeds.",
+    "The Pod becomes ready without waiting for a liveness result.",
+    "The Pod remains unready until liveness reaches its failure threshold."
+   ],
+   "answer": 2,
+   "explanation": "Startup success lets the liveness and readiness probes run independently. A first successful liveness result is not a prerequisite for Pod readiness."
+  },
+  {
+   "q": "Boot refreshes its servlet application context successfully, but the rate-sheet runner then waits indefinitely without publishing a snapshot. Tomcat still responds promptly. What does the manifest do?",
+   "options": [
+    "Startup passes, liveness can keep passing, and readiness stays false.",
+    "Startup keeps failing because the runner has not published a snapshot.",
+    "Startup passes, but liveness fails until the runner has returned.",
+    "Startup passes and readiness passes as soon as Tomcat accepts connections."
+   ],
+   "answer": 0,
+   "explanation": "Boot marks liveness correct before invoking application runners. The startup probe targets that liveness signal, while readiness requires both Boot to accept traffic and a valid rate sheet. The runner needs its own deadline."
+  },
+  {
+   "q": "An expensive singleton initializer delays execution before `finishRefresh()`. During that delay, the kubelet gets a connection refusal. Which finding explains the refusal?",
+   "options": [
+    "Tomcat is listening, but MVC refuses connections until all runners finish.",
+    "Tomcat is listening, but the Service has not published a ready endpoint.",
+    "Tomcat defers opening the port until the readiness group first reports `UP`.",
+    "Boot has created Tomcat, but its start lifecycle has not opened the port."
+   ],
+   "answer": 3,
+   "explanation": "Boot creates embedded Tomcat in `onRefresh()` but removes its connectors there. The application port opens when `WebServerStartStopLifecycle` starts during `finishRefresh()`, after singletons are initialized."
+  },
+  {
+   "q": "A container starts ready. Its readiness probe has `failureThreshold: 2` and `successThreshold: 2`. The next five results are failure, failure, success, failure, success. When does readiness change?",
+   "options": [
+    "It turns false after the first result and stays false through the fifth.",
+    "It turns false after the second result and stays false through the fifth.",
+    "It turns false after the second result and true again after the third.",
+    "It turns false after the second result and true again after the fifth."
+   ],
+   "answer": 1,
+   "explanation": "The first two failures reach the failure threshold. Both later successes are isolated, so neither meets the requirement for two consecutive successes."
+  },
+  {
+   "q": "The rate sheet expires after Boot begins accepting traffic. The readiness probe has not yet reached its failure threshold, and a quote request arrives on an existing connection. What does the handler do?",
+   "options": [
+    "It returns `503` because the snapshot fails the handler's freshness check.",
+    "It returns `200` with the old rate until Boot changes its availability state.",
+    "It returns `200` with the old rate until Pod readiness changes.",
+    "It returns `503` only after the EndpointSlice update reaches Service routing."
+   ],
+   "answer": 0,
+   "explanation": "The handler checks the snapshot at request time. Neither Boot's availability state nor Kubernetes routing state overrides the freshness rule."
+  },
+  {
+   "q": "A background refresh fails while the current rate sheet is still valid. Boot remains in `ACCEPTING_TRAFFIC`. Which implementation follows the lesson's publication policy?",
+   "options": [
+    "Clear the store on refresh failure and leave liveness unchanged.",
+    "Keep the snapshot but fail readiness until a refresh succeeds.",
+    "Keep the snapshot unchanged and let its original expiry govern readiness.",
+    "Keep the snapshot and extend its expiry until a refresh succeeds."
+   ],
+   "answer": 2,
+   "explanation": "A failed refresh does not invalidate a still-usable snapshot or extend its lifetime. Readiness and the handler continue using that snapshot until it expires or a validated replacement is published."
+  },
+  {
+   "q": "A developer replaces the atomic snapshot with two independently updated fields: a volatile rate and a volatile expiry. Both fields are read once per quote. Which bug can still occur?",
+   "options": [
+    "A request can observe a partially written integer because rates are updated concurrently.",
+    "A request can pair the rate from one update with the expiry from another.",
+    "A request must read the previous rate and expiry together until the next update.",
+    "A request can no longer detect expiration unless the refresh code runs again."
+   ],
+   "answer": 1,
+   "explanation": "Visibility of each volatile field does not make the pair atomic. Publishing one immutable snapshot through `AtomicReference` keeps the rate and expiry from the same update together."
+  },
+  {
+   "q": "Direct requests to one Pod return readiness `503`. Its endpoint address still appears in the Service's EndpointSlice, and the Java process is running. Which observation confirms that the readiness update reached the EndpointSlice?",
+   "options": [
+    "The endpoint has `conditions.ready: true` and the restart count is unchanged.",
+    "The endpoint has `conditions.ready: false` and the restart count has increased.",
+    "The endpoint has `conditions.ready: true` and the restart count has increased.",
+    "The endpoint has `conditions.ready: false` and the restart count is unchanged."
+   ],
+   "answer": 3,
+   "explanation": "The EndpointSlice can retain the Pod's address and mark its endpoint unready. Readiness failure does not restart the container, so an unchanged restart count is consistent with that transition."
+  },
+  {
+   "q": "Actuator is on a separate management listener that stays responsive while the quote listener is stalled. What change lets the kubelet test traffic admission on the actual quote listener without moving the management listener?",
+   "options": [
+    "Keep probing the management readiness URL and increase its success threshold.",
+    "Enable Boot's additional probe paths and target `/readyz` on the application port.",
+    "Route the Service to the management port and keep probing the existing readiness URL.",
+    "Enable Boot's additional probe paths and target `/livez` for readiness on the application port."
+   ],
+   "answer": 1,
+   "explanation": "`management.endpoint.health.probes.add-additional-paths: true` exposes `/readyz` on the main server port. That path checks readiness on the listener that serves quotes; `/livez` answers a different question."
+  },
+  {
+   "q": "Cold starts pass comfortably. During peak traffic, some replicas miss several liveness probes and restart together; survivors then face heavier load. What is the best first response?",
+   "options": [
+    "Increase readiness success thresholds so recovering Pods stay out of routing for longer.",
+    "Add database health to liveness so the kubelet can identify the cause of the slowdown.",
+    "Measure CPU throttling and request saturation, then tune liveness against observed pauses.",
+    "Increase the startup window so busy replicas get more time before each liveness check."
+   ],
+   "answer": 2,
+   "explanation": "The health request competes for application resources. Load-related timeouts can look like a stuck process, and simultaneous restarts can worsen saturation. The startup window does not govern liveness after startup succeeds."
+  }
+ ]
+}

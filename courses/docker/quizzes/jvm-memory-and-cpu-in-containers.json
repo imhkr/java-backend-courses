@@ -1,0 +1,115 @@
+{
+ "title": "JVM Memory and CPU in Containers Quiz",
+ "questions": [
+  {
+   "q": "The bad-heap override sets both -Xms and -Xmx to 512 MiB in a 512 MiB container. Why can the process disappear before serving its first request?",
+   "options": [
+    "Setting -Xmx reserves physical pages immediately, so the heap ceiling alone exhausts the cgroup budget.",
+    "Setting -Xms imposes a minimum resident size on every process sharing the container's memory cgroup.",
+    "AlwaysPreTouch touches the initial heap's pages, so those charges plus non-heap use can exhaust the budget.",
+    "AlwaysPreTouch moves initial heap pages outside the heap limit, so HotSpot reports a Java heap allocation failure."
+   ],
+   "answer": 2,
+   "explanation": "With the initial heap sized to the whole container limit, touching its pages leaves no room for native memory or other cgroup charges. Linux can kill the process without a Java exception."
+  },
+  {
+   "q": "After a burst, GC.heap_info shows less used heap, but memory.current barely falls. Which interpretation fits both readings?",
+   "options": [
+    "Objects were reclaimed for reuse, but their backing pages can remain resident and charged to the cgroup.",
+    "Objects were reclaimed for reuse, so the kernel must have replaced every freed heap page with file cache.",
+    "Objects were reclaimed for reuse, but memory.current records a historical peak rather than the current charge.",
+    "Objects were reclaimed for reuse, so the cgroup must now be charging reserved virtual addresses as physical pages."
+   ],
+   "answer": 0,
+   "explanation": "Reclaiming objects frees space inside the heap. It does not necessarily release the backing pages to Linux, and memory.current measures the whole cgroup's current charge."
+  },
+  {
+   "q": "The baseline reports processors=2 and has cpu.max set to 150000 100000. With no tighter CPU constraint, which interpretation is correct?",
+   "options": [
+    "Linux grants two threads 150 ms each per period, and HotSpot reports how many can spend that allowance.",
+    "Linux grants a continuous allocation on two cores, and HotSpot reports the count after subtracting scheduler overhead.",
+    "Linux grants 150 ms in total per period, and HotSpot limits application executors to two runnable workers.",
+    "Linux grants 150 ms in total per period, and HotSpot rounds the quota-derived processor count up to two."
+   ],
+   "answer": 3,
+   "explanation": "The quota allows 150 ms of aggregate execution time per 100 ms period. HotSpot rounds the 1.5-CPU ratio up for its integer count, but that count does not cap application executors."
+  },
+  {
+   "q": "Two report workers start running together at the beginning of a 100 ms period. If each runs for 75 ms and nothing else uses CPU time, what can happen next at the baseline quota?",
+   "options": [
+    "They can each run for another 25 ms because unused wall-clock time remains in the period.",
+    "They can both be throttled until the next period because together they spent the 150 ms allowance.",
+    "They can each spend another 75 ms because the quota is tracked separately for each worker.",
+    "One can keep running until the period ends because having two processors protects one runnable worker."
+   ],
+   "answer": 1,
+   "explanation": "CPU time adds across workers: 75 ms plus 75 ms uses the entire allowance while 25 ms of wall-clock time remains. Linux can throttle both workers until the budget replenishes."
+  },
+  {
+   "q": "A reviewer claims the service runs at most two report handlers at once because Runtime.availableProcessors() returns two. What does the code actually allow?",
+   "options": [
+    "Four request tasks can run and 32 more can queue because both limits are set explicitly.",
+    "Four request tasks can run and 28 can queue because the queue capacity includes the active workers.",
+    "Two request tasks can run and 32 can queue because the processor count caps explicitly configured pools.",
+    "Four request tasks can run and 32 more can queue, after which AbortPolicy returns HTTP 503."
+   ],
+   "answer": 0,
+   "explanation": "The executor is configured with four workers and a separate 32-slot queue. AbortPolicy rejects excess tasks but does not turn that rejection into a deliberate HTTP response."
+  },
+  {
+   "q": "A lab override changes the processor count from two to eight using -XX:ActiveProcessorCount=8 while leaving Compose unchanged. What should you expect?",
+   "options": [
+    "The JVM reports two, some processor-based defaults can change, and both the quota and executor bounds stay fixed.",
+    "The JVM reports eight, the executor grows to eight workers, and the kernel quota stays fixed.",
+    "The JVM reports eight, some processor-based defaults can change, and both the quota and executor bounds stay fixed.",
+    "The JVM reports eight, the kernel grants more execution time, and the four-worker executor stays fixed."
+   ],
+   "answer": 2,
+   "explanation": "ActiveProcessorCount changes the count HotSpot exposes and uses for sizing defaults. It does not change cgroup controls or the literal worker count in the application."
+  },
+  {
+   "q": "In the same running container, nr_throttled and throttled_usec rise during a slow batch. What is the strongest conclusion those samples support?",
+   "options": [
+    "The slowest requests were throttled because each increase corresponds to a specific request waiting for CPU.",
+    "The quota is a plausible contributor, but the counters do not show which requests waited or why.",
+    "The service needs more CPU because any increase in throttling means its current quota cannot meet demand.",
+    "The quota caused the latency change because rising throttling counters rule out concurrent garbage collection delays."
+   ],
+   "answer": 1,
+   "explanation": "The counter deltas show cgroup throttling during the measured interval. They do not attribute it to specific requests or establish that throttling was the only source of delay."
+  },
+  {
+   "q": "A running service shows a rising max counter in memory.events but no increase in oom_kill. Why is memory pressure still worth investigating?",
+   "options": [
+    "The max counter records Java heap ceilings reached, so it can reveal GC pauses before a JVM allocation fails.",
+    "The kernel began deferring CPU scheduling at the memory ceiling, so memory events can replace CPU samples.",
+    "The max counter records peak resident bytes, so it can reveal a brief increase missed by memory.current.",
+    "The cgroup encountered its memory ceiling, and reclaim work can delay allocations even without a process kill."
+   ],
+   "answer": 3,
+   "explanation": "The max counter records encounters with the cgroup memory limit. Reclaim can allow the workload to continue while still adding latency; oom_kill separately counts killed processes."
+  },
+  {
+   "q": "After the bad-heap run, Docker reports exit code 137 and the logs contain no Java exception. What is the best next step before calling it an out-of-memory kill?",
+   "options": [
+    "Check whether the startup heap flags match memory.max and treat a match as proof.",
+    "Check Docker's OOMKilled state and any memory events captured before the cgroup disappeared.",
+    "Check whether the JVM wrote a heap dump and treat its absence as proof.",
+    "Check memory.current in a replacement container and compare that reading with the old limit."
+   ],
+   "answer": 1,
+   "explanation": "Exit code 137 commonly indicates SIGKILL, but it does not identify who sent the signal. Docker's OOMKilled state and memory events from the failed container provide relevant evidence."
+  },
+  {
+   "q": "During load, memory.current rises while heap use and the NMT summary diff stay nearly flat. What can you infer from the flat NMT diff?",
+   "options": [
+    "The extra charge must be heap growth because NMT accounts for every allocation outside the heap.",
+    "The extra charge must be kernel memory because flat committed totals prove process residency stayed flat.",
+    "Growth can still come from untracked native allocations, more resident pages, or other cgroup charges.",
+    "Growth can only come from another process because the diff includes all memory charged to Java."
+   ],
+   "answer": 2,
+   "explanation": "NMT tracks JVM categories in terms of reserved and committed memory. It is not an RSS measurement, does not cover every native allocation, and does not account for the entire cgroup."
+  }
+ ]
+}

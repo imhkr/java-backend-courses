@@ -1,0 +1,115 @@
+{
+ "title": "Executors and Thread Pools Quiz",
+ "questions": [
+  {
+   "q": "Each task in the eight-worker quote pool launches one asynchronous carrier request and immediately returns. Which change caps in-flight carrier requests at eight?",
+   "options": [
+    "Limit the queue to eight entries and free a slot whenever a worker launches a request.",
+    "Reserve one of eight slots at task start and release it when the client returns a request handle.",
+    "Reserve one of eight slots before launching a request and release it only when that request actually ends.",
+    "Give each worker a separate client and let it launch only one request per task it runs."
+   ],
+   "answer": 2,
+   "explanation": "A worker becomes available as soon as the launch task returns, even if the request is still in flight. The limit must cover the lifetime of the request itself."
+  },
+  {
+   "q": "A running ThreadPoolExecutor has a core size of four, a maximum of 16, a queue capacity of 100, and AbortPolicy. Four workers are occupied and 99 tasks are queued. No existing task finishes while two more tasks are submitted in sequence. How are the new tasks admitted?",
+   "options": [
+    "The first task joins the queue; the second is assigned directly to a fifth worker.",
+    "The first task is assigned to a fifth worker; the second fills the last queue slot.",
+    "The first task joins the queue; the second is rejected because no queue slot remains.",
+    "The first task is assigned to a fifth worker; the second is assigned to a sixth."
+   ],
+   "answer": 0,
+   "explanation": "Once the core size is reached, the executor tries the queue before adding workers. The first task fills the final queue slot. The second cannot queue, so the executor gives it to a new worker."
+  },
+  {
+   "q": "During submit on the bounded quote pool, execute successfully offers a FutureTask to the queue. Another thread calls shutdown() before execute rechecks the pool state, and execute then successfully removes that wrapper. What does the submitting thread observe?",
+   "options": [
+    "It receives a cancelled Future because removing the wrapper also cancels the task.",
+    "It receives a pending Future because the queue offer already committed the submission.",
+    "It receives a failed Future whose get reports the shutdown as a task failure.",
+    "It gets RejectedExecutionException from submit before any Future is returned to it."
+   ],
+   "answer": 3,
+   "explanation": "A successful queue offer is not the final admission decision. If the recheck finds that the pool has shut down and can still remove the wrapper, AbortPolicy throws in the submitting thread."
+  },
+  {
+   "q": "The quote pool accepts a Callable, but the Callable itself throws RejectedExecutionException on a worker. What does checkout observe from submit and then get?",
+   "options": [
+    "submit throws RejectedExecutionException because the callable's unchecked exception propagates back to the submitting thread.",
+    "submit returns a Future; get throws ExecutionException with RejectedExecutionException as its cause.",
+    "submit returns a Future; get throws RejectedExecutionException directly, with no exception wrapping it.",
+    "submit returns a Future; get throws CancellationException because the callable ended without returning a value."
+   ],
+   "answer": 1,
+   "explanation": "The pool admitted the task, so this is not a submission rejection. FutureTask captures the callable's failure, and get reports that failure as the cause of ExecutionException."
+  },
+  {
+   "q": "Checkout writes a field on a mutable input before submitting a task that reads it. Checkout then edits the same field without coordination. The task writes a field on a separate result object and returns it. Which visibility guarantees can checkout rely on after a successful Future.get()?",
+   "options": [
+    "Submission orders the initial input write, and get orders the result write; neither makes the later input edit safe.",
+    "Submission orders both input writes before the task reads, and get orders the task's result write before checkout reads.",
+    "Submission publishes a snapshot of the input, and get publishes the result without exposing the later input edit.",
+    "Submission orders the initial input write, but checkout needs a separate lock to see the task's result write."
+   ],
+   "answer": 0,
+   "explanation": "Actions before submission happen-before actions in the task, and the task's actions happen-before actions after the corresponding get. Those handoffs neither copy the input nor synchronize an edit made after submission."
+  },
+  {
+   "q": "DeadlineQuotes.quote starts with 300 ms remaining. Submission takes 20 ms, and checkout enters timed get immediately afterward. The worker begins the task 110 ms after submit returns. If the carrier call must fit within the same deadline, which budgets should checkout and the worker use?",
+   "options": [
+    "Allow 300 ms for get and at most 190 ms for the carrier call.",
+    "Allow 280 ms for get and at most 190 ms for the carrier call.",
+    "Allow 280 ms for get and at most 170 ms for the carrier call.",
+    "Allow 300 ms for get and at most 170 ms for the carrier call."
+   ],
+   "answer": 2,
+   "explanation": "The caller subtracts the 20 ms spent submitting before it waits. By the time the worker starts, another 110 ms has elapsed, leaving 170 ms for the carrier call."
+  },
+  {
+   "q": "All eight quote workers are held busy, and all 32 queue slots are full. Checkout successfully calls cancel(true) on a Future that is still queued but does not call remove. What happens to the next submission while the workers remain busy?",
+   "options": [
+    "The next task queues because successful cancellation immediately frees the cancelled task's waiting slot.",
+    "The next task is rejected because the cancelled wrapper still occupies its waiting slot.",
+    "The next task queues because submission can overwrite a cancelled wrapper without first removing it.",
+    "The next task is rejected because the cancelled future stays pending until a worker takes it."
+   ],
+   "answer": 1,
+   "explanation": "Cancelling a queued FutureTask completes the future as cancelled and prevents its callable from running. It does not remove the wrapper from the executor's queue, so capacity is not freed until the wrapper is removed or taken."
+  },
+  {
+   "q": "A carrier call is already running in an operation that does not respond to interruption. Checkout calls cancel(true), and it returns true. What can happen immediately afterward?",
+   "options": [
+    "The future remains pending, but the pool frees the worker as soon as cancellation succeeds.",
+    "The future remains pending, and the worker stays occupied until it acknowledges the interrupt.",
+    "The future is cancelled, and the pool can reuse the worker before the operation returns.",
+    "The future is cancelled, but the worker can remain occupied until the carrier operation returns."
+   ],
+   "answer": 3,
+   "explanation": "Successful cancellation changes the future's state and requests interruption. It does not force the running operation to exit, so the worker can remain occupied after the future is done."
+  },
+  {
+   "q": "Checkout calls pool.submit(carrierCall).get(300, TimeUnit.MILLISECONDS). The pool is running with all eight workers already making carrier calls and all 32 queue slots full. If AbortPolicy is replaced with CallerRunsPolicy, what can happen?",
+   "options": [
+    "Checkout waits for a queue slot inside submit, then starts the timed get once the task is queued.",
+    "Checkout runs the carrier call inline before get begins, potentially making a ninth call concurrently.",
+    "Checkout gets a rejection from submit because all workers are busy and the queue has no room.",
+    "Checkout receives a pending future immediately, and get enforces the timeout while a worker becomes free."
+   ],
+   "answer": 1,
+   "explanation": "CallerRunsPolicy runs the task on the submitting thread when the running pool can't admit it. That puts the carrier call outside the eight-worker limit and before the timed get can begin."
+  },
+  {
+   "q": "QuotePoolShutdown.stop reaches shutdownNow(), which returns queued FutureTask wrappers. The final awaitTermination returns false. What does stop guarantee at that point?",
+   "options": [
+    "Every future for accepted work is cancelled, but the worker threads may still be shutting down.",
+    "The returned queued futures remain pending, but all workers have finished once shutdownNow returns.",
+    "The returned queued futures are cancelled, but termination of the worker threads has not been confirmed.",
+    "The returned queued futures are cancelled, and the final wait confirms that no carrier call remains active."
+   ],
+   "answer": 2,
+   "explanation": "The helper explicitly cancels futures for work drained from the queue. For running work, shutdownNow only attempts interruption, and a false result means the final wait did not confirm termination."
+  }
+ ]
+}

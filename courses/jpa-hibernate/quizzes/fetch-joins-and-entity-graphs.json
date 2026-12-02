@@ -1,0 +1,115 @@
+{
+ "title": "Fetch Joins and Entity Graphs Quiz",
+ "questions": [
+  {
+   "q": "A support screen reads 50 orders and iterates each order's lines. SQL logging shows one order select and 50 line selects. Why is changing the lines mapping to EAGER a poor targeted fix?",
+   "options": [
+    "It keeps unrelated reads unchanged but adds a line select before each order getter.",
+    "It applies only to orders returned by ID, leaving this list query unchanged.",
+    "It changes the default for unrelated reads without guaranteeing a single SQL statement.",
+    "It changes the lines into joined rows that Hibernate can no longer assemble into orders."
+   ],
+   "answer": 2,
+   "explanation": "An eager mapping changes the loading requirement for every read of the entity. Hibernate can satisfy that requirement with secondary selects, so the change does not guarantee one statement."
+  },
+  {
+   "q": "A JPQL query selects ord and uses join ord.customer buyer to filter by buyer.displayName. What does that regular join guarantee about ord.customer on a returned order?",
+   "options": [
+    "The predicate can use customer data, but the join does not require relationship initialization.",
+    "The customer is initialized because the predicate reads one of its mapped attributes.",
+    "The customer is initialized because the order's foreign key cannot be null.",
+    "The customer remains uninitialized until accessed, even if already loaded in the persistence context."
+   ],
+   "answer": 0,
+   "explanation": "A regular join can determine which orders match without instructing Hibernate to initialize their customer relationship. A fetch join adds that instruction."
+  },
+  {
+   "q": "A developer changes left join fetch ord.lines to join fetch ord.lines in findDetailWithJoins. What happens when OrderReader.detailWithFetchJoin(102) runs against the fixture?",
+   "options": [
+    "It returns a detail with empty lines because the order ID still matches.",
+    "It returns a detail with empty lines after issuing a secondary line select.",
+    "It fails because mapping the customer triggers a lazy load outside the transaction.",
+    "It throws NoSuchElementException because the repository returns an empty Optional."
+   ],
+   "answer": 3,
+   "explanation": "Order 102 has no lines, so the inner join removes it from the result. The service throws when the repository returns an empty Optional."
+  },
+  {
+   "q": "Suppose PurchaseOrder.customer is mapped EAGER, but a query applies a graph listing only lines. What difference do FETCH and LOAD make for the unlisted customer under the graph rules?",
+   "options": [
+    "FETCH retains the eager mapping, while LOAD treats customer as lazy for that read.",
+    "FETCH treats customer as lazy, while LOAD retains its mapped eager behavior.",
+    "Both retain the eager mapping, but only FETCH requires customer to use a join.",
+    "Both treat customer as lazy, but only LOAD permits the provider to load it anyway."
+   ],
+   "answer": 1,
+   "explanation": "A FETCH graph treats unlisted attributes as lazy, while a LOAD graph preserves their mapped or default behavior. The provider may still fetch additional state."
+  },
+  {
+   "q": "A FETCH graph lists lines with no nested graph. Must Hibernate initialize each line's lazy purchaseOrder relationship as part of applying that graph?",
+   "options": [
+    "No; the target's default fetch graph applies, so the lazy back-reference is not required.",
+    "Yes; a fetched collection always initializes the back-reference that owns its foreign key.",
+    "Yes; naming a collection loads every mapped relationship reachable from its elements.",
+    "No; omitting a nested graph means the collection is loaded as line IDs only."
+   ],
+   "answer": 0,
+   "explanation": "Without a nested graph, the target's default fetch graph applies. Listing lines does not recursively require every relationship on OrderLine to be initialized."
+  },
+  {
+   "q": "For order 101, what does the explicit fetch join return at the SQL and Java layers?",
+   "options": [
+    "One SQL row and one managed order whose lines contain both items.",
+    "Two SQL rows and two managed orders, each holding one line item.",
+    "Two SQL rows and one managed order whose lines contain both items.",
+    "Two SQL rows and two references to the same order in the Java query result."
+   ],
+   "answer": 2,
+   "explanation": "Each line contributes a joined row, so the order and customer columns repeat. Hibernate reuses the managed order while assembling its collection and removes duplicate root references from the Java query result."
+  },
+  {
+   "q": "An engineer tests findDetailById in the same persistence context immediately after findDetailWithJoins for the same ID. DTO mapping issues no further selects. What change makes the graph test informative?",
+   "options": [
+    "Repeat both reads in the same context and compare the identity of returned entities.",
+    "Run each read in a fresh persistence context and compare SQL through DTO mapping.",
+    "Run both reads in reverse order and inspect SQL only during the second DTO mapping.",
+    "Record only the selects issued after both repository methods have returned their entities."
+   ],
+   "answer": 1,
+   "explanation": "The first read can leave the relationships initialized in the persistence context. Use a fresh context for each method and examine SQL during both the repository call and DTO mapping."
+  },
+  {
+   "q": "One order has 40 lines and 15 notes. The two sibling collections are changed from bags to sets, and a query successfully fetch-joins both. How many joined SQL rows can that order still produce?",
+   "options": [
+    "40 rows, because the larger collection determines the result size.",
+    "1 row, because the set mappings remove duplicates before transfer.",
+    "55 rows, because each collection element contributes exactly one row.",
+    "600 rows, because each line can be paired with each note."
+   ],
+   "answer": 3,
+   "explanation": "Changing the mappings can avoid the multiple-bag exception, but it does not change the SQL pairing: 40 lines multiplied by 15 notes gives 600 rows."
+  },
+  {
+   "q": "A page method must return at most 20 orders with complete lines, without loading details for every matching order. Which query sequence fits?",
+   "options": [
+    "Fetch all matching orders and lines, then take the first 20 distinct order IDs.",
+    "Limit ordered order IDs, then fetch-join details for those IDs without a limit.",
+    "Limit the collection fetch join, then remove duplicate order references in Java.",
+    "Limit ordered line IDs, then fetch complete details for the orders owning those lines."
+   ],
+   "answer": 1,
+   "explanation": "The ID query limits a result with one row per order. The unrestricted fetch query for those IDs then loads complete collections without applying a limit to the joined rows."
+  },
+  {
+   "q": "The ID query returns [101, 102, 103], but findDetailsForIds returns the managed orders in the order [103, 101, 102]. What does the lesson's service do to preserve the requested order?",
+   "options": [
+    "It relies on the database to reorder rows according to the IN parameter.",
+    "It iterates the map values in the order Hibernate initialized the collections.",
+    "It indexes the fetched orders by ID, then builds details in the first query's sequence.",
+    "It sorts the lines in each detail and preserves the second query's root order."
+   ],
+   "answer": 2,
+   "explanation": "An IN predicate tests membership, not order. The service looks up each fetched order while iterating the ID list from the first query."
+  }
+ ]
+}

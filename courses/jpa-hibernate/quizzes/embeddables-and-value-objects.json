@@ -1,0 +1,115 @@
+{
+ "title": "Embeddables and Value Objects Quiz",
+ "questions": [
+  {
+   "q": "A customer edits the address book entry called Home. Checkout must still find Home by the same ID, but past orders must keep their original shipping details. Which model fits?",
+   "options": [
+    "Give the saved entry an ID and have each order reference that entry.",
+    "Embed the saved entry in the customer and locate it by its address text.",
+    "Give the saved entry an ID and embed the checkout address in each order.",
+    "Store each address as an entity and share its ID for matching address text."
+   ],
+   "answer": 2,
+   "explanation": "The saved entry has identity that survives edits. The embedded checkout address records the contents used for one order without making that order follow later edits."
+  },
+  {
+   "q": "A HashSet receives three Address values in order: (\" 12 Oak Street \", \"Portland\", \"04101\"), (\"12 Oak Street\", \" Portland \", \"04101\"), and (\"12 Oak St\", \"Portland\", \"04101\"). Which add calls return true?",
+   "options": [
+    "The first and third calls.",
+    "The first and second calls.",
+    "Only the first call.",
+    "All three of the calls."
+   ],
+   "answer": 0,
+   "explanation": "The constructor strips leading and trailing whitespace, so the first two addresses compare equal and have the same hash code. It does not normalize abbreviations, so the third is a distinct value."
+  },
+  {
+   "q": "A developer replaces a shipping method's three String parameters with one Address parameter. What mistake can still occur even if every Address was constructed successfully?",
+   "options": [
+    "The caller passes a bare postal code where the method expects an address.",
+    "The caller changes the embedded city's text through the address's city accessor.",
+    "The callee receives a null city because a blank city passes construction.",
+    "The caller passes the complete billing address to the shipping method."
+   ],
+   "answer": 3,
+   "explanation": "The parameter groups the fields, but both roles use the same Java type. A valid billing Address is still a valid argument to a method that expects an Address."
+  },
+  {
+   "q": "A mapped order overrides street and city for both embedded addresses but omits both postal-code overrides. With the column naming shown in the lesson, what happens at startup?",
+   "options": [
+    "Hibernate maps each postal code to a column prefixed with its owning field name.",
+    "Hibernate rejects the mapping because both postal codes claim the same writable column.",
+    "Hibernate maps both postal codes to one column and treats the billing mapping as read-only.",
+    "Hibernate accepts the mapping but rejects inserts when the two postal-code values differ."
+   ],
+   "answer": 1,
+   "explanation": "Without overrides, both postalCode attributes retain the same writable postal_code column mapping. Hibernate detects the conflict when building the mapping, before it sees any order values."
+  },
+  {
+   "q": "The original Address mapping uses @Column(name = \"postal_code\", nullable = false, length = 20). Which shipping override targets the right attribute and preserves both constraints in the replacement mapping?",
+   "options": [
+    "Use name = \"postalCode\" and a column named \"shipping_postal_code\" with nullable = false and length = 20.",
+    "Use name = \"postal_code\" and a column named \"shipping_postal_code\" with nullable = false and length = 20.",
+    "Use name = \"postalCode\" and a column named \"shipping_postal_code\" with length = 20, inheriting nullability.",
+    "Use name = \"shippingAddress.postalCode\" and a column named \"shipping_postal_code\" with nullable = false and length = 20."
+   ],
+   "answer": 0,
+   "explanation": "On the shippingAddress field, the override names the Java attribute postalCode within Address. The nested Column replaces its mapping, so it explicitly repeats nullability and length."
+  },
+  {
+   "q": "An importer inserts an order whose shipping_city contains only three spaces. The row satisfies the SQL definition in the lesson. What should a fresh load of that order do?",
+   "options": [
+    "Reject the row because the mapping treats whitespace-only text as a null city.",
+    "Reject the row because Hibernate passes the city to the public Address constructor.",
+    "Populate the shipping address with the spaces stored in the city column.",
+    "Populate the shipping address with an empty city after applying the constructor's stripping rule."
+   ],
+   "answer": 2,
+   "explanation": "The SQL definition rejects NULL but permits a string of spaces. With field access, Hibernate populates the field without calling the public constructor that strips and validates the text."
+  },
+  {
+   "q": "In the lesson's snapshot-based setup, a transaction loads an order and replaces its shipping address with a different Address instance containing the same three stored values. Nothing else changes. What should flush do?",
+   "options": [
+    "Update the order row because the replacement has a different Java object identity.",
+    "Skip the order update because the mapped shipping values have not changed.",
+    "Update only the shipping columns because the embedded reference was reassigned.",
+    "Update the order unless the replacement is also assigned to the billing field."
+   ],
+   "answer": 1,
+   "explanation": "Hibernate compares the mapped parts of the embedded value with the loaded snapshot. A different object reference does not make the order dirty when all those parts match."
+  },
+  {
+   "q": "Only the shipping city changes on a managed order. Before commit, SQL logging shows an UPDATE for purchase_orders that also sets the billing columns. What explains this?",
+   "options": [
+    "The embedded mappings share a snapshot, so Hibernate detected a billing change too.",
+    "Hibernate postponed dirty checking until after issuing its standard order update.",
+    "The billing overrides affect reads only, so Hibernate writes the columns together.",
+    "Dirty checking detected a shipping change, but the update can include unchanged columns."
+   ],
+   "answer": 3,
+   "explanation": "Detecting which state changed and choosing which columns to put in an UPDATE are separate decisions. The default mapping can write billing columns even when their values are unchanged."
+  },
+  {
+   "q": "A service loads order 42, replaces its shipping address without flushing, and calls find for order 42 again in the same persistence context. What can the second find do?",
+   "options": [
+    "Return a new order containing the original address because no flush occurred.",
+    "Return the managed order with its replacement address without another SELECT.",
+    "Reload the row and replace the managed order's address with the stored address.",
+    "Flush the replacement before it can return the already managed order instance."
+   ],
+   "answer": 1,
+   "explanation": "The persistence context already tracks that entity type and ID. The second find can reuse the managed instance, which already has the replacement address in memory."
+  },
+  {
+   "q": "A transaction changes the shipping address and calls flush(). PostgreSQL executes the UPDATE, but the transaction then rolls back. What does a later transaction read from the row?",
+   "options": [
+    "The replacement shipping address, because explicit flush makes changes permanent.",
+    "The replacement shipping address, because rollback only reverses unflushed changes.",
+    "The original shipping address, because the flushed UPDATE was not committed.",
+    "The original shipping address only if the persistence context was cleared before rollback."
+   ],
+   "answer": 2,
+   "explanation": "Flush issues SQL within the current transaction; it does not commit that transaction. Rolling back undoes the flushed UPDATE regardless of whether the persistence context was cleared."
+  }
+ ]
+}

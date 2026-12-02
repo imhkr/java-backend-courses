@@ -1,0 +1,115 @@
+{
+ "title": "Helm Quiz",
+ "questions": [
+  {
+   "q": "Production revision 12 rolls back to revision 10, which used chart version 0.3.0 and image tag 2.4.1. Which identifiers should you expect after a successful rollback?",
+   "options": [
+    "Revision 10 becomes current again, using chart 0.3.0 and image 2.4.1.",
+    "Revision 12 stays current, but now uses chart 0.3.0 and image 2.4.1.",
+    "Revision 13 becomes current, using chart 0.3.0 and image 2.4.1.",
+    "Revision 13 becomes current, using chart 0.3.1 and image 2.4.1."
+   ],
+   "answer": 2,
+   "explanation": "Rollback uses the target revision's stored manifest for a new release operation. It advances release history without bumping the chart version or changing the image specified in that manifest."
+  },
+  {
+   "q": "Chart defaults set a CPU request of 250m, a memory request of 384Mi, a memory limit of 768Mi, and a two-item list. Production overrides only the CPU request to 500m and supplies a one-item list. What does Helm use?",
+   "options": [
+    "CPU request 500m, both original memory settings, and the production list alone.",
+    "CPU request 500m, both original memory settings, and both lists concatenated.",
+    "CPU request 500m, the original memory limit only, and the production list alone.",
+    "CPU request 500m, the original memory request only, and both lists concatenated."
+   ],
+   "answer": 0,
+   "explanation": "Helm merges nested maps, so changing the CPU request does not erase either memory setting. An override replaces a list rather than appending to it."
+  },
+  {
+   "q": "A production override uses `replicaCount: \"3\"` and a correctly formatted image tag that does not exist in the registry. What happens when Helm renders the chart with the lesson's values schema?",
+   "options": [
+    "Rendering succeeds because the replica value looks numeric; the missing tag fails during image pull.",
+    "Rendering fails on the image tag because Helm checks the registry before evaluating the templates.",
+    "Rendering reports both problems because schema validation checks value types and image availability.",
+    "Rendering fails on the replica value because it is a string; the schema cannot detect the missing tag."
+   ],
+   "answer": 3,
+   "explanation": "The schema requires an integer in the merged values, and quoting `3` makes it a string. The image tag only has to be a nonempty string; schema validation does not query the registry."
+  },
+  {
+   "q": "An installed chart uses a shared helper for the Deployment selector, Pod labels, and Service selector. A developer adds `app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}` to that helper and upgrades the release. What is the primary bug?",
+   "options": [
+    "The Service selector is immutable, so the API rejects any change to its label set.",
+    "The Deployment selector changes, so the API rejects the update despite matching Pod labels.",
+    "The Pod labels conflict with the Service selector, so the new Pods never become backends.",
+    "The existing ReplicaSet adopts the new selector, so Kubernetes skips creating a new ReplicaSet."
+   ],
+   "answer": 1,
+   "explanation": "Adding a label to the Deployment selector changes an immutable field. Using the same helper for Pod labels keeps the new manifest internally consistent but does not make the update legal."
+  },
+  {
+   "q": "The Deployment's container port keeps the name `http` but changes from 8080 to 9090, and the application now listens on 9090. The Service keeps `port: 80` and `targetPort: http`. What happens once the new Pods are ready?",
+   "options": [
+    "Clients still use Service port 80, and both Service traffic and readiness probes target port 9090.",
+    "The Service sends traffic to port 9090, but the probe still uses the old numeric port.",
+    "Clients must switch to Service port 9090 because `targetPort` also sets the client-facing port.",
+    "The probe uses port 9090, but the Service still sends requests to the original port 8080."
+   ],
+   "answer": 0,
+   "explanation": "The Service exposes port 80 independently of the backend port. Both its target and the readiness probe refer to the named container port `http`, which now resolves to 9090 on the new Pods."
+  },
+  {
+   "q": "`helm lint`, `helm template`, and `kubectl apply --dry-run=server` all succeed with the production inputs. What has the last command established that the first two have not?",
+   "options": [
+    "Helm's upgrade will apply the same changes successfully, though the Java process might fail readiness.",
+    "The cluster has spare capacity for the rollout, though the application might fail its smoke test.",
+    "The API server accepts the dry-run apply requests without persisting them or testing the rollout.",
+    "The rendered objects were stored in the target namespace, though no containers were started."
+   ],
+   "answer": 2,
+   "explanation": "The server dry run exercises the target API server under `kubectl apply` semantics. It does not persist resources, reproduce Helm's update logic, or prove that the resulting Pods can start."
+  },
+  {
+   "q": "Helm records a pending revision. The API server then accepts a Service update but rejects the Deployment update. No rollback is configured. Which outcome is possible?",
+   "options": [
+    "The revision is marked failed and the API server automatically restores the prior Service spec.",
+    "The revision is marked failed while the Service change remains and the Deployment keeps its prior spec.",
+    "The revision is marked deployed because the Service was accepted, despite the rejected Deployment update.",
+    "The pending revision prevents the API server from persisting either change until both pass validation."
+   ],
+   "answer": 1,
+   "explanation": "Helm can record the attempt as failed, but Kubernetes does not apply all release resources in one transaction. A successful Service update can outlive a rejected Deployment update."
+  },
+  {
+   "q": "The CI runner is killed after the API server accepts a new Pod template but before Helm records the upgrade outcome. Which observation is consistent with that sequence?",
+   "options": [
+    "The revision stays pending, and the Deployment controller waits for Helm before creating new Pods.",
+    "The revision becomes deployed automatically when Kubernetes marks the new Pods ready.",
+    "The revision becomes failed automatically, while Kubernetes restores the last deployed Pod template.",
+    "The revision stays pending, but Kubernetes continues the rollout from the accepted Deployment spec."
+   ],
+   "answer": 3,
+   "explanation": "Kubernetes controllers act on the accepted Deployment spec without waiting for the Helm client. They do not update Helm's release history, so the status can remain pending even after the rollout progresses."
+  },
+  {
+   "q": "A production upgrade times out. The old Pods are still ready, and the new Pods are pending with events reporting insufficient CPU. What is the best next step?",
+   "options": [
+    "Increase the Helm timeout and retry with the same requests so the campaign has more observation time.",
+    "Check capacity for old and new Pods together, then correct the CPU shortfall or choose a compatible rollback.",
+    "Lower the new Pods' memory limit so the scheduler can place them without changing CPU requests.",
+    "Relax the readiness probe and retry so the new Pods can become eligible for Service traffic."
+   ],
+   "answer": 1,
+   "explanation": "The scheduler cannot place the new Pods with the available CPU. A longer wait, a different readiness probe, or a lower memory limit does not resolve that scheduling constraint."
+  },
+  {
+   "q": "An emergency Helm upgrade set production to five replicas. The chart default is two, and the reviewed production file now sets only the CPU request. Which invocation produces a desired replica count of two?",
+   "options": [
+    "Use `--reuse-values` with `-f deploy/prod.yaml` so the production file clears absent overrides.",
+    "Use `--reuse-values` with the new image tag so changing the image resets the replica count.",
+    "Use `--reset-values` with `-f deploy/prod.yaml` so the chart default supplies the replica count.",
+    "Use `--reset-values` with `--set replicaCount=5` so the chart default takes precedence over the flag."
+   ],
+   "answer": 2,
+   "explanation": "`--reset-values` starts from chart defaults. Since the production file does not override the replica count, the default of two remains; `--reuse-values` would preserve the earlier override."
+  }
+ ]
+}

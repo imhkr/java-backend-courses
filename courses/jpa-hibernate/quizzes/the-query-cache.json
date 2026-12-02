@@ -1,0 +1,115 @@
+{
+ "title": "The Query Cache Quiz",
+ "questions": [
+  {
+   "q": "Every ShippingMethod entity is warm in the second-level entity cache, but query caching is off. Which work does the shipping projection still send to PostgreSQL?",
+   "options": [
+    "Loading the entity state for the identifiers already in the persistence context.",
+    "Resolving the matching identifiers, then assembling the projection from cached entities.",
+    "Selecting the matching column values in the order specified by the query.",
+    "Checking the latest table-change markers before reading the cached projection."
+   ],
+   "answer": 2,
+   "explanation": "The entity cache answers lookups by ID. It cannot identify which delivery methods match a country and enabled flag, determine their order, or supply the row data for this uncached projection."
+  },
+  {
+   "q": "A cold FR lookup returns no options. A second transaction makes the same lookup before expiry, with no intervening writes or evictions. What should Hibernate do?",
+   "options": [
+    "Count a cache hit and return an empty list without running the select.",
+    "Count a cache miss and rerun the select because no rows were stored.",
+    "Count a cache hit but rerun the select to confirm the absence of rows.",
+    "Count a cache miss but return an empty list using the timestamps region."
+   ],
+   "answer": 0,
+   "explanation": "An empty result is valid cached result data. Hibernate can return it without running the select again as long as the entry passes timestamp validation."
+  },
+  {
+   "q": "A teammate removes setCacheable(true) but keeps the named region, the read-only transaction, and the global cache settings. What happens to this reader?",
+   "options": [
+    "It reads existing entries from the named region but stops putting new entries.",
+    "It puts new entries in the named region but no longer reads them.",
+    "It reads and writes the named region because selecting it opts the query in.",
+    "It bypasses query result caching because the individual query no longer opts in."
+   ],
+   "answer": 3,
+   "explanation": "Global settings make query caching available, and the region name identifies where entries would go. Neither the region name nor the read-only transaction makes an individual query cacheable."
+  },
+  {
+   "q": "Only the unpaged DE lookup is cached. In the same region, a first-page DE lookup would return all the same rows, and an unpaged FR lookup has the same SQL text as the original. Which lookups can reuse the existing entry?",
+   "options": [
+    "Only the first-page DE lookup, because its returned rows would be identical.",
+    "Neither lookup, because pagination bounds and parameter bindings distinguish the keys.",
+    "Only the unpaged FR lookup, because its SQL and pagination bounds match.",
+    "Both lookups, because they use the same region and depend on the same table."
+   ],
+   "answer": 1,
+   "explanation": "Hibernate builds the key before it knows what rows will come back. The page bounds distinguish the paged DE request, and the bound country value distinguishes the FR request."
+  },
+  {
+   "q": "A bulk JPQL mutation disables a DE shipping method and commits. The region still physically holds an older FR entry. Why does the next FR lookup miss?",
+   "options": [
+    "The result predates a change marker for a query space it depends on.",
+    "The bulk mutation changes the SQL plan, so the FR key no longer matches.",
+    "The bulk mutation changes the region namespace for every cached country lookup.",
+    "The result shares a country filter with the mutation, so Hibernate rejects it."
+   ],
+   "answer": 0,
+   "explanation": "The FR query depends on the same table as the DE mutation. Hibernate checks table-level change markers, so it can reject a stale entry without removing it or evaluating the affected row against the FR predicate."
+  },
+  {
+   "q": "An engineer gives the timestamps region a one-minute TTL and leaves the result region at five minutes. What correctness problem can this introduce?",
+   "options": [
+    "A surviving result automatically gets its timestamp reset when the marker expires.",
+    "A fresh result will always miss as soon as its query-space marker expires.",
+    "A stale result can outlive the marker Hibernate needs to reject it.",
+    "A surviving result can only be read after its original transaction is reopened."
+   ],
+   "answer": 2,
+   "explanation": "The timestamp markers are evidence of changes. Letting that evidence expire while an older result still exists can leave Hibernate without the information it needs to recognize the result as stale."
+  },
+  {
+   "q": "A read-write transaction changes a managed ShippingMethod and then runs the cacheable projection under flush rules that require the change to be visible. What must happen before an old cached result can be accepted?",
+   "options": [
+    "Hibernate must assemble the cached records and merge in the managed entity's state.",
+    "Hibernate must apply the required flush, which can make the old entry stale.",
+    "Hibernate must use a transaction-specific key to keep the old entry isolated.",
+    "Hibernate must defer the pending update until the projection has finished assembling."
+   ],
+   "answer": 1,
+   "explanation": "Query caching does not override the session's flush rules. Flushing the pending change lets Hibernate track the affected space before deciding whether an older entry is usable."
+  },
+  {
+   "q": "You replace the ShippingOption projection with a query that returns ShippingMethod entities. A warm execution records a query cache hit but still sends entity-loading SQL. Which explanation fits?",
+   "options": [
+    "A full layout caches identifiers only, so entity attributes always come from PostgreSQL.",
+    "A shared result region requires PostgreSQL to validate the stored entity state.",
+    "A query cache hit covers plan preparation only, so the list select still runs.",
+    "A shallow layout can cache identifiers while entity state still needs database loading."
+   ],
+   "answer": 3,
+   "explanation": "A shallow layout can leave Hibernate with identifiers but no entity state. The hit skips the original list select, but Hibernate may still need SQL for state that neither the persistence context nor the second-level entity cache supplies."
+  },
+  {
+   "q": "The Hibernate writer is replaced with a standalone JdbcTemplate update inside a Spring transaction. After commit, a warm DE lookup still shows the disabled method. Which diagnosis fits the lesson?",
+   "options": [
+    "The read-only reader transaction prevents Hibernate from seeing any committed catalog changes.",
+    "The database commit did not update Hibernate's query-space timestamps for the table.",
+    "The query cache is holding a managed entity that the JDBC update failed to detach.",
+    "The query plan retained the old enabled value when the named region warmed up."
+   ],
+   "answer": 1,
+   "explanation": "Spring's transaction commits the JDBC update, but Hibernate did not execute the mutation and does not automatically learn which query space changed. The cached projection can therefore still pass validation."
+  },
+  {
+   "q": "A native mutation run through Hibernate updates another table, and a trigger also updates shipping_method. The trigger side effect is not declared. What adjustment lets this mutation participate in invalidating the shipping query?",
+   "options": [
+    "Mark ShippingMethod as entity-cacheable so managed state can detect trigger-side changes.",
+    "Move the shipping reader to the default region so trigger effects are included.",
+    "Declare ShippingMethod as a synchronized entity on the native mutation Hibernate executes.",
+    "Clear the writer's persistence context so query timestamps reflect the trigger changes."
+   ],
+   "answer": 2,
+   "explanation": "Adding ShippingMethod as a synchronized entity class declares its mapped query spaces to Hibernate. This works for the native mutation Hibernate executes; it does not make Hibernate observe independently executed writes."
+  }
+ ]
+}

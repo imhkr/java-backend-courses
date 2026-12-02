@@ -1,0 +1,115 @@
+{
+ "title": "Idempotency and API Design Across Services Quiz",
+ "questions": [
+  {
+   "q": "A customer declines a payment, then retries the same order and amount with a new key. Why can the new request create an attempt while the original key still replays the decline?",
+   "options": [
+    "The decline clears the original key but leaves the provider verdict attached to the order.",
+    "The new key replaces the old reservation whenever both requests have the same fingerprint.",
+    "The decline releases the order slot but leaves the original key bound to its decision.",
+    "The new key bypasses the order rule because the amount matches the declined payment."
+   ],
+   "answer": 2,
+   "explanation": "A confirmed decline releases the order slot at commit. The original key remains tied to its saved decision, while a new key can compete for the free slot."
+  },
+  {
+   "q": "A caller submits an order and amount it is not authorized to pay. Where should the service reject the request?",
+   "options": [
+    "Before reserving the key, using the tenant from authentication and trusted order data.",
+    "After claiming the order slot, so authorization checks cannot race a second attempt.",
+    "After committing the scoped key, so the denial can be replayed to the same caller.",
+    "Before calling the provider, after saving an unresolved attempt for the submitted order."
+   ],
+   "answer": 0,
+   "explanation": "The service derives the tenant from verified authentication and authorizes the order and amount before it claims the key or order slot."
+  },
+  {
+   "q": "A second key received a saved ORDER_HAS_PAYMENT response pointing to an unresolved attempt. The attempt has since declined, and the losing key is still replayable. What do the repeated POST and the attempt's status GET return?",
+   "options": [
+    "POST starts a new attempt; GET reports DECLINED for the earlier attempt.",
+    "POST returns 422 DECLINED; GET reports DECLINED for the earlier attempt.",
+    "POST replays ORDER_HAS_PAYMENT; GET shows UNRESOLVED as recorded at the conflict.",
+    "POST replays ORDER_HAS_PAYMENT; GET reports DECLINED for the referenced attempt."
+   ],
+   "answer": 3,
+   "explanation": "POST replays the losing key's saved decision rather than re-evaluating the order. GET reports the current state of the attempt identified by that decision."
+  },
+  {
+   "q": "Every POST response was lost. The replay window has ended, but the correlation record still exists. Several attempts for the order have the same amount. How should the client recover the payment ID?",
+   "options": [
+    "Read the latest attempt for the order and verify that its amount matches the original request.",
+    "Call the order's resolve endpoint with the original key to retrieve the exact payment ID.",
+    "Repeat the POST with a fresh key and use the order conflict to identify the earlier payment.",
+    "List attempts for the order and select the earliest one with the original request's amount."
+   ],
+   "answer": 1,
+   "explanation": "The resolve endpoint uses the original POST's scoped key and order to identify the exact attempt, including when the key was refused in favor of it."
+  },
+  {
+   "q": "A cleanup task deletes final request rows as soon as their saved replies expire, although the published correlation period is longer. What should it do instead?",
+   "options": [
+    "Purge saved replies while retaining their key rows, so a stale POST returns REPLAY_EXPIRED with the same ID.",
+    "Keep saved replies until correlation expires, but let expired keys compete for the order again.",
+    "Delete final rows that lost the order slot, but keep owning rows until correlation expires.",
+    "Archive the payment IDs, but remove the original key reservations when the replay window closes."
+   ],
+   "answer": 0,
+   "explanation": "Replaying a saved response and resolving a key have different retention periods. The key stays reserved during the correlation period even after its response is gone."
+  },
+  {
+   "q": "The claim transaction inserts a payment_request row with a proposed payment UUID before inserting the corresponding payment_attempt row. Why is the foreign key initially deferred?",
+   "options": [
+    "It lets concurrent transactions read the proposed UUID before the attempt becomes visible.",
+    "It lets the claim commit before the attempt exists, provided a worker inserts it later.",
+    "It lets the transaction reserve the key first and validate the final reference at commit.",
+    "It lets a losing request leave the proposed UUID in place and resolve it on replay."
+   ],
+   "answer": 2,
+   "explanation": "The temporary reference need not be valid after the key insert. By commit it must point either to the new attempt or, for a saved order conflict, to the winning attempt."
+  },
+  {
+   "q": "A transaction reserves a new key, but its attempt insert affects zero rows. The conflicting attempt declines before the follow-up SELECT, so the SELECT finds no slot holder. What should the claim do?",
+   "options": [
+    "Save ORDER_HAS_PAYMENT against the most recent declined attempt and replay that decision later.",
+    "Repeat the order check within a bound; roll back and return 503 if contention persists.",
+    "Commit the key as pending and let reconciliation discover which payment UUID it should reference.",
+    "Treat the empty read as ownership and submit to the provider using the proposed payment UUID."
+   ],
+   "answer": 1,
+   "explanation": "The failed insert did not acquire the slot, and the later read found no winner to reference. A bounded recheck can acquire the slot or find its holder; otherwise the claim rolls back."
+  },
+  {
+   "q": "At READ COMMITTED, a same-key INSERT ... ON CONFLICT DO NOTHING waits for another transaction and then affects zero rows when that transaction commits. Why can a separate SELECT now see the winning row?",
+   "options": [
+    "The uniqueness check promotes the winning row into the insert's original snapshot.",
+    "The conflict restarts the losing transaction before it runs the follow-up statement.",
+    "The skipped insert copies the conflicting row into the losing transaction's local changes.",
+    "The SELECT takes a fresh statement snapshot after the competing transaction commits."
+   ],
+   "answer": 3,
+   "explanation": "The unique index can arbitrate against a row that the insert's snapshot could not read. A separate statement at READ COMMITTED gets a new snapshot."
+  },
+  {
+   "q": "An outer @Transactional method calls TransactionTemplate.execute with default propagation to claim an attempt, then calls the provider as soon as execute returns. What guarantee has the code lost?",
+   "options": [
+    "The claim commits, but the outer transaction can still undo it if the provider call fails.",
+    "The claim may still be uncommitted, and its JDBC transaction may remain open during the provider call.",
+    "The template commits the request row, but the attempt row waits for the outer transaction.",
+    "The template releases the JDBC connection, but postpones uniqueness checks until the provider returns."
+   ],
+   "answer": 1,
+   "explanation": "Default propagation joins an existing transaction. Returning from the template does not commit that outer transaction or release its transaction-bound connection."
+  },
+  {
+   "q": "The charge is confirmed and the terminal attempt, saved reply, and outbox row have committed. MVC then fails to write the response to the socket. What should the same-key POST do within the replay window?",
+   "options": [
+    "Repeat the provider lookup and return a new response based on the provider's current state.",
+    "Return PAYMENT_PENDING until the outbox publisher confirms that the event was delivered.",
+    "Return the saved 201 and payment ID without making another provider call.",
+    "Return ORDER_HAS_PAYMENT because the first attempt still occupies the order slot."
+   ],
+   "answer": 2,
+   "explanation": "The socket failure cannot undo the database commit. The matching key finds the saved response and bypasses provider submission."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Lazy vs Eager Loading Quiz",
+ "questions": [
+  {
+   "q": "You remove `fetch = FetchType.LAZY` from `PurchaseOrder.customer`. The JPQL still selects `PurchaseOrder` entities, and the mapper reads only order fields. What follows from the mapping change?",
+   "options": [
+    "Hibernate must use a secondary select because the JPQL has no customer fetch join.",
+    "Hibernate must join the customer table because eager associations belong in the root SQL.",
+    "Hibernate must load the customer eagerly, but it can use a secondary select.",
+    "Hibernate can leave the customer uninitialized because the query reads the foreign key."
+   ],
+   "answer": 2,
+   "explanation": "`@ManyToOne` defaults to `EAGER`. Reading the foreign key alone does not satisfy that requirement, and ignoring the customer in the mapper does not undo it. The fetch type does not dictate the SQL shape."
+  },
+  {
+   "q": "A refactor removes `orderRow.id desc` from `recentOrders()` because `OrderSummary` does not expose the ID. Several orders share the date at the 30-order cutoff. What can change?",
+   "options": [
+    "Different orders tied on that date can make the page, while the limit stays at 30.",
+    "All orders tied on that date can make the page, even if the result exceeds 30.",
+    "Tied orders can move within the page, but the same orders must still make it.",
+    "Orders with different dates can trade places, but orders tied on the cutoff date cannot."
+   ],
+   "answer": 0,
+   "explanation": "The date sort does not establish an order among ties. The ID was a tie-breaker for choosing which rows make the page, even though it was not part of the returned record."
+  },
+  {
+   "q": "Two patches replace `left join fetch orderRow.lines` in `findDetail()`. One uses `left join orderRow.lines`; the other uses `join fetch orderRow.lines`. What happens for an existing order with no lines?",
+   "options": [
+    "Both queries return the order; only the inner fetch join initializes its collection.",
+    "Both queries omit the order because neither finds a matching line to join.",
+    "The inner fetch join returns the order, but the plain left join omits it.",
+    "The plain left join returns the order, but the inner fetch join omits it."
+   ],
+   "answer": 3,
+   "explanation": "A left join preserves the order row when there is no matching line; an inner join does not. The `fetch` keyword controls association initialization, not whether unmatched orders survive the join."
+  },
+  {
+   "q": "A transactional service finds order `42`, stores the results of `getCustomer()` and `getLines()` in local variables, and then calls `size()` on the lines. Under the lesson's ordinary lazy-loading assumptions, what does this read?",
+   "options": [
+    "The order row and customer row; Hibernate derives the collection size from the order row.",
+    "The order row and line rows; the customer reference can remain uninitialized.",
+    "The order row and a scalar line count; Hibernate leaves both associations uninitialized.",
+    "The order row, customer row, and line rows; the association getters initialize both relationships."
+   ],
+   "answer": 1,
+   "explanation": "The getters hand back a customer proxy and a collection wrapper. Calling `size()` on the uninitialized collection loads the line rows in this mapping; it does not issue `count(*)` or need the customer's state."
+  },
+  {
+   "q": "Two service calls join the same outer transaction. The first initializes order `42`'s lines. The second looks up the order by ID and iterates its lines without issuing SQL. Why?",
+   "options": [
+    "The second call can reuse the managed order and its initialized collection in the same persistence context.",
+    "The first call populated a shared cache, so a fresh persistence context would behave the same way.",
+    "The first collection load changes that order's fetch plan for all later lookups by the same ID.",
+    "The second call runs in a read-only transaction, which suppresses selects for associations on managed entities."
+   ],
+   "answer": 0,
+   "explanation": "The persistence context tracks entity identity and collection state. Looking up an already managed order and traversing its initialized collection can reuse that state without SQL. The trace does not show what a fresh context would do."
+  },
+  {
+   "q": "With Open Session in View disabled and no outer transaction, a controller calls `DetachedOrderRead.load()` through its Spring proxy, then passes the returned order to `countAfterReturn()`. The lines are uninitialized. The controller needs only the count. Which change fixes the failure without materializing line entities?",
+   "options": [
+    "Initialize the lines inside `load()`, then return the order so the controller can count them.",
+    "Keep the persistence context open through rendering, then call `size()` on the returned collection.",
+    "Query for the line count inside the service transaction and return the scalar result.",
+    "Pass the same detached order to another transactional service and call `size()` on it there."
+   ],
+   "answer": 2,
+   "explanation": "The uninitialized collection still needs a loader, and starting another transaction does not by itself attach the old order. A count query returns the needed value without loading the collection."
+  },
+  {
+   "q": "`EntityLoopCounts.recentLineCounts()` returns counts for 30 orders, some with no lines. Assume a fresh persistence context with no cache hits, batching, or special collection loading. Which SQL trace should you expect?",
+   "options": [
+    "31 selects: one order page plus one scalar count select for each order, including empty ones.",
+    "31 selects: one order page plus one line-row select for each order, including empty ones.",
+    "Two selects: one order page plus one line-row select covering all 30 orders in the page.",
+    "One order-page select plus a line-row select for each nonempty order; empty orders need none."
+   ],
+   "answer": 1,
+   "explanation": "On this path, `size()` initializes each collection by selecting its line rows. Hibernate must run the select even for an empty collection: the order row does not tell it that no lines exist."
+  },
+  {
+   "q": "The ID query in `GroupedLineCounts.recentLineCounts()` returns `[42, 17, 99]`. The grouped query returns `(99, 4)` followed by `(42, 2)`, with each pair holding an order ID and count. Which list does the method return?",
+   "options": [
+    "`[4, 0, 2]`",
+    "`[2, 4, 0]`",
+    "`[0, 2, 4]`",
+    "`[2, 0, 4]`"
+   ],
+   "answer": 3,
+   "explanation": "The final stream follows the ID page, not the order of the grouped rows. It looks up each count by ID and uses zero for order `17`, which has no grouped result."
+  },
+  {
+   "q": "At PostgreSQL's default Read Committed isolation, another transaction commits a new line for a selected order after the ID query completes but before the grouped count query starts. What can happen in the read-only service transaction?",
+   "options": [
+    "The grouped count must exclude the new line because the ID query fixed the transaction snapshot.",
+    "The grouped count can include the new line while the selected IDs stay unchanged.",
+    "The grouped count can include the new line only if the service reruns the ID query.",
+    "The grouped count must exclude the new line because the service transaction is read-only."
+   ],
+   "answer": 1,
+   "explanation": "At Read Committed, each statement can see a different snapshot of committed data. The second statement can see the new line while still using the ID list produced by the first."
+  },
+  {
+   "q": "A dashboard needs the newest 30 orders and all their lines, in descending date and ID order. The team has already run the collection fetch-join JPQL without pagination. Which plan bounds the root set before fetching lines and preserves the page order?",
+   "options": [
+    "Add `distinct` to the collection fetch join, apply the page limit, and use the query result order.",
+    "Fetch orders and lines without a limit, then deduplicate, sort, and take the first 30 in Java.",
+    "Page the order IDs, fetch orders and lines for those IDs, and restore the original ID page order.",
+    "Page the order IDs, fetch orders and lines using `IN`, and keep the second query's result order."
+   ],
+   "answer": 2,
+   "explanation": "A collection join produces rows for lines, not a page of orders. Hibernate 7.4 can return all rows when the same JPQL ran unpaged first. Paging the IDs bounds the roots, and an `IN` predicate does not preserve the ID list's order."
+  }
+ ]
+}

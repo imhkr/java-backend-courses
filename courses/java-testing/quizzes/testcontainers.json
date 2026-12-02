@@ -1,0 +1,115 @@
+{
+ "title": "Testcontainers Quiz",
+ "questions": [
+  {
+   "q": "A class has six reservation tests that all need the same PostgreSQL configuration. Which design reduces startup cost without making the results depend on method order?",
+   "options": [
+    "Start a container for each method, populate the same SKU, and discard the database after the method.",
+    "Start one container for the class, seed a single SKU before all methods, and delete it after the class.",
+    "Start one container for the class, insert a fresh SKU for each method, and delete that method’s row.",
+    "Start one container for the class, seed a pool of SKUs, and let each method reserve the first available row."
+   ],
+   "answer": 2,
+   "explanation": "Sharing the server saves startup work. Giving each method its own fixture prevents another method from consuming its stock or changing its starting state."
+  },
+  {
+   "q": "Two auto-commit sessions both read an available quantity of 1 before either writes. Each then executes the lesson’s unconditional UPDATE with its own computed value of 0. What can happen?",
+   "options": [
+    "Both calls return true, and the stored quantity ends at zero.",
+    "Only one call returns true, and the stored quantity ends at zero.",
+    "Both calls return true, and the stored quantity ends at minus one.",
+    "Only one call returns true, and the stored quantity stays at one."
+   ],
+   "answer": 0,
+   "explanation": "Both statements can match the row and write zero. PostgreSQL counts a matched row as updated even when the assigned value is unchanged, so a final-state check alone misses the double success."
+  },
+  {
+   "q": "A reviewer wants a regression test that exercises PostgreSQL’s lock-wait path, not just one that checks the final reservation invariant. How should the test order the two sessions?",
+   "options": [
+    "Release both sessions from a barrier, then check the return values and the final quantity.",
+    "Commit A’s update, let B issue its update, then query PostgreSQL for any remaining blockers.",
+    "Keep A’s update uncommitted, submit B’s update, then commit A after a fixed delay.",
+    "Keep A’s update uncommitted, confirm B is waiting on A, then commit A and check B’s result."
+   ],
+   "answer": 3,
+   "explanation": "Observing B blocked on A before releasing the lock establishes that the test reached the intended database path. A barrier or fixed delay does not establish that ordering."
+  },
+  {
+   "q": "A Spring test inserts the fixture in a test-managed transaction but does not commit before launching two workers on independent JDBC connections. At READ COMMITTED, what are the workers testing?",
+   "options": [
+    "Contention for the last unit, because opening each JDBC connection commits the pending fixture insert.",
+    "Updates against a fixture they cannot see, so the results do not test contention for a visible unit.",
+    "Contention for the last unit, because separate sessions can read rows inserted by the test thread.",
+    "Updates inside the test transaction, because starting the workers inside the test method shares its connection."
+   ],
+   "answer": 1,
+   "explanation": "The workers use independent transactions and cannot see the uncommitted insert. Commit the fixture before launching them, then clean up explicitly because the test’s rollback cannot undo their commits."
+  },
+  {
+   "q": "Why can createSchema() call getJdbcUrl() and connect from @BeforeAll even though the PostgreSQLContainer constructor does not start the database?",
+   "options": [
+    "The JUnit extension starts the static @Container and waits for readiness before invoking the class’s @BeforeAll method.",
+    "Reading the static field starts PostgreSQL on demand, and the extension waits for readiness after @BeforeAll returns.",
+    "JUnit starts the container while constructing the first test instance, and @BeforeAll reuses that instance’s database.",
+    "The JDBC driver starts the database on its first connection attempt, and the extension later removes the container."
+   ],
+   "answer": 0,
+   "explanation": "The constructor builds the configuration. The extension starts the class-owned container and waits for it to be ready before the schema callback needs the mapped endpoint."
+  },
+  {
+   "q": "Class B caches the JDBC URL of a static @Container declared in class A. B passes when A is still active but fails when A finishes first. What addresses the underlying problem?",
+   "options": [
+    "Cache the database credentials along with the URL so B no longer needs to access A’s container field.",
+    "Publish PostgreSQL on a fixed host port so B can reconstruct the endpoint after A finishes.",
+    "Give the container a lifecycle that covers both classes, or give B a container that B owns.",
+    "Increase B’s JDBC connection timeout so the cached endpoint has longer to become reachable."
+   ],
+   "answer": 2,
+   "explanation": "The extension stops the resource when its owning class finishes. Caching its connection details does not extend the resource’s lifetime."
+  },
+  {
+   "q": "The container reaches readiness and JDBC authentication succeeds, but the first inventory update fails because the table is missing. What is the relevant gap in an application integration test?",
+   "options": [
+    "The startup deadline is too short for the readiness check to wait for application tables to appear.",
+    "The database is accepting connections, but the application migrations have not prepared the expected schema.",
+    "The driver is connecting through a mapped port instead of the database’s internal listening port.",
+    "The fixture was inserted too early, so the same insert should be retried on a new connection."
+   ],
+   "answer": 1,
+   "explanation": "Service readiness does not imply schema readiness. Run the application’s production migrations against the test database before inserting fixtures or exercising application SQL."
+  },
+  {
+   "q": "The database runs on a remote Docker host. The test JVM and a second container on the database’s shared Docker network both need to connect. Which endpoint pair fits those two clients?",
+   "options": [
+    "The JVM uses localhost and the mapped port; the peer uses the network alias and the internal port.",
+    "The JVM uses the network alias and the internal port; the peer uses localhost and the mapped port.",
+    "The JVM uses the Docker host and the internal port; the peer uses the network alias and the mapped port.",
+    "The JVM uses the Docker host and the mapped port; the peer uses the network alias and the internal port."
+   ],
+   "answer": 3,
+   "explanation": "From outside the Docker network, the JVM uses the published endpoint reported by Testcontainers. The peer container can use the database’s network alias and internal listening port directly."
+  },
+  {
+   "q": "A modified test gives Future.get() a two-second timeout. It expires while the worker’s SQL statement is blocked on a row lock. Which change puts a limit on that wait at the database server?",
+   "options": [
+    "Lower the JDBC connect timeout so establishing the worker’s session fails sooner.",
+    "Set PostgreSQL’s statement_timeout so the server limits statement execution, including lock waits.",
+    "Lower the JDBC socket timeout so the client stops waiting for a server response sooner.",
+    "Set a shorter executor termination timeout so the test stops waiting for worker shutdown sooner."
+   ],
+   "answer": 1,
+   "explanation": "A Future deadline only limits how long the test thread waits for a result. PostgreSQL’s statement_timeout limits the statement at the server, including time spent waiting for a lock."
+  },
+  {
+   "q": "One test fork passes on a cold CI runner, but several forks running together fail during container startup. Each started container has a different host port. What is the best next diagnostic step?",
+   "options": [
+    "Increase the JDBC connection timeout and compare connection errors while leaving fork concurrency unchanged.",
+    "Preserve the first SQL errors and compare row-lock behavior as the reservation workers start closer together.",
+    "Preserve the first startup errors and compare runner load and image-pull behavior as fork concurrency increases.",
+    "Assign each fork a fixed host port and compare port mappings while keeping the same startup workload."
+   ],
+   "answer": 2,
+   "explanation": "Dynamic ports avoid fixed-port collisions, but concurrent starts still compete for runner resources and may generate registry traffic. The original startup errors help distinguish those causes."
+  }
+ ]
+}

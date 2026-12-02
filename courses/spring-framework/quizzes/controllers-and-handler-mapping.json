@@ -1,0 +1,115 @@
+{
+ "title": "Controllers and Handler Mapping Quiz",
+ "questions": [
+  {
+   "q": "In the production controller, which lookup occurs for GET /parcels/export?",
+   "options": [
+    "Spring gathers direct and variable matches, then compares their path specificity.",
+    "Spring checks variable matches first, then checks the direct-path index.",
+    "Spring finds a full direct match and skips the broader pattern search.",
+    "Spring looks up the literal path and invokes it without checking other conditions."
+   ],
+   "answer": 2,
+   "explanation": "The export registration matches both the literal path and the GET method. A full match in the direct-path index makes the broader search unnecessary."
+  },
+  {
+   "q": "Suppose export changes from GET to POST while summary remains GET /parcels/{parcelId}. What happens to GET /parcels/export?",
+   "options": [
+    "Spring invokes summary with export as the parcel ID.",
+    "Spring returns 405 because the direct route accepts only POST.",
+    "Spring invokes export because the literal path has precedence.",
+    "Spring reports ambiguity because both route paths match."
+   ],
+   "answer": 0,
+   "explanation": "The direct registration fails the HTTP method check, so Spring searches more broadly. The variable GET route matches and captures export."
+  },
+  {
+   "q": "One controller defines two GET /parcels/export methods. Another defines only GET /parcels/{parcelId} and GET /parcels/{carrierReference}. When do these defects surface if each controller is run separately?",
+   "options": [
+    "Both prevent startup because each pair accepts the same requests.",
+    "Both fail at request time because the Java methods have distinct names.",
+    "The literal pair fails on its first request; the variable pair prevents startup.",
+    "The literal pair prevents startup; the variable pair fails on a qualifying request."
+   ],
+   "answer": 3,
+   "explanation": "The literal pair has equal registration keys. The variable pair has distinct keys because the pattern text differs, but the patterns tie when both match a concrete GET request."
+  },
+  {
+   "q": "The only route under /parcels is GET /parcels/{parcelId}, and its argument is declared as @PathVariable(\"parcelId\") long parcelId. What happens to GET /parcels/export?",
+   "options": [
+    "Spring rejects the path during matching and returns 404.",
+    "Spring selects the route, then conversion fails with a bad request.",
+    "Spring selects the route and calls the controller with zero.",
+    "Spring rejects the method during registration because the pattern is unconstrained."
+   ],
+   "answer": 1,
+   "explanation": "An unconstrained path variable captures export. Conversion to long runs after selection and fails before the controller method is called."
+  },
+  {
+   "q": "Parcel IDs may legally be export, and clients must keep using GET /parcels/export for exports. Which redesign lets clients fetch every legal parcel ID by path?",
+   "options": [
+    "Keep the export URL and move summary to /parcels/id/{parcelId}.",
+    "Keep both URLs and rename the variable from parcelId to lookupId.",
+    "Keep both URLs and declare the summary method before export.",
+    "Keep both URLs and convert the summary argument to a custom ParcelId."
+   ],
+   "answer": 0,
+   "explanation": "A separate summary path makes /parcels/id/export reachable without changing the export URL. Source order, capture names, and argument conversion cannot change which mapping wins."
+  },
+  {
+   "q": "Parcel IDs currently start with PK-, but the team wants the URL contract to survive an ID format change. Invalid IDs should reach the summary operation for validation. Which design meets both requirements?",
+   "options": [
+    "Use /parcels/PK-{parcelId} and validate the captured suffix after matching.",
+    "Use /parcels/{parcelId:PK-[0-9]+} and return 404 for other formats.",
+    "Keep /parcels/{parcelId} and validate the captured ID after matching.",
+    "Register a constrained capture for each ID format as it becomes valid."
+   ],
+   "answer": 2,
+   "explanation": "Keeping the route broad separates endpoint selection from ID validation. A format encoded in the path pattern rejects some values before the summary operation can validate them."
+  },
+  {
+   "q": "A custom HandlerMapping runs before RequestMappingHandlerMapping and returns a handler chain for GET /parcels/export. Which handler does DispatcherServlet choose?",
+   "options": [
+    "The annotated handler, because its literal path outranks the custom match.",
+    "The custom handler, because the dispatcher stops at the first returned chain.",
+    "Whichever handler ranks first after Spring compares the two mappings' candidates.",
+    "The annotated handler, because controller mappings take priority over custom mappings."
+   ],
+   "answer": 1,
+   "explanation": "DispatcherServlet consults HandlerMapping beans in order. Route specificity is not a global ranking across the handlers returned by different beans."
+  },
+  {
+   "q": "On GET /parcels/PK-1042, how does the captured parcelId reach the selected summary method?",
+   "options": [
+    "The adapter reads it from the handler chain and passes it to the resolver.",
+    "The resolver rematches the route pattern because selection stores only the method.",
+    "The mapping stores it in the registry, and the adapter reads it under a lock.",
+    "The mapping stores it on the request, and the path-variable resolver reads it."
+   ],
+   "answer": 3,
+   "explanation": "The mapping saves the captures in the URI template variables request attribute. The handler chain carries the chosen handler and interceptors, not the captured values."
+  },
+  {
+   "q": "A controller has @RequestMapping(\"/parcels\") and its only method has @GetMapping(\"/{parcelId}\"). What does Spring register for that controller?",
+   "options": [
+    "A prefix mapping for /parcels and a separate GET mapping for /{parcelId}.",
+    "One GET mapping for /parcels/{parcelId}, with no standalone /parcels route.",
+    "A GET mapping for /parcels and another for /parcels/{parcelId}.",
+    "One unrestricted mapping for /parcels/{parcelId}, with GET checked at invocation."
+   ],
+   "answer": 1,
+   "explanation": "Spring combines the type-level prefix and method-level mapping into one RequestMappingInfo with both a path and an HTTP method condition."
+  },
+  {
+   "q": "A caller reports 415, but logging confirms MVC selected a handler whose mapping declares no consumes condition. What should you investigate next?",
+   "options": [
+    "Whether a literal path shadowed a variable route during matching.",
+    "Whether the Accept header excluded the endpoint's response media type.",
+    "Whether an HTTP message converter rejected the request representation.",
+    "Whether the path-variable resolver failed to convert a captured value."
+   ],
+   "answer": 2,
+   "explanation": "A handler can be selected even when no message converter can read the incoming media type into its body parameter. The status alone does not identify the failing stage."
+  }
+ ]
+}

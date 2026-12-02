@@ -2,114 +2,114 @@
  "title": "What is Spring? Quiz",
  "questions": [
   {
-   "q": "What is the primary role of the Spring Framework's core container?",
+   "q": "In the price endpoint, which division of work best illustrates what a framework does?",
    "options": [
-    "It compiles Java source code into bytecode during deployment to the server.",
-    "It replaces the JVM's garbage collector with a framework-managed heap for objects.",
-    "It creates and connects application objects, supplying the dependencies they declare.",
-    "It provides a graphical editor for designing relational database schemas visually."
+    "MVC binds the HTTP inputs and selects the pricing formula; the service applies the selected formula.",
+    "The service binds the HTTP inputs and calculates the total; MVC only supplies the price book.",
+    "MVC binds the HTTP inputs and invokes the controller; the service decides how to calculate the total.",
+    "The controller selects the route and opens the response; MVC decides what an unknown SKU costs."
    ],
    "answer": 2,
-   "explanation": "The lesson defines Spring Framework as a set of libraries centred on a container that creates and connects application objects and provides common infrastructure around them. Compilation, memory management, and schema design are outside its role."
+   "explanation": "MVC owns request routing and input binding and calls application code at the appropriate point. The total calculation and the treatment of unknown SKUs remain application decisions."
   },
   {
-   "q": "In Spring terminology, what is a bean?",
+   "q": "A unit test creates a PriceBook, passes it to new PriceService(book), and calls total directly. What does that demonstrate?",
    "options": [
-    "An object whose creation and management are handled by the Spring container.",
-    "A dependency bundle that configures Spring Boot's auto-configuration for a feature.",
-    "A named set of environment-specific configuration values loaded at application startup.",
-    "A rule that determines how long a particular instance of a class is reused."
+    "It uses constructor injection, but the test rather than Spring controls when total is called.",
+    "It uses both Spring's invocation flow and Spring's dependency resolution without starting a context.",
+    "It uses neither dependency injection nor framework-driven invocation because the test constructs both objects.",
+    "It uses inversion of control for the call, but constructor injection requires a Spring bean."
    ],
    "answer": 0,
-   "explanation": "The lesson states that an object managed by the container is called a bean. Starters, profiles, and scopes are related Spring concepts but are not the definition of a bean."
+   "explanation": "The service receives a collaborator from outside, which is dependency injection. The test constructs the graph and makes the call itself, so no framework controls this invocation."
   },
   {
-   "q": "Which statement correctly describes the relationship between Spring Framework and Spring Boot?",
+   "q": "A teammate calls spring-core the container and says spring-context merely provides annotations. Which correction is accurate?",
    "options": [
-    "Boot replaces the container with its own object registry, so Framework is no longer needed.",
-    "Boot is an unrelated project that shares no code or concepts with Spring Framework.",
-    "Boot is mandatory for any use of Spring beans, and Framework cannot run without it.",
-    "Boot builds on Spring Framework, adding auto-configuration, starters, and convenient startup."
+    "spring-core supplies ApplicationContext; spring-beans supplies event handling; spring-context adds the machinery that creates and wires beans.",
+    "spring-core supplies BeanFactory; spring-beans supplies shared utilities; spring-context adds the singleton registry and constructor resolution.",
+    "spring-core supplies shared utilities; spring-context supplies BeanFactory; spring-beans adds ApplicationContext and services such as events.",
+    "spring-core supplies shared utilities; spring-beans supplies BeanFactory; spring-context adds ApplicationContext and services such as events."
    ],
    "answer": 3,
-   "explanation": "The lesson explains that Boot builds on Spring Framework and reduces setup work through auto-configuration and starter dependencies. It does not replace the container, and Framework can be used without Boot."
+   "explanation": "Shared utilities live in spring-core. Bean creation and wiring machinery lives in spring-beans, while spring-context provides the richer application-facing container interface."
   },
   {
-   "q": "How should Spring Security, Spring Data, and Spring Cloud be classified?",
+   "q": "A command-line tool constructs a JdbcTemplate in main. A separate servlet application uses spring-webmvc. Which dependency claim matches the lesson?",
    "options": [
-    "They are core modules of the container that every Spring Framework application loads.",
-    "They are separate projects in the wider Spring portfolio that integrate with the framework.",
-    "They are alternative names for Spring Boot's starter dependencies in the build file.",
-    "They are parts of Spring Framework's web layer that replace Spring MVC when needed."
+    "spring-jdbc requires spring-context through spring-tx; spring-webmvc requires spring-web but not spring-context.",
+    "spring-jdbc uses spring-beans, spring-core, and spring-tx without requiring spring-context; spring-webmvc uses spring-context and spring-web.",
+    "spring-jdbc relies on spring-orm for exception translation; spring-webmvc requires spring-context but not spring-web.",
+    "spring-jdbc and spring-tx require spring-context when managed as beans; spring-webmvc requires it only for embedded Tomcat."
    ],
    "answer": 1,
-   "explanation": "The lesson describes these as separate projects in the Spring portfolio, not as parts of Spring Framework itself. They often work with Framework and Boot but have their own responsibilities."
+   "explanation": "Neither spring-jdbc nor spring-tx depends on spring-context, so a plain Java caller can use JdbcTemplate directly. The servlet MVC module depends on both spring-context and spring-web."
   },
   {
-   "q": "A GreetingService is built from a TimeSource whose now() returns LocalTime.of(9, 0). What does service.greet(\"Ada\") return?",
+   "q": "A service needs behavior around selected method calls, cleanup and exception translation for direct SQL, and integration with Hibernate. Which module assignment fits?",
    "options": [
-    "\"Good morning, Ada!\"",
-    "\"Good afternoon, Ada!\"",
-    "\"Good evening, Ada!\"",
-    "\"Good day, Ada!\""
+    "Use spring-aop for behavior around calls, spring-jdbc for direct SQL support, and spring-orm for Hibernate integration.",
+    "Use spring-context for behavior around calls, spring-jdbc for direct SQL support, and spring-orm for Hibernate integration.",
+    "Use spring-aop for behavior around calls, spring-web for direct SQL support, and spring-orm for Hibernate integration.",
+    "Use spring-aop for behavior around calls, spring-orm for direct SQL support, and spring-jdbc for Hibernate integration."
    ],
    "answer": 0,
-   "explanation": "The hour is 9, which is less than 12, so the part is \"morning\". The method concatenates this into \"Good morning, Ada!\"."
+   "explanation": "Spring AOP supplies proxy-based behavior around method calls. Spring JDBC handles direct SQL plumbing, while Spring ORM integrates persistence APIs and providers such as Hibernate."
   },
   {
-   "q": "Using the same GreetingService logic, what does greet(\"Lin\") return when the TimeSource returns LocalTime.of(18, 0)?",
+   "q": "The team removes Spring Boot but keeps Spring Framework. What can it reasonably expect to do?",
    "options": [
-    "\"Good morning, Lin!\"",
-    "\"Good afternoon, Lin!\"",
-    "\"Good evening, Lin!\"",
-    "\"Good day, Lin!\""
+    "Keep MVC and the container, but deploy to an external server because only Boot can embed Tomcat.",
+    "Keep embedded Tomcat and its automatic setup, but construct application beans manually because Boot owns the container.",
+    "Keep MVC and the container, and configure embedded Tomcat and the web infrastructure itself.",
+    "Keep MVC and Boot's automatic web setup, provided it retains the same servlet libraries and package structure."
    ],
    "answer": 2,
-   "explanation": "The condition hour < 18 is false when the hour is 18, so the conditional falls through to \"evening\". The output is \"Good evening, Lin!\"."
+   "explanation": "Boot supplies curated dependencies and conditional setup. Spring Framework supplies MVC and the container, and embedding Tomcat is possible with explicit configuration."
   },
   {
-   "q": "A developer believes a class must implement a special Spring interface before the container can manage it as a bean. Which correction is accurate?",
+   "q": "The shop wants an implementation for a repository interface and an access check that runs before its servlet controller. Which mapping fits those requirements?",
    "options": [
-    "The class must extend a Spring base class so the container can intercept its constructor.",
-    "The class needs no special type; configuration tells Spring which objects to manage as beans.",
-    "The class must be listed in a Boot starter so auto-configuration can discover it at runtime.",
-    "The class must be annotated with a Spring stereotype that registers it as a managed type."
+    "Spring ORM supplies the repository implementation; Spring Security runs the access check in a servlet filter chain.",
+    "Spring Data supplies the repository implementation; Spring Security runs the access check in a servlet filter chain.",
+    "Spring Data supplies the repository implementation; Spring MVC's message converter runs the access check before dispatch.",
+    "Spring Boot's MVC starter supplies the repository implementation; Spring AOP runs the access check before servlet dispatch."
    ],
    "answer": 1,
-   "explanation": "The lesson says a component does not need to be a special kind of Java object to become a bean. Configuration determines which objects the container manages."
+   "explanation": "Spring Data can implement repository interfaces. Spring Security can authenticate callers and check their access in a filter chain before a servlet controller runs."
   },
   {
-   "q": "An order system has a PaymentGateway and an OrderService, and both must share one connection pool. Which design best fits the container model?",
+   "q": "Several services need discovery and external configuration. A nightly import also needs a job divided into processing steps. Which projects address those two needs?",
    "options": [
-    "Have each class create its own pool in its constructor so they remain independent of each other.",
-    "Store the pool in a static field that both classes read directly without any configuration.",
-    "Make each class open a new pool on every method call to avoid shared state problems.",
-    "Declare the pool as a bean and have both components receive it through their constructors."
+    "Use Spring Security for discovery and external configuration, and Spring Batch for the import's job and steps.",
+    "Use Spring Boot for discovery and external configuration, and Spring Batch for the import's job and steps.",
+    "Use Spring Cloud for discovery and external configuration, and Spring Data for the import's job and steps.",
+    "Use Spring Cloud for discovery and external configuration, and Spring Batch for the import's job and steps."
    ],
    "answer": 3,
-   "explanation": "Declaring the shared resource once as a bean and injecting it lets the container give one resource to every component that needs it. This centralises construction, which is the problem the container is meant to solve."
+   "explanation": "Discovery and external configuration are distributed-system concerns addressed by Spring Cloud. Spring Batch organizes repeated processing into jobs and steps and does not require an HTTP endpoint."
   },
   {
-   "q": "A team wants to unit test GreetingService with a fixed time and without starting any Spring context. What is the most suitable approach?",
+   "q": "The team moves PriceConfiguration to com.example.pricing, leaving ShopApplication in com.example.intro. How can it restore wiring without widening the scan or editing PriceBook?",
    "options": [
-    "Change GreetingService to call LocalTime.now() directly so the test can control the system clock.",
-    "Construct GreetingService directly in the test, passing a TimeSource lambda that returns a fixed time.",
-    "Start the full Spring Boot application in the test and override the clock with a system property.",
-    "Use reflection to replace the private timeSource field after the service has been created."
+    "Add @Service to PriceConfiguration and rely on the existing scan to find the moved class.",
+    "Add @Import(PriceConfiguration.class) to ShopApplication so Spring processes the moved configuration explicitly.",
+    "Make the priceBook factory method static and rely on Boot to register static factories anywhere on the classpath.",
+    "Add @Autowired to the PriceService constructor and rely on type matching to locate the moved factory method."
    ],
    "answer": 1,
-   "explanation": "The constructor makes the dependency explicit, so a test can create the service with an ordinary Java lambda. The lesson notes this works without starting a Spring context."
+   "explanation": "The default scan starts at com.example.intro and does not reach its sibling package. Importing the configuration explicitly registers its declarations without changing the scan boundary."
   },
   {
-   "q": "A context is refreshed from a configuration that has no lazy beans. In a Spring context, the same bean is requested twice with getBean. What is the result of comparing the two references with ==?",
+   "q": "A second @Bean method returns another PriceBook under a different name. Neither bean is preferred, and neither name matches the constructor parameter book. What should happen?",
    "options": [
-    "false, because each getBean call creates a new instance of the singleton bean.",
-    "false, because the container always returns a copy of the bean for each request.",
-    "true, because the default singleton scope gives one instance per application context.",
-    "It throws an exception because singleton beans cannot be requested more than once."
+    "PriceService receives the first registered book because a single constructor makes registration order the tie-breaker.",
+    "PriceService receives the last registered book because bean definitions of the same type replace earlier definitions.",
+    "Both definitions can register, but PriceService creation fails because neither matching book is distinguished at injection.",
+    "Both definitions can register, but Spring leaves book unset and reports the ambiguity on the first call to total."
    ],
    "answer": 2,
-   "explanation": "The lesson describes the default singleton bean as one instance per application context. Repeated requests therefore return the same object reference."
+   "explanation": "Different bean names allow both definitions to coexist. The service needs one PriceBook, and under these conditions Spring cannot choose between the two candidates when resolving the constructor argument."
   }
  ]
 }

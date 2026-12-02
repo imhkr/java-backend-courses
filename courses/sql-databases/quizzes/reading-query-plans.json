@@ -1,0 +1,115 @@
+{
+ "title": "Reading Query Plans Quiz",
+ "questions": [
+  {
+   "q": "Northstar’s plan shows a customer index scan feeding a top-N sort under LIMIT 50. A teammate says the sort inspects only 50 open orders because it retains only 50 candidates. What is wrong with that reasoning?",
+   "options": [
+    "The sort inspects only 50 open orders, but the scan must first locate every closed order for the customer.",
+    "The sort can stop after 50 open orders because the customer index already groups them by creation time.",
+    "The sort can retain just 50 candidates but must inspect every qualifying order to find the newest 50.",
+    "The sort inspects every order in the table because the status filter is applied after rows are sorted."
+   ],
+   "answer": 2,
+   "explanation": "A bounded sort limits how many candidates it retains, not how many it inspects. Since the scan does not emit rows in newest-first order, any later qualifying row could belong in the top 50."
+  },
+  {
+   "q": "After adding the ordered index, a scan under LIMIT 50 shows an estimated 54,000 rows and actual rows=50 loops=1. What is the soundest interpretation?",
+   "options": [
+    "The estimate is for a complete scan; the limit can stop it after 50, so this gap does not establish an estimate error.",
+    "The estimate is for a limited scan; the difference shows that the planner overestimated how many orders the query returns.",
+    "The actual value counts all matching rows; the difference shows that the statistics overstate the number of open orders.",
+    "The actual value counts index entries checked; the difference shows that the scan rejected the remaining orders before emitting rows."
+   ],
+   "answer": 0,
+   "explanation": "The child’s displayed estimate describes execution to completion. Its actual count describes what it emitted before the parent stopped requesting rows. Those numbers describe different amounts of work."
+  },
+  {
+   "q": "A bitmap heap scan shows Recheck Cond on customer_id and Filter on status. Which inference is justified by those lines alone?",
+   "options": [
+    "The customer ID was retested for every candidate, while the status condition was applied when building the bitmap.",
+    "Both predicates were used to build the bitmap, while the filter line measures how many duplicate entries were removed.",
+    "The customer ID was tested only after the bitmap was built, while status determined which tuple locations entered it.",
+    "The customer condition can be retested on heap rows, while status is tested on rows the heap scan obtains."
+   ],
+   "answer": 3,
+   "explanation": "A recheck condition identifies a predicate PostgreSQL can test again when it visits the heap. Its presence alone does not show that every candidate was retested. The status filter is applied to rows obtained by the scan."
+  },
+  {
+   "q": "Before the index change, Northstar’s scan runs to completion and is estimated to emit about 6,500 rows but emits 54,000. Which experiment tests the suspected cause without introducing a new access path?",
+   "options": [
+    "Add a status-only index, rerun ANALYZE, and check whether the scan estimate moves toward the measured count.",
+    "Create joint most-common-values statistics on customer_id and status, rerun ANALYZE, and compare the scan estimates.",
+    "Add the ordered composite index, rerun the query, and use the limit’s actual count to validate the estimate.",
+    "Force a generic plan, rerun the query, and check whether hiding the customer ID improves the estimate."
+   ],
+   "answer": 1,
+   "explanation": "Separate frequencies can miss the fact that Northstar’s orders are much more likely to be open than a typical order. Joint most-common-values statistics can capture that combination without adding an index, and ANALYZE populates them."
+  },
+  {
+   "q": "Which B-tree key order lets PostgreSQL seek directly to one customer’s orders of one status and then emit them in the repository’s requested order without a separate sort?",
+   "options": [
+    "(customer_id, status, created_at DESC, order_id DESC)",
+    "(customer_id, created_at DESC, order_id DESC, status)",
+    "(customer_id, status, order_id DESC, created_at DESC)",
+    "(customer_id, status, created_at DESC, order_id ASC)"
+   ],
+   "answer": 0,
+   "explanation": "The two equality predicates identify a contiguous index range. Within that range, the index has the same primary ordering and tie-break direction as the ORDER BY. Putting status after the ordering keys can preserve order, but it does not isolate one status in a single range."
+  },
+  {
+   "q": "A teammate removes order_id from ORDER BY because the ordered index still contains it. Why should the repository keep that tie-breaker in the SQL?",
+   "options": [
+    "The index otherwise cannot deliver timestamp order, so the planner must add a separate sort even within one range.",
+    "The SQL otherwise treats equal timestamps as duplicates, so the limit could return fewer qualifying orders than requested.",
+    "The SQL otherwise leaves equal timestamps unordered, so a different plan could change which tied orders make the cutoff.",
+    "The query otherwise cannot project order_id, so the JDBC mapper may fail even though the column is selected."
+   ],
+   "answer": 2,
+   "explanation": "An index may happen to emit tied rows in a particular order, but the query does not guarantee that order unless it specifies the tie-breaker. If tied rows straddle the limit, different executions can return different members of the tie."
+  },
+  {
+   "q": "In a nested-loop plan, an inner scan shows estimated rows=4 and actual rows=3 loops=2000. Which reading correctly separates estimate accuracy from total work?",
+   "options": [
+    "Compare four estimated rows with three actual rows per execution; the scan emitted about three rows in total.",
+    "Compare four estimated rows with three actual rows per execution; the scan emitted about 6,000 rows in total.",
+    "Compare four estimated rows with about 2,000 actual rows; the scan emitted about 6,000 rows in total.",
+    "Compare four estimated rows with about 6,000 actual rows; the scan emitted about three rows per execution."
+   ],
+   "answer": 1,
+   "explanation": "The row estimate and displayed actual row count are both per execution of the node. Multiplying the displayed average by the loop count gives an approximate total of 6,000 emitted rows."
+  },
+  {
+   "q": "A Sort shows shared hit=900 read=100, and its only child shows shared hit=895 read=100. How should you report the shared-buffer work of the Sort subtree?",
+   "options": [
+    "Report 1,795 hits and 200 reads by adding both nodes; reads may still be served by the operating system.",
+    "Report five hits and zero reads after subtracting the child; only the remaining accesses count toward subtree work.",
+    "Report 900 hits and 100 reads from the parent; those counters represent distinct cached pages and physical disk reads.",
+    "Report 900 hits and 100 reads from the parent; reads need not be physical disk I/O, and hits need not be distinct pages."
+   ],
+   "answer": 3,
+   "explanation": "The parent already includes its child’s accesses. A shared read means a page was brought into PostgreSQL’s shared buffers, possibly from the operating system’s cache. Repeated accesses can count the same page more than once."
+  },
+  {
+   "q": "A plan captured with EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) has no per-node actual time values. A reviewer wants to confirm how many rows the scan passed to the sort. What can the reviewer do?",
+   "options": [
+    "Rerun with TIMING enabled; with node timing disabled, only the root can report rows that were actually emitted.",
+    "Use the scan’s actual rows and loops from the existing capture; the timing option disables per-node clocks, not row counts.",
+    "Use the scan’s planner row estimate from the existing capture; disabling timing replaces per-node actual rows with estimates.",
+    "Use the sort’s actual rows from the existing capture; the count it emits equals the count it received from its child."
+   ],
+   "answer": 1,
+   "explanation": "TIMING OFF removes per-node elapsed-time measurement while leaving actual row counts, loop counts, buffer counters, and overall execution time available. The sort may consume many more rows than it emits to the limit."
+  },
+  {
+   "q": "An Index Only Scan returns Northstar’s 50 orders in the requested order, but reports a nonzero Heap Fetches count. What does that mean?",
+   "options": [
+    "The index supplies the selected values, but PostgreSQL must read their ordering keys from the heap before comparing them.",
+    "The index supplies the ordering keys, but PostgreSQL must retrieve order_id from the heap for the selected rows.",
+    "The index supplies the row values, but PostgreSQL still checks visibility in the heap where pages are not marked all-visible.",
+    "The index supplies the row values, but PostgreSQL must revisit the heap whenever the limit stops the scan early."
+   ],
+   "answer": 2,
+   "explanation": "A covering index makes an index-only scan possible, but the index does not establish visibility on its own. Where the page is not marked all-visible, PostgreSQL can still visit the heap to check visibility."
+  }
+ ]
+}

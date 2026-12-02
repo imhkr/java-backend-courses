@@ -1,0 +1,115 @@
+{
+ "title": "Collectors and Grouping Quiz",
+ "questions": [
+  {
+   "q": "The input contains two failed West attempts and no attempts from any other region. The stream is collected with groupingBy(Payment::region, filtering(Payment::successful, partitioningBy(Payment::successful, counting()))). What does the result contain?",
+   "options": [
+    "No West entry, because the downstream filter rejects both attempts.",
+    "A West entry with true mapped to 0 and false mapped to 2.",
+    "A West entry with true mapped to 0 and false mapped to 0.",
+    "A West entry with true mapped to 0 and no false entry."
+   ],
+   "answer": 2,
+   "explanation": "Grouping establishes West before the downstream filter rejects both attempts. The partitioning collector receives no elements but still produces both Boolean keys, each with a count of zero."
+  },
+  {
+   "q": "One region has three successful payments: p-20 for 900 cents, p-10 for 900 cents, and p-01 for 800 cents. Suppose the report removes Comparator.reverseOrder() from thenComparing but keeps maxBy. How does the winner change?",
+   "options": [
+    "The winner changes from p-10 to p-20.",
+    "The winner changes from p-20 to p-10.",
+    "The winner changes from p-10 to p-01.",
+    "The winner stays p-10 under either comparator."
+   ],
+   "answer": 0,
+   "explanation": "The amount comparison still ranks 900 above 800. For equal amounts, reversed ID order gives the smaller ID higher rank; natural ID order gives the larger ID higher rank."
+  },
+  {
+   "q": "You replace groupingBy(Payment::region, counting()) with groupingBy(Payment::region). Which statement correctly describes the sequential finalization step in OpenJDK 25?",
+   "options": [
+    "Counting exposes its mutable state directly; list grouping copies each bucket before returning.",
+    "Both return the accumulation map directly; counting replaces the boxed value on each addition.",
+    "Both finish each bucket in place; only list grouping marks the finished values immutable.",
+    "Counting finishes each state into a Long; list grouping can return its accumulation map directly."
+   ],
+   "answer": 3,
+   "explanation": "The counting recipe accumulates into a long array and finishes it into a Long. The list recipe has IDENTITY_FINISH, so the accumulated map of lists is already the result. That characteristic does not make the lists immutable."
+  },
+  {
+   "q": "An engineer changes groupingBy to use a map factory whose map accepts null keys, expecting payments with a null classifier result to form an 'unknown region' bucket. Assuming such input reaches the classifier, what happens in OpenJDK 25?",
+   "options": [
+    "Grouping replaces null with an empty string before looking up the bucket.",
+    "Grouping rejects the null result before asking the map for a bucket.",
+    "Grouping stores a null key whenever the supplied map supports null keys.",
+    "Grouping passes null to the downstream collector to pick a fallback bucket."
+   ],
+   "answer": 1,
+   "explanation": "The grouping accumulator checks the classifier result before calling computeIfAbsent. A different map factory can change the map's ordering or implementation, but it cannot bypass that check."
+  },
+  {
+   "q": "A custom downstream collector for average payment amount passes sequential tests but averages the two partial averages in its combiner. Which redesign produces the correct result even for unequal partitions and treats an empty partial state as an identity?",
+   "options": [
+    "Keep sum and count, add both fields, and divide once in the finisher.",
+    "Keep sum and count, add the sums, and divide by the larger count.",
+    "Keep a running average, average the partial values, and skip empty states.",
+    "Keep a running average, weight both partial values equally, and round after merging."
+   ],
+   "answer": 0,
+   "explanation": "Adding sums and counts preserves how many payments contributed to each partial result. An empty partial contributes zero to both fields. Dividing only after merging avoids giving unequal partitions equal weight."
+  },
+  {
+   "q": "You run CollectorTrace on a parallel stream and see more than one count state for East. What does that observation tell you about ordinary groupingBy?",
+   "options": [
+    "The states belong to distinct workers; each worker owns exactly one state per region.",
+    "The states share a single group map; each worker finishes its own value before merging.",
+    "The states belong to separate partial results; one worker may accumulate more than one of them.",
+    "The states belong to separate partial results; all of them finish before the grouping combiner runs."
+   ],
+   "answer": 2,
+   "explanation": "Ordinary parallel grouping accumulates into task-local partial maps, not one map per worker. It merges downstream working states for matching keys before finishing the resulting buckets."
+  },
+  {
+   "q": "A parallel report switches from ordinary groupingBy to groupingByConcurrent with counting(). Almost every payment is from East. Which behavior should guide the performance investigation on OpenJDK 25?",
+   "options": [
+    "Concurrent grouping builds per-task maps, so East contention arises mainly while merging maps.",
+    "Concurrent grouping can share a map, but East updates can contend on the same bucket.",
+    "Concurrent grouping preserves encounter order, so East workers wait for earlier source elements.",
+    "Concurrent grouping boxes each count update, so East contention arises mainly during final conversion."
+   ],
+   "answer": 1,
+   "explanation": "The concurrent, unordered collector can accumulate into a shared map. Since counting() is not concurrent, OpenJDK synchronizes downstream accumulation on each bucket, making a heavily used key a potential bottleneck."
+  },
+  {
+   "q": "An engineer uses groupingByConcurrent(Payment::region) and then hands its returned lists to workers that will append to the same region after collect returns. What assumption makes this design unsafe?",
+   "options": [
+    "Assuming the collected lists support mutation after a parallel reduction has completed.",
+    "Assuming the grouping classifier runs while the stream is traversing its input.",
+    "Assuming the grouping collector combines list values before returning the finished map.",
+    "Assuming the concurrent map also makes concurrent mutation of its list values safe."
+   ],
+   "answer": 3,
+   "explanation": "A concurrent map protects its own operations, not arbitrary operations on objects stored as values. The collector's coordination during accumulation does not give callers a thread-safe list after collection."
+  },
+  {
+   "q": "The service wants to push success counts and totals into PostgreSQL without losing failed-only regions. Which query design preserves the dashboard's distinction between a failed-only region and an absent region?",
+   "options": [
+    "Filter out failed attempts, group the remaining rows by region, and default null totals to zero.",
+    "Group all attempts by region, apply success conditions inside the aggregates, and default empty sums to zero.",
+    "Group attempts by region, retain only groups with successes, and default null totals to zero.",
+    "Start from every catalog region, join successful attempts, and default missing aggregates to zero."
+   ],
+   "answer": 1,
+   "explanation": "Grouping all attempts creates rows only for observed regions. Conditional aggregates exclude failed attempts from the count and total without removing their region; defaulting an empty sum yields zero for a failed-only region."
+  },
+  {
+   "q": "One region has successful attempts for Long.MAX_VALUE cents and 1 cent, plus a failed attempt for 0 cents. What distinguishes summingLong from CheckedTotals for this region?",
+   "options": [
+    "summingLong throws on overflow; CheckedTotals returns Long.MAX_VALUE by excluding the failed attempt.",
+    "summingLong wraps to Long.MIN_VALUE; CheckedTotals returns Long.MAX_VALUE by capping the sum.",
+    "summingLong wraps to Long.MIN_VALUE; CheckedTotals fails when it adds the overflowing values.",
+    "summingLong returns Long.MAX_VALUE; CheckedTotals wraps when it combines its boxed values."
+   ],
+   "answer": 2,
+   "explanation": "Ordinary long addition wraps, whereas Math.addExact throws when the sum cannot be represented. Because the amounts are non-negative, changing the order of accumulation or merging cannot make the exact total fit."
+  }
+ ]
+}

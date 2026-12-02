@@ -1,0 +1,115 @@
+{
+ "title": "Why Kubernetes Quiz",
+ "questions": [
+  {
+   "q": "On a fresh namespace, `kubectl apply -f orders.yml` successfully submits the Deployment, but the API server rejects the Service. What can happen without another apply?",
+   "options": [
+    "The API server rolls back the Deployment because both objects came from the same file.",
+    "The Deployment remains stored but waits for the corresponding Service before creating Pods.",
+    "The Deployment proceeds toward three replicas even though the Service was not created.",
+    "The Deployment controller creates a replacement Service using the labels in the Pod template."
+   ],
+   "answer": 2,
+   "explanation": "Applying the file submits separate API requests, not one transaction. The Deployment can reconcile its replica count without a Service."
+  },
+  {
+   "q": "A watch queues work after a Pod disappears. When the ReplicaSet controller handles the item, its local view already shows the requested number of active replicas. What should it do?",
+   "options": [
+    "Compare the current count with the desired count and leave the replicas unchanged.",
+    "Create a replacement for the vanished Pod, then compare the two counts.",
+    "Use the earlier replica count because that count triggered the queued work.",
+    "Remove the newest replica because it appeared after the work was queued."
+   ],
+   "answer": 0,
+   "explanation": "A watch notification is a reason to recheck state, not a command to replay a change. The controller does not need to create another Pod when its current count already matches the desired count."
+  },
+  {
+   "q": "Which sequence correctly assigns the work that turns the Deployment's requested replica count into running containers?",
+   "options": [
+    "The Deployment controller creates Pods directly; the scheduler binds them; each kubelet starts them through its runtime.",
+    "The ReplicaSet controller creates Pods; each kubelet binds them; the scheduler starts them through the node runtime.",
+    "The scheduler creates Pods; the ReplicaSet controller binds them; each kubelet starts them through its runtime.",
+    "The ReplicaSet controller creates Pods; the scheduler binds them; each kubelet starts them through its runtime."
+   ],
+   "answer": 3,
+   "explanation": "The Deployment controller manages a ReplicaSet, whose controller creates the Pods. The scheduler records node assignments, and each assigned node's kubelet asks its runtime to start the containers."
+  },
+  {
+   "q": "Three ready Pods still have the label `app: orders-api`. A renamed Service, `orders`, now selects `app: orders`, and callers already use the new Service name. Which edit restores the backends without changing any Pods?",
+   "options": [
+    "Set the Service object's own label to `app: orders-api`.",
+    "Set the Service's Pod selector to `app: orders-api`.",
+    "Set the Deployment object's own label to `app: orders`.",
+    "Set the Service's target port to the numeric value `8080`."
+   ],
+   "answer": 1,
+   "explanation": "The Service selects backends by matching its selector against Pod labels. The Service name, the labels on the Service itself, and the target port do not change which Pods match."
+  },
+  {
+   "q": "A clean Maven build produces `target/orders-api-1.0.0.jar` instead of `target/orders-api.jar`. The Dockerfile is unchanged. Assuming the base image is available, where does the filename mismatch first cause a failure?",
+   "options": [
+    "During image build, when `COPY` looks for the unversioned JAR.",
+    "During image push, when the registry checks the image's JAR path.",
+    "During Pod startup, when `java -jar` opens the unversioned JAR.",
+    "During readiness checking, when the listener fails to answer the probe."
+   ],
+   "answer": 0,
+   "explanation": "The Dockerfile's `COPY` instruction requires `target/orders-api.jar` in the build context. The versioned file does not match that source path, so the build stops before it produces a runnable image."
+  },
+  {
+   "q": "A replacement Pod lands on the same node as the old Pod and runs the same image. What differs when you query `/orders/ping` directly on the replacement?",
+   "options": [
+    "Nothing: both processes report the name of the node hosting them.",
+    "Nothing: both processes report the container name from their shared template.",
+    "The name changes: `HOSTNAME` is populated from the replacement Pod's `metadata.name`.",
+    "The name becomes `local`: the Java code never sets `HOSTNAME` itself."
+   ],
+   "answer": 2,
+   "explanation": "The manifest sets `HOSTNAME` from the Pod's own name. A replacement is a new Pod, even when it runs the same image on the same node."
+  },
+  {
+   "q": "The Service still exposes port `80`, but someone changes `targetPort: http` to `targetPort: 80`. The app and its readiness probe still use port `8080`, and nothing listens on Pod port `80`. What happens once the change takes effect?",
+   "options": [
+    "The probe follows the new Service target and fails on Pod port `80`.",
+    "The probe still passes, but Service connections are sent to Pod port `80`.",
+    "The probe still passes, and the declared container port overrides the numeric target.",
+    "The probe still passes, but Pods are excluded for not declaring container port `80`."
+   ],
+   "answer": 1,
+   "explanation": "The probe checks the Pod directly on the named `http` port, which is still `8080`. The Service now sends connections to numeric port `80`, where there is no listener."
+  },
+  {
+   "q": "Every curl through `kubectl port-forward service/orders-api 8080:80` returns the same Pod name. The tunnel then closes when that Pod is deleted. What can you conclude about normal in-cluster Service routing?",
+   "options": [
+    "The Service was sending all in-cluster callers to that same Pod.",
+    "The Service stopped routing all in-cluster traffic when that Pod disappeared.",
+    "The Service had only one ready backend while the tunnel was open.",
+    "The tunnel was tied to one Pod and did not test in-cluster routing."
+   ],
+   "answer": 3,
+   "explanation": "Port forwarding selects one Pod for the tunnel. Repeated responses from that Pod and the loss of the tunnel say nothing about how the Service routes connections from inside the cluster."
+  },
+  {
+   "q": "During a traffic spike, one still-running Pod repeatedly fails readiness. The other two replicas are already close to capacity. How can the first Pod's failed checks make the other two start failing theirs?",
+   "options": [
+    "The Service sends each new request to both remaining Pods until the first recovers.",
+    "Routing stops selecting the first Pod, and more work reaches the two surviving backends.",
+    "The ReplicaSet creates an extra JVM when readiness fails, increasing competition for CPU.",
+    "The kubelet redirects the first Pod's failed probes to the other two replicas."
+   ],
+   "answer": 1,
+   "explanation": "Once the routing change propagates, fewer backends are handling new traffic. The remaining Pods can become slow enough for their own probes to time out. Readiness failure alone does not trigger a restart or a replacement."
+  },
+  {
+   "q": "A replacement Pod is pending with no assigned node. The surviving nodes show low CPU utilization, but none can fit the Pod's CPU request alongside existing requests. What directly addresses the problem without lowering the Pod's request?",
+   "options": [
+    "Pre-pull the image on a surviving node to shorten startup after placement.",
+    "Extend the readiness timeout so the Pod has longer to become available.",
+    "Free enough schedulable CPU capacity on one node that meets the placement rules.",
+    "Reapply the Deployment so the scheduler can use the latest CPU utilization readings."
+   ],
+   "answer": 2,
+   "explanation": "The scheduler needs a node that can accommodate the Pod's request after accounting for existing requests. Low measured usage does not establish that the request fits, and image pulls and probes happen after placement."
+  }
+ ]
+}

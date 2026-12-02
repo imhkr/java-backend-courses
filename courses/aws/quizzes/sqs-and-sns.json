@@ -1,0 +1,115 @@
+{
+ "title": "SQS and SNS Quiz",
+ "questions": [
+  {
+   "q": "Email must receive every order even while the warehouse is offline. Adding a warehouse replica should divide warehouse work, not give every replica a copy of each event. Which setup meets both requirements?",
+   "options": [
+    "Subscribe one queue to the topic and let warehouse and email workers share that queue.",
+    "Subscribe one queue per warehouse replica and one queue for the email service to the topic.",
+    "Subscribe one queue per service to the topic and let replicas share their service's queue.",
+    "Subscribe one queue per service to the topic and route each event to just one queue."
+   ],
+   "answer": 2,
+   "explanation": "SNS sends a copy to each subscribed queue. Replicas of the same service compete for work on their own queue without taking messages away from the other service."
+  },
+  {
+   "q": "The API can publish to SNS, and the worker can receive messages sent directly to SQS. SNS delivery is denied. Which setup lets SNS deliver while restricting that permission to the intended topic?",
+   "options": [
+    "Subscribe using the queue ARN and grant SNS sqs:SendMessage in the queue policy with the topic ARN as aws:SourceArn.",
+    "Subscribe using the queue URL and grant SNS sqs:SendMessage in the queue policy with the topic ARN as aws:SourceArn.",
+    "Subscribe using the queue ARN and grant SNS sqs:SendMessage in the queue policy with the queue ARN as aws:SourceArn.",
+    "Subscribe using the queue ARN and grant sqs:SendMessage to the publisher's role with the queue ARN as the resource."
+   ],
+   "answer": 0,
+   "explanation": "SNS subscribes to the queue by ARN, and the queue policy must authorize the SNS service to send from the intended topic ARN. The publisher's own SQS permission does not authorize SNS."
+  },
+  {
+   "q": "OrderPlaced.fromBody accepts a direct SQS test message, but rejects the same event published through SNS because the received body is a JSON envelope. Email still expects that envelope. What fixes warehouse parsing without changing either consumer's code?",
+   "options": [
+    "Enable raw delivery on the topic so warehouse receives the event text without the envelope.",
+    "Set the warehouse queue policy to preserve the original event text when SNS sends it.",
+    "Configure the warehouse receive request to extract the Message field from the SNS notification.",
+    "Enable raw delivery on the warehouse subscription so its queue receives the original event text."
+   ],
+   "answer": 3,
+   "explanation": "Raw delivery is configured per subscription. Enabling it for warehouse puts the published text in the SQS body without changing the body delivered to email."
+  },
+  {
+   "q": "The outbox relay receives a successful Publish response with an SNS message ID. What does the response establish on its own?",
+   "options": [
+    "The warehouse queue accepted its copy, but delivery to the email queue remains unverified.",
+    "SNS accepted the event, but queue delivery and the warehouse commit remain unverified.",
+    "A warehouse worker received the event, but the outcome of its transaction remains unverified.",
+    "The outbox row was marked sent, but the outcome of subscriber processing remains unverified."
+   ],
+   "answer": 1,
+   "explanation": "The response confirms SNS acceptance. Delivering a subscriber copy, committing warehouse work, and updating the outbox row are separate operations."
+  },
+  {
+   "q": "A refactor wraps pollOnce in an outer database transaction that WarehouseHandler joins. For a previously unseen event, deleteMessage succeeds, then the outer transaction rolls back. What can happen?",
+   "options": [
+    "The queue copy is gone, but both warehouse inserts roll back with the outer transaction.",
+    "Both warehouse inserts remain committed because handle returned before the outer transaction rolled back.",
+    "The queue copy remains available because Spring defers deletion until the outer transaction commits.",
+    "The processed-event row remains committed, but the warehouse task rolls back with the outer transaction."
+   ],
+   "answer": 0,
+   "explanation": "Returning from handle does not commit a transaction that the caller owns. SQS deletion is not part of that transaction, so a later rollback can leave neither a task nor a message to retry."
+  },
+  {
+   "q": "Two workers receive the same event ID. The second worker's insert waits while the first worker holds an uncommitted claim. The first worker rolls back. What can the waiting worker do next?",
+   "options": [
+    "Treat the event as processed because the first worker attempted to claim the ID.",
+    "Create the warehouse task while keeping the first worker's claim as the deduplication record.",
+    "Claim the event ID in its current transaction and insert the warehouse task.",
+    "Receive the event again before PostgreSQL allows another attempt to claim the event ID."
+   ],
+   "answer": 2,
+   "explanation": "The unique index arbitrates the competing inserts. When the first transaction rolls back, its claim disappears, so the waiting insert can succeed and the second worker can create the task."
+  },
+  {
+   "q": "Both warehouse tables start empty. The handler successfully processes two distinct event IDs for order 42, then successfully handles a replay of the first event. What remains in PostgreSQL?",
+   "options": [
+    "One processed-event row and one warehouse task row.",
+    "Two processed-event rows and one warehouse task row.",
+    "Two processed-event rows and two warehouse task rows.",
+    "Three processed-event rows and one warehouse task row."
+   ],
+   "answer": 1,
+   "explanation": "Each distinct ID gets a processed-event row, but the order ID allows only one task. The replay finds an existing event ID and adds nothing."
+  },
+  {
+   "q": "A worker commits but times out waiting for DeleteMessage. Another worker later receives the same message with a fresh receipt handle. Which identifiers should it use to deduplicate and then delete?",
+   "options": [
+    "Use the event's original ID for deduplication and the first receipt handle for deletion.",
+    "Use the fresh receipt handle for deduplication and that same handle for deletion.",
+    "Use the SNS message ID for deduplication and the fresh receipt handle for deletion.",
+    "Use the event's original ID for deduplication and the fresh receipt handle for deletion."
+   ],
+   "answer": 3,
+   "explanation": "Redelivery changes the receipt handle, not the business event ID. The handler uses the event ID to recognize the committed work, then the worker deletes using the handle from its current receive."
+  },
+  {
+   "q": "On an idle queue, the worker requests a 20-second long poll, but the HTTP client times out after 10 seconds. The team wants to keep the 20-second wait. Which change addresses the failure?",
+   "options": [
+    "Raise the visibility timeout above 20 seconds and leave the HTTP response timeout unchanged.",
+    "Set the HTTP response timeout above 20 seconds to allow for the wait and network overhead.",
+    "Raise the database transaction timeout above 20 seconds and leave the HTTP client unchanged.",
+    "Set the HTTP response timeout to exactly 20 seconds to match the requested wait."
+   ],
+   "answer": 1,
+   "explanation": "The HTTP client needs time for the full server-side wait plus network overhead. Visibility starts when a message is received, and the worker does not open a database transaction while polling."
+  },
+  {
+   "q": "A worker receives six messages at once with 30 seconds of visibility. It handles them one at a time, deleting each exactly seven seconds after starting it. With no extensions, which is the first message in processing order to miss the visibility deadline, and has it started by then?",
+   "options": [
+    "The sixth message misses the deadline after its processing has already started.",
+    "The fifth message misses the deadline before its processing has started.",
+    "The fifth message misses the deadline after its processing has already started.",
+    "The sixth message misses the deadline before its processing has started."
+   ],
+   "answer": 2,
+   "explanation": "All six visibility clocks start at receipt. The fourth message is deleted at 28 seconds, when the fifth starts. The fifth is not deleted until 35 seconds, so it is the first to miss the deadline."
+  }
+ ]
+}

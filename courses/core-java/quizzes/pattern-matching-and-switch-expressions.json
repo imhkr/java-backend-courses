@@ -1,0 +1,115 @@
+{
+ "title": "Pattern Matching and Switch Expressions Quiz",
+ "questions": [
+  {
+   "q": "Which condition passes only for a delay of at least 60 minutes and allows Java to use `delayed` where it appears?",
+   "options": [
+    "update instanceof Delayed delayed || delayed.minutes() >= 60",
+    "!(update instanceof Delayed delayed) && delayed.minutes() >= 60",
+    "update instanceof Delayed delayed && delayed.minutes() >= 60",
+    "!(update instanceof Delayed delayed) || delayed.minutes() >= 60"
+   ],
+   "answer": 2,
+   "explanation": "With the positive test on the left of `&&`, the right operand runs only after `delayed` has been bound. The negated test with `||` also puts the binding in scope on the right, but it accepts every non-delay by short-circuiting."
+  },
+  {
+   "q": "In `delayDetails`, a developer removes `!` from `if (!(update instanceof Delayed(var trackingId, var minutes)))` and leaves both return statements unchanged. What happens?",
+   "options": [
+    "Compilation fails because the final return can now be reached without either binding.",
+    "Compilation fails because record patterns must be negated when used before an early return.",
+    "Compilation succeeds because the bindings stay in scope until the enclosing method exits.",
+    "Compilation succeeds because reaching the final return proves that the pattern matched."
+   ],
+   "answer": 0,
+   "explanation": "The changed `if` returns on a successful match. Execution reaches the final return only when the pattern fails, so `trackingId` and `minutes` are not in scope there."
+  },
+  {
+   "q": "The formatter still uses `return switch (update)`, but its long-delay block now ends with `return trackingId + \" delayed \" + hours + \" h \";` instead of `yield`. What is the result?",
+   "options": [
+    "It compiles, and the inner `return` supplies the string to the switch expression.",
+    "It compiles, and the inner `return` exits the method before the outer return runs.",
+    "It fails to compile because an arm in a switch expression cannot use a block.",
+    "It fails to compile because `return` cannot exit through the enclosing switch expression."
+   ],
+   "answer": 3,
+   "explanation": "A block arm may contain local statements, but it uses `yield` to supply a value to the enclosing switch expression. The outer `return` then returns that value from the method."
+  },
+  {
+   "q": "A developer places the unguarded `Delayed` arm immediately before the `Delayed` arm guarded by `minutes >= 60`. Nothing else changes. What happens?",
+   "options": [
+    "Compilation succeeds because the runtime tests guarded arms before unguarded arms.",
+    "Compilation fails because the unguarded pattern dominates the later guarded pattern.",
+    "Compilation succeeds because the later arm takes priority when its guard holds.",
+    "Compilation fails because the unguarded arm leaves the switch non-exhaustive."
+   ],
+   "answer": 1,
+   "explanation": "The unguarded record pattern matches every `Delayed` that the guarded one could match. The compiler rejects the later arm as dominated, even though coverage is complete."
+  },
+  {
+   "q": "The formatter replaces its unguarded delay arm with `case Delayed(var trackingId, var minutes) when minutes < 60`. The `minutes >= 60` arm and all other arms stay unchanged. Why does compilation fail?",
+   "options": [
+    "The compiler does not combine the two arithmetic guards to establish coverage of `Delayed`.",
+    "`case null` prevents the guarded delay arms from counting toward type coverage.",
+    "Any earlier pattern for the same record type dominates a later guarded pattern.",
+    "An inferred primitive binding is unavailable in a guard unless its type is written explicitly."
+   ],
+   "answer": 0,
+   "explanation": "The two comparisons cover every `int` mathematically, but Java does not use that relationship to prove exhaustiveness. An unguarded `Delayed` arm establishes coverage for that variant."
+  },
+  {
+   "q": "You remove `case null` from `ShipmentMessages.format`, keep the three subtype cases, and add no `default`. What happens when compiled code calls `format(null)`?",
+   "options": [
+    "It fails to compile because the selector type allows null but no arm handles it.",
+    "It compiles, then throws `MatchException` because all record patterns fail on null.",
+    "It compiles, then throws `NullPointerException` because null has no matching label.",
+    "It compiles, then returns null because the switch has no explicit fallback arm."
+   ],
+   "answer": 2,
+   "explanation": "The subtype cases still satisfy the exhaustiveness check for non-null updates. A null selector without `case null` throws `NullPointerException`; an ordinary `default` would not change that."
+  },
+  {
+   "q": "You write `switch (readUpdate())` with the same arms as `ShipmentMessages.format`. The first call to `readUpdate()` returns `new Delayed(\"PK-104\", 25)`; any later call returns null. What happens in one evaluation of the switch?",
+   "options": [
+    "`readUpdate()` is called twice, and the result is `No shipment update`.",
+    "`readUpdate()` is called once, and the result is `PK-104 delayed 25 min`.",
+    "`readUpdate()` is called once, and the result is `No shipment update`.",
+    "`readUpdate()` is called once, and the result is `PK-104 delayed 0 h 25 min`."
+   ],
+   "answer": 1,
+   "explanation": "Java evaluates the selector once. When the 60-minute guard fails, dispatch resumes on the same `Delayed` record, whose unguarded arm produces the minutes-only message."
+  },
+  {
+   "q": "In the `javac` lowering described in the lesson, what does the linked dispatch target return when it first considers a 25-minute `Delayed` update?",
+   "options": [
+    "The index of the unguarded delay arm, after checking the minute threshold.",
+    "A new dispatch target for the unguarded arm, after the first guard fails.",
+    "The extracted delay components, before the arm code checks the minute threshold.",
+    "The index of the guarded delay arm, before the arm code checks the threshold."
+   ],
+   "answer": 3,
+   "explanation": "The linked target identifies a candidate by its integer index. The code for that candidate reads the record components and tests the guard, then resumes dispatch with a later restart position if the guard fails."
+  },
+  {
+   "q": "An engineer wants to record one metric event per formatted update by putting the increment in a custom `Delayed.minutes()` accessor. Why is this unreliable for the two delay arms?",
+   "options": [
+    "A record pattern bypasses the accessor before a guard but invokes it after a guard.",
+    "A failed guard can lead to a second record-pattern match that reads the accessor again.",
+    "A failed guard makes the switch evaluate its selector again before reading the accessor.",
+    "The dispatch bootstrap reads the accessor only when it links the call site."
+   ],
+   "answer": 1,
+   "explanation": "The guarded candidate can read `minutes()` before its guard fails. The next record pattern can read it again. A single selector evaluation does not imply a single accessor call."
+  },
+  {
+   "q": "A newer `ShipmentUpdate` permits `Returned`. A deployment runs the newer model with an older `ShipmentMessages` binary compiled before `Returned` existed. What can happen when that formatter receives a `Returned`?",
+   "options": [
+    "It selects the last subtype arm because the older switch has no explicit fallback.",
+    "It throws `ClassCastException` because dispatch casts the new value to `Delivered`.",
+    "It throws `MatchException` because the compiled switch has no matching arm.",
+    "It fails to link the formatter because the JVM rechecks source-level exhaustiveness."
+   ],
+   "answer": 2,
+   "explanation": "The older binary still contains only the cases it was compiled with. A previously unknown subtype can reach the generated no-match path. Recompiling the source against the newer model instead exposes the missing arm as a compile error."
+  }
+ ]
+}

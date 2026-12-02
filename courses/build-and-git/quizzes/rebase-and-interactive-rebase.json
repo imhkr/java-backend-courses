@@ -1,0 +1,115 @@
+{
+ "title": "Rebase and Interactive Rebase Quiz",
+ "questions": [
+  {
+   "q": "Before rebase, `R1` has parent `A`. Its replacement has the same file snapshot and commit message but has parent `M`. What happens to the commit IDs?",
+   "options": [
+    "The replacement keeps `R1`’s ID because the file snapshot is unchanged.",
+    "The replacement keeps `R1`’s ID by updating its parent in place.",
+    "The replacement gets a new ID, and the original commit remains intact.",
+    "The replacement gets a new ID, and Git immediately deletes the original commit."
+   ],
+   "answer": 2,
+   "explanation": "The parent ID is part of the commit object, so changing it changes the commit ID. Rebasing moves the branch reference without editing or immediately deleting the original commit."
+  },
+  {
+   "q": "`git log --oneline origin/main..HEAD` lists a feature commit, but a subsequent rebase onto `origin/main` omits it. The upstream branch has the same patch under a different commit ID. Why can both results be correct?",
+   "options": [
+    "The log range selects by reachability, while rebase can omit a patch already found upstream.",
+    "The log range selects by patch identity, while rebase can omit commits with different messages.",
+    "The log range uses the fetched tip, while rebase always queries the server for the current tip.",
+    "The log range selects by reachability, while rebase omits commits that touch any upstream-edited file."
+   ],
+   "answer": 0,
+   "explanation": "The feature commit is reachable from `HEAD` and not from `origin/main`, so it appears in the log range. Rebase can separately recognize an equivalent upstream patch and avoid replaying it."
+  },
+  {
+   "q": "A teammate has based unpublished work on your feature tip `R3`. Your pull request must incorporate the latest fetched `main` without replacing any of the feature commits the teammate already uses. What should you do?",
+   "options": [
+    "Rebase onto `origin/main` and publish the result with an explicit lease.",
+    "Save `R3` on a backup branch, then rebase and publish the rewritten feature.",
+    "Squash the feature commits into one commit above `origin/main`, then publish it.",
+    "Merge `origin/main` into the existing feature branch, then publish the merge."
+   ],
+   "answer": 3,
+   "explanation": "A merge adds a commit that connects both histories while preserving the existing feature commit IDs. A backup or a lease does not place the old feature commits in the rewritten branch’s ancestry."
+  },
+  {
+   "q": "`R1` adds the receipt reference, `R2` corrects its label, and `R3` adds the test. Which todo keeps the corrected label and `R1`’s message, produces two commits, and opens a message editor only for the test commit?",
+   "options": [
+    "`pick R1`, `squash R2`, `reword R3`",
+    "`pick R1`, `fixup R2`, `reword R3`",
+    "`reword R1`, `fixup R2`, `pick R3`",
+    "`pick R1`, `drop R2`, `reword R3`"
+   ],
+   "answer": 1,
+   "explanation": "`fixup` folds the label change into `R1` without opening a combined-message editor. `reword` keeps the test change separate and opens an editor for its message."
+  },
+  {
+   "q": "At an interactive rebase `edit` stop, `HEAD` already contains the newly added `notes/receipt-scratch.txt`. Which command removes that file from the next amended commit while keeping it on disk?",
+   "options": [
+    "`git rm --cached -- notes/receipt-scratch.txt`",
+    "`git restore --staged -- notes/receipt-scratch.txt`",
+    "`git rm --force -- notes/receipt-scratch.txt`",
+    "`git restore --worktree -- notes/receipt-scratch.txt`"
+   ],
+   "answer": 0,
+   "explanation": "`git rm --cached` removes the path from the index without deleting the working copy. Amending then records a snapshot without the file, which remains locally as an untracked file."
+  },
+  {
+   "q": "An interactive todo contains `pick R1`, `fixup R2`, `exec mvn -q test`, `pick R3`, and `exec mvn -q test`, each on its own line. The first Maven command exits nonzero. Which snapshot was tested, and what happens next?",
+   "options": [
+    "Maven tested `R1` alone, and rebase stops before applying the fixup.",
+    "Maven tested the combined `R1` and `R2`, and rebase applies `R3` before stopping.",
+    "Maven tested the combined `R1` and `R2`, and rebase stops before applying `R3`.",
+    "Maven tested the original feature tip, and rebase stops before applying `R3`."
+   ],
+   "answer": 2,
+   "explanation": "The first `exec` runs after the fixup has produced the combined snapshot. Its nonzero exit stops the replay at that point, before the sequencer reaches `pick R3`."
+  },
+  {
+   "q": "The original feature history is `A → R1 → R2`. The merge backend has just replayed `R1` as `N1` on top of `M`. When replaying `R2`, which snapshots does Git use as the base, current replay side, and incoming side, respectively?",
+   "options": [
+    "`A`, `N1`, `R2`",
+    "`R1`, `N1`, `R2`",
+    "`R1`, `M`, `R2`",
+    "`N1`, `R1`, `R2`"
+   ],
+   "answer": 1,
+   "explanation": "`R1` is the original parent that shows what `R2` changed. Git reapplies that change to the current replay tip, `N1`, using `R2` as the incoming snapshot."
+  },
+  {
+   "q": "While replaying `R1`, the formatter in index stage 2 produces `Order 4182`; the formatter in stage 3 produces `Receipt 4182 | Ref: WEB-17`. The next commit, `R2`, is supposed to rename `Ref` to `Reference`. What should the formatter produce in the staged resolution for `R1`?",
+   "options": [
+    "`Receipt 4182 | Ref: WEB-17`",
+    "`Order 4182 | Reference: WEB-17`",
+    "`Receipt 4182 | Reference: WEB-17`",
+    "`Order 4182 | Ref: WEB-17`"
+   ],
+   "answer": 3,
+   "explanation": "Take the `Order` prefix from the current replay side and the reference field from the incoming change. Keeping `Ref` at this step leaves the label correction for `R2`."
+  },
+  {
+   "q": "You resolve the only conflicted file in the working tree and close the terminal. In a new terminal, the file still looks right, but `git ls-files -u` still lists that path. How do you resume the same replay with your resolution?",
+   "options": [
+    "Run `git diff --check`, then continue without changing the index.",
+    "Stage the resolved file with `git add`, then run `git rebase --continue`.",
+    "Run `git rebase --continue` and let Git stage the edited file automatically.",
+    "Run `git rebase --skip`, then stage the edited file after replay resumes."
+   ],
+   "answer": 1,
+   "explanation": "The replay state survives the terminal session, but editing the file does not clear its unresolved index entries. Staging the path records the resolution so the sequencer can continue."
+  },
+  {
+   "q": "One feature commit edits both the formatter and its test. During replay, the formatter conflicts but the test edit applies cleanly. What does `git rebase --skip` do at this stop?",
+   "options": [
+    "It drops the formatter edit but keeps the test edit because that path merged cleanly.",
+    "It keeps the test edit only if you explicitly stage that path before skipping.",
+    "It omits both edits from this replay step and proceeds to the remaining commits.",
+    "It postpones the formatter edit until the remaining commits have been replayed."
+   ],
+   "answer": 2,
+   "explanation": "`--skip` skips an entire commit’s replay, not just its conflicted paths. Later commits can therefore lose changes they depend on even when those changes applied cleanly."
+  }
+ ]
+}

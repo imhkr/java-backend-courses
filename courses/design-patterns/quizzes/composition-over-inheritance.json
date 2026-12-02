@@ -1,0 +1,115 @@
+{
+ "title": "Composition over Inheritance Quiz",
+ "questions": [
+  {
+   "q": "What would moving ExpressMember under Express fix, and what would it leave unresolved?",
+   "options": [
+    "It would centralize the member deduction but leave the express rate duplicated.",
+    "It would centralize both rules but leave the zero floor duplicated.",
+    "It would centralize the express rate but leave membership tied to the hierarchy.",
+    "It would centralize the zero floor but leave the express rate duplicated."
+   ],
+   "answer": 2,
+   "explanation": "ExpressMember could inherit the express rate instead of copying it. It could no longer inherit the member deduction from StandardMember, so the deduction still would not be independently selectable."
+  },
+  {
+   "q": "Express shipping costs 1,600 cents. A new promotion deducts one quarter of the selected service's base rate. Which change gives the express quote the intended 1,200-cent total?",
+   "options": [
+    "Supply a ShippingDiscount that returns baseCents / 4 and leave the rate unchanged.",
+    "Supply a ShippingDiscount that returns baseCents * 3 / 4 and leave the rate unchanged.",
+    "Supply a ShippingRate that returns 1,600 / 4 and pair it with the guest discount.",
+    "Supply a ShippingRate that returns 1,600 * 3 / 4 and keep the member discount."
+   ],
+   "answer": 0,
+   "explanation": "ShippingDiscount returns the amount to subtract, not the amount to charge. ShippingQuote subtracts the 400-cent deduction from the unchanged 1,600-cent base."
+  },
+  {
+   "q": "A ShippingQuote receives a non-null rate that returns -1 and a non-null discount that throws if called. What happens when checkout constructs the quote and then calls quoteCents()?",
+   "options": [
+    "Construction invokes the rate and fails before either pricing method can run again.",
+    "Construction succeeds, then quoteCents() calls both collaborators before validating either amount.",
+    "Construction succeeds, then quoteCents() floors the base to zero and calls the discount.",
+    "Construction succeeds, then quoteCents() rejects the negative base without calling the discount."
+   ],
+   "answer": 3,
+   "explanation": "The constructor checks references, not amounts. The calculation validates the base immediately after calling the rate, so the discount is never reached."
+  },
+  {
+   "q": "A quote receives a base of 200 cents and a requested deduction of 300 cents. Which behavior follows the contracts in the lesson?",
+   "options": [
+    "The discount must cap its deduction at 200 before the quote can subtract it.",
+    "The quote accepts the 300-cent deduction and floors the final amount at zero.",
+    "The quote rejects the 300-cent deduction because it exceeds the valid base.",
+    "The quote returns a negative amount and leaves the floor to checkout."
+   ],
+   "answer": 1,
+   "explanation": "The deduction must be nonnegative, but it may exceed the base. The quote owns the zero floor and applies it after subtraction."
+  },
+  {
+   "q": "Which pair of operations would you find for the rate call inside ShippingQuote.quoteCents() when inspecting the bytecode?",
+   "options": [
+    "Use getfield to read the rate, then invokeinterface to call through the interface.",
+    "Use putfield to read the rate, then invokeinterface to call its implementation.",
+    "Use getfield to read the rate, then invokevirtual to call its implementation.",
+    "Use invokedynamic to read the rate, then invokevirtual to call the quote's override."
+   ],
+   "answer": 0,
+   "explanation": "The quote reads its stored rate reference with getfield and calls ShippingRate.baseCents() through that reference with invokeinterface. The lambda expression's invokedynamic site is in the code that obtains the rate instance."
+  },
+  {
+   "q": "A developer wants to use repeated evaluations of the same noncapturing rate lambda as unique identifiers for quotes. What does the lesson imply?",
+   "options": [
+    "Evaluating the lambda makes its reference unique only after baseCents() has first run.",
+    "Evaluating the lambda always creates an instance, so its reference identifies each quote uniquely.",
+    "Evaluating the lambda can reuse an instance, so its reference is not a reliable unique identifier.",
+    "Evaluating the lambda guarantees one shared instance, so its reference identifies the service reliably."
+   ],
+   "answer": 2,
+   "explanation": "Java does not require a fresh object for each evaluation of these lambdas, nor does the lesson promise a single shared instance. Lambda identity is not a business identifier."
+  },
+  {
+   "q": "One ShippingDiscount implementation performs a blocking HTTP lookup inside reductionCents(). Without any other execution changes, what happens during quoteCents()?",
+   "options": [
+    "The lookup starts during construction, and quoteCents() reads the result afterward.",
+    "The lookup runs in the caller, and quoteCents() waits for the deduction.",
+    "The lookup runs in the caller, but quoteCents() returns before it finishes.",
+    "The interface call moves the lookup to a worker, but quoteCents() waits for it."
+   ],
+   "answer": 1,
+   "explanation": "Delegating through an interface is an ordinary synchronous call. A blocking lookup inside the discount becomes part of the caller's quote latency."
+  },
+  {
+   "q": "A member request sets the shared discount's member flag to true. A guest request then sets it to false before the member computes a quote. Why can the bug persist after making the flag volatile?",
+   "options": [
+    "Volatile makes the flag visible only after the setter and calculation have both finished.",
+    "Volatile protects the discount reference but leaves reads of the flag itself unsynchronized.",
+    "Volatile makes each request read the value it wrote, but the quote copies the wrong value.",
+    "Volatile improves visibility but does not bind either write to its request's calculation."
+   ],
+   "answer": 3,
+   "explanation": "The setter and calculation remain separate operations. Even with visibility guaranteed, the member's calculation can see the guest's later write."
+  },
+  {
+   "q": "Checkout displays standard and express prices together, and both depend on the same remote membership lookup. Which design avoids repeating the lookup without treating its failure as proof the customer is a guest?",
+   "options": [
+    "Resolve eligibility inside each quote, apply the same deadline twice, and propagate either lookup failure to checkout.",
+    "Resolve eligibility once at checkout, handle lookup failure there, and select the local discount for both quotes.",
+    "Resolve eligibility once at checkout, use the guest discount on timeout, and reuse that choice for both quotes.",
+    "Resolve eligibility inside each service rate, propagate lookup failures, and keep both discount implementations local."
+   ],
+   "answer": 1,
+   "explanation": "Checkout can resolve eligibility once with a deadline and an explicit failure policy. Both quotes can then perform local arithmetic using the resolved eligibility."
+  },
+  {
+   "q": "One region bars express discounts, but other regions allow them. Checkout already knows the region and service. Where should the rule go?",
+   "options": [
+    "In the express rate, which can lower its base whenever the customer qualifies for a discount.",
+    "In the member discount, which can infer the service and region from the base amount.",
+    "In checkout's eligibility decision, before it selects the discount for the chosen service.",
+    "In the quote's zero-floor calculation, after it subtracts the requested deduction."
+   ],
+   "answer": 2,
+   "explanation": "Checkout has the facts needed to enforce the restriction before assembling the quote. A base amount does not reliably identify the service or region."
+  }
+ ]
+}

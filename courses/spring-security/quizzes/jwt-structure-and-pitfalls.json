@@ -1,0 +1,115 @@
+{
+ "title": "JWT Structure and Pitfalls Quiz",
+ "questions": [
+  {
+   "q": "A utility decodes a signed JWT's payload, reorders its JSON fields, and re-encodes it without changing any claim values. It leaves the header and signature untouched. What happens when Billing verifies the resulting token?",
+   "options": [
+    "Billing accepts it because the decoded claims still represent the same JSON object.",
+    "Billing accepts it because the original key still matches the unchanged header.",
+    "Billing rejects it because the encoded payload in the signing input has changed.",
+    "Billing rejects it because the timestamp validator requires claims in their original order."
+   ],
+   "answer": 2,
+   "explanation": "JWS verification covers the original encoded header and payload, not a reconstructed JSON object. Reordering fields changes the signing input even though the claims mean the same thing."
+  },
+  {
+   "q": "A token advertises a key-set URL and algorithm that differ from Billing's configuration, but its `kid` looks familiar. Which rule should Billing use to select verification parameters?",
+   "options": [
+    "Use the configured algorithm and key set, treating `kid` only as a lookup hint.",
+    "Use the advertised algorithm if `kid` resolves to a key in the configured set.",
+    "Use the configured algorithm, but prefer the advertised key set when `kid` matches.",
+    "Use the advertised algorithm and key set if `iss` names the configured issuer."
+   ],
+   "answer": 0,
+   "explanation": "Billing establishes trust in the algorithm and key source through configuration. Neither a recognized key identifier nor a familiar issuer claim makes token-supplied verification parameters trustworthy."
+  },
+  {
+   "q": "A refactor replaces the delegating validator with `decoder.setJwtValidator(new BillingTokenClaims(audience))`. Consider tokens with valid signatures, the correct audience, a nonblank subject, and an `exp` claim. Which tokens can now pass that previously failed?",
+   "options": [
+    "Tokens with an expired timestamp can pass, but tokens with the wrong issuer still fail.",
+    "Tokens with the wrong issuer can pass, but tokens with an expired timestamp still fail.",
+    "Tokens with either defect still fail, because the decoder retains both original claim checks.",
+    "Tokens with either defect can pass, because the replacement validator checks neither defect."
+   ],
+   "answer": 3,
+   "explanation": "`setJwtValidator` replaces the installed validator. `BillingTokenClaims` requires an expiration but does not compare it with the clock, and it does not check the issuer. Signature verification still runs."
+  },
+  {
+   "q": "Billing's clock reads 12:00:00 and allows 30 seconds of skew. Token X has `nbf` at 12:00:20 and expires later. Token Y has no `nbf` and expired at 11:59:20. All other checks pass. What happens?",
+   "options": [
+    "Billing rejects X as not yet valid and accepts Y within the skew allowance.",
+    "Billing accepts X within the skew allowance and rejects Y as too far past expiration.",
+    "Billing accepts X and Y because the skew allowance applies to both timestamp checks.",
+    "Billing rejects X and Y because both are outside their stated validity windows."
+   ],
+   "answer": 1,
+   "explanation": "X is only 20 seconds early, which is within tolerance. Y is 40 seconds past expiration, which exceeds the allowance. The absence of `nbf` does not change Y's expiration check."
+  },
+  {
+   "q": "Billing tightens its audience contract: `aud` must contain exactly one entry, `billing-api`. Given a non-null list named `audiences`, which Java predicate enforces that contract?",
+   "options": [
+    "`List.of(\"billing-api\").equals(audiences)`",
+    "`Collections.frequency(audiences, \"billing-api\") == 1`",
+    "`Set.copyOf(audiences).equals(Set.of(\"billing-api\"))`",
+    "`List.of(\"billing-api\").containsAll(audiences)`"
+   ],
+   "answer": 0,
+   "explanation": "List equality checks both the element count and the values. Containment can admit an empty list, frequency can admit other audiences, and set equality ignores duplicate entries."
+  },
+  {
+   "q": "Three requests target the invoice read route. In order, they carry a token with an invalid signature, a correctly signed Reporting token with `invoices.read`, and a correctly signed Billing token without `invoices.read`. All other checks would pass. Where does each request first fail?",
+   "options": [
+    "`401` at claim validation; `401` at signature verification; `403` at route authorization.",
+    "`401` at signature verification; `403` at route authorization; `403` at invoice authorization.",
+    "`401` at signature verification; `401` at claim validation; `403` at route authorization.",
+    "`401` at signature verification; `401` at claim validation; `401` at authority conversion."
+   ],
+   "answer": 2,
+   "explanation": "A bad signature and an unacceptable audience both prevent authentication, but at different stages. The Billing token authenticates successfully; its missing scope prevents it from passing the route rule."
+  },
+  {
+   "q": "An integration test edits `aud` in an already signed Billing fixture and observes `401`. Which replacement test isolates audience validation rather than another reason for rejection?",
+   "options": [
+    "Send an unsigned Reporting fixture with the original claims and expect `401`.",
+    "Sign the changed fixture with the original trusted test key and expect `401`.",
+    "Sign the changed fixture with an untrusted test key and expect `401`.",
+    "Inject a Reporting principal with the original authorities and expect `401`."
+   ],
+   "answer": 1,
+   "explanation": "Start with a fixture the endpoint accepts, then change only its audience and sign it again with the trusted test key. That lets signature verification succeed so the request reaches the audience check."
+  },
+  {
+   "q": "Two requests present the same Billing token to the stateless filter chain. The first succeeds. Before the second, the token expires beyond the skew allowance, but its public key is still cached. What happens on the second request?",
+   "options": [
+    "Billing reuses the prior authentication because the cached public key has not changed.",
+    "Billing returns `403` because expiration removes authorities from the previously authenticated identity.",
+    "Billing refreshes the key set before it can determine whether the token has expired.",
+    "Billing verifies with the cached key and returns `401` when expiration validation fails."
+   ],
+   "answer": 3,
+   "explanation": "The cache stores verification keys, not authentication decisions. The stateless chain authenticates the second bearer request again, and a usable public key does not override an expired token."
+  },
+  {
+   "q": "The latest expiration among tokens signed with the old key is 10:05:00. Billing allows 30 seconds of expiration skew, and the new key works on every replica. What should the team plan for routine retirement?",
+   "options": [
+    "Keep the old key published through 10:05:30; removal immediately invalidates all cached copies.",
+    "Keep the old key published through 10:05:30; replicas may retain cached copies after removal.",
+    "Remove the old key at 10:05:00; the skew allowance also covers missing verification keys.",
+    "Remove the old key at 10:04:30; the skew allowance shortens the required overlap."
+   ],
+   "answer": 1,
+   "explanation": "The overlap must cover the full window in which old tokens can still pass validation, including skew. Republishing the JWKS without the old key does not immediately evict it from verifier caches."
+  },
+  {
+   "q": "The issuer removes a suspected compromised key from its JWKS. Billing replicas with warm caches still accept synthetic test tokens signed by that key. Which response directly closes the remaining trust gap?",
+   "options": [
+    "Reduce the lifetime of newly issued tokens and let existing cached entries age out.",
+    "Increase refresh frequency for new replicas while leaving the warm replicas unchanged.",
+    "Enforce rejection of the old signing key on every replica, including those with cached copies.",
+    "Start signing with a fresh key identifier and wait out the routine overlap period."
+   ],
+   "answer": 2,
+   "explanation": "Emergency rotation requires removing trust across all verifiers, not just updating the issuer's published keys. Doing so can also interrupt legitimate requests carrying tokens signed by the old key."
+  }
+ ]
+}

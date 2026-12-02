@@ -1,0 +1,115 @@
+{
+ "title": "Constraints and Data Integrity Quiz",
+ "questions": [
+  {
+   "q": "At READ COMMITTED, two transactions both find no contact for the same account and email. The first inserts and eventually commits. If the second attempts its plain INSERT before that commit, what happens?",
+   "options": [
+    "The second insert succeeds because its earlier lookup found no matching row.",
+    "The second insert fails immediately because an unfinished index entry proves a conflict.",
+    "The second insert waits, rechecks the key, and fails with SQLSTATE 23505.",
+    "The second insert succeeds, but its transaction fails with SQLSTATE 23505 at commit."
+   ],
+   "answer": 2,
+   "explanation": "An ordinary lookup does not reserve the key. The immediate unique constraint waits for the unfinished writer and rejects the second insert once the conflict is committed."
+  },
+  {
+   "q": "Session A inserts a contact and receives its ID from RETURNING without committing. Session B attempts the same account and email and waits. A rolls back. Assuming no other conflicts, what can B do?",
+   "options": [
+    "B can finish the pending insert and commit without submitting the statement again.",
+    "B fails with a duplicate because A already received an ID from RETURNING.",
+    "B must reconnect because the lock wait leaves its transaction in a failed state.",
+    "B must rerun its insert because A's rollback cancels statements waiting on it."
+   ],
+   "answer": 0,
+   "explanation": "RETURNING reports the result of the statement, not the outcome of the transaction. After A rolls back, PostgreSQL rechecks the key and finds that A's row no longer conflicts."
+  },
+  {
+   "q": "A designer replaces UNIQUE (account_id, email) with UNIQUE (email) and leaves the rest of the schema unchanged. Which pair of otherwise valid writes demonstrates the regression?",
+   "options": [
+    "Two different accounts use different emails and each specifies the same monthly limit.",
+    "One account uses two different emails and receives a generated contact ID for each.",
+    "One account uses the identical email twice and requests a generated contact ID each time.",
+    "Two different accounts use the identical email and receive different generated contact IDs."
+   ],
+   "answer": 3,
+   "explanation": "The composite constraint allows different accounts to share an address. A constraint on email alone rejects that legitimate pair regardless of the contacts' IDs."
+  },
+  {
+   "q": "An engineer removes NOT NULL from monthly_limit_cents, keeps CHECK (monthly_limit_cents >= 0), and adds DEFAULT 0. What happens when an otherwise valid INSERT explicitly supplies NULL for that column?",
+   "options": [
+    "PostgreSQL stores zero because the default replaces a NULL on insertion.",
+    "PostgreSQL stores NULL because the check accepts unknown and the default does not apply.",
+    "PostgreSQL rejects the row because the comparison with NULL evaluates to false.",
+    "PostgreSQL rejects the row because the default makes the column implicitly required."
+   ],
+   "answer": 1,
+   "explanation": "A comparison with NULL yields unknown, which a CHECK accepts. A default applies when the column is omitted or DEFAULT is requested, not when NULL is supplied explicitly."
+  },
+  {
+   "q": "An account already has a contact with the email 'reader@example.com'. With the lesson's schema, what happens if the same account registers ' reader@example.com ' with an otherwise valid insert?",
+   "options": [
+    "The insert succeeds and stores the spaces because btrim only tests for blankness.",
+    "The insert fails uniqueness because btrim supplies the value indexed for comparison.",
+    "The insert fails the check because btrim changes the value before comparison.",
+    "The insert succeeds and stores the trimmed address because the check rewrites the value."
+   ],
+   "answer": 0,
+   "explanation": "The check compares the trimmed text with the empty string; it does not rewrite the stored value. The unique constraint compares the stored addresses, which differ here."
+  },
+  {
+   "q": "The repository catches a PostgreSQL error with SQLSTATE 23505. The structured fields identify billing.contact but name contact_pk. What does the repository do?",
+   "options": [
+    "It returns AlreadyRegistered because the SQLSTATE, schema, and table match the duplicate check.",
+    "It returns Created because the primary-key error identifies an existing contact ID.",
+    "It rethrows the exception because the constraint name does not match the email rule.",
+    "It retries the insert because a primary-key collision is separate from an email conflict."
+   ],
+   "answer": 2,
+   "explanation": "The repository maps only a unique violation on billing.contact's contact_account_email_uk constraint to AlreadyRegistered. A primary-key violation uses the same SQLSTATE but is a different failure."
+  },
+  {
+   "q": "A team adapts registration to join a caller-owned transaction. A duplicate INSERT must not prevent the caller from committing an earlier write and then adding an audit row. How should the caller handle the INSERT?",
+   "options": [
+    "Catch the duplicate in Java, then issue the audit insert in the same transaction.",
+    "Set a savepoint before the insert, then roll back to it on the duplicate.",
+    "Roll back the entire transaction on the duplicate, then insert only the audit row.",
+    "Set a savepoint after catching the duplicate, then continue with the audit insert."
+   ],
+   "answer": 1,
+   "explanation": "A PostgreSQL statement error leaves the explicit transaction failed. Rolling back to a savepoint established before the insert clears that state without discarding the earlier write."
+  },
+  {
+   "q": "Session A inserts a valid contact and leaves its transaction open. Session B then tries to delete the referenced account. A commits, leaving the contact in place. With the lesson's foreign key, what happens to B's delete?",
+   "options": [
+    "The delete succeeds because the contact was uncommitted when B issued the statement.",
+    "The delete waits and then succeeds because A's commit releases the account lock.",
+    "The delete immediately fails because B's ordinary read can see A's unfinished contact.",
+    "The delete waits and then fails because the committed contact still references the account."
+   ],
+   "answer": 3,
+   "explanation": "The insert takes a key-share lock on the referenced account, so the delete must wait. Once A commits, the default NO ACTION rule rejects a delete that would leave the contact without its account."
+  },
+  {
+   "q": "During a schema review, someone says contact_account_fk automatically creates an index on billing.contact(account_id). Which description matches the installed schema?",
+   "options": [
+    "The foreign key creates that child index, while the account primary key serves other queries.",
+    "The account primary key supports parent lookup, and the existing composite index supports child lookup.",
+    "The contact primary key supports child lookup because each contact ID identifies one account.",
+    "The composite index supports parent lookup, while the foreign key creates the child index."
+   ],
+   "answer": 1,
+   "explanation": "PostgreSQL uses the referenced account's primary-key index to find the parent. It does not automatically index the referencing columns, but the contact index on (account_id, email) can support lookups by its leading column."
+  },
+  {
+   "q": "A new nonnegative CHECK has been added as NOT VALID and committed. A legacy row still has a negative limit. What happens if a writer updates only that row's email to a valid, unused address?",
+   "options": [
+    "The update succeeds because the check applies only to rows inserted after installation.",
+    "The update succeeds because the statement does not assign the column used by the check.",
+    "The update fails because the new row version must also satisfy the monthly limit check.",
+    "The update succeeds but leaves the constraint unvalidated until another writer repairs the row."
+   ],
+   "answer": 2,
+   "explanation": "NOT VALID skips the scan of existing rows when the constraint is added. It still enforces the check on inserts and updates, including updates that do not name the checked column."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Pagination at Scale Quiz",
+ "questions": [
+  {
+   "q": "Two queries use the same tenant index and return 50 rows. One uses OFFSET 100000; the other uses a keyset boundary at the same depth. On the intended plans, what work does only the offset query have to do?",
+   "options": [
+    "Sort the tenant's qualifying rows before applying the requested limit.",
+    "Check whether candidate table rows are visible to the query snapshot.",
+    "Consume the earlier qualifying rows before returning the requested batch.",
+    "Read total_cents from the table because the index doesn't store it."
+   ],
+   "answer": 2,
+   "explanation": "Both scans can use the index for ordering, and both still need visible table rows. The offset query must consume the first 100,000 qualifying rows; the keyset query can seek to the boundary."
+  },
+  {
+   "q": "Page one ends at timestamp T and ID 1011. Unread orders include ID 1010 at T and ID 1200 at an earlier timestamp. What does replacing the tuple comparison with created_at < T do?",
+   "options": [
+    "Drops 1010 but keeps 1200 because its timestamp precedes T.",
+    "Drops both unread orders because both keys must be smaller.",
+    "Keeps 1010 but drops 1200 because its ID exceeds 1011.",
+    "Keeps both unread orders because neither is the boundary row."
+   ],
+   "answer": 0,
+   "explanation": "The timestamp-only predicate excludes every row at T. A tuple comparison instead uses the ID to break ties, so it would keep 1010 as well as 1200."
+  },
+  {
+   "q": "The feed changes to ORDER BY created_at DESC, id ASC. Which predicate correctly continues after a cursor containing time T and ID K?",
+   "options": [
+    "created_at > T OR (created_at = T AND id < K)",
+    "created_at < T OR (created_at = T AND id < K)",
+    "created_at > T OR (created_at = T AND id > K)",
+    "created_at < T OR (created_at = T AND id > K)"
+   ],
+   "answer": 3,
+   "explanation": "Older timestamps follow T in descending order. At T, larger IDs follow K because the tie-breaker now sorts in ascending order."
+  },
+  {
+   "q": "For a page size of two, the repository fetches IDs 1012, 1011, and 1010, in that order at the same timestamp. A bug builds the next cursor from the extra row. What happens on the next request if the data is unchanged?",
+   "options": [
+    "It starts at 1010 because that row was fetched but never displayed.",
+    "It starts after 1010, so the user never sees the lookahead row.",
+    "It starts at 1011 because the strict comparison retains the displayed tail.",
+    "It starts at 1012 because the extra row is not a valid boundary."
+   ],
+   "answer": 1,
+   "explanation": "The strict predicate excludes the boundary itself. Using 1010 as the boundary skips it even though it was never displayed; the cursor should use 1011."
+  },
+  {
+   "q": "A descending feed's last displayed row has timestamp 10:00:00.123456. Before encoding the cursor, Java truncates it to 10:00:00.123. What happens to an unread row at 10:00:00.123200?",
+   "options": [
+    "It is skipped because its timestamp is newer than the truncated boundary.",
+    "It qualifies only if its ID is smaller than the displayed row's ID.",
+    "It still qualifies because its timestamp is older than the displayed row's timestamp.",
+    "It is skipped only if its ID matches the displayed row's ID."
+   ],
+   "answer": 0,
+   "explanation": "The row is older than the true boundary but newer than the value sent back to SQL. The tuple comparison decides on the unequal timestamps without consulting the ID."
+  },
+  {
+   "q": "A request asks for 50 rows. The repository sends LIMIT 51 and receives exactly 50. What should it return under the lesson's contract?",
+   "options": [
+    "Fifty rows and a cursor, since the visible page is full.",
+    "Forty-nine rows and a cursor, reserving the final row as lookahead.",
+    "Fifty rows and no cursor, since no lookahead row was found.",
+    "Fifty rows and a cursor only if a separate count confirms continuation."
+   ],
+   "answer": 2,
+   "explanation": "The repository emits a cursor only when it fetches more rows than the display size. A full page of exactly 50 rows does not require a count or a continuation request."
+  },
+  {
+   "q": "A deep continuation query uses the feed index for ordering, but EXPLAIN shows the tuple comparison only under Filter. What can you conclude from that plan?",
+   "options": [
+    "The scan seeks to the cursor because its index supplies the requested order.",
+    "The scan may walk past earlier entries before finding rows beyond the cursor.",
+    "The scan visits at most 51 entries because the limit caps its work.",
+    "The scan must sort the tenant's rows because the cursor is a filter."
+   ],
+   "answer": 1,
+   "explanation": "An index can supply the right order without using the cursor as a starting bound. When the tuple comparison is only a filter, the scan may read and reject earlier entries."
+  },
+  {
+   "q": "The tuple boundary appears in Index Cond, but an unindexed status filter matches very few orders. Why might a request with LIMIT 51 still read many buffers?",
+   "options": [
+    "The status filter forces the executor to discard 51 qualifying rows before returning results.",
+    "The scan must count every matching order before it can determine whether lookahead exists.",
+    "The status filter makes the cursor identify a row count rather than a range.",
+    "The scan can seek to the boundary but inspect many entries to find 51 visible matches."
+   ],
+   "answer": 3,
+   "explanation": "The index condition sets the starting point, but the status filter can reject many candidates after that point. The limit caps returned rows, not entries visited or buffers read."
+  },
+  {
+   "q": "A token issued for tenant 42 and status PAID passes HMAC verification. The same caller, still authorized for tenant 42, sends it with status REFUNDED. How should the endpoint respond?",
+   "options": [
+    "Continue the REFUNDED query because the authenticated tenant did not change.",
+    "Reject the token because its filter scope differs from the requested query.",
+    "Continue the PAID query because the verified token takes precedence over the requested filter.",
+    "Restart the REFUNDED query because the token cannot supply a boundary for it."
+   ],
+   "answer": 1,
+   "explanation": "HMAC verification establishes token integrity, not that the token belongs to the current query. A filter mismatch is a client error, not a reason to reuse the boundary or silently restart."
+  },
+  {
+   "q": "After page one, the boundary row is deleted. One new order sorts newer than that boundary and another sorts older. Both match the same tenant and filters. What can the continuation return?",
+   "options": [
+    "Either insertion can appear because the deleted row no longer marks a position.",
+    "Neither insertion can appear because the cursor preserves the first page's snapshot.",
+    "The older insertion can appear; the newer one is outside the continuation range.",
+    "Only the newer insertion can appear because deleting the boundary moves the scan forward."
+   ],
+   "answer": 2,
+   "explanation": "The query compares rows with the saved timestamp and ID, even if the original boundary row is gone. The older insertion is eligible, but whether it appears on the very next page depends on its position and the limit."
+  }
+ ]
+}

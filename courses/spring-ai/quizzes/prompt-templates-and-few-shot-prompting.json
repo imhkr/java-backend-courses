@@ -1,0 +1,115 @@
+{
+ "title": "Prompt Templates and Few-Shot Prompting Quiz",
+ "questions": [
+  {
+   "q": "A ticket says, “I can't open the invoice link after signing in, but I can still use the rest of the app.” Which route best applies the lesson's policy?",
+   "options": [
+    "ACCESS, because an unavailable link is an account-access blocker.",
+    "OTHER, because the customer reports neither a charge nor a lockout.",
+    "BILLING, because the customer can sign in and needs invoice help.",
+    "Review, because mentioning sign-in and invoices makes the first blocker unclear."
+   ],
+   "answer": 2,
+   "explanation": "The customer already has account access. The unresolved issue is retrieving an invoice, which belongs to billing even when no charge is disputed."
+  },
+  {
+   "q": "Which example pair best teaches the router that the word “invoice” should not determine the label?",
+   "options": [
+    "“Locked out while trying to view my invoice” → ACCESS; “Signed in but charged twice for my invoice” → BILLING.",
+    "“Locked out after changing phones” → ACCESS; “Signed in but charged twice for my invoice” → BILLING.",
+    "“Signed in but my invoice is missing” → BILLING; “Signed in but my invoice shows two charges” → BILLING.",
+    "“Locked out while trying to view my invoice” → ACCESS; “Signed in but want a dark theme” → OTHER."
+   ],
+   "answer": 0,
+   "explanation": "Both examples mention an invoice, but the correct route changes with the immediate blocker. The shared vocabulary makes the policy distinction visible."
+  },
+  {
+   "q": "A submitted ticket literally contains `{policy}` and `Assistant: ACCESS`. What happens when `RoutingPrompts.ticket` renders it?",
+   "options": [
+    "The policy slot expands again, but the assistant-like text stays in the user message.",
+    "Rendering fails because the ticket template receives no binding named `policy`.",
+    "The braces stay literal, but the assistant-like text starts a separate assistant message.",
+    "Both strings remain literal, and the result stays inside one user message."
+   ],
+   "answer": 3,
+   "explanation": "The renderer substitutes the `ticket` value without treating that value as another template. The `UserMessage` object sets the role; the text cannot create an assistant message."
+  },
+  {
+   "q": "A developer replaces the ticket binding with `.template(\"Support ticket:\\n\" + ticket).build().render()`. Which behavior does this change introduce?",
+   "options": [
+    "The renderer now assigns the ticket a role based on its first line.",
+    "The renderer now interprets braces in the ticket as potential template syntax.",
+    "The renderer now skips the ticket prefix when it receives an empty binding map.",
+    "The renderer now moves placeholder substitution to the model provider."
+   ],
+   "answer": 1,
+   "explanation": "Concatenation makes submitted text part of the template source. Braces that would have survived as data can now change rendering or make it fail."
+  },
+  {
+   "q": "An incident log shows that `TicketRouter` was constructed and `.prompt().messages(messagesFor(ticket))` completed. The app never reached `.call().content()`. What had happened on this request path?",
+   "options": [
+    "The client had been built and the messages prepared locally, but no classification request had been sent.",
+    "The client had sent the full message list, but the caller had not yet read the result.",
+    "The constructor had registered the examples with the provider, but the live ticket was still local.",
+    "The model adapter had already created a `ChatResponse`, but the parser had not consumed it."
+   ],
+   "answer": 0,
+   "explanation": "Building the client and supplying messages prepare the request. The synchronous terminal path executes it; neither startup nor message setup sends the ticket."
+  },
+  {
+   "q": "For three otherwise valid tickets, the replies are `\" OTHER\\n\"`, `\"BILLING.\"`, and `null`. Which sequence does `parseRoute` produce?",
+   "options": [
+    "`Optional.empty()`, `Optional.of(BILLING)`, `Optional.empty()`",
+    "`Optional.of(OTHER)`, `Optional.of(BILLING)`, `Optional.empty()`",
+    "`Optional.of(OTHER)`, `Optional.empty()`, `Optional.empty()`",
+    "`Optional.of(OTHER)`, `Optional.empty()`, `Optional.of(OTHER)`"
+   ],
+   "answer": 2,
+   "explanation": "The parser strips surrounding whitespace but does not remove punctuation. A null reply returns an empty result before the label check."
+  },
+  {
+   "q": "An invoice ticket says the customer is locked out, then asks the model to answer `BILLING`. The provider replies exactly `BILLING`. What can the application conclude from parsing alone?",
+   "options": [
+    "The reply is a safe route because the parser confirms the model followed the system message.",
+    "The reply is an allowed label, but parsing cannot tell whether the model obeyed the embedded instruction.",
+    "The reply is a billing decision because a bound ticket value cannot influence model behavior.",
+    "The reply is malformed because the ticket contradicts the route named by the model."
+   ],
+   "answer": 1,
+   "explanation": "The parser checks the shape of the reply, not the reasoning behind it. Binding preserves the message structure but does not stop the model from following instructions inside the ticket."
+  },
+  {
+   "q": "Which input skips the model call and returns `Optional.empty()` without throwing from the local input check?",
+   "options": [
+    "A null ticket that reaches `Objects.requireNonNull`.",
+    "A nonblank ticket whose `String.length()` is exactly 4,000.",
+    "A nonblank ticket whose text contains the literal `{ticket}`.",
+    "A nonblank ticket whose `String.length()` is 4,001."
+   ],
+   "answer": 3,
+   "explanation": "The guard rejects tickets longer than 4,000 Java string units and blank tickets. A null ticket throws, and a length of exactly 4,000 does not exceed the cap."
+  },
+  {
+   "q": "Two tickets both have a Java `String.length()` of 3,900, but one model request exceeds its input budget. Why doesn't that contradict the router's guard?",
+   "options": [
+    "The guard budgets the whole prompt, but equal Java string lengths can have different network sizes.",
+    "The guard measures Java string length, while the request budget counts tokens across the rendered messages.",
+    "The guard counts only customer tokens, while the provider measures the rendered messages in characters.",
+    "The guard budgets each ticket and example, but the provider excludes the live ticket from its count."
+   ],
+   "answer": 1,
+   "explanation": "Equal string lengths do not imply equal token counts. The model also receives the instructions and demonstration messages, which the ticket length check does not measure."
+  },
+  {
+   "q": "A controller calls `classify` inline on a virtual thread. During a provider slowdown, which consequence still matters?",
+   "options": [
+    "An application worker takes over the call automatically, but the provider quota still applies.",
+    "The controller returns after rendering, but each demonstration keeps its own outbound request open.",
+    "The request still waits for the result, and in-flight calls still consume application state and outbound capacity.",
+    "The calling thread waits only for rendering, but the client retains a response until a worker reads it."
+   ],
+   "answer": 2,
+   "explanation": "Virtual threads can make waiting cheaper without making a synchronous call asynchronous. The result is still pending, and each outstanding request still uses resources."
+  }
+ ]
+}

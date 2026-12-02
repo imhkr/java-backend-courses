@@ -1,0 +1,115 @@
+{
+ "title": "Securing Kafka Quiz",
+ "questions": [
+  {
+   "q": "Orders API and Fulfillment still use the same SCRAM login. Kafka must allow Fulfillment to join fulfillment-v1 but reject Orders API if it requests the same group. Which change makes that policy enforceable with ACLs?",
+   "options": [
+    "Give each service a distinct client ID and grant group Read to the shared principal.",
+    "Give each service a distinct bootstrap address and grant group Read to the shared principal.",
+    "Give each service a distinct SCRAM username and grant group Read only to Fulfillment.",
+    "Give each service a distinct default group ID and grant group Read to the shared principal."
+   ],
+   "answer": 2,
+   "explanation": "SCRAM gives Kafka the principal it uses for authorization. Client IDs, bootstrap addresses, and default group IDs do not distinguish two clients that authenticate as the same principal."
+  },
+  {
+   "q": "Fulfillment authenticates successfully and can describe orders.created. Its principal has literal Read on that topic, but joining fulfillment-v1 raises GroupAuthorizationException. Which single grant is missing?",
+   "options": [
+    "Grant User:fulfillment Read on the literal group fulfillment-v1.",
+    "Grant User:fulfillment Describe on the literal group fulfillment-v1.",
+    "Grant User:fulfillment Read on the literal topic fulfillment-v1.",
+    "Grant User:fulfillment Describe on the literal topic orders.created."
+   ],
+   "answer": 0,
+   "explanation": "Reading records and joining a consumer group are separate operations on separate resources. The topic grant covers fetching records, but joining fulfillment-v1 requires Read on that group."
+  },
+  {
+   "q": "Orders API has a prefixed Write grant for orders. and a literal Write grant for orders.created. A new topic, orders.audit, must be discoverable by Orders API but not writable. Which ACL change meets both requirements without granting access to future topics?",
+   "options": [
+    "Keep the prefixed grant and add a literal Describe allow on orders.audit.",
+    "Remove the prefixed grant and add a literal Read allow on orders.audit.",
+    "Keep the prefixed grant and add a literal Write deny on orders.audit.",
+    "Remove the prefixed grant and add a literal Describe allow on orders.audit."
+   ],
+   "answer": 3,
+   "explanation": "Removing the prefix closes access to other names beginning with orders., including names created later. The existing literal grant preserves publishing to orders.created, and the new Describe grant exposes only metadata for orders.audit."
+  },
+  {
+   "q": "Orders API successfully logs in and fetches metadata from broker 1. Its target partition moves to broker 2, whose advertised CLIENT hostname resolves to an address outside the application network. What should the team fix?",
+   "options": [
+    "Add broker 2's bind address to the bootstrap list and leave its advertised address unchanged.",
+    "Advertise a reachable CLIENT hostname for broker 2 and ensure its certificate covers that name.",
+    "Set the bootstrap list to broker 1 only and let it relay writes to the new leader.",
+    "Switch the producer to the controller listener and keep the topic grants unchanged."
+   ],
+   "answer": 1,
+   "explanation": "Bootstrap addresses are for discovery. The producer connects to the partition leader at its advertised endpoint, which must be reachable and must present a certificate valid for that hostname."
+  },
+  {
+   "q": "At startup a developer sees listener.name.client.ssl.client.auth=none and concludes that any client with network access can publish. What does the setting actually mean on this listener?",
+   "options": [
+    "TLS does not request a client certificate; SCRAM authenticates the client and ACLs govern publishing.",
+    "TLS skips broker hostname verification, while SCRAM still authenticates the client for ACL checks.",
+    "TLS still requires a client certificate, but SCRAM replaces its subject as the Kafka principal.",
+    "TLS verifies the broker certificate, but clients become anonymous unless they present a certificate."
+   ],
+   "answer": 0,
+   "explanation": "The setting controls client certificates, not broker certificate verification. SASL_SSL still protects the connection with TLS, authenticates the client through SCRAM, and subjects its requests to authorization."
+  },
+  {
+   "q": "A staging test must prove that Kafka checks and rejects Write on an existing probe topic, not merely that metadata discovery fails. The service starts with no access to the probe topic. How should the test be set up?",
+   "options": [
+    "Grant Write without a separate Describe ACL, then inspect the result of a produce request.",
+    "Grant Describe on the staging cluster, then inspect the result of a topic metadata request.",
+    "Grant only Describe on the probe topic, then inspect the authorization decision for the produce request.",
+    "Leave the topic ungranted, then treat a nonzero console producer exit status as a Write denial."
+   ],
+   "answer": 2,
+   "explanation": "Topic Describe lets metadata discovery succeed without permitting writes. Checking the authorization decision for the produce request proves that the test reached the intended check; a console exit status does not."
+  },
+  {
+   "q": "An operator removes the only grant permitting Orders API to write. Shortly afterward, one broker denies the write while another still accepts writes from the same principal. Which explanation fits the lesson?",
+   "options": [
+    "Each broker freezes a client's ACLs at SCRAM login, so the change applies only to new connections.",
+    "Each broker enforces the ACL state it has applied locally, so the change can take effect at different times.",
+    "Each broker asks the controller on every write, but the controller delays denials on busy partitions.",
+    "Each broker applies ACL removals after its clients refresh metadata, so stale producer metadata preserves access."
+   ],
+   "answer": 1,
+   "explanation": "Brokers authorize requests against locally applied metadata. While the removal propagates, brokers can briefly make different decisions. An already authenticated connection does not retain an old grant once the broker applies the removal."
+  },
+  {
+   "q": "A broker uses a custom principal builder. Local authentication works, but an ACL creation request forwarded to the KRaft controller fails because the original operator identity cannot be decoded. What should the team check?",
+   "options": [
+    "Whether the builder maps all forwarded requests to the broker's internal certificate identity.",
+    "Whether the broker replaces the operator principal with the requested ACL's target principal before forwarding.",
+    "Whether the controller reauthenticates the operator by issuing a new SCRAM challenge inside the Envelope.",
+    "Whether the builder supports KafkaPrincipalSerde for carrying the operator identity in the Envelope."
+   ],
+   "answer": 3,
+   "explanation": "The forwarded Envelope carries the original caller's principal. A custom builder used for KRaft forwarding must support KafkaPrincipalSerde so the controller can recover that identity and authorize the operation."
+  },
+  {
+   "q": "A thread spends several seconds inside KafkaTemplate.send before it receives the CompletableFuture. The producer has no metadata for the topic yet. Which behavior accounts for the delay?",
+   "options": [
+    "The caller waits for the broker acknowledgment because acks=all makes the send synchronous.",
+    "The caller can wait for topic metadata before buffering the record, subject to max.block.ms.",
+    "The caller waits for the future to complete because Spring runs the producer network loop inline.",
+    "The caller can wait for the controller to authorize the record before requesting partition metadata."
+   ],
+   "answer": 1,
+   "explanation": "An asynchronous send can still block before returning its future. Missing metadata or unavailable buffer space can make the producer wait on the calling thread, subject to max.block.ms."
+  },
+  {
+   "q": "The smoke runner receives a future, but get(30, TimeUnit.SECONDS) times out. What can the team conclude from that timeout alone?",
+   "options": [
+    "The runner's wait cancelled the producer send; the record therefore cannot be appended after the timeout.",
+    "The runner waited past Kafka's delivery deadline; the broker therefore could not have appended the record.",
+    "The runner saw no acknowledgment within its wait; the broker might still have appended the record.",
+    "The runner saw no acknowledgment because Kafka denied Write, even though metadata discovery succeeded."
+   ],
+   "answer": 2,
+   "explanation": "The timeout limits how long the runner waits for the future, not whether the broker can append the record. It neither proves an append failed nor identifies the layer that caused the delay."
+  }
+ ]
+}

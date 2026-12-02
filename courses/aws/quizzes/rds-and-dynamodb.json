@@ -1,0 +1,115 @@
+{
+ "title": "RDS and DynamoDB Quiz",
+ "questions": [
+  {
+   "q": "Two checkouts read `available = 1` before either writes. Each uses a different reservation ID and unconditionally sets `available = 0`. Why can both transactions commit?",
+   "options": [
+    "The second update validates its earlier read because assigning zero leaves the final count unchanged.",
+    "The second update skips the stock row lock because each transaction inserts a different reservation ID.",
+    "The second update can wait, then still assign zero without testing whether a unit remains.",
+    "The second update affects no rows, so PostgreSQL automatically treats its reservation as a retry."
+   ],
+   "answer": 2,
+   "explanation": "A row lock serializes the writes, but it does not turn an unconditional assignment into an availability check. Both assignments can leave stock at zero while two reservations commit."
+  },
+  {
+   "q": "Two requests call the corrected `reserve` method with different IDs for the last unit. The first commits while the second is waiting to update the stock row. What happens next?",
+   "options": [
+    "The second update rechecks availability, changes no rows, and the new reservation rolls back.",
+    "The second update fails with a serialization error, and Spring retries the transaction automatically.",
+    "The second update uses its original snapshot, decrements the row, and commits its reservation.",
+    "The second update changes no rows, but the earlier insert commits because it already succeeded."
+   ],
+   "answer": 0,
+   "explanation": "At Read Committed, PostgreSQL rechecks `available > 0` against the updated row. The zero-row update causes `SoldOutException`, and Spring rolls back the insert in the same transaction."
+  },
+  {
+   "q": "Two concurrent calls use the same reservation ID and SKU. The first call commits while the second is trying to insert that ID. How does the second call recognize the retry?",
+   "options": [
+    "The insert returns the conflicting row, so the service compares its SKU without another SQL statement.",
+    "The insert raises a duplicate-key error, and Spring reopens the transaction to check the stored SKU.",
+    "The insert adds no row, but the next statement must wait for a new transaction to see the SKU.",
+    "The insert adds no row, and the next statement can see the committed SKU at Read Committed."
+   ],
+   "answer": 3,
+   "explanation": "`ON CONFLICT DO NOTHING` can skip the insert after the competing transaction commits. The following `SELECT` gets a fresh statement snapshot at Read Committed and sees the stored SKU."
+  },
+  {
+   "q": "A checkout for a registered SKU throws `SoldOutException`. The SKU is later restocked. What should a retry with the same reservation ID and SKU do if a unit is still available?",
+   "options": [
+    "Return `ALREADY_RESERVED` because the first insert claimed the ID before it checked stock.",
+    "Create the reservation and consume a unit because the failed attempt did not keep the ID.",
+    "Return the previous sold-out result because a stable ID makes failed and successful outcomes permanent.",
+    "Reject the ID because an earlier transaction used it, even though that transaction rolled back."
+   ],
+   "answer": 1,
+   "explanation": "The sold-out exception rolls back the reservation insert. This implementation deduplicates committed reservations; it does not save rejected outcomes for replay."
+  },
+  {
+   "q": "A developer adds an unannotated `reserveFromJob` method to `ReservationService`. It calls `reserve` through `this`, and there is no active transaction. What breaks?",
+   "options": [
+    "The inner call bypasses the proxy, so the insert and decrement are no longer guaranteed to share a transaction.",
+    "The inner call starts a transaction, but Spring silently replaces Read Committed with the database default.",
+    "The inner call starts a transaction, but `JdbcTemplate` cannot reuse its connection across the two statements.",
+    "The inner call bypasses the proxy, so Spring rejects the SQL before either statement reaches PostgreSQL."
+   ],
+   "answer": 0,
+   "explanation": "Transaction advice runs when a call goes through the Spring proxy. A call through `this` does not cross that boundary, so `@Transactional` does not start the intended transaction."
+  },
+  {
+   "q": "A developer changes `SoldOutException` to extend `Exception` and declares it on `reserve`. The stock update changes zero rows after the insert succeeds. With Spring's default rollback rules, what risk does this create?",
+   "options": [
+    "The transaction rolls back, but Spring returns `ALREADY_RESERVED` instead of propagating the checked exception.",
+    "The transaction stays open because Spring cannot decide whether to commit when a checked exception escapes.",
+    "The reservation can commit without a decrement even though the caller receives the checked exception.",
+    "The reservation is removed because a zero-row update marks the transaction rollback-only before the exception."
+   ],
+   "answer": 2,
+   "explanation": "A checked exception does not trigger rollback by default. The zero-row update is not a SQL error, so removing the unchecked exception's rollback behavior can leave a committed reservation without a stock change."
+  },
+  {
+   "q": "Checkout loses its connection before receiving the commit response. What retry preserves correctness whether or not PostgreSQL committed?",
+   "options": [
+    "Use a new reservation ID for the same SKU so a failed transaction cannot block the retry.",
+    "Use the same reservation ID and SKU so a prior commit is recognized without another decrement.",
+    "Read the stock count on the writer and use a new ID if at least one unit remains.",
+    "Wait for the read replica to catch up, then retry with a new ID if the count is unchanged."
+   ],
+   "answer": 1,
+   "explanation": "A missing commit response does not establish the outcome. The original ID lets the retry recognize an existing reservation or make a new attempt if the transaction did not commit."
+  },
+  {
+   "q": "A shipment write for revision `42` times out. Retrying the exact snapshot returns `false`. What can the caller conclude from that result alone?",
+   "options": [
+    "The first attempt committed revision `42`, and the retry detected that exact request.",
+    "The first attempt did not commit, and another request must have stored revision `43`.",
+    "The retry did not reach DynamoDB, so the table could still contain revision `41`.",
+    "The retry's condition failed because an equal or newer revision was present when it ran."
+   ],
+   "answer": 3,
+   "explanation": "The condition rejects equal and older revisions. Its failure does not reveal which request stored the current revision or whether the first attempt committed."
+  },
+  {
+   "q": "A team adds a `deliveryNote` attribute to shipment items, but `putIfNewer` keeps sending only the three original attributes. What does a successful newer write do to the note?",
+   "options": [
+    "It preserves the note because `PutItem` replaces only attributes named in the supplied map.",
+    "It removes the note because `PutItem` replaces the full item with the supplied attributes.",
+    "It preserves the note because the revision condition limits the write to attributes it references.",
+    "It rejects the write because replacing an item requires all attributes from the prior revision."
+   ],
+   "answer": 1,
+   "explanation": "`PutItem` replaces the entire existing item when the condition passes. An attribute omitted from the replacement does not survive."
+  },
+  {
+   "q": "A test writes revision `42` to the single-Region shipment table and gets a success response. No other writes occur. It immediately looks up the shipment and sometimes sees revision `41`. Which change tests the acknowledged write directly?",
+   "options": [
+    "Repeat the conditional write of revision `42`, then perform the same eventually consistent lookup.",
+    "Raise the SDK attempt timeout so the eventually consistent lookup waits for revision `42`.",
+    "Request a strongly consistent `GetItem` from the table using the full shipment key.",
+    "Read through a global secondary index using the shipment ID and enable strong consistency."
+   ],
+   "answer": 2,
+   "explanation": "A strongly consistent read from the table reflects prior successful writes. A longer timeout does not change the consistency of an eventual read, and global secondary indexes do not support strong reads."
+  }
+ ]
+}

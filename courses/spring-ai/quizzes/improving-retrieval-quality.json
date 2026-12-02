@@ -1,0 +1,115 @@
+{
+ "title": "Improving Retrieval Quality Quiz",
+ "questions": [
+  {
+   "q": "A transfer question requires two labeled passages: one on checking status and one on when to retry. The candidate list contains both, but the final context contains only the status passage. How do the metrics change?",
+   "options": [
+    "Hit drops from 1 to 0, while recall stays at 1.",
+    "Hit drops from 1 to 0, and recall drops from 1 to 0.5.",
+    "Hit stays at 1, while recall drops from 1 to 0.5.",
+    "Hit stays at 1, and recall stays at 1."
+   ],
+   "answer": 2,
+   "explanation": "One labeled passage is enough for a hit. Recall counts the fraction of required passages found, so it drops from two out of two to one out of two."
+  },
+  {
+   "q": "A labeled chunk reaches the model intact as indexed, but it ends just before the sentence that exempts bank transfers from the general retry rule. What should the team change first?",
+   "options": [
+    "Reindex the section so the retry rule and its exception stay together.",
+    "Move the labeled chunk ahead of other passages that mention retrying.",
+    "Raise the context cap so the existing chunk has more room.",
+    "Require the model to cite the labeled chunk for each retry claim."
+   ],
+   "answer": 0,
+   "explanation": "The failure is in the indexed evidence itself. Ranking, packing, and citation instructions cannot restore a sentence that is not in the chunk."
+  },
+  {
+   "q": "In the lesson's `ReciprocalRankFusion`, semantic search returns `[a, a, b]` and exact search returns `[b, c]`. What fused score does `b` receive before sorting?",
+   "options": [
+    "`1/23 + 1/21`",
+    "`1/22 + 1/22`",
+    "`1/23 + 1/22`",
+    "`1/22 + 1/21`"
+   ],
+   "answer": 3,
+   "explanation": "The duplicate `a` is skipped before the rank counter advances, so `b` is second in the semantic list and first in the exact list. Each path contributes credit using the offset of 20."
+  },
+  {
+   "q": "With `VectorFirstRanking` unchanged, the semantic cap rises from 5 to 20 and the exact lookup now finds the decisive chunk. When does that exact-only chunk still have no chance of being selected?",
+   "options": [
+    "Only when semantic search returns all twenty candidates.",
+    "Whenever semantic search returns at least five candidates.",
+    "Whenever the exact chunk appears after rank five in fusion.",
+    "Only when the exact chunk also appears in semantic search."
+   ],
+   "answer": 1,
+   "explanation": "The code concatenates the semantic list before the exact list and takes the first five entries. Five semantic candidates are enough to fill every slot; this implementation does not perform fusion."
+  },
+  {
+   "q": "An ingestion bug leaves two rows for the same tenant and chunk ID under different codes, but with different passage text. A question contains both codes. What can the sample exact lookup and fusion do?",
+   "options": [
+    "SQL returns both rows, but fusion gives their shared ID one exact-path vote.",
+    "SQL returns both rows, and fusion gives their shared ID two exact-path votes.",
+    "SQL returns one row for the ID, and fusion gives that row one exact-path vote.",
+    "SQL returns one row per code, and fusion keeps both entries in the final ranking."
+   ],
+   "answer": 0,
+   "explanation": "`DISTINCT` applies to the pair of chunk ID and passage text, so different text can produce two rows for one ID. Both rows can consume lookup slots, but fusion counts an ID only once per path and does not reconcile the text."
+  },
+  {
+   "q": "The ranked entries consume 8,010, 4,000, 3,500, 600, and 500 Java characters, respectively, including IDs and separators. With the sample's 8,000-character budget, which ranks are supplied to the model?",
+   "options": [
+    "Ranks 2 and 3 only.",
+    "Ranks 1, 2, and 3.",
+    "Ranks 2, 3, and 5.",
+    "Ranks 2, 4, and 5."
+   ],
+   "answer": 2,
+   "explanation": "The packer skips rank 1, includes ranks 2 and 3, and has 500 characters left. It skips rank 4 but includes rank 5 because an entry that exactly fits is accepted."
+  },
+  {
+   "q": "An engineer proposes moving exact-code lookup ahead of semantic search in the synchronous service, without changing its error handling. What changes for a request whose embedding call stalls?",
+   "options": [
+    "Exact results can be sent to the chat model while semantic search is still pending.",
+    "Exact lookup can finish before the stall, but the answer still waits for semantic search.",
+    "The servlet thread no longer waits for the exact query after starting embedding.",
+    "The embedding stall no longer delays the answer once an exact match is available."
+   ],
+   "answer": 1,
+   "explanation": "Reordering changes which operation waits behind the other. It introduces neither concurrency nor a fallback, so the service still needs semantic search to return before it can fuse the lists and answer."
+  },
+  {
+   "q": "For a tenant with many indexed chunks, approximate vector search returns three candidates despite `topK(20)`. An exact vector search with the same tenant predicate finds the decisive passage. What should the team investigate first?",
+   "options": [
+    "Whether the code lookup's sort order displaces the passage in the vector query.",
+    "Whether fusion deduplicates the decisive passage before vector search returns it.",
+    "Whether the character budget causes PostgreSQL to stop at three qualifying rows.",
+    "Whether the approximate plan visits too few neighbors that satisfy the tenant predicate."
+   ],
+   "answer": 3,
+   "explanation": "An approximate index may visit only part of the vector space, and a selective tenant predicate can leave few qualifying results among those visits. `topK` is a cap, not a guarantee."
+  },
+  {
+   "q": "A tenant contains runbooks with different document-level permissions. Both search paths currently filter only by tenant. Where should the application enforce the additional permissions?",
+   "options": [
+    "Filter the fused list before packing, while letting both searches use tenant scope.",
+    "Apply document permissions inside both search queries before limiting their results.",
+    "Filter the candidates after each search returns, before computing the fused ranks.",
+    "Apply document permissions to exact lookup and verify vector results during packing."
+   ],
+   "answer": 1,
+   "explanation": "Both paths need the caller's document-level constraints before returning or limiting candidates. Filtering after lookup crosses the retrieval boundary and can let unauthorized chunks crowd out authorized ones."
+  },
+  {
+   "q": "The model cites `transfer-442`, which appears in the supplied IDs. That passage says to check status first, but the model claims it authorizes an immediate retry. What should validation conclude?",
+   "options": [
+    "The citation fails ID validation because the claim contradicts the passage.",
+    "The citation passes claim validation because the passage covers the transfer.",
+    "The citation passes ID validation, but the operational claim lacks support.",
+    "The citation proves support if the exact-code path also found the passage."
+   ],
+   "answer": 2,
+   "explanation": "ID validation checks whether the model received the cited passage. Claim validation separately checks what the passage establishes; a valid ID does not make the associated claim true."
+  }
+ ]
+}

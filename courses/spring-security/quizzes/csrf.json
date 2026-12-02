@@ -1,0 +1,115 @@
+{
+ "title": "CSRF Quiz",
+ "questions": [
+  {
+   "q": "The portal adds an authenticated `GET /settings/email/confirm` that saves a pending address. It still uses Spring Security's default CSRF matcher. Which change fixes the design?",
+   "options": [
+    "Keep the write on `GET` and include the rendered token in the query string.",
+    "Keep the write on `GET` and set the session cookie to `SameSite=Lax`.",
+    "Move the write to a protected `POST` and leave `GET` for reading.",
+    "Move the write to `POST` and exempt the route from the CSRF matcher."
+   ],
+   "answer": 2,
+   "explanation": "The default matcher skips `GET`, even when its handler changes state. A protected `POST` puts the write behind token validation without changing the semantics of the read."
+  },
+  {
+   "q": "A template change replaces `th:action` with a plain `action` but preserves the form's `POST` method and destination. Signed-in submissions now return `403`. What best explains the regression?",
+   "options": [
+    "Thymeleaf no longer invokes the integration that inserts the hidden token field.",
+    "The browser no longer sends the session cookie to the form's destination.",
+    "Spring Security no longer exposes a token request attribute on the form's `GET`.",
+    "Spring MVC no longer binds the posted email to the controller's update parameter."
+   ],
+   "answer": 0,
+   "explanation": "In this setup, `th:action` lets Spring Security contribute the hidden `_csrf` field through the MVC integration. A plain `action` can submit to the same URL without including that field."
+  },
+  {
+   "q": "A signed-in script sends a valid masked token in the `_csrf` form parameter and a masked token from an old session in `X-CSRF-TOKEN`. What happens under the default configuration?",
+   "options": [
+    "The filter checks the parameter because the body is form-encoded.",
+    "The filter checks the header, then falls back to the valid parameter.",
+    "The filter checks both values and accepts the request if either matches.",
+    "The filter checks the header and rejects the request without trying the parameter."
+   ],
+   "answer": 3,
+   "explanation": "The request handler consults the form parameter only when the configured header is absent. A header that resolves to the wrong token does not trigger a fallback."
+  },
+  {
+   "q": "On a signed-in `GET`, a trace shows that `loadDeferredToken` ran. The page does not render a form, and no component reads the exposed token. What does the trace establish?",
+   "options": [
+    "The filter read the expected token from the session before calling MVC.",
+    "The filter obtained a lazy reference without needing to look up the token.",
+    "The filter saved a fresh token but skipped comparing it with a submission.",
+    "The filter reused a token that authentication had already read from the session."
+   ],
+   "answer": 1,
+   "explanation": "Creating the deferred reference does not resolve it. A safe request that never uses the token can avoid a CSRF token lookup, even if authentication still reads the session."
+  },
+  {
+   "q": "Two tabs render the email form in the same session and receive different `_csrf` values. The first tab saves successfully. The second submits its original form with the session and authentication unchanged. Why can it still pass the token check?",
+   "options": [
+    "Both rendered values decode to the same expected token, which was not consumed.",
+    "The repository retains each rendered value until its form is submitted.",
+    "A successful write makes later requests in that session skip token validation.",
+    "The handler checks the mask format without comparing against the stored token."
+   ],
+   "answer": 0,
+   "explanation": "Each render can use a different mask for the same session token. Successful validation does not consume that token, so another form can still decode to a matching value."
+  },
+  {
+   "q": "Suppose `/settings/email` also requires a role in `authorizeHttpRequests`. A signed-in customer lacks that role and submits a bad token. Which check produces the `403` in the lesson's chain?",
+   "options": [
+    "The authorization filter rejects the role before the token check runs.",
+    "Both filters report their failures before the chain writes one response.",
+    "The CSRF filter rejects the token before the authorization filter runs.",
+    "The controller rejects the update after receiving both filter results."
+   ],
+   "answer": 2,
+   "explanation": "`CsrfFilter` runs before `AuthorizationFilter` and stops the chain on a token mismatch. The role check and controller do not run for that request."
+  },
+  {
+   "q": "A customer signs out and back in as the same user in another tab. An older tab submits its original form with the current session cookie and gets a CSRF denial. What should the customer do?",
+   "options": [
+    "Send the old token in the request header instead of the form parameter.",
+    "Reload the form in the current session, then deliberately submit the change again.",
+    "Reuse the original form because signing in restored the same account name.",
+    "Repeat the unchanged submission after the denial has initialized the current token."
+   ],
+   "answer": 1,
+   "explanation": "Spring Security clears the old token on logout and successful authentication. The account name does not make the old form valid; a fresh render supplies a token for the current session."
+  },
+  {
+   "q": "A customer loads the form on instance A. The load balancer sends the submission to instance B with the same session cookie, but the instances keep independent in-memory sessions. Which change lets either instance validate the submission?",
+   "options": [
+    "Configure both instances to issue identical session cookie names and attributes.",
+    "Store email preferences in a shared database while keeping sessions instance-local.",
+    "Share the rendered form through a proxy while leaving session storage unchanged.",
+    "Give both instances access to the session state that holds the expected token."
+   ],
+   "answer": 3,
+   "explanation": "The cookie identifies a session; it does not carry the expected CSRF token. Both instances need access to the session state to validate submissions interchangeably."
+  },
+  {
+   "q": "A team removes the token check from a cookie-authenticated form because its CORS policy grants no access to other origins. What can still happen if the session cookie is eligible to be sent?",
+   "options": [
+    "The browser sends the cookie on a preflight but suppresses the form submission.",
+    "The server receives the form without a preflight or a readable response.",
+    "The browser sends the form only after the initiating page can read a test response.",
+    "The server receives the form but denies the write because CORS denied response access."
+   ],
+   "answer": 1,
+   "explanation": "An ordinary cross-origin HTML form can send a request without a preflight. Preventing the initiating page from reading the response does not prevent the server from performing the write."
+  },
+  {
+   "q": "The billing portal and a separate reporting app use HTTPS on different subdomains of the same site. The portal sets `SameSite=Lax`. Why is this not equivalent to requiring requests to originate from the portal itself?",
+   "options": [
+    "`SameSite=Lax` treats sibling subdomains as the same origin for browser scripts.",
+    "`SameSite=Lax` checks the origin only for requests that follow a redirect.",
+    "Sibling subdomains can be different origins while still counting as same-site.",
+    "A shared HTTPS scheme makes requests same-origin even when their hosts differ."
+   ],
+   "answer": 2,
+   "explanation": "Origin includes the host, so sibling subdomains can be separate origins. `SameSite` uses a different boundary, which means a cross-origin request is not necessarily cross-site."
+  }
+ ]
+}

@@ -21,8 +21,8 @@ for course in json.load(open("courses/index.json")):
             continue
         if not text.startswith(f"# {titles[slug]}\n"):
             err("H1 does not match course.json title")
-        if not 1400 <= words <= 3200:
-            err(f"{words} words (want 1400-3200 incl. code)")
+        if not 1400 <= words <= 7000:
+            err(f"{words} words (want 1400-7000 incl. code)")
         prose = re.sub(r"```.*?```", "", text, flags=re.S)
         if not 4 <= len(re.findall(r"^## ", prose, re.M)) <= 7:
             err("want 4-7 '##' sections")

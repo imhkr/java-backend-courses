@@ -1,0 +1,115 @@
+{
+ "title": "Deployment Strategies: Blue-Green and Canary Quiz",
+ "questions": [
+  {
+   "q": "Green is ready, has passed its smoke test, and can handle peak load. The team wants a blue-green cutover and a routing-only rollback during the observation window. Which plan meets both goals?",
+   "options": [
+    "Move traffic in measured steps and keep blue at peak capacity throughout.",
+    "Move all traffic at once and reduce blue to smoke-test capacity.",
+    "Move all traffic at once and keep blue able to handle peak load.",
+    "Split traffic evenly and keep both slots at peak capacity throughout."
+   ],
+   "answer": 2,
+   "explanation": "Blue-green moves the full weight in one step. Keeping blue provisioned means reversing the weights does not have to wait for replacement pods."
+  },
+  {
+   "q": "A canary has met the soak and request-count requirements at 10%. Its error rate is unchanged, but its p99 is twice the baseline and exceeds the configured latency limit. What should the pipeline do?",
+   "options": [
+    "Set green to zero and keep its pods available for investigation.",
+    "Raise green to the next weight and check latency at that step.",
+    "Hold green at ten percent and count the latency breach as a pass.",
+    "Set green to full weight and compare the combined service latency."
+   ],
+   "answer": 0,
+   "explanation": "The latency limit is part of the gate. An unchanged error rate does not cancel a latency breach, so the pipeline should abort the canary without tearing down the pods needed for investigation."
+  },
+  {
+   "q": "What happens when the shown TrafficPlan constructor receives two slots named \"green\", with weights 30 and 70, and the caller then evaluates weightOf(\"green\")?",
+   "options": [
+    "Construction succeeds, and the lookup returns 100 by summing both entries.",
+    "Construction succeeds, and the lookup returns 70 from the last entry.",
+    "Construction fails, because the constructor requires distinct slot names.",
+    "Construction succeeds, and the lookup returns 30 from the first entry."
+   ],
+   "answer": 3,
+   "explanation": "The constructor copies the list and checks its total, but it does not check name uniqueness. The lookup uses findFirst(), so it returns the first matching weight."
+  },
+  {
+   "q": "A reader saves the result of registry.current() just before another thread completes registry.shift(\"green\", 10). What does the saved reference show when the reader inspects it after the shift?",
+   "options": [
+    "Blue 90 and green 10, because published plans update existing references.",
+    "Blue 100 and green 0, because the saved plan is an immutable snapshot.",
+    "Blue 90 and green 0, because the slot weights are published independently.",
+    "Blue 100 and green 10, because the selected slot is published first."
+   ],
+   "answer": 1,
+   "explanation": "The registry publishes a new TrafficPlan rather than mutating the old one. A reader holding the old reference keeps seeing the old pair of weights."
+  },
+  {
+   "q": "Two requests to the same registry instance concurrently call shift(\"green\", 10) and shift(\"green\", 25). Both complete successfully. Without knowing their ordering, what can you conclude about the stored plan?",
+   "options": [
+    "It contains the plan published by the last set, with a total of 100.",
+    "It must contain green 35, because each shift adds its weight atomically.",
+    "It must contain green 25, because a higher rollout weight supersedes a lower one.",
+    "It may combine weights from both calls, because neither call locks the registry."
+   ],
+   "answer": 0,
+   "explanation": "Each call constructs a complete replacement plan and publishes it with one AtomicReference.set(). There is no increment, monotonicity check, or merge between writers."
+  },
+  {
+   "q": "Istio routes 90% to blue and 10% to green. A pipeline successfully calls PUT /internal/rollout/green/50 on one application instance and makes no other change. What happens to routed traffic?",
+   "options": [
+    "It moves to 50/50 after the updated plan reaches every application replica.",
+    "It moves to 50/50 after the next successful green readiness probe.",
+    "It stays at 90/10 because the call changes only in-process state.",
+    "It moves to 50/50 only for requests on newly opened connections."
+   ],
+   "answer": 2,
+   "explanation": "The controller writes to its local TrafficPlanRegistry. The shown code does not update the VirtualService, so it does not change the weights Envoy uses."
+  },
+  {
+   "q": "For the embedded Tomcat startup path described in the lesson, which sequence can occur in a healthy deployment with a startup runner that takes several seconds?",
+   "options": [
+    "The port opens during onRefresh; singletons are built during finishRefresh; readiness succeeds after the runner finishes.",
+    "Tomcat is created during onRefresh; the port opens during finishRefresh; readiness succeeds after the runner finishes.",
+    "Tomcat is created during onRefresh; readiness succeeds during finishRefresh; the port opens after the runner finishes.",
+    "Singletons are built during onRefresh; the runner finishes before finishRefresh; the port opens when readiness changes."
+   ],
+   "answer": 1,
+   "explanation": "Boot creates Tomcat before singleton initialization finishes, but starts its connectors during finishRefresh. The port can therefore accept probe connections while a startup runner is still running and the application is not yet ready."
+  },
+  {
+   "q": "An EndpointSlice still contains a green pod's address, but that endpoint now has ready: false. An operator argues that the address alone proves the pod still qualifies for new Service traffic. What is wrong with that conclusion?",
+   "options": [
+    "EndpointSlice addresses are diagnostic only; routers discover all eligible pods from Deployment objects.",
+    "An address can be excluded only when its entire subset has a weight of zero.",
+    "An address remains routable until the terminating pod finishes its entire graceful shutdown.",
+    "An address can remain listed when unready; endpoint conditions matter for routing eligibility."
+   ],
+   "answer": 3,
+   "explanation": "EndpointSlice membership and endpoint readiness are distinct. Inspect the readiness condition instead of treating the presence of an address as proof that it qualifies for new traffic."
+  },
+  {
+   "q": "The pipeline applies a VirtualService that changes green from 10% to 0%, and the Kubernetes API accepts the update. What can still happen immediately afterward?",
+   "options": [
+    "All proxies stop sending new requests to green, but green must restart to drain active work.",
+    "Some proxies briefly use the old split, and work already sent to green may continue.",
+    "All proxies adopt the new split, but existing blue connections begin routing requests to green.",
+    "Some proxies keep the old split until green fails readiness and the endpoints are refreshed."
+   ],
+   "answer": 1,
+   "explanation": "An accepted API write records the desired weights; it does not mean every Envoy has received the update. Changing weights also does not recall requests already sent to green."
+  },
+  {
+   "q": "Green has a five-second preStop sleep. A teammate proposes setting terminationGracePeriodSeconds to exactly 20 seconds because Spring has a 20-second timeout per shutdown phase. Why is that budget inadequate?",
+   "options": [
+    "The grace clock starts after preStop, but the readiness probe consumes the first five seconds.",
+    "The preStop sleep runs after Spring's shutdown wait, so the budget must instead extend readiness.",
+    "The grace clock includes preStop, leaving roughly 15 seconds for application shutdown.",
+    "The grace clock covers active requests only, so it cannot account for endpoint propagation at all."
+   ],
+   "answer": 2,
+   "explanation": "Kubernetes counts the preStop hook against the pod's termination grace period. With five seconds spent sleeping, Spring cannot count on its full 20-second phase budget, much less any additional shutdown margin."
+  }
+ ]
+}

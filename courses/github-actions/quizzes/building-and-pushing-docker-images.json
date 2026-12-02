@@ -1,0 +1,115 @@
+{
+ "title": "Building and Pushing Docker Images Quiz",
+ "questions": [
+  {
+   "q": "The release artifact must contain one reference that both Linux x86-64 and Linux Arm nodes can use. Which reference meets that requirement without resolving a tag at deployment time?",
+   "options": [
+    "The repository name followed by the digest of the amd64 image manifest",
+    "The repository name followed by the commit tag used in the publishing run",
+    "The repository name followed by the digest of the published image index",
+    "The repository name followed by the digest of the Arm runtime base index"
+   ],
+   "answer": 2,
+   "explanation": "The published image index identifies the exact release and lets each node select its platform manifest. A platform manifest identifies just one variant, and a commit tag can move."
+  },
+  {
+   "q": "A single x86-64 builder publishes the lesson’s Arm image without executing an Arm process. What makes that possible?",
+   "options": [
+    "Maven runs on BUILDPLATFORM; BuildKit selects the Arm runtime base and only copies the JAR into it.",
+    "Maven runs on BUILDPLATFORM; BuildKit uses that same platform for the runtime and changes the manifest label.",
+    "Maven runs on the target platform; dependency:go-offline lets verify execute without a target JVM.",
+    "Maven runs on the target platform; the runtime ENTRYPOINT supplies the JVM while the image is being built."
+   ],
+   "answer": 0,
+   "explanation": "The build stage executes Maven natively. BuildKit resolves an Arm runtime base for the final stage, but that stage has no RUN instruction that would execute a binary from the base."
+  },
+  {
+   "q": "A developer changes only a Java source file and rebuilds on the same builder. The base images, Maven wrapper, and POM are unchanged, and cache records are still available. Which result should the developer expect?",
+   "options": [
+    "Both Maven steps can remain cached because the dependency coordinates are unchanged.",
+    "The prefetch reruns because Maven needs the new source before resolving dependencies.",
+    "The source copy reruns, but verify can reuse its earlier result because its command is unchanged.",
+    "The prefetch can stay cached, but the source copy and verify must account for the changed input."
+   ],
+   "answer": 3,
+   "explanation": "The prefetch runs before the source is copied, so a source-only change does not invalidate it. The new source changes the filesystem input to verify even though the command text stays the same."
+  },
+  {
+   "q": "On a fresh GitHub-hosted runner, BuildKit reports a cache hit for dependency:go-offline, but verify downloads Maven dependencies after a source edit. Which diagnosis fits the workflow?",
+   "options": [
+    "The cache hit restores Maven downloads, but COPY src/ clears the cache mount before verify.",
+    "The cache hit restores the operation result, but the GitHub cache export does not restore the Maven cache mount.",
+    "The cache hit restores downloads for amd64, but verify reads a distinct Maven cache for the Arm target.",
+    "The cache hit restores only the final image, because mode=max excludes intermediate build results."
+   ],
+   "answer": 1,
+   "explanation": "The GitHub Actions backend can restore the cached prefetch operation without restoring the contents of /root/.m2. When verify actually runs on a fresh builder, its Maven cache mount may be empty."
+  },
+  {
+   "q": "A team rebuilds the same commit and finds that its sha-<commit> tag now resolves to a different digest. Which explanation is consistent with the lesson?",
+   "options": [
+    "The commit tag identifies the source revision, but a base tag or generated metadata can change the build output.",
+    "The index digest encodes the workflow run ID, so even identical index content receives a new digest.",
+    "The same index receives a different digest when the client inspects it from a different architecture.",
+    "The commit tag fixes the index content, but GHCR rotates its digest when the package is pushed again."
+   ],
+   "answer": 0,
+   "explanation": "The source revision is only one build input. A rebuild can resolve different base content or emit different metadata, and a push can move the commit tag to the new result."
+  },
+  {
+   "q": "A developer adds a docker run step after Build and push on a fresh runner. The package is accessible, but no release image has been loaded into the local image store. How should the step run exactly what this build published?",
+   "options": [
+    "Run the commit tag with --pull=never because a successful push also loads it into the local store.",
+    "Run the repository-qualified commit tag with --pull=always to recover the exact output of this run.",
+    "Run the recorded repository@digest reference, allowing Docker to pull the matching variant.",
+    "Run inventory-api:local because a workspace build assigns that local alias to the published index."
+   ],
+   "answer": 2,
+   "explanation": "The build pushes to the registry without loading the release image locally. A digest-qualified reference lets Docker retrieve the exact published content without resolving a potentially moved tag."
+  },
+  {
+   "q": "An automated check rejects an index because it contains more than two entries. Inspection shows both expected runtime platforms and additional attestation entries. What should the check do instead?",
+   "options": [
+    "Require exactly two total entries after deduplicating descriptors that share the same digest.",
+    "Check for both expected runnable platform entries without counting attestations as runtime variants.",
+    "Count attestation entries as platform variants if they describe the same source revision.",
+    "Check only the top-level digest because a valid index digest guarantees both requested platforms."
+   ],
+   "answer": 1,
+   "explanation": "An index can contain build attestations as well as runnable manifests. The relevant assertion is that both expected runtime platforms are present, not that the index has exactly two entries."
+  },
+  {
+   "q": "A base-image pin replaces eclipse-temurin:25-jre with the digest of its amd64 child manifest. The workflow must still use one pinned FROM reference for both runtime targets. How should the pin change?",
+   "options": [
+    "Keep the child digest and set FROM --platform=$TARGETPLATFORM so BuildKit can locate its sibling.",
+    "Pin the runtime base to its configuration digest so BuildKit can reconstruct both platform manifests.",
+    "Pin the native build stage instead so its manifest controls platform resolution for the runtime stage.",
+    "Pin the runtime base to a reviewed index digest that includes both required platform manifests."
+   ],
+   "answer": 3,
+   "explanation": "A child manifest digest selects a single platform image. Pinning the runtime base’s multi-platform index fixes the base reference while preserving platform selection."
+  },
+  {
+   "q": "The rollback record still contains yesterday’s repository@digest reference, but the registry no longer serves that release. Which policy would have prevented this failure?",
+   "options": [
+    "Keep each commit tag in deployment records and recreate deleted registry versions from source when needed.",
+    "Retain registry content for every digest still eligible for rollback, and preserve its reference separately.",
+    "Extend workflow artifact retention to match the rollback window and let registry versions expire independently.",
+    "Export the maximum BuildKit cache and use it as the authoritative copy of every deployed release."
+   ],
+   "answer": 1,
+   "explanation": "The reference identifies content but does not keep it in the registry. Registry retention protects the rollback image, while a durable release record preserves the reference needed to retrieve it."
+  },
+  {
+   "q": "Maven verification succeeds and logs show several layers uploaded, but the build action fails during registry publication. No image-reference artifact is uploaded. What is the appropriate recovery?",
+   "options": [
+    "Record the last uploaded layer digest as a temporary release reference, then verify it on both platforms.",
+    "Record the first uploaded platform manifest digest and let the registry infer the other variant.",
+    "Retry publication and record the index digest from a successful build action.",
+    "Resolve the commit tag and assume it names this attempt because Maven verification succeeded."
+   ],
+   "answer": 2,
+   "explanation": "Uploaded layers do not establish that the intended index was published. A successful publishing attempt supplies the index digest needed to create the release reference."
+  }
+ ]
+}

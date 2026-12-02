@@ -1,0 +1,115 @@
+{
+ "title": "Remotes, Pull and Push Quiz",
+ "questions": [
+  {
+   "q": "Local `main` and `origin/main` both point to A. Maya pushes B, a child of A, and you run `git fetch origin` successfully. With the lab's default fetch mapping, what changes?",
+   "options": [
+    "`main` moves to B, while `origin/main` and the checked-out files stay at A.",
+    "Both local refs move to B, while the checked-out files stay at A.",
+    "`origin/main` moves to B, while `main` and the checked-out files stay at A.",
+    "Both local refs stay at A, while the checked-out files change to B."
+   ],
+   "answer": 2,
+   "explanation": "Fetch stores the objects it needs and updates the matching remote-tracking ref. It does not integrate the fetched commit into local `main` or check out its files."
+  },
+  {
+   "q": "Local `main` points to L, and the server's `main` points to R. L and R have the same parent, and neither contains the other. What happens when you run `git pull --ff-only` on local `main`?",
+   "options": [
+    "Fetch can record R in `origin/main`, but pull refuses to move local `main`.",
+    "Fetch records R, and pull creates a merge commit with L and R as parents.",
+    "Fetch records R, and pull replays L's changes on top of R before moving `main`.",
+    "Fetch refuses to record R because moving local `main` would not be a fast-forward."
+   ],
+   "answer": 0,
+   "explanation": "Fetch and integration are separate steps. Updating `origin/main` does not require a fast-forward from local `main`, but integrating R into `main` with `--ff-only` does."
+  },
+  {
+   "q": "You fetch `origin/main`, save its full object ID in `reviewed_tip`, and inspect that commit. Another process then fetches a newer tip into the same clone. On local `main`, which command integrates the reviewed commit without fetching again or creating a merge commit?",
+   "options": [
+    "`git merge --ff-only FETCH_HEAD`",
+    "`git merge --ff-only origin/main`",
+    "`git pull --ff-only origin main`",
+    "`git merge --ff-only \"$reviewed_tip\"`"
+   ],
+   "answer": 3,
+   "explanation": "The saved object ID identifies the exact commit you inspected. The later fetch can change `origin/main` and `FETCH_HEAD`, while `git pull` would fetch again."
+  },
+  {
+   "q": "`clarify-health` is checked out. Its tip is an ancestor of the server's `main`, and the working tree is clean. What does a successful `git pull --ff-only origin main` do?",
+   "options": [
+    "It switches to local `main` and advances only `main` to the fetched tip.",
+    "It keeps `clarify-health` checked out and advances only that local branch to the fetched tip.",
+    "It keeps `clarify-health` checked out and advances only local `main` to the fetched tip.",
+    "It keeps `clarify-health` checked out and advances both local branches to the fetched tip."
+   ],
+   "answer": 1,
+   "explanation": "The remote and branch arguments select what to fetch, not which local branch receives it. Pull integrates into the branch currently checked out."
+  },
+  {
+   "q": "You create `clarify-health` from local `main`, make one commit, and successfully run `git push -u origin clarify-health`. What does the new upstream relationship control?",
+   "options": [
+    "Plain `git pull` on `clarify-health` now integrates the same-named branch from `origin`.",
+    "Plain `git pull` on `main` now integrates `clarify-health` because `-u` changes the repository default.",
+    "Plain `git pull` on `clarify-health` still integrates `main` because `main` was its starting point.",
+    "Plain `git pull` on either branch uses whichever branch most recently received a push."
+   ],
+   "answer": 0,
+   "explanation": "The upstream is configured for `clarify-health` and points to the same-named branch on `origin`. Neither the branch's starting point nor that push changes local `main`'s upstream."
+  },
+  {
+   "q": "The fetch refspec is `+refs/heads/*:refs/remotes/origin/*`. The server rewrites `main` to a tip that is not a descendant of the old one. What does the leading `+` allow?",
+   "options": [
+    "Push can replace the rewritten server tip without a separate request to force the update.",
+    "Pull can move local `main` to the rewritten tip even when `--ff-only` is set.",
+    "Fetch can move local `origin/main` to the rewritten tip without moving local `main`.",
+    "Fetch can move local `main` to the rewritten tip without updating local `origin/main`."
+   ],
+   "answer": 2,
+   "explanation": "The `+` permits non-fast-forward updates to the local refs on the destination side of this fetch mapping. It does not change pull's integration policy or grant permission to force-push."
+  },
+  {
+   "q": "After a successful fetch, `git log --left-right --oneline HEAD...origin/clarify-health` prints entries marked `>` and none marked `<`. Your working tree is clean. What does that imply?",
+   "options": [
+    "Your local branch is ahead, so an ordinary push can propose its outstanding commits.",
+    "Your local branch is behind, so a fast-forward can catch it up to the fetched tip.",
+    "The tips are equal, so a fast-forward-only merge would leave the branch unchanged.",
+    "The branches have diverged, so a fast-forward would omit some of your local commits."
+   ],
+   "answer": 1,
+   "explanation": "Right-side entries are commits reachable only from the fetched tip. With no left-side entries, everything reachable from your local tip is already in the fetched history."
+  },
+  {
+   "q": "Your local feature branch and Maya's published branch have diverged. You want Maya to see your commits before you reconcile the branches, without changing the shared branch or your upstream. Which command fits?",
+   "options": [
+    "`git push -u origin HEAD:refs/heads/clarify-health-review`",
+    "`git push origin main:refs/heads/clarify-health-review`",
+    "`git push origin HEAD:refs/heads/clarify-health`",
+    "`git push origin HEAD:refs/heads/clarify-health-review`"
+   ],
+   "answer": 3,
+   "explanation": "The refspec publishes your current tip under a fresh destination name. Omitting `-u` leaves the existing upstream configuration alone."
+  },
+  {
+   "q": "Maya deletes the server's `clarify-health` branch. You still have a local `clarify-health` with commits you need. What does `git fetch --prune origin` do under the lab's usual branch mapping?",
+   "options": [
+    "It removes both feature refs but preserves their last commit in `FETCH_HEAD`.",
+    "It removes `origin/clarify-health` and leaves the local `clarify-health` branch in place.",
+    "It removes local `clarify-health` but retains `origin/clarify-health` as a historical record.",
+    "It retains both feature refs and changes the local branch's upstream to `origin/main`."
+   ],
+   "answer": 1,
+   "explanation": "Pruning removes a mapped remote-tracking ref whose source no longer exists. The local branch is outside that fetch mapping, so its ref and commits are not removed by pruning."
+  },
+  {
+   "q": "You stage a change to `OrderHealth.java`, then successfully push `clarify-health` without committing the staged edit. The local and server branch tips match, but Maya can't see the edit. What should you do?",
+   "options": [
+    "Push the branch with `-u` so the server associates the staged edit with the tip.",
+    "Run another plain push after verifying that the staged diff still contains the intended edit.",
+    "Commit the staged edit on `clarify-health`, then push the branch with the new tip.",
+    "Open a pull request from `clarify-health` so the hosting service can read the staged edit."
+   ],
+   "answer": 2,
+   "explanation": "The index holds the staged edit, but the branch points to a commit that does not contain it. A new commit makes the edit part of the history the server can publish."
+  }
+ ]
+}

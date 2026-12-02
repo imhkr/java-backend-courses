@@ -1,0 +1,115 @@
+{
+ "title": "Exception Handling with @ControllerAdvice Quiz",
+ "questions": [
+  {
+   "q": "A team renames `OrderNotFoundException` and rewrites the public `detail` without changing what the failure means. What should a client keep using to distinguish a missing order from other `404` responses?",
+   "options": [
+    "The title, because it identifies the failure independently of its status.",
+    "The instance, because it identifies the failure category across requests.",
+    "The type URI, because it identifies the failure independently of its wording.",
+    "The status, because it identifies the same business outcome across endpoints."
+   ],
+   "answer": 2,
+   "explanation": "The type URI identifies the API-specific problem. The status describes a broader HTTP outcome, while the instance identifies an occurrence and the title and detail are human-readable."
+  },
+  {
+   "q": "A second controller outside the `OrderController` type hierarchy calls `OrderCatalog.find` and gets `OrderNotFoundException`. Why doesn't the existing `OrderErrorAdvice` handle it?",
+   "options": [
+    "The advice selector checks the MVC controller type, not the service that threw.",
+    "The resolver caches the exception mapping against the first controller that uses it.",
+    "The exception must originate in the controller method for advice to match it.",
+    "The second controller must declare the exception in its request method signature."
+   ],
+   "answer": 0,
+   "explanation": "`assignableTypes` restricts which controller types the advice applies to. Sharing a service or receiving the same exception does not make a controller eligible."
+  },
+  {
+   "q": "For `GET /orders/84` with `Accept: application/problem+json`, which component sets the status, fills in the unset `instance`, and delegates body serialization in the example?",
+   "options": [
+    "The exception method resolver, while matching the failure to an advice method.",
+    "The request mapping adapter, while unwinding the original controller method.",
+    "The JSON message converter, while deciding which response status to send.",
+    "The response body return-value processor, after the advice method returns."
+   ],
+   "answer": 3,
+   "explanation": "`RequestResponseBodyMethodProcessor` handles the returned `ProblemDetail`, sets the status, supplies the request path as `instance`, and delegates serialization to a message converter."
+  },
+  {
+   "q": "Two methods on one advice bean map the same exception and media type. The same mistake is made with two controller-local methods. When can Spring MVC detect each conflict?",
+   "options": [
+    "Both can surface only after a request throws the exception in question.",
+    "The advice conflict can surface at initialization; the local conflict at first inspection.",
+    "The local conflict can surface at initialization; the advice conflict at first invocation.",
+    "Both can surface only during response serialization after a method is selected."
+   ],
+   "answer": 1,
+   "explanation": "The resolver builds advice mappings during initialization. It discovers controller-local mappings on demand, so a local conflict can surface when the resolver first inspects that controller."
+  },
+  {
+   "q": "A controller-local handler matches `RuntimeException`. An eligible advice has a handler for `OrderNotFoundException`. The controller throws `OrderNotFoundException` directly and both mappings accept the requested media type. Which handler wins?",
+   "options": [
+    "The local handler, because MVC searches the controller before any advice.",
+    "The advice handler, if its bean has the highest advice precedence.",
+    "The advice handler, because its parameter is closer to the thrown type.",
+    "Neither handler, because MVC treats overlapping exception types as ambiguous."
+   ],
+   "answer": 0,
+   "explanation": "MVC looks for a matching controller-local handler before searching advice beans. It does not compare the specificity of a local match against a match in advice."
+  },
+  {
+   "q": "A controller throws `IllegalStateException` with an `OrderNotFoundException` cause. There is no local match. An eligible higher-priority advice maps only `OrderNotFoundException`; a lower-priority advice maps `IllegalStateException`. Both accept the requested media type. What happens?",
+   "options": [
+    "The lower-priority advice wins because outer exceptions are checked across all beans first.",
+    "The lower-priority advice wins because cause matching requires a controller-local handler.",
+    "The higher-priority advice wins because its cause match ends the search.",
+    "Neither advice wins because the two beans match different levels of the same failure."
+   ],
+   "answer": 2,
+   "explanation": "MVC searches eligible advice beans in order. A cause match in one bean can win before MVC considers an outer-exception match in another bean."
+  },
+  {
+   "q": "One advice bean maps both `RuntimeException` and `OrderNotFoundException`. MVC receives an `IllegalStateException` that wraps an `OrderNotFoundException`. The mappings accept the same media type. Which mapping applies within that bean?",
+   "options": [
+    "`OrderNotFoundException`, because it is more specific anywhere in the chain.",
+    "`RuntimeException`, because the outer exception matches at that level.",
+    "`OrderNotFoundException`, because an exact match always beats a superclass match.",
+    "Neither mapping, because the outer exception has no exact type match."
+   ],
+   "answer": 1,
+   "explanation": "Within a bean for a given media type, a match on the outer exception takes precedence over searching its causes. `IllegalStateException` matches the `RuntimeException` mapping."
+  },
+  {
+   "q": "An advice method is mapped with `@ExceptionHandler(produces = \"application/problem+json\")`. A client accepts only `text/html`. What does the `produces` condition do?",
+   "options": [
+    "It selects the handler, then lets the converter replace the requested media type.",
+    "It excludes other representations only after this handler has attempted to write the body.",
+    "It selects the handler whenever its exception match is more specific than competing mappings.",
+    "It excludes the handler because its declared media type cannot satisfy the request."
+   ],
+   "answer": 3,
+   "explanation": "`produces` constrains handler selection using the request's acceptable media types. It does not override `Accept` or make a converter capable of writing a different representation."
+  },
+  {
+   "q": "In a debugger, one resolver returns `null` for a failure. A later resolver writes the response and returns an empty `ModelAndView`. How does `DispatcherServlet` interpret those results?",
+   "options": [
+    "The first schedules an error dispatch; the second cancels that dispatch.",
+    "The first declines the failure; the second resolves it without a view to render.",
+    "The first requests view rendering; the second gives the next resolver a chance.",
+    "The first handles the failure without a body; the second requests a default view."
+   ],
+   "answer": 1,
+   "explanation": "`null` lets the resolver chain continue. An empty `ModelAndView` signals that the exception is resolved and there is no view left to render."
+  },
+  {
+   "q": "A team moves its unscoped `@ExceptionHandler(Exception.class)` to the lowest advice priority. With no other matching advice, it still turns `POST /orders/84` into `500` instead of `405`. Why?",
+   "options": [
+    "Method mismatches bypass advice ordering and always select the broadest exception mapping.",
+    "Boot's `/error` endpoint replaces the framework's `405` after advice ordering completes.",
+    "Advice priority orders beans within a resolver that still runs before the default MVC resolver.",
+    "The controller's `assignableTypes` selector automatically extends to every registered advice bean."
+   ],
+   "answer": 2,
+   "explanation": "Advice priority controls ordering inside `ExceptionHandlerExceptionResolver`. An unscoped catch-all can match before a controller is selected and before `DefaultHandlerExceptionResolver` can preserve the `405` and its `Allow` header."
+  }
+ ]
+}

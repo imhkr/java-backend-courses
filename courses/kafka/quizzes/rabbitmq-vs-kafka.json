@@ -1,0 +1,115 @@
+{
+ "title": "RabbitMQ vs Kafka Quiz",
+ "questions": [
+  {
+   "q": "Audit joins today and needs to read yesterday's order events without changing shipping's progress. Which design meets that requirement?",
+   "options": [
+    "Bind a new RabbitMQ audit queue today and let it drain yesterday's acknowledged shipping deliveries.",
+    "Have audit join the existing Kafka shipping group and reset that group's offsets to yesterday.",
+    "Retain yesterday's events in Kafka and have audit read them with its own consumer group.",
+    "Keep one RabbitMQ shipping queue and have audit attach to it with a separate subscription."
+   ],
+   "answer": 2,
+   "explanation": "Kafka retains records independently of shipping's progress. A separate group can read retained records without changing shipping's offsets. A new RabbitMQ queue binding does not backfill earlier publications."
+  },
+  {
+   "q": "A RabbitMQ topic exchange routes one publication to both a shipping queue and an audit queue. Two workers share the shipping queue, and no audit worker is connected. What happens when one shipping worker acknowledges its delivery?",
+   "options": [
+    "The shipping delivery is settled, and the audit copy remains ready in its own queue.",
+    "The shipping delivery is settled, and the audit copy is settled by the same acknowledgment.",
+    "The shipping delivery stays unsettled until the audit copy is acknowledged on its own channel.",
+    "The shipping delivery goes to the second shipping worker, and the audit copy remains ready."
+   ],
+   "answer": 0,
+   "explanation": "Workers on the same queue compete for deliveries. The acknowledgment settles the shipping delivery, not the separate copy routed to the audit queue."
+  },
+  {
+   "q": "A six-partition Kafka topic has four active shipping consumers in one group. Most traffic comes from one order key and lands in one partition. What can adding two more consumers to the same group accomplish?",
+   "options": [
+    "They can split the hot partition by offset range while the existing consumers keep their assignments.",
+    "They can share the hot partition once both new consumers start from the group's committed offset.",
+    "They can divert new records for the hot key to partitions with less consumer lag.",
+    "They can take assignments for other partitions, but only one group member reads the hot partition."
+   ],
+   "answer": 3,
+   "explanation": "Within one group, a partition is assigned to one consumer at a time. More consumers can spread work across partitions, but they cannot divide the traffic already concentrated in the hot partition."
+  },
+  {
+   "q": "The store receives E-9001 for O-4107, then a distinct event E-9004 for O-4107, then a retry of E-9001. What happens if the table's primary key and the INSERT's ON CONFLICT target are both changed to order_id?",
+   "options": [
+    "Both distinct events get their own rows, and the retry overwrites the first event's row.",
+    "The first event gets a row, and both the later event and the retry are skipped.",
+    "The later event replaces the first row, and the retry restores the first event's row.",
+    "Both distinct events get their own rows, and the retry raises a uniqueness error."
+   ],
+   "answer": 1,
+   "explanation": "Both later writes conflict with the first row on order_id, so DO NOTHING skips them. Keying on event_id instead suppresses the retry without suppressing a distinct event for the same order."
+  },
+  {
+   "q": "RabbitOrders publishes with the misspelled routing key order.placd. The return listener records an unroutable message, but waitForConfirmsOrDie returns normally. How should the command report the result?",
+   "options": [
+    "Report failure, because the positive publisher confirm does not override the earlier unroutable return.",
+    "Report success, because the positive publisher confirm supersedes the earlier return from the exchange.",
+    "Keep waiting, because a worker acknowledgment is needed to resolve the conflicting publisher signals.",
+    "Wait for another confirm, because a returned publication requires a separate routing confirmation."
+   ],
+   "answer": 0,
+   "explanation": "RabbitMQ can confirm that it handled a mandatory publication even when it routed the message to no queue. The return arrives before the confirm, and the lab checks for it before declaring success."
+  },
+  {
+   "q": "A Kafka poll returns, in order, partition 0 offset 40, partition 2 offset 7, and partition 0 offset 41. All database writes succeed. Which offsets does the lab pass to commitSync?",
+   "options": [
+    "Partition 0 commits offset 41; partition 2 commits offset 8.",
+    "Partition 0 commits offset 41; partition 2 commits offset 7.",
+    "Partition 0 commits offset 42; partition 2 commits offset 8.",
+    "Partition 0 commits offset 42; partition 2 commits offset 7."
+   ],
+   "answer": 2,
+   "explanation": "The map keeps the next offset for each partition. Offset 41 replaces offset 40 as the last processed record for partition 0, while partition 2 advances independently from offset 7."
+  },
+  {
+   "q": "In RabbitOrders.consume, the database write throws before basicAck is called. Automatic recovery is disabled, and the queue's delivery limit has not been reached. What does the lab do?",
+   "options": [
+    "The callback rejects the delivery for dead-lettering, and the worker keeps its subscription open.",
+    "The worker exits and closes the channel, making the unsettled delivery eligible for redelivery.",
+    "The worker exits and closes the channel, which settles the failed delivery as successful.",
+    "The callback ends without signaling the waiting thread, and the delivery holds the prefetch slot."
+   ],
+   "answer": 1,
+   "explanation": "The callback completes the waiting future exceptionally. The waiting thread exits the resource scope and closes the channel without acknowledging the delivery."
+  },
+  {
+   "q": "A developer changes the Kafka worker to catch a database failure at offset 51 and continue. The write at offset 52 in the same partition succeeds, and the worker commits offset 53. What can happen when the group restarts with that offset still valid?",
+   "options": [
+    "The group resumes at 51 because Kafka rejects any commit that skips a failed record.",
+    "The group resumes at 52 because Kafka treats a committed offset as the last completed record.",
+    "The group resumes at 53, but Kafka delivers offset 51 separately as an unfinished record.",
+    "The group resumes at 53, leaving the failed record at offset 51 unprocessed."
+   ],
+   "answer": 3,
+   "explanation": "The committed offset is the group's next position, not a list of successful records. Committing 53 advances past both records, and Kafka does not know that the database write at 51 failed."
+  },
+  {
+   "q": "A Kafka group's saved next offset is 100. While the group is offline, retention deletes the old segments, making 140 the earliest available offset. The lab restarts the group with auto.offset.reset set to earliest. Where does it start?",
+   "options": [
+    "At offset 100, because a saved group offset takes precedence even when the records are gone.",
+    "At offset 140, because the saved offset is unusable and earliest selects available history.",
+    "Nowhere until an operator deletes the saved offset, because earliest applies only to new groups.",
+    "At the log end, because a group with existing progress can only reset to new records."
+   ],
+   "answer": 1,
+   "explanation": "The reset policy applies when the group has no usable offset, including when retention makes a saved offset invalid. It cannot recover records that were already deleted."
+  },
+  {
+   "q": "A three-member RabbitMQ quorum queue has replicated a publication to two members. On Kafka, a leader and one follower have a batch, but the third replica is still in the ISR and has not caught up. With acks=all and min.insync.replicas=2, which publisher can receive an acknowledgment at this point?",
+   "options": [
+    "Kafka can acknowledge at its configured minimum; RabbitMQ still needs all three queue members.",
+    "Both can acknowledge the write because each system has already replicated it to two members.",
+    "RabbitMQ can confirm on a majority; Kafka still needs progress from the third in-sync replica.",
+    "Neither can acknowledge the write because each system needs all three configured members to catch up."
+   ],
+   "answer": 2,
+   "explanation": "Two members form a majority for the quorum queue. Kafka's minimum ISR is a floor for accepting a write, not permission to acknowledge before all replicas still in the ISR have replicated it."
+  }
+ ]
+}

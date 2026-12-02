@@ -1,0 +1,115 @@
+{
+ "title": "Locks and Atomics Quiz",
+ "questions": [
+  {
+   "q": "In SplitExportSlots, two callers both read 2 before either increments. No export finishes during these calls. Why can both callers succeed without any increment being lost?",
+   "options": [
+    "The reads can remain stale because the counter is not protected by a lock.",
+    "The increments can overlap because only individual reads have atomic semantics.",
+    "The increments are serialized, but the earlier checks do not constrain them.",
+    "The counter can publish its new value only after both methods have returned."
+   ],
+   "answer": 2,
+   "explanation": "Each read correctly observes 2, and the increments then take the count to 3 and 4. An atomic increment does not recheck the condition that led the caller to execute it."
+  },
+  {
+   "q": "An ExportGate holds three active IDs, including `invoice-7`. A caller invokes `tryStart(\"invoice-7\")`, and no export finishes during the call. What happens?",
+   "options": [
+    "It returns ALREADY_ACTIVE and leaves all three active IDs in the set.",
+    "It returns ALREADY_ACTIVE and removes the existing ID from the set.",
+    "It returns ACCEPTED and leaves the existing ID in the set.",
+    "It returns AT_LIMIT and leaves all three active IDs in the set."
+   ],
+   "answer": 0,
+   "explanation": "The gate checks membership before capacity. A duplicate returns ALREADY_ACTIVE before the method reaches the size check or any mutation."
+  },
+  {
+   "q": "A caller reads 3 in AtomicExportSlots.tryAcquire(), so it takes the rejection branch. Another thread releases a slot before the rejecting method returns. When did the rejection take effect?",
+   "options": [
+    "At a failed reservation CAS, because the concurrent release invalidated the attempt.",
+    "At the method return, because rejection takes effect only when disclosed.",
+    "At the other thread's release CAS, because it resolves the competing operations.",
+    "At the read of 3, even though a slot was free when the method returned."
+   ],
+   "answer": 3,
+   "explanation": "The read that observed a full counter is the rejection's linearization point. The full branch attempts no CAS, and the result does not promise that the account is still full when the caller receives it."
+  },
+  {
+   "q": "AtomicExportSlots has two active reservations. One export mistakenly calls release() twice while the other is still running, with no other counter updates. What happens?",
+   "options": [
+    "The first release reduces the count to 1; the second detects the repeated caller.",
+    "Both releases succeed, leaving a count of 0 while one export still runs.",
+    "The first release reduces the count to 1; the second fails its comparison.",
+    "Both releases succeed, but the remaining export keeps the count at 1."
+   ],
+   "answer": 1,
+   "explanation": "The two calls can decrement the count from 2 to 1 and from 1 to 0. The zero check detects an empty counter before a decrement, not whether the caller owns a reservation."
+  },
+  {
+   "q": "A maintainer adds `activeCount()` to ExportGate and returns `activeIds.size()` without locking. Writes still take the lock. What is wrong with the new method?",
+   "options": [
+    "It reads mutable state without the lock that provides consistency and visibility.",
+    "It can return an outdated count only if another thread replaces the set reference.",
+    "It has the required visibility because the field holding the set reference is final.",
+    "It is protected by the writer's unlock as long as the read starts afterward."
+   ],
+   "answer": 0,
+   "explanation": "Readers must follow the same locking discipline as writers. A final reference does not make later mutations to the referenced set visible, and an unlocked read does not participate in the lock's release-and-acquire guarantee."
+  },
+  {
+   "q": "Thread A acquires the same ReentrantLock twice. Thread B queues for it. A calls unlock() once, and B attempts to acquire before A calls unlock() again. What does B encounter?",
+   "options": [
+    "The lock is free, but the queue requires B to wait for a second signal.",
+    "The lock still has two holds because only the outer release changes the count.",
+    "The lock has one hold owned by A, so B cannot acquire it yet.",
+    "The lock has one hold, but B can take it if B is the queued successor."
+   ],
+   "answer": 2,
+   "explanation": "Each unlock drops one hold. The first release changes the hold count from 2 to 1 without clearing ownership. Only the release that takes the count to zero makes the lock available."
+  },
+  {
+   "q": "A releases a default ReentrantLock and unparks queued thread B. A new caller, C, reaches lock() before B retries. Which outcome is possible?",
+   "options": [
+    "B acquires first because unpark transfers ownership before B resumes execution.",
+    "C acquires first because the wake-up lets B retry but does not reserve ownership.",
+    "B acquires first because a queued successor atomically reserves the next free hold.",
+    "C must enqueue because nonfair acquisition applies only when there are no waiters."
+   ],
+   "answer": 1,
+   "explanation": "Unparking makes B eligible to retry. The default lock is nonfair, so C can acquire the free lock before B gets to retry."
+  },
+  {
+   "q": "A caller reads 2 in AtomicExportSlots. The count then changes from 2 to 3 and back to 2 before the caller attempts CAS from 2 to 3. Why can that CAS safely succeed?",
+   "options": [
+    "The volatile read prevents intervening updates from changing the observed count.",
+    "The CAS validates that the same two reservations still account for the observed count.",
+    "The counter tags each update so the CAS can distinguish the two observations of 2.",
+    "The rule depends on current capacity, not on the history or identity of reservations."
+   ],
+   "answer": 3,
+   "explanation": "CAS compares the current integer, not its history. At the instant of the successful CAS, there are two reservations, so adding one preserves the numeric limit regardless of which reservations existed earlier."
+  },
+  {
+   "q": "TimedExportGate.tryStart() returns LOCK_BUSY. What may the endpoint conclude from that result alone?",
+   "options": [
+    "The account was full when the acquisition budget expired, but its IDs were not checked.",
+    "The caller did not acquire the lock and made no decision about capacity or duplication.",
+    "The gate accepted the ID, but cleanup must wait for the lock to become available.",
+    "The requested ID was absent when acquisition began, but capacity could not be checked."
+   ],
+   "answer": 1,
+   "explanation": "The timeout path returns before any access to the active IDs. It reports lock contention, not a duplicate ID or a full account."
+  },
+  {
+   "q": "A developer changes TimedExportGate.finish() to use a timed acquisition and return normally on timeout without scheduling another attempt. What failure can this introduce?",
+   "options": [
+    "A pending admission can gain the lock without recording its accepted ID.",
+    "A waiting admission can mistake the timeout for a signal to acquire.",
+    "A completed export can remain in the set and keep occupying a slot.",
+    "A finished ID can be removed twice because the timed call retries internally."
+   ],
+   "answer": 2,
+   "explanation": "If completion gives up before removing the ID, the gate still counts the finished export as active. Unlike a timed-out admission, completion already has a reservation to release."
+  }
+ ]
+}

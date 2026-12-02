@@ -1,0 +1,115 @@
+{
+ "title": "Your First SecurityFilterChain Quiz",
+ "questions": [
+  {
+   "q": "Which statement correctly separates chain selection from authorization in the original app?",
+   "options": [
+    "The method-and-path rules select a chain, and the chain matcher decides access.",
+    "The first matching rule selects a chain, and the Basic filter decides access.",
+    "The chain matcher selects the chain, and the first matching rule decides access.",
+    "The chain matcher checks the role, and Spring MVC decides whether access is public."
+   ],
+   "answer": 2,
+   "explanation": "The single catch-all chain is selected first. Its authorization filter then evaluates the ordered method-and-path rules."
+  },
+  {
+   "q": "A monitor calls GET /library/hours with an invalid Basic password and receives 401. What should you tell the monitor's owner?",
+   "options": [
+    "Omit credentials because Basic can reject them before the public rule runs.",
+    "Move the hours rule first because an earlier role check is rejecting the request.",
+    "Ignore the status because the controller still serves the hours after the challenge.",
+    "Use a valid staff account because supplying credentials activates the holds rule."
+   ],
+   "answer": 0,
+   "explanation": "The hours rule does not require an identity, but it does not bypass authentication filters. Invalid Basic credentials can cause an early 401."
+  },
+  {
+   "q": "Three clients call GET /library/holds: one sends no credentials, one sends the correct staff password, and one sends the correct reader password. What statuses do they receive, in that order?",
+   "options": [
+    "403 Forbidden, 200 OK, 403 Forbidden",
+    "403 Forbidden, 200 OK, 401 Unauthorized",
+    "401 Unauthorized, 200 OK, 401 Unauthorized",
+    "401 Unauthorized, 200 OK, 403 Forbidden"
+   ],
+   "answer": 3,
+   "explanation": "The anonymous request is challenged. The staff request authenticates and has the required authority. The reader authenticates but lacks that authority."
+  },
+  {
+   "q": "A new account source supplies the authority string STAFF, and password verification succeeds. The chain still uses hasRole(\"STAFF\"). What happens on GET /library/holds?",
+   "options": [
+    "It returns 200 because hasRole accepts both STAFF and ROLE_STAFF.",
+    "It returns 403 because the authenticated account lacks ROLE_STAFF.",
+    "It returns 401 because the missing prefix invalidates the authenticated identity.",
+    "It returns 403 because accounts outside the in-memory store cannot pass role checks."
+   ],
+   "answer": 1,
+   "explanation": "In this configuration, hasRole(\"STAFF\") checks for the full authority string ROLE_STAFF. Supplying STAFF alone does not satisfy the rule, even after successful authentication."
+  },
+  {
+   "q": "A developer places GET /library/** with permitAll() after the holds rule but before denyAll(). Later, another developer adds GET /library/inventory without touching security. What is now true?",
+   "options": [
+    "Holds still requires STAFF, but inventory is public through the wildcard.",
+    "Both holds and inventory are public because the wildcard covers both paths.",
+    "Holds still requires STAFF, and inventory is denied by the fallback.",
+    "Both holds and inventory require STAFF because they share a path prefix."
+   ],
+   "answer": 0,
+   "explanation": "The holds rule wins for its exact path because it comes first. The new inventory endpoint matches the wildcard and becomes public without a separate policy decision."
+  },
+  {
+   "q": "After a broad public GET /library/** rule is inserted before the holds rule, the existing staff check still returns 200. Which additional check most directly catches the regression?",
+   "options": [
+    "Call GET /library/hours anonymously and require a 200 response.",
+    "Call GET /library/holds as staff and require the expected count.",
+    "Call GET /library/holds as reader and require a 403 response.",
+    "Call GET /library/holds with a bad staff password and require 401."
+   ],
+   "answer": 2,
+   "explanation": "A valid reader gets through authentication but should be denied by authorization. If the public wildcard shadows the holds rule, the reader instead gets 200. A bad password can still produce 401 before the broken rule is reached."
+  },
+  {
+   "q": "The team adds /library/catalog to the public GET matchers but does not add a catalog controller. What does that rule guarantee for a credential-free GET to that path?",
+   "options": [
+    "Authorization grants access only if MVC first finds a matching controller.",
+    "Authorization allows the request onward without providing a matching controller.",
+    "Authorization denies the request because denyAll covers paths without controllers.",
+    "Authorization bypasses the security chain because the public rule matched."
+   ],
+   "answer": 1,
+   "explanation": "An allow decision lets the request proceed past authorization. It neither creates a controller nor guarantees a successful application response."
+  },
+  {
+   "q": "The original chain is active. A caller with valid staff credentials sends GET /library/unlisted. Why does the lesson expect 403 rather than a missing-route response?",
+   "options": [
+    "The holds rule applies its staff check to all paths under /library.",
+    "The Basic filter rejects valid credentials when the path has no controller.",
+    "The role rule grants access, but MVC converts a missing route to a denial.",
+    "The fallback denies the request before MVC looks for a matching controller."
+   ],
+   "answer": 3,
+   "explanation": "Neither explicit authorization rule matches. The deny-all fallback rejects the authenticated caller before Spring MVC can resolve the initial request."
+  },
+  {
+   "q": "A reviewer sees both librarySecurity and springSecurityFilterChain in the application context. How do the two beans relate?",
+   "options": [
+    "librarySecurity is the servlet proxy, and springSecurityFilterChain holds the library rules.",
+    "librarySecurity defines one chain, and springSecurityFilterChain selects and runs matching chains.",
+    "librarySecurity handles authentication, and springSecurityFilterChain handles only authorization.",
+    "librarySecurity orders the filters, and springSecurityFilterChain stores the demo accounts."
+   ],
+   "answer": 1,
+   "explanation": "The application supplies librarySecurity as a SecurityFilterChain. The bean named springSecurityFilterChain is the FilterChainProxy, which selects the first matching chain and runs its filters."
+  },
+  {
+   "q": "A valid reader is denied access to the holds endpoint. Which sequence accounts for the 403?",
+   "options": [
+    "BasicAuthenticationFilter rejects the reader, then the entry point issues a challenge.",
+    "AuthorizationFilter reaches MVC, then the controller sends its own access denial.",
+    "AuthorizationFilter throws a denial, then ExceptionTranslationFilter invokes the denied handler.",
+    "ExceptionTranslationFilter checks the role, then AuthorizationFilter writes the denial."
+   ],
+   "answer": 2,
+   "explanation": "The reader authenticates successfully. AuthorizationFilter throws when the role check fails, and the upstream ExceptionTranslationFilter catches the exception and delegates to the AccessDeniedHandler."
+  }
+ ]
+}

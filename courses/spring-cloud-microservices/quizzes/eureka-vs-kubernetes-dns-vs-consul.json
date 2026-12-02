@@ -1,0 +1,115 @@
+{
+ "title": "Eureka vs Kubernetes DNS vs Consul Quiz",
+ "questions": [
+  {
+   "q": "When orders opens a connection through an ordinary Kubernetes Service, what does discovery provide and who selects the backend?",
+   "options": [
+    "DNS returns a Pod address, and the HTTP transport chooses among the returned Pods.",
+    "DNS returns the ready Pod list, and the Java client selects a Pod before connecting.",
+    "DNS returns the ClusterIP, and the cluster network selects a Pod for the connection.",
+    "DNS returns the ClusterIP, and CoreDNS selects a Pod when the connection opens."
+   ],
+   "answer": 2,
+   "explanation": "For an ordinary ClusterIP Service, DNS resolves the name to a virtual address. The cluster network uses its backend information to direct the new connection to a Pod."
+  },
+  {
+   "q": "In the Eureka example, why might replacing the injected builder with RestClient.builder().baseUrl(\"http://inventory\").build() work on a laptop but fail elsewhere?",
+   "options": [
+    "The new builder bypasses Spring Cloud, and the laptop happens to resolve inventory through DNS.",
+    "The new builder contacts the registry through inventory, which happens to route locally.",
+    "The new builder expects a port in the URL, and the local registry supplies the missing port.",
+    "The new builder consults Eureka but cannot choose an instance until inventory renews its lease."
+   ],
+   "answer": 0,
+   "explanation": "A builder constructed directly in the caller does not receive the load-balancing interceptor. The transport treats inventory as an ordinary hostname rather than a Eureka service ID."
+  },
+  {
+   "q": "An orders replica can still connect to a running inventory instance, but it temporarily cannot reach the Eureka server. Why can a new availability request still succeed?",
+   "options": [
+    "The Eureka server forwards the request using its last registry snapshot even when orders cannot reach it.",
+    "The Eureka heartbeat from inventory can supply the endpoint directly to the caller's HTTP transport.",
+    "The interceptor switches to ordinary DNS for inventory whenever a registry refresh cannot complete.",
+    "The load balancer can select inventory from the caller's local registry view without contacting Eureka."
+   ],
+   "answer": 3,
+   "explanation": "The Netflix Eureka client refreshes registry data in the background. Request-time selection uses the caller's local view, so a known, reachable instance can still serve the request."
+  },
+  {
+   "q": "An engineer pauses inventory's Eureka renewals and expects every orders replica to stop selecting it exactly 90 seconds later. What is wrong with that expectation?",
+   "options": [
+    "The lease clock starts when orders first selects the instance, so each caller expires it independently.",
+    "The lease setting is not a failover deadline; eviction, self-preservation, and client refresh affect visibility.",
+    "The lease is renewed by business calls, so continued availability traffic can postpone registry eviction.",
+    "The lease deadline removes the entry everywhere at once, but pooled HTTP connections keep it selectable."
+   ],
+   "answer": 1,
+   "explanation": "The default 90-second lease setting does not define when a caller stops seeing the entry. Effective expiry can be about twice the setting, self-preservation can retain entries, and clients refresh their local views separately."
+  },
+  {
+   "q": "The Kubernetes Service still has port 80 and targetPort 8080, and inventory Pods listen on 8080. A teammate changes the base URL from http://inventory to http://inventory:8080. What should you fix?",
+   "options": [
+    "Restore the URL to port 80 because the caller connects to the Service port, not the Pod port.",
+    "Keep the URL on 8080 and point targetPort at 80 so the network reverses the mapping.",
+    "Keep the URL on 8080 and mark the builder @LoadBalanced so it can discover the Pod port.",
+    "Restore the URL to port 80 and move the Pod listener to port 80 to match the caller."
+   ],
+   "answer": 0,
+   "explanation": "The hostname resolves to the Service's ClusterIP. The caller connects there on port 80, and the Service network directs the connection to port 8080 on a backend Pod."
+  },
+  {
+   "q": "After an inventory rollout, the DNS answer for inventory is unchanged, but new connections reach only the replacement Pods. Which update accounts for that result?",
+   "options": [
+    "CoreDNS swapped cached Pod addresses behind the name without changing the address shown to orders.",
+    "The Service selector was rewritten to contain new Pod addresses while retaining the same ClusterIP.",
+    "The EndpointSlices changed, and the Service network updated the backends behind the same ClusterIP.",
+    "The HTTP transport refreshed its Pod list after detecting changes in the readiness probe results."
+   ],
+   "answer": 2,
+   "explanation": "The ClusterIP can remain stable while EndpointSlices reflect changes in backend addresses and readiness. The Service network uses that updated information for new connections."
+  },
+  {
+   "q": "During a planned rollout, fresh connections stop reaching an unready Pod, but orders still sends some requests to it while it remains running. Which observation best explains this?",
+   "options": [
+    "The JVM cached that Pod's address when it first resolved the ordinary Service name.",
+    "The HTTP client is reusing a connection whose backend was chosen before the Pod became unready.",
+    "The cluster DNS server still returns that Pod to clients whose connections predate the rollout.",
+    "The readiness probe blocks new HTTP requests only after the next lookup of the Service name."
+   ],
+   "answer": 1,
+   "explanation": "Backend selection for an ordinary Service occurs when a connection is established. Removing a Pod from the pool for new connections does not close existing connections, which is why planned removal needs draining."
+  },
+  {
+   "q": "A direct query to a local Consul agent returns inventory addresses, but the same name fails to resolve inside the orders container. What should you check first?",
+   "options": [
+    "Whether the returned inventory instances accept TCP connections from orders on the configured port.",
+    "Whether the orders HTTP client has an active connection from before the last catalog update.",
+    "Whether Consul's HTTP checks use the same SKU as the requests made by orders.",
+    "Whether the resolver used by orders forwards queries for the consul domain to Consul DNS."
+   ],
+   "answer": 3,
+   "explanation": "A direct query proves the agent can answer, not that the application's resolver sends queries there. Check name resolution from the caller's environment before diagnosing the connection."
+  },
+  {
+   "q": "Consul registers two inventory instances under one name, one listening only on 8080 and the other only on 9090. The plain DNS caller must be able to use either returned address. What change fits the lesson's setup?",
+   "options": [
+    "Omit the port from the URL so the HTTP transport reads it from each returned address record.",
+    "Put both instances on the same reachable port and configure that port in the caller's base URL.",
+    "Set the URL to port 8080 and let Consul translate it to 9090 for the second instance.",
+    "Register each check against its own port and let the resolver carry that port into the request."
+   ],
+   "answer": 1,
+   "explanation": "The ordinary address lookup returns IP addresses, not the registered port. The caller uses the port in its URL for every returned address, and Consul DNS does not forward or translate the connection."
+  },
+  {
+   "q": "Consul has processed the latest check results. One inventory instance is in warning, and another has a critical check. For a fresh DNS lookup with default health filtering, which result is consistent with the lesson?",
+   "options": [
+    "Both instances are excluded because each has a check that is not fully passing.",
+    "Both instances remain eligible because DNS considers registration rather than check results.",
+    "The warning instance can remain eligible, while the instance with the critical check is excluded.",
+    "The critical instance remains eligible until a caller tries it, but the warning instance is excluded."
+   ],
+   "answer": 2,
+   "explanation": "Consul's default filtering excludes an instance with a critical check, but warning is not equivalent to critical. Eligibility reflects recorded check state and does not guarantee the next request will succeed."
+  }
+ ]
+}

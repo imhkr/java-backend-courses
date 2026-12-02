@@ -1,0 +1,115 @@
+{
+ "title": "Debugging Latency Quiz",
+ "questions": [
+  {
+   "q": "During a burst, the p95 for successful order summaries falls from 800 ms to 300 ms. Offered traffic stays steady, but timeouts increase and fewer requests complete successfully. What is the most defensible interpretation?",
+   "options": [
+    "The endpoint got faster because its p95 fell at the same offered rate.",
+    "The database got faster because fewer requests completed with a quote.",
+    "The successful sample may look faster because slow requests now time out.",
+    "The pricing service got slower because the timeout count rose during the burst."
+   ],
+   "answer": 2,
+   "explanation": "The percentile describes only successful requests. If slow requests now time out, they leave that population. Compare caller latency, failures, and completed throughput together."
+  },
+  {
+   "q": "One replica serves ten times as many successful order summaries as another. Both export histograms with the same bucket boundaries. How should you estimate fleet-wide p95 for that route?",
+   "options": [
+    "Sum bucket rates across replicas, then estimate p95 from the merged buckets.",
+    "Estimate p95 per replica, then average those values weighted by request rate.",
+    "Sum bucket rates across boundaries, then estimate p95 from the resulting total.",
+    "Estimate p95 per replica, then use the value from the busiest replica."
+   ],
+   "answer": 0,
+   "explanation": "Summing rates for matching buckets combines the request populations before estimating the percentile. Even a request-weighted average of replica percentiles cannot reconstruct the fleet distribution."
+  },
+  {
+   "q": "A caller's `curl` output shows `first_byte=0.180` and `total=0.930`. A server timer reports 160 ms for that request. What do the caller's measurements establish?",
+   "options": [
+    "The request spent 750 ms waiting for servlet dispatch before application code began.",
+    "The server spent 750 ms serializing the response before sending its first byte.",
+    "The caller spent 750 ms establishing the connection before receiving the response.",
+    "The transfer took 750 ms after the first byte, but the timings do not explain why."
+   ],
+   "answer": 3,
+   "explanation": "Both `curl` values are cumulative from the same start. Subtracting them isolates the interval from first byte to completion, not the cause of that interval."
+  },
+  {
+   "q": "After switching from the transactional service to the fixed service, `orders.lookup` p95 rises even though caller p95 falls. Which code behavior makes those results possible without slower SQL?",
+   "options": [
+    "The fixed service moves pricing response decoding inside the repository timer.",
+    "The fixed service moves connection acquisition inside the repository timer.",
+    "The fixed service moves transaction commit inside the repository timer.",
+    "The fixed service moves MVC argument resolution inside the repository timer."
+   ],
+   "answer": 1,
+   "explanation": "The transaction manager borrows a connection before `load` starts in the old path. In the fixed path, the standalone JDBC operation borrows within `find`, so the timer now includes acquisition."
+  },
+  {
+   "q": "In the old implementation, the order row has been mapped and the JDBC template has closed the statement and result set. Pricing has not answered yet. Why can't another request borrow that connection?",
+   "options": [
+    "The transaction manager keeps the connection bound until transaction cleanup.",
+    "The pricing HTTP client reserves the JDBC connection until its response is decoded.",
+    "The JDBC template waits for MVC to serialize the mapped row before releasing it.",
+    "The pool waits for PostgreSQL to close the physical connection before reuse."
+   ],
+   "answer": 0,
+   "explanation": "Closing the JDBC statement and result set does not end the transaction. The connection stays bound to the thread, and transaction cleanup returns its handle to HikariCP."
+  },
+  {
+   "q": "In the old implementation, pricing throws an unchecked exception that escapes `load`. What happens to the local transaction and its checked-out connection?",
+   "options": [
+    "Spring rolls back the transaction and retains the connection until MVC writes a response.",
+    "Spring commits the transaction and returns the connection because it only read data.",
+    "Spring rolls back the transaction and returns the connection during cleanup.",
+    "Spring skips transaction completion and lets the pool's acquisition timeout reclaim the connection."
+   ],
+   "answer": 2,
+   "explanation": "Under Spring's default rollback rules, an unchecked exception escaping the transactional method triggers rollback. Transaction cleanup still unbinds and releases the connection."
+  },
+  {
+   "q": "A feature adds two database operations that must share a transaction to protect a business rule. Pricing only needs values produced by those operations. Which design preserves the rule without holding a connection during pricing?",
+   "options": [
+    "Run both operations and pricing in one transaction, but close each statement before pricing.",
+    "Run both operations in a separate transactional bean, then pass its materialized result to pricing.",
+    "Return a database-backed result from a transactional bean, then consume it during pricing.",
+    "Give each operation a separate transaction, then pass both mapped results to pricing."
+   ],
+   "answer": 1,
+   "explanation": "Call the transactional bean from an orchestrator with no enclosing transaction. Both database operations share a transaction, and its cleanup finishes before the orchestrator calls pricing."
+  },
+  {
+   "q": "A change makes the controller call a new `@Transactional` facade. The facade calls the fixed `OrderSummaryService`, whose `load` method still has no transaction annotation. Why can the original pool bottleneck return?",
+   "options": [
+    "The unannotated method starts a second transaction when it invokes `JdbcClient`.",
+    "The repository timer delays connection release until the facade finishes writing the response.",
+    "The pooled connection remains checked out because MVC serializes the result inside `load`.",
+    "The JDBC lookup reuses the facade's bound connection, which stays checked out during pricing."
+   ],
+   "answer": 3,
+   "explanation": "An unannotated method does not suspend its caller's transaction. On the same thread and data source, `DataSourceUtils` finds the facade's bound connection, which remains checked out until the facade transaction finishes."
+  },
+  {
+   "q": "A slow trace shows a short SQL span and a long gap before it. At the same time, one pool scrape shows all eight connections active. What is the best next step to test whether acquisition caused the gap?",
+   "options": [
+    "Assign the gap to pool acquisition because all eight connections were checked out.",
+    "Check acquisition durations and pending borrowers, and time the borrow on a slow request.",
+    "Assign the gap to servlet dispatch because it precedes the recorded SQL span.",
+    "Check the lookup timer and treat a fast lookup as evidence against acquisition delay."
+   ],
+   "answer": 1,
+   "explanation": "A full pool and an uninstrumented gap make acquisition plausible, not proven. Measuring the borrow on a slow request locates the wait, while pool metrics show whether the problem extends beyond that request."
+  },
+  {
+   "q": "During a burst, `pg_stat_activity` shows old order-service transactions with state `idle in transaction`. What can you conclude from that observation alone?",
+   "options": [
+    "The Java threads are waiting for pricing, and their PostgreSQL sessions are waiting for commit.",
+    "The order statements are still executing, but PostgreSQL is waiting for the application to read their rows.",
+    "The transactions are open without a current statement, but the Java-side cause needs separate evidence.",
+    "The application returned the connections, but HikariCP has not yet closed the physical sessions."
+   ],
+   "answer": 2,
+   "explanation": "`idle in transaction` identifies an open transaction that is not executing a statement. Use a request timeline or Java-side observation to determine what the application is doing during that interval."
+  }
+ ]
+}

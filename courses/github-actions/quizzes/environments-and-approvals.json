@@ -1,0 +1,115 @@
+{
+ "title": "Environments and Approvals Quiz",
+ "questions": [
+  {
+   "q": "The Orders team wants an operator to start a release, but a second person must authorize production after staging passes. Which setup enforces that sequence?",
+   "options": [
+    "Protect `main` with required pull request reviews, then let a manually started job deploy to both targets.",
+    "Attach the protected `production` environment to the build job, then let its success unlock both deployments.",
+    "Keep the manual trigger, then have a separate `production` job depend on staging and target the protected environment.",
+    "Run staging and production in one job, then put an interactive confirmation before the production command."
+   ],
+   "answer": 2,
+   "explanation": "The manual trigger starts the workflow. The staging dependency determines when production becomes eligible, and the production environment requires review before that job is dispatched."
+  },
+  {
+   "q": "Staging has passed, and an eligible reviewer sees a pending production deployment. Which statement describes the production job at that moment?",
+   "options": [
+    "GitHub holds the job before dispatch, and its steps cannot yet access the production environment secret.",
+    "A runner has accepted the job but pauses before the first step that references the production environment secret.",
+    "The runner can load production variables and secrets, but Kubernetes blocks writes until GitHub records approval.",
+    "The runner has been assigned but runs only setup steps that do not reference the production environment secret."
+   ],
+   "answer": 0,
+   "explanation": "GitHub enforces the review before sending the job to a runner. The wait is service-side state, not a pause between steps on a runner."
+  },
+  {
+   "q": "Production lists only `needs: staging`, but still sets `IMAGE` from `${{ needs.build.outputs.image }}`. Staging itself depends on build. Which change preserves the staging gate and lets production read the original build output?",
+   "options": [
+    "Keep `needs: staging` and add `if: success()` so the build output becomes visible after staging passes.",
+    "Replace the dependency with `needs: build` and rely on staging appearing first in the workflow file.",
+    "Keep `needs: staging` and move the image expression from the deployment step to the production job's `env`.",
+    "Set `needs: [build, staging]` and keep reading the image reference from `needs.build.outputs.image`."
+   ],
+   "answer": 3,
+   "explanation": "The `needs` context exposes direct dependencies, not transitive ones. Listing both makes the build output available and retains staging success as a prerequisite."
+  },
+  {
+   "q": "While release A waits for review, another publisher moves its image tag to a different image. Production still uses A's recorded `repository@digest` reference. What happens if the original content remains available?",
+   "options": [
+    "Production resolves the updated tag but records A's digest as the image it originally requested.",
+    "Production requests the same digest that staging used, regardless of where the tag now points.",
+    "Production requests the old content only if staging and production use the same image-pull identity.",
+    "Production requests the updated content unless the reviewer enters the old digest again at approval time."
+   ],
+   "answer": 1,
+   "explanation": "A digest identifies image content without resolving a tag. Moving the tag does not change the image reference passed from the build to both deployment jobs."
+  },
+  {
+   "q": "Blair authors the release commit, Alex starts the workflow, and Casey does neither. All three are listed reviewers. With self-review prevention on and no administrator bypass, which approval satisfies the reviewer rule?",
+   "options": [
+    "Blair alone can approve because Blair did not initiate the workflow run.",
+    "Alex alone can approve because Alex did not author the release commit.",
+    "Blair and Casey must both approve because Alex cannot approve the run.",
+    "Alex and Casey must both approve because Alex initiated the workflow run."
+   ],
+   "answer": 0,
+   "explanation": "Self-review prevention applies to the run initiator, not the commit author. One eligible listed reviewer is enough to satisfy the required reviewer rule."
+  },
+  {
+   "q": "A release tag named `main` points to the same commit as the `main` branch. The environment permits only the `main` branch, and the workflow build checks for `refs/heads/main`. What happens if the workflow is dispatched against the tag?",
+   "options": [
+    "The build runs because the commit matches `main`, but the environment policy rejects the tag.",
+    "The build is skipped, but the environment policy would accept a job from the identically named tag.",
+    "The build is skipped, and the branch-only environment policy would not admit a job from that tag.",
+    "The build runs and the environment permits deployment because both checks match the short ref name."
+   ],
+   "answer": 2,
+   "explanation": "The tag ref is not `refs/heads/main`, even if both refs identify the same commit. The environment's branch rule does not double as a tag rule."
+  },
+  {
+   "q": "A pull request changes the production job's environment name to `prodution`. No such environment was configured. Why is it unsafe to assume the typo will fail closed?",
+   "options": [
+    "GitHub may inherit reviewers from `production`, but apply the mistyped environment's default branch policy.",
+    "GitHub may create an environment without the intended protections; absent credentials are not an approval control.",
+    "GitHub may send the job to a runner first, then resolve the name when a step reads its secrets.",
+    "GitHub may reuse `production` because the job ID still matches, but associate its history with the typo."
+   ],
+   "answer": 1,
+   "explanation": "Referencing an unknown name can create an environment without the rules set on `production`. The gate depends on the environment name, not the job ID."
+  },
+  {
+   "q": "Staging's rollout status succeeds, but its public health request returns HTTP 503. The workflow uses the staging script from the lesson. What should the release operator expect?",
+   "options": [
+    "Production requests review because Kubernetes finished the rollout before the health check ran.",
+    "Production requests review, but the reviewer must acknowledge the failed health check before approving.",
+    "Staging succeeds with a warning because the workflow discards the response body from the health request.",
+    "Staging fails, so the production dependency is not satisfied and no production review is requested."
+   ],
+   "answer": 3,
+   "explanation": "With `curl --fail`, HTTP 503 causes the Bash step to fail. Production requires staging job success, not merely completion of the Kubernetes rollout."
+  },
+  {
+   "q": "An engineer wants evidence that the application answering the staging URL is the release candidate, not merely a healthy service. Which check addresses that gap most directly?",
+   "options": [
+    "Compare the image requested by the Deployment with the image shown in the build summary.",
+    "Read the build revision reported by the application at that route and compare it with the expected revision.",
+    "Make several requests to the health URL after Kubernetes reports that the rollout has completed.",
+    "Check the environment's deployment record for a successful status associated with the current run."
+   ],
+   "answer": 1,
+   "explanation": "An application-reported revision ties the response to an expected build. Rollout status, desired state, and repeated health responses do not identify the build that answered the request."
+  },
+  {
+   "q": "Run A is awaiting production review while holding the `orders-release` slot. B becomes pending, then C arrives. Under the workflow's default pending behavior and `cancel-in-progress: false`, what happens?",
+   "options": [
+    "A is canceled at the review gate, B takes the active slot, and C becomes the pending run.",
+    "A remains active, and B and C are preserved as pending runs that start in arrival order.",
+    "A remains active, B is canceled, and C becomes the pending run that can start after A ends.",
+    "A remains active, B keeps the pending slot, and C is canceled because it arrived later."
+   ],
+   "answer": 2,
+   "explanation": "The concurrency setting protects the active run from cancellation by a newer run. Under the default pending behavior, a new pending run replaces the previous one."
+  }
+ ]
+}

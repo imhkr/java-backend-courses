@@ -1,0 +1,115 @@
+{
+ "title": "Property Sources and @Value Quiz",
+ "questions": [
+  {
+   "q": "The packaged YAML sets the timeout to 750, the OS environment sets it to 1500, and a JVM system property sets it to 2000. A replica starts with a command-line value of 2500, then restarts with only that argument removed. What does the runner print on the two launches?",
+   "options": [
+    "First 2500ms, then 1500ms",
+    "First 2000ms, then 2000ms",
+    "First 2500ms, then 2000ms",
+    "First 2500ms, then 750ms"
+   ],
+   "answer": 2,
+   "explanation": "Command-line arguments win on the first launch. Without that argument, the JVM system property outranks both the OS environment variable and packaged YAML."
+  },
+  {
+   "q": "The constructor uses the placeholder `${shipping.carrier.timeout-ms:750}`. The OS environment supplies 1500, but the command line supplies `--shipping.carrier.timeout-ms=fast`. What happens during startup?",
+   "options": [
+    "Conversion of `fast` fails before the constructor runs.",
+    "Spring skips `fast` and passes 1500 to the constructor.",
+    "Spring uses the fallback and passes 750 to the constructor.",
+    "Spring passes `fast` to the constructor, which rejects it."
+   ],
+   "answer": 0,
+   "explanation": "The command-line value wins because it is present. Integer conversion then fails. Neither a lower-priority source nor a placeholder fallback serves as recovery from a conversion error."
+  },
+  {
+   "q": "The packaged YAML still supplies 750, but the deployment supplies no timeout override. What changes if you replace `${shipping.carrier.timeout-ms:750}` with `${shipping.carrier.timeout-ms}`?",
+   "options": [
+    "Startup fails because the deployment did not provide the required value.",
+    "Startup succeeds because Spring restores the deleted fallback from the annotation.",
+    "Startup fails because required placeholders skip values from packaged configuration.",
+    "Startup succeeds because the required placeholder still resolves against packaged YAML."
+   ],
+   "answer": 3,
+   "explanation": "A required placeholder needs a value from any eligible source. Removing the annotation fallback does not remove the packaged default; remove both to require each deployment to supply a value."
+  },
+  {
+   "q": "With the original eager `CarrierTimeout` bean, a debugger stops in its constructor when the effective timeout is `0`, but never reaches that constructor when the timeout is `fast`. What explains the difference?",
+   "options": [
+    "Placeholder resolution rejects `fast`; integer conversion rejects `0`.",
+    "Integer conversion rejects `fast`; constructor validation rejects `0`.",
+    "Bean expression evaluation rejects `fast`; integer conversion rejects `0`.",
+    "The constructor rejects `fast`; the startup runner rejects `0`."
+   ],
+   "answer": 1,
+   "explanation": "`fast` resolves as text but cannot be converted to an `int`. `0` converts successfully, so the constructor runs and enforces the positive-value rule."
+  },
+  {
+   "q": "Which sequence describes the normal startup path for the eager `CarrierTimeout` bean?",
+   "options": [
+    "Boot loads config data, the configurer registers the resolver, the factory resolves and converts the argument, then the constructor runs.",
+    "Boot loads config data, the configurer registers the resolver, the constructor runs, then the factory converts the argument.",
+    "Boot loads config data, the factory resolves the argument, the configurer registers the resolver, then the constructor runs.",
+    "The configurer registers the resolver, Boot loads config data, the factory converts the placeholder text, then the constructor runs."
+   ],
+   "answer": 0,
+   "explanation": "Boot prepares the environment before refresh. During refresh, the configurer registers the embedded value resolver before eager bean creation. The factory then resolves the argument, evaluates any expression, and converts the result before calling the constructor."
+  },
+  {
+   "q": "While debugging `DefaultListableBeanFactory.doResolveDependency`, you see `${shipping.carrier.timeout-ms}` as the suggested value. What has happened at that point?",
+   "options": [
+    "The placeholder configurer has rewritten the annotation; expression evaluation and conversion still lie ahead.",
+    "The environment has selected the winning property; source-name adaptation and conversion still lie ahead.",
+    "The candidate resolver has read the annotation; property lookup and conversion still lie ahead.",
+    "The type converter has resolved the parameter; constructor selection and invocation still lie ahead."
+   ],
+   "answer": 2,
+   "explanation": "The suggested value is the literal annotation text. The factory still needs to pass it to its embedded value resolver, evaluate the result if applicable, and convert it to the target type."
+  },
+  {
+   "q": "A singleton `CarrierTimeout` stores 750ms. The application then programmatically inserts a higher-priority property source with a timeout of 1500. What do the existing singleton and `CarrierTimeoutLookup.currentTimeout()` return afterward?",
+   "options": [
+    "The singleton returns 1500ms; the explicit lookup returns 750ms.",
+    "The singleton returns 750ms; the explicit lookup returns 1500ms.",
+    "The singleton returns 750ms; the explicit lookup returns 750ms.",
+    "The singleton returns 1500ms; the explicit lookup returns 1500ms."
+   ],
+   "answer": 1,
+   "explanation": "The singleton retains the `Duration` constructed from its original argument. The explicit lookup searches the current property sources on each call, so it sees the newly inserted override."
+  },
+  {
+   "q": "A required config-data import points to `./config/carrier.yml`. An operator edits that file but keeps the process running and switches the consumer to `CarrierTimeoutLookup.currentTimeout()`. No watcher or source updater is installed. What does the next lookup read?",
+   "options": [
+    "The edited value, because the required import is checked on each lookup.",
+    "The edited value, because typed environment lookups reopen imported files.",
+    "The packaged default, because explicit lookups ignore imported config data.",
+    "The previously loaded value, because lookup does not reload the YAML file."
+   ],
+   "answer": 3,
+   "explanation": "Config data exposes entries loaded during startup. An explicit environment lookup searches the currently installed sources; it does not reopen their files. A required import controls startup behavior when the file is missing, not runtime reload behavior."
+  },
+  {
+   "q": "A timeout bean is lazy, nothing requests it during startup, and its winning property value is `fast`. When does the conversion error surface?",
+   "options": [
+    "During config-data loading, when Boot loads the malformed scalar.",
+    "At the first bean request, when Spring resolves the constructor argument.",
+    "During context refresh, when the placeholder resolver is registered.",
+    "At the first `duration()` call, when the stored timeout is converted."
+   ],
+   "answer": 1,
+   "explanation": "Lazy creation postpones resolution and conversion for this constructor parameter until the bean is requested. Conversion fails before construction, so no instance is available for a `duration()` call."
+  },
+  {
+   "q": "A team adds `@PropertySource(\"classpath:carrier.yml\")` to a configuration class. They expect a nested timeout key and an early logging setting in that file to take effect. What change addresses both problems?",
+   "options": [
+    "Rename the resource to `carrier.properties` and keep the same YAML content.",
+    "Write the resource as `.properties` and keep loading it through `@PropertySource`.",
+    "Import the YAML through Boot config data instead of using `@PropertySource`.",
+    "Supply a YAML-aware factory and keep loading it through `@PropertySource`."
+   ],
+   "answer": 2,
+   "explanation": "The default `@PropertySource` machinery does not flatten YAML. Options that fix parsing but retain `@PropertySource` still add the source during context refresh, too late for settings Boot reads earlier. Config data handles both YAML parsing and early loading."
+  }
+ ]
+}

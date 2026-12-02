@@ -2,114 +2,114 @@
  "title": "Starters and Dependency Management Quiz",
  "questions": [
   {
-   "q": "Which statement best describes a Spring Boot starter?",
+   "q": "A team imports the Boot BOM and configures the Boot Maven plugin but declares no web dependencies. Which change supplies the dependency paths needed for the orders endpoint?",
    "options": [
-    "It is a version catalogue that pins every managed library to one exact release across the whole project",
-    "It is a runtime component that evaluates classpath conditions and creates Spring beans during application startup",
-    "It is a dependency that groups libraries for a capability, bringing them in transitively through the build tool",
-    "It is a replacement resolver that overrides Maven or Gradle conflict rules with its own selection logic"
+    "Move the BOM import into the plugin configuration.",
+    "Declare the Web MVC starter in dependency management.",
+    "Declare the Web MVC starter as a project dependency.",
+    "Bind the Boot plugin's repackage goal to the build."
    ],
    "answer": 2,
-   "explanation": "A starter is a convenient dependency entry point, typically a small POM that depends on other artifacts. It does not create beans, pin versions, or replace the build tool's resolution."
+   "explanation": "A project dependency gives Maven a path to the Web MVC stack. A BOM import or a managed entry supplies version rules, while the Boot plugin packages artifacts the build has already selected."
   },
   {
-   "q": "What is the role of the Spring Boot Bill of Materials (spring-boot-dependencies)?",
+   "q": "A team replaces the Boot starter parent with its company parent, imports the Boot BOM, and keeps the versionless Web MVC starter. What must the team verify separately to reproduce the lesson's Java 25 executable JAR?",
    "options": [
-    "It supplies managed versions for dependencies that a project declares without a version, but does not add them itself",
-    "It creates the embedded web server and configures its port, thread pool, and logging defaults at startup",
-    "It lists the libraries used for web, data, and test capabilities and adds them to the classpath automatically",
-    "It scans the source tree for annotations and generates the dependency declarations that the project needs"
+    "That the build targets Java 25 and binds the Boot plugin's repackage goal.",
+    "That the build targets Java 25 and binds the standard JAR plugin's jar goal.",
+    "That the build selects Web MVC at runtime and binds the standard JAR plugin's jar goal.",
+    "That the build selects Web MVC at runtime and configures Java 25 in dependency management."
    ],
    "answer": 0,
-   "explanation": "The BOM provides version information for managed dependencies. A dependency is only added when the project declares a starter or library, so the BOM alone does not put anything on the classpath."
+   "explanation": "The BOM preserves dependency version rules but does not import the Boot parent's compiler settings or plugin configuration. The build still needs to target Java 25 and configure the Boot plugin to repackage the ordinary JAR."
   },
   {
-   "q": "A Maven project inherits from spring-boot-starter-parent and declares the following with no version tag:\n\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-webmvc</artifactId>\n</dependency>\n\nWhat determines the version that is used?",
+   "q": "The Gradle build still imports the same Boot BOM with platform(...), but adding a dependency changes the version selected for a managed library. Which interpretation fits the lesson?",
    "options": [
-    "The build fails at resolution because every dependency must carry an explicit version tag in the declaration",
-    "The build tool picks the newest published release on Maven Central at the time of each build run",
-    "The version is taken from the most recent release of the starter that matches the Java version in the properties",
-    "Boot's dependency management supplies the version through the inherited parent, so the declaration needs no explicit version"
+    "The new dependency changed packaging because platform constraints apply only to compilation.",
+    "The Boot plugin changed resolution because its version overrides the imported platform.",
+    "The new selection shows that the BOM removed the managed library from the runtime graph.",
+    "The new version request affected resolution because platform constraints are not strict pins."
    ],
    "answer": 3,
-   "explanation": "When the Boot parent or an imported BOM is in effect, managed artifacts declared without a version receive the managed version. The build does not fetch the newest release automatically, and it does not fail for lacking a version."
+   "explanation": "A regular Gradle platform contributes version constraints without freezing every selection. A new version request can change the outcome; dependencyInsight can show the requests and why Gradle selected the resulting version."
   },
   {
-   "q": "A developer adds the test starter to a Maven POM like this:\n\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-webmvc-test</artifactId>\n</dependency>\n\nWhat is the problem with this declaration?",
+   "q": "In Maven, the application directly declares Jackson databind at version X. Its BOM manages version Y, and a transitive dependency requests version Z. Assuming nothing else affects selection, what happens?",
    "options": [
-    "The starter name is invalid for a Boot 4.2 project, so Maven cannot find the artifact during resolution at all",
-    "The declaration lacks the test scope, so test libraries end up on the runtime classpath where they are not needed",
-    "The dependency needs an explicit version because the test starter is never managed by the Boot dependency management",
-    "The declaration will cause a conflict with the web starter because both starters bring in the same embedded server"
+    "Maven selects Y because dependency management overrides explicit direct declarations.",
+    "Maven selects X because the application explicitly versions the direct dependency.",
+    "Maven selects Z because the requesting library declares the version it was built against.",
+    "Maven selects whichever version is newest because all three requests have equal weight."
    ],
    "answer": 1,
-   "explanation": "Test dependencies should use the test scope. Without it, the test starter's libraries are available on the runtime classpath, which is the pitfall the lesson warns about. The starter name is valid and the version is managed."
+   "explanation": "An explicit version on a direct dependency bypasses the managed default for that declaration. The override does not also change the managed versions of companion Jackson artifacts."
   },
   {
-   "q": "An organisation requires every Maven project to inherit from its own corporate parent POM, so the project cannot inherit from spring-boot-starter-parent. Which approach keeps Boot's managed versions available?",
+   "q": "Two Maven dependency paths request different versions of the same artifact. The path requesting the older version is shorter. No dependency-management rule applies. What does Maven normally select?",
    "options": [
-    "Import spring-boot-dependencies in dependencyManagement with type pom and scope import",
-    "Copy every managed version number from the Boot BOM into the project's properties section manually",
-    "Declare spring-boot-starter-parent as a regular dependency in the dependencies section with a test scope",
-    "Remove the corporate parent and inherit from spring-boot-starter-parent, then move the corporate settings to a profile"
+    "The older version, because the nearest dependency path takes priority over version age.",
+    "The version encountered first, because declaration order takes priority over depth.",
+    "The newer version, because Maven prefers upgrades during conflict resolution.",
+    "Neither version, because Maven requires a managed entry to resolve conflicting requests."
    ],
    "answer": 0,
-   "explanation": "Importing the BOM in dependencyManagement supplies managed versions without changing the parent hierarchy. The lesson notes that this does not provide all of the parent's plugin configuration, but versions remain managed."
+   "explanation": "Without applicable dependency management, Maven normally prefers the version on the nearest path. Declaration order breaks ties at equal depth; it does not take priority over a shorter path."
   },
   {
-   "q": "A Spring Boot 4.2 application needs Spring MVC for a web API. A tutorial written for an earlier Boot version uses spring-boot-starter-web. Which dependency should the project declare?",
+   "q": "A deployment reports NoSuchMethodError, but a fresh local build works. Which check should come first when investigating a possible Jackson version mismatch?",
    "options": [
-    "spring-boot-starter-mvc-core, because the older name was split into a separate core starter in Boot 4.2",
-    "spring-boot-starter-web, because the name is unchanged across every Boot generation and always works",
-    "spring-boot-starter-webmvc, because Boot 4.2 uses this name for Spring MVC applications",
-    "spring-boot-starter-rest, because Boot 4.2 renamed the web starter to focus on REST-style endpoints"
+    "Read the local effective POM to identify the version the deployed JVM loaded.",
+    "Run the local test suite to identify the version the deployed JVM loaded.",
+    "List BOOT-INF/lib in the exact deployed JAR to identify the packaged Jackson JARs.",
+    "Read the service's direct dependency declarations to identify the packaged Jackson JARs."
    ],
    "answer": 2,
-   "explanation": "For a Boot 4.2 MVC application, the lesson directs use of spring-boot-starter-webmvc and advises against copying the older starter name from tutorials for earlier versions."
+   "explanation": "Inspect the actual deployment artifact before explaining how it was built. Its archive listing shows what shipped; a fresh local build or effective POM cannot establish that the deployed JAR contains the same files."
   },
   {
-   "q": "A developer adds spring-boot-starter-data-jpa to a project and expects the application to connect to a database automatically. Which statement is correct?",
+   "q": "A team removes the Boot Maven plugin from the lesson's POM but keeps the parent and Web MVC starter. In an otherwise unchanged clean build, what is the likely result of mvn package?",
    "options": [
-    "The starter bundles an embedded database driver, so the application connects to an in-memory database by default",
-    "The starter provides Spring Data JPA and Hibernate, but a database connection and a matching driver must still be configured",
-    "The starter's transitive dependencies include a connection pool that opens a database on the first request received",
-    "The starter is a test-only artifact, so it has no effect on the application's runtime database behaviour at all"
+    "Compilation succeeds, and the parent still repackages the JAR without a plugin declaration.",
+    "Compilation succeeds, but Maven produces a plain JAR without Boot's nested-library layout.",
+    "Compilation succeeds, and the Web MVC starter adds Boot's launcher to the plain JAR.",
+    "Compilation fails, because the Boot Maven plugin supplies the compile classpath."
    ],
    "answer": 1,
-   "explanation": "Adding the JPA starter brings in Spring Data JPA and Hibernate ORM, but it does not provide a database. The lesson states that a connection and driver must be configured as appropriate."
+   "explanation": "The starter still supplies the dependencies needed to compile. Without the plugin declaration, the parent-managed repackage execution is not activated, so the ordinary Maven JAR is not converted into a Boot executable JAR."
   },
   {
-   "q": "A developer overrides a starter's managed version by adding an explicit version tag to fix a single warning. What is the main risk the lesson highlights?",
+   "q": "A debugger pauses the orders service during initialization of a remaining eager singleton, after onRefresh() has returned. What should you expect from the default Tomcat setup at that point?",
    "options": [
-    "The explicit version is automatically downgraded to the oldest release that Boot has ever published for that artifact",
-    "The build tool ignores the explicit version and always reverts to the managed default, so the override has no effect",
-    "Maven refuses to build any project that declares an explicit version on a starter, regardless of the version chosen",
-    "The explicit version bypasses the managed default, and a fix for one issue may introduce a different incompatibility"
+    "Tomcat has not been created; creating it is the first step of finishRefresh().",
+    "Tomcat has not been created; the first request triggers creation of the server bean.",
+    "Tomcat is accepting requests, but DispatcherServlet queues them until the singleton is ready.",
+    "Tomcat has been created, but its application connector is not yet accepting requests."
    ],
    "answer": 3,
-   "explanation": "An explicit version overrides the managed default. The lesson advises adding one only with a specific reason and a compatibility check, because a version that fixes one problem can create another."
+   "explanation": "Boot creates Tomcat during onRefresh() and removes its service connectors at that stage. WebServerStartStopLifecycle starts the server during finishRefresh(), after eager singleton initialization."
   },
   {
-   "q": "A team wants to find out which library brought a particular logging bridge into the build. Which action is the most useful first step?",
+   "q": "A teammate replaces the Web MVC starter with individual dependencies while preserving the relevant runtime classes, application properties, and bean definitions. What should the team expect at startup?",
    "options": [
-    "Delete the logging bridge from the POM and rebuild, then wait for the next release of the starter to fix it",
-    "Run mvn dependency:tree to see direct and transitive dependencies and the path that introduced the artifact",
-    "Add a second logging implementation so that the application logs keep working whichever bridge is present",
-    "Check the application's main class for logging annotations, because those annotations import the bridge automatically"
+    "MVC auto-configuration stops because Boot checks for a direct starter declaration.",
+    "MVC auto-configuration can still match because the relevant startup conditions are unchanged.",
+    "MVC auto-configuration switches to a build-time step because the libraries are direct dependencies.",
+    "MVC auto-configuration stops unless the starter still appears in the dependency tree."
    ],
    "answer": 1,
-   "explanation": "The lesson recommends mvn dependency:tree to answer questions such as which library brought in a logging bridge. Removing or adding libraries before inspecting the graph treats the symptom rather than the cause."
+   "explanation": "Auto-configuration evaluates runtime inputs such as available classes, configuration, and bean definitions. Whether Maven reached those classes through a starter or through direct declarations does not by itself change the outcome."
   },
   {
-   "q": "Two libraries in a project depend on different versions of the same transitive library. What does the lesson say about the version the build uses?",
+   "q": "The lesson's service has started successfully, and curl sends GET /orders/42 with Accept: application/json. Which sequence explains the response?",
    "options": [
-    "The build fails immediately, because transitive libraries cannot have two different versions in the same project",
-    "The build always selects the highest version number, which is guaranteed to be compatible with both libraries",
-    "Maven or Gradle resolves the conflict using its own rules, and the chosen version may not be one either library was tested with",
-    "Boot's dependency management always chooses the version that the starter's authors tested, regardless of other declarations"
+    "The handler adapter matches the route, the handler mapping invokes the method, and Jackson writes JSON.",
+    "The handler mapping matches the route, Jackson converts the path variable, and the handler adapter writes JSON.",
+    "The handler mapping matches the route, the handler adapter invokes the method, and a converter writes JSON.",
+    "A message converter matches the route, the handler adapter invokes the method, and Tomcat serializes the record."
    ],
    "answer": 2,
-   "explanation": "Build tools resolve transitive dependency conflicts with their own rules. The selected version might not match what either library's authors tested, which is why the resolved tree matters."
+   "explanation": "RequestMappingHandlerMapping locates the controller method. RequestMappingHandlerAdapter invokes it with the converted path variable, and an HTTP message converter uses Jackson to serialize the returned record."
   }
  ]
 }

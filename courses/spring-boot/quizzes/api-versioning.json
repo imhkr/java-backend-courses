@@ -1,0 +1,115 @@
+{
+ "title": "API Versioning Quiz",
+ "questions": [
+  {
+   "q": "Checkout validates the entire response against a closed schema. The catalog adds a `currency` field beside `priceCents` without changing the price. Why can this still be a breaking change?",
+   "options": [
+    "Checkout can receive a routing error because the response has an extra field.",
+    "Checkout can select a newer contract because the response contains a currency.",
+    "Checkout can reject the response because the new field is not in its schema.",
+    "Checkout can require a new media type because the response has more properties."
+   ],
+   "answer": 2,
+   "explanation": "Adding a field is compatible only if existing clients accept it. A client that rejects unknown properties can fail even when every existing value is unchanged."
+  },
+  {
+   "q": "The catalog starts carrying products priced in currencies other than USD. Which design preserves the meaning of `priceCents` while letting version `2.0` expose those products?",
+   "options": [
+    "Restrict `1.0` to supported USD prices and return currency-aware prices in `2.0`.",
+    "Return the original amount in `priceCents` and add a currency field to version `1.0`.",
+    "Copy each product's minor-unit amount into `priceCents` regardless of its currency.",
+    "Return the nested `price` object in `1.0` only for products priced outside USD."
+   ],
+   "answer": 0,
+   "explanation": "Version `1.0` promises US cents, not arbitrary currency minor units. Keep that promise for the prices it serves and use the currency-aware contract for the expanded catalog."
+  },
+  {
+   "q": "An existing public catalog serves `priceCents` to callers that send no version header. Which policy introduces `2.0` without requiring those callers to change their requests?",
+   "options": [
+    "Require the header once both contracts are deployed, and return `400` when it is missing.",
+    "Use the newest supported contract when the header is missing, and reject unknown values.",
+    "Redirect requests without a header to the new contract, and retain explicit `1.0` support.",
+    "Keep requests without a header pinned to `1.0`, and require explicit selection of `2.0`."
+   ],
+   "answer": 3,
+   "explanation": "Legacy callers already depend on the headerless request and its response shape. Pinning that request to `1.0` preserves both while giving new callers an explicit way to opt in."
+  },
+  {
+   "q": "Both controller methods handle `GET /products/{sku}` and produce `application/json`. What lets Spring MVC register them as distinct mappings?",
+   "options": [
+    "Their Java method names differ, so the registry can distinguish otherwise identical routes.",
+    "Their version conditions differ, so the registry can distinguish otherwise identical routes.",
+    "Their response DTO types differ, so the registry can distinguish otherwise identical routes.",
+    "Their response builders set `Vary`, so the registry can distinguish otherwise identical routes."
+   ],
+   "answer": 1,
+   "explanation": "`RequestMappingInfo` includes a version condition. Java method names, return types, and response headers do not distinguish incoming request mappings."
+  },
+  {
+   "q": "Under the sample configuration, a client sends `GET /products/SKU-UNKNOWN` with `API-Version: 3.0`. What happens?",
+   "options": [
+    "MVC returns `400` before either handler looks up the unknown SKU.",
+    "The `2.0` handler runs and returns `404` after checking the catalog.",
+    "MVC returns `404` before parsing the version because the SKU is absent.",
+    "The `2.0` handler runs and returns `400` after checking the version."
+   ],
+   "answer": 0,
+   "explanation": "`3.0` is unsupported, so version selection fails before controller invocation. The fact that the SKU is also unknown never enters the decision."
+  },
+  {
+   "q": "A caller sends `Accept: application/json` and `API-Version: 2.0` for `SKU-42`. Which statement correctly separates the two headers' roles?",
+   "options": [
+    "`Accept` selects the `2.0` contract, while `API-Version` confirms that JSON is acceptable.",
+    "`Accept` selects the response DTO, while `API-Version` determines which serializer writes it.",
+    "`Accept` permits JSON as the format, while `API-Version` selects the `2.0` contract.",
+    "`Accept` selects between contracts, while `API-Version` only tells caches how to store them."
+   ],
+   "answer": 2,
+   "explanation": "Both handlers produce JSON, so accepting JSON cannot distinguish them. The version header selects the contract and thus the shape the client receives."
+  },
+  {
+   "q": "A developer removes `version = \"2.0\"` from `getV2` and expects MVC to keep routing `2.0` requests there because of the method name and return type. What is the flaw?",
+   "options": [
+    "The method still declares a `2.0` mapping, but only clients requesting JSON can match it.",
+    "The method no longer declares a `2.0` mapping; MVC does not infer one from Java names or types.",
+    "The method inherits `1.0` from the sibling mapping because both methods serve the same path.",
+    "The method becomes the `2.0` mapping only after Jackson has serialized its first response."
+   ],
+   "answer": 1,
+   "explanation": "The annotation supplies the routing metadata. Naming a method `getV2` or returning `ProductV2` does not make the method a fixed `2.0` handler."
+  },
+  {
+   "q": "Which division of responsibilities matches a successful `2.0` request in the sample?",
+   "options": [
+    "The adapter selects `getV2`, the mapping binds the SKU, and the converter writes JSON.",
+    "The converter selects `getV2`, the adapter invokes it, and the mapping writes JSON.",
+    "The mapping selects `getV2`, the converter binds the SKU, and the adapter builds the DTO.",
+    "The mapping selects `getV2`, the adapter invokes it with the SKU, and the converter writes JSON."
+   ],
+   "answer": 3,
+   "explanation": "Handler mapping selects the method. The adapter resolves its arguments and invokes it, then return-value handling uses a message converter to serialize the body."
+  },
+  {
+   "q": "A developer stores each request's chosen version in a mutable field on the controller, then reads it back while building the response. What risk does this introduce?",
+   "options": [
+    "A request can bypass version validation because reading a controller field changes the incoming header.",
+    "A request can observe another request's version because both threads use the shared controller.",
+    "A request can skip the catalog because MVC treats the controller field as a cached response.",
+    "A request can fail registration because MVC uses controller field values to build route metadata."
+   ],
+   "answer": 1,
+   "explanation": "Synchronous processing does not mean requests run one at a time. Concurrent requests share the controller instance and can overwrite its mutable fields."
+  },
+  {
+   "q": "Both versions work when called directly, but the public endpoint returns the `2.0` body to checkout immediately after a storefront request. Tracing shows checkout's request never reached Spring. What best explains this?",
+   "options": [
+    "The gateway stripped checkout's version header and forwarded the request without replacing it.",
+    "MVC reused the storefront's selected handler instead of evaluating checkout's request conditions.",
+    "A shared cache reused the storefront response because its cache key ignored `API-Version`.",
+    "Jackson reused the storefront's serializer because both handlers produce the same media type."
+   ],
+   "answer": 2,
+   "explanation": "A cache keyed only by URL can serve the stored `2.0` body to a `1.0` caller without contacting the origin. Correct routing and serialization at the origin cannot prevent that cache hit."
+  }
+ ]
+}

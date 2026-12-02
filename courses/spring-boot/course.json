@@ -374,27 +374,6 @@
   },
   {
    "number": 13,
-   "title": "Build Tool: Maven",
-   "lessons": [
-    {
-     "slug": "maven-and-the-pom",
-     "title": "Maven and the POM",
-     "difficulty": "Beginner"
-    },
-    {
-     "slug": "dependencies-transitive-resolution-and-exclusions",
-     "title": "Dependencies, Transitive Resolution, and Exclusions",
-     "difficulty": "Beginner"
-    },
-    {
-     "slug": "maven-lifecycle-plugins-and-repositories",
-     "title": "Maven Lifecycle, Plugins, and Repositories",
-     "difficulty": "Beginner"
-    }
-   ]
-  },
-  {
-   "number": 14,
    "title": "Batch Processing",
    "lessons": [
     {
@@ -410,7 +389,7 @@
    ]
   },
   {
-   "number": 15,
+   "number": 14,
    "title": "Spring AI",
    "lessons": [
     {
@@ -431,6 +410,63 @@
     {
      "slug": "local-models-with-ollama",
      "title": "Local Models with Ollama",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 15,
+   "title": "Web Beyond REST",
+   "lessons": [
+    {
+     "slug": "file-uploads-and-downloads",
+     "title": "File Uploads and Downloads",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "websockets-and-server-sent-events",
+     "title": "WebSockets and Server-Sent Events",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "graphql-with-spring",
+     "title": "GraphQL with Spring",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "grpc-with-spring",
+     "title": "gRPC with Spring",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "reactive-programming-and-project-reactor",
+     "title": "Reactive Programming and Project Reactor",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "spring-webflux",
+     "title": "Spring WebFlux",
+     "difficulty": "Intermediate"
+    }
+   ]
+  },
+  {
+   "number": 16,
+   "title": "Structuring Applications",
+   "lessons": [
+    {
+     "slug": "project-structure-and-layering",
+     "title": "Project Structure and Layering",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "spring-modulith",
+     "title": "Spring Modulith",
+     "difficulty": "Intermediate"
+    },
+    {
+     "slug": "sending-email-and-notifications",
+     "title": "Sending Email and Notifications",
      "difficulty": "Intermediate"
     }
    ]

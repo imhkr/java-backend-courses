@@ -1,0 +1,115 @@
+{
+ "title": "Strings and the String Pool Quiz",
+ "questions": [
+  {
+   "q": "A status check uses status == \"PAID\". It passes when given the literal \"PAID\" and fails when given new String(bytes, UTF_8), where bytes encode PAID. What explains both results?",
+   "options": [
+    "The JVM pools every ASCII string, but decoding changes its representation.",
+    "The literal is shared only within its method, but decoding crosses methods.",
+    "The literal is shared, but the constructor creates a distinct object.",
+    "The JVM compares text for literals, but compares references for decoded strings."
+   ],
+   "answer": 2,
+   "explanation": "The two occurrences of the literal refer to the same pooled object. The constructor creates a separate object with equal text, and == checks identity in both calls."
+  },
+  {
+   "q": "A field accepts only the exact text PAID. Missing values must return false, and surrounding spaces must not be accepted. Which expression implements the check?",
+   "options": [
+    "\"PAID\".equals(status)",
+    "\"PAID\".equals(status.strip())",
+    "status == \"PAID\"",
+    "status.equals(\"PAID\")"
+   ],
+   "answer": 0,
+   "explanation": "Calling equals on the literal returns false for null and compares the supplied text without changing it."
+  },
+  {
+   "q": "What prints after String raw = \" PAID \"; String alias = raw; raw.strip(); raw = raw.strip(); System.out.println(raw.length() + \":\" + alias.length());?",
+   "options": [
+    "6:6",
+    "4:4",
+    "6:4",
+    "4:6"
+   ],
+   "answer": 3,
+   "explanation": "The first strip result is discarded. The assignment stores the second result in raw, but alias still refers to the original six-unit string."
+  },
+  {
+   "q": "A Java string contains A followed by U+1D11E. Which triple gives its UTF-16 code units, Unicode code points, and UTF-8 bytes, in that order?",
+   "options": [
+    "2, 3, 5",
+    "3, 2, 5",
+    "3, 5, 2",
+    "5, 2, 3"
+   ],
+   "answer": 1,
+   "explanation": "A takes one UTF-16 unit and one UTF-8 byte. U+1D11E takes two UTF-16 units and four UTF-8 bytes. Each is one code point."
+  },
+  {
+   "q": "A non-null label contains at least two Unicode code points. Which expression extracts its first two code points without splitting a surrogate pair?",
+   "options": [
+    "label.substring(0, label.offsetByCodePoints(0, 2))",
+    "label.substring(0, label.codePointCount(0, 2))",
+    "label.substring(0, Math.min(2, label.length()))",
+    "label.substring(0, label.offsetByCodePoints(1, 1))"
+   ],
+   "answer": 0,
+   "explanation": "offsetByCodePoints(0, 2) advances two code points from the start and returns the UTF-16 index that substring needs as its exclusive end."
+  },
+  {
+   "q": "Given final String prefix = \"PA\"; final String suffix = loadSuffix();, where loadSuffix() returns \"ID\", what are the results of ((prefix + \"ID\") == \"PAID\") and ((prefix + suffix) == \"PAID\"), respectively?",
+   "options": [
+    "false, false",
+    "true, true",
+    "true, false",
+    "false, true"
+   ],
+   "answer": 2,
+   "explanation": "prefix is a constant variable, so prefix + \"ID\" is folded and pooled. A method call is not a constant expression, so final does not make suffix a constant variable."
+  },
+  {
+   "q": "Two classes each use the literal \"PAID\". Which distinction explains how their separate class files can yield the same String reference?",
+   "options": [
+    "The class files share one CONSTANT_String entry, while the JVM gives each class its own String object.",
+    "Each class file stores constant metadata, while the JVM resolves equal literal text to a shared object.",
+    "The class files store separate String objects, while the JVM merges them on the first equals call.",
+    "Each class has a separate string pool, while the JVM uses a shared run-time constant pool."
+   ],
+   "answer": 1,
+   "explanation": "A class file's CONSTANT_String and CONSTANT_Utf8 entries describe a literal; they are not heap objects. The per-class run-time constant pools can resolve the same text to one canonical String."
+  },
+  {
+   "q": "In PoolTrace, Java 25 javac compiles prefix + suffix to invokedynamic. If the same instruction runs twice with suffix equal to \"ID\", what does the linked call site reuse?",
+   "options": [
+    "The first result object, so identical inputs yield the same reference.",
+    "The pooled literal object, so equal text yields the canonical reference.",
+    "The first suffix value, which replaces later inputs at that instruction.",
+    "The concatenation operation, which produces a result for each execution."
+   ],
+   "answer": 3,
+   "explanation": "The bootstrap method links a reusable concatenation operation. Reusing that operation does not cache or intern its output."
+  },
+  {
+   "q": "Given String literal = \"PAID\"; String copy = new String(literal); String canonical = copy.intern();, what do copy == literal and canonical == literal return, respectively?",
+   "options": [
+    "false, false",
+    "false, true",
+    "true, true",
+    "true, false"
+   ],
+   "answer": 1,
+   "explanation": "The constructor creates a distinct String object even if it shares backing bytes. intern returns the existing pooled literal reference without changing copy."
+  },
+  {
+   "q": "Two request threads hold distinct strings with equal text. No equal string is pooled when they begin, and both threads retain their intern() results. What must be true?",
+   "options": [
+    "Their original references become identical, and their returned references match.",
+    "Their original references stay distinct, and their returned references differ.",
+    "Their original references stay distinct, and their returned references match.",
+    "Their original references become identical, and their returned references differ."
+   ],
+   "answer": 2,
+   "explanation": "The pool settles on one canonical reference for both callers. Neither call can reassign the variables that hold the original references."
+  }
+ ]
+}

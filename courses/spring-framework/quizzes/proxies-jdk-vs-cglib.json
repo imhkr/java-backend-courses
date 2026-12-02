@@ -1,0 +1,115 @@
+{
+ "title": "Proxies: JDK vs CGLIB Quiz",
+ "questions": [
+  {
+   "q": "In `JdkMode`, a new bean injects `CheckoutService` so it can call `placeOrder`. What change fixes the dependency without changing the proxy strategy or bypassing timing?",
+   "options": [
+    "Declare the existing factory method's return type as `CheckoutService`.",
+    "Look up the bean by name and cast it to `CheckoutService`.",
+    "Inject `Checkout` and call `placeOrder` through that reference.",
+    "Construct a `CheckoutService` and pass it to the new bean."
+   ],
+   "answer": 2,
+   "explanation": "The exposed JDK proxy implements `Checkout` but does not extend `CheckoutService`. Injecting `Checkout` accepts the exposed object and keeps calls on the advised path."
+  },
+  {
+   "q": "The demo calls `placeOrder` and `receiptNumber` once each through the exposed bean in each context. Which timing entries does the advisor produce?",
+   "options": [
+    "JDK mode times both operations; class mode times only `placeOrder`.",
+    "JDK mode times only `placeOrder`; class mode times both operations.",
+    "JDK mode times only `receiptNumber`; class mode times only `placeOrder`.",
+    "JDK mode times both operations; class mode times only `receiptNumber`."
+   ],
+   "answer": 0,
+   "explanation": "The JDK proxy intercepts both interface methods before delegating. The class proxy can override `placeOrder`, but it cannot override the inherited `final` method `receiptNumber`."
+  },
+  {
+   "q": "A new matching advisor applies to a service with no suitable application interface. What can happen in the plain Framework context when `proxyTargetClass` is `false`?",
+   "options": [
+    "Spring can use a JDK proxy that exposes the service methods without an interface.",
+    "Spring must leave the bean unproxied because the setting rules out a class proxy.",
+    "Spring must reject the bean because the setting requires an application interface.",
+    "Spring can use a class proxy because the setting does not require a JDK proxy."
+   ],
+   "answer": 3,
+   "explanation": "`proxyTargetClass = false` means class proxying is not forced. When there is no suitable interface, Spring can still choose a class proxy for an eligible bean."
+  },
+  {
+   "q": "A developer makes `CheckoutService` itself `final` but leaves the interface, advisor, and proxy settings unchanged. What happens when the two contexts are started separately?",
+   "options": [
+    "Both contexts fail because the advisor requires a subclassable target.",
+    "JDK mode starts, but class mode fails while trying to generate a subclass.",
+    "Both contexts start because implementing `Checkout` makes subclassing optional.",
+    "Class mode starts, but JDK mode fails while trying to inspect the target."
+   ],
+   "answer": 1,
+   "explanation": "A JDK proxy implements `Checkout` without extending its target. Class mode requires a subclass of `CheckoutService`, which is impossible once the class is `final`."
+  },
+  {
+   "q": "In `ClassMode`, `receiptNumber` remains `final` but now reads an instance field initialized by the target's constructor. Why might it observe different state than a call made directly on the target?",
+   "options": [
+    "The inherited method runs on the proxy instance rather than on the initialized target.",
+    "The method runs on the target from a field snapshot taken during advisor matching.",
+    "The target source creates a fresh service whenever the intercepted method is `final`.",
+    "The proxy delegates to the target but clears instance fields before the method runs."
+   ],
+   "answer": 0,
+   "explanation": "The `final` method has no overriding callback. Its inherited body executes directly on the proxy as the receiver, and that proxy is separate from the constructed target."
+  },
+  {
+   "q": "`placeOrder` now calls `this.receiptNumber(orderId)` exactly once. If a client invokes only `placeOrder` on the JDK proxy, what does the timer record?",
+   "options": [
+    "One entry for each method, because both methods are on `Checkout`.",
+    "One entry for each method, because the advisor matches both names.",
+    "An entry for `placeOrder` only, because the inner call stays on the target.",
+    "An entry for `receiptNumber` only, because it returns before `placeOrder`."
+   ],
+   "answer": 2,
+   "explanation": "The external call enters the proxy for `placeOrder`. Once execution is on the target, `this.receiptNumber(...)` uses the target as its receiver and does not start another advice chain."
+  },
+  {
+   "q": "The `checkoutService` factory now returns an unrelated `ProxyableCheckoutService` that implements `Checkout`. Both methods are overridable, but the advisor is unchanged. Which edit restores timing in `ClassMode`?",
+   "options": [
+    "Change the factory method's declared return type to `ProxyableCheckoutService`.",
+    "Change the advisor's class filter to admit `ProxyableCheckoutService`.",
+    "Change the two method-name checks to use the `Checkout` declarations.",
+    "Change `CheckoutClient` to require `ProxyableCheckoutService` in its constructor."
+   ],
+   "answer": 1,
+   "explanation": "The original class filter accepts only types assignable to `CheckoutService`. The replacement has matching method names, but the advisor cannot apply until the class filter also admits its type."
+  },
+  {
+   "q": "Which sequence describes how Spring produces the `Checkout` reference that `CheckoutClient` receives in the demo?",
+   "options": [
+    "Spring initializes the target, injects it into the client, and replaces it after the first call.",
+    "Spring builds a proxy in the factory method, then initializes the target through that proxy.",
+    "Spring initializes the target, then creates a new proxy as each checkout call arrives.",
+    "Spring initializes the target, a post-processor wraps it, and the client receives the proxy."
+   ],
+   "answer": 3,
+   "explanation": "For this singleton, the auto-proxy creator checks the initialized bean and wraps it during post-processing. The context exposes the resulting proxy, which is the reference the client captures."
+  },
+  {
+   "q": "Two requests concurrently call the same advised `placeOrder` method on the JDK proxy. Which statement correctly distinguishes what can be reused from what belongs to one call?",
+   "options": [
+    "The invocation cursor can be reused, while the advisor list must be rebuilt for each call.",
+    "The matched interceptor list can be reused, while each call advances its own invocation cursor.",
+    "The invocation object can be reused, while each call must receive its own singleton target.",
+    "The timer's start time can be reused, while each call must receive its own interceptor instance."
+   ],
+   "answer": 1,
+   "explanation": "Spring can cache the interceptors selected by the static pointcut. Each invocation still tracks its own progress through that list, and the timer's start time is local to the call."
+  },
+  {
+   "q": "The proxied `placeOrder` throws an exception. What does the demo's timing interceptor do, assuming the print operation itself completes normally?",
+   "options": [
+    "It skips logging and propagates the exception because `proceed()` did not return.",
+    "It logs elapsed time and returns the receipt that the method would have produced.",
+    "It logs elapsed time and lets the exception continue to the caller.",
+    "It logs elapsed time and retries the target call once before returning to the caller."
+   ],
+   "answer": 2,
+   "explanation": "The `finally` block runs when `proceed()` throws. The interceptor neither catches the exception nor supplies a fallback, so the exception continues through the proxy."
+  }
+ ]
+}

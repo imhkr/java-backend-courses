@@ -1,0 +1,115 @@
+{
+ "title": "Refresh Tokens and Revocation Quiz",
+ "questions": [
+  {
+   "q": "A device family expires at 16:00. A refresh at 15:58 uses an eight-hour refresh-token TTL. What is the latest expiry the ledger should assign to the successor?",
+   "options": [
+    "23:58, the time the successor's configured refresh-token TTL ends.",
+    "16:03, the time the newly issued access token expires.",
+    "16:00, the absolute deadline recorded for the original device sign-in.",
+    "15:58, the time the predecessor was spent by the refresh."
+   ],
+   "answer": 2,
+   "explanation": "The successor's expiry is capped at the family's absolute deadline. Rotation replaces the credential without extending the device sign-in."
+  },
+  {
+   "q": "A refresh returns a replacement token, and submitting the predecessor returns invalid_grant. The server keeps no spent-token history. What does the second response establish?",
+   "options": [
+    "The predecessor was rejected; the response does not establish whether the successor remains usable.",
+    "The successor was revoked; replacing the predecessor made the whole family inactive.",
+    "The predecessor was recognized; the response distinguishes replay from an unknown token.",
+    "The access token was invalidated; rejecting the predecessor also invalidates tokens issued with it."
+   ],
+   "answer": 0,
+   "explanation": "Without spent-token history, the old value may simply fail lookup. The error shows that renewal with that value failed, not that the server identified or closed the family."
+  },
+  {
+   "q": "A refresh request authenticates as a valid client that does not own the family. Its submitted digest matches a spent credential in that active family. What should the provider do?",
+   "options": [
+    "Revoke the family and return invalid_grant because the digest identifies a spent credential.",
+    "Leave the family unchanged and rotate the credential under the authenticated client's identity.",
+    "Revoke the active successor and leave the family open for the owning client.",
+    "Return invalid_grant without changing the family or any of its credentials."
+   ],
+   "answer": 3,
+   "explanation": "The provider checks family ownership before applying its replay policy. An authenticated client must not be able to revoke another client's family."
+  },
+  {
+   "q": "The ledger reads spent_at and captures decision_time before taking the family lock. It uses both values after the lock is acquired. What change fixes both stale-decision bugs?",
+   "options": [
+    "Capture the time before locking, then reread both the family and credential under the lock.",
+    "Use the first lookup only to find the family, then lock, reread state, and capture time.",
+    "Lock the credential before reading it, then check family state without taking the family lock.",
+    "Capture the time after locking, then reuse the prior credential read if the family is active."
+   ],
+   "answer": 1,
+   "explanation": "The initial digest lookup identifies the family, not the current token state. Read mutable state and sample the decision clock after taking the family lock because another transaction can spend the credential, or the credential can expire, while the request waits."
+  },
+  {
+   "q": "A family contains one expired credential whose spent_at is NULL. With no other row changes, what happens if a transaction inserts a different unspent digest for that family?",
+   "options": [
+    "The insert fails because the expired row still satisfies the partial index predicate.",
+    "The insert succeeds because the index excludes credentials whose expiry has already passed.",
+    "The insert succeeds because the two rows have different credential digest primary keys.",
+    "The insert fails because the family foreign key permits only one referencing credential."
+   ],
+   "answer": 0,
+   "explanation": "The partial unique index tests only whether spent_at is NULL. An expired but unspent row still occupies the family's unspent slot."
+  },
+  {
+   "q": "A transactional refresh service detects replay, sets revoked_at, and then throws an unchecked OAuth exception. The endpoint catches it and returns invalid_grant. Under default rollback rules, how should this be fixed?",
+   "options": [
+    "Keep throwing inside the transaction and catch the exception in the endpoint before writing the response.",
+    "Flush the revocation update inside the transaction before throwing the same unchecked OAuth exception.",
+    "Return a rejection outcome from the transactional service and translate it after the transaction commits.",
+    "Construct the OAuth error before setting revoked_at, then throw it after the update completes."
+   ],
+   "answer": 2,
+   "explanation": "An unchecked exception escaping the transactional service normally rolls back the revocation. Returning an outcome lets the transaction commit before the endpoint turns that outcome into an OAuth error."
+  },
+  {
+   "q": "Two requests from the owning client present the same active refresh token. The first rotates it and commits while the second waits on the family lock. At READ COMMITTED, what happens next under the strict policy?",
+   "options": [
+    "The second returns the first request's replacement, and the family stays active.",
+    "The second sees the committed spent marker, revokes the family, and returns invalid_grant.",
+    "The second sees a spent credential, rejects it, and leaves the successor usable.",
+    "The second sees the pre-lock snapshot and rotates the original credential once more."
+   ],
+   "answer": 1,
+   "explanation": "The credential query issued after the lock is acquired sees the first transaction's committed update. The strict policy treats that spent-token submission as reuse and closes the family, even if the duplicate came from the legitimate dashboard."
+  },
+  {
+   "q": "A team adds a ledger check in the token endpoint's success handler but keeps the default refresh provider unchanged. What change puts the family policy at the right decision point?",
+   "options": [
+    "Keep the default provider and lock the family in the success handler before serializing the response.",
+    "Keep the default provider and make only its authorization-service save call acquire the family lock.",
+    "Run a ledger-backed provider first but let the default provider handle any refresh it rejects.",
+    "Use a ledger-backed refresh provider without default fallback and commit both stores' updates together."
+   ],
+   "answer": 3,
+   "explanation": "The policy must govern the refresh decision and its writes in one transaction. By the time a success handler runs, the default provider has already decided to issue tokens and saved the updated authorization."
+  },
+  {
+   "q": "Administrators can revoke a family through the ledger, but the dashboard's standard /oauth2/revoke path only invalidates the authorization record. How should the dashboard endpoint honor a promise to close the family?",
+   "options": [
+    "Require token_type_hint=refresh_token so the standard provider invalidates every descendant of the submitted credential.",
+    "Apply family revocation in the endpoint's revocation path using the same family lock as refresh.",
+    "Clear the dashboard session after revocation so the token endpoint can no longer accept that family's credentials.",
+    "Treat a successful revocation response as confirmation that the ledger automatically closed the family."
+   ],
+   "answer": 1,
+   "explanation": "The standard revocation provider does not know about an application-owned family ledger. The revocation path must explicitly close the family and serialize that update against refresh."
+  },
+  {
+   "q": "A JWT is issued seconds before family revocation commits. The API checks JWTs locally, allows expiration clock tolerance, and performs no online state check. Which promise can operations make?",
+   "options": [
+    "Renewal stops at JWT expiry; new API requests can pass until that expiry plus clock tolerance.",
+    "Renewal stops at commit; new API requests fail as soon as the revocation transaction commits.",
+    "Renewal stops at commit; new API requests may still pass until JWT expiry plus clock tolerance.",
+    "Renewal stops at commit; new API requests fail at JWT expiry regardless of clock tolerance."
+   ],
+   "answer": 2,
+   "explanation": "Family revocation controls whether the authorization server can renew the grant. The API does not see that transaction and may accept the JWT through its configured expiration tolerance."
+  }
+ ]
+}

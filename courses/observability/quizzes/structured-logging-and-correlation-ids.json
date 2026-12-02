@@ -1,0 +1,115 @@
+{
+ "title": "Structured Logging and Correlation Ids Quiz",
+ "questions": [
+  {
+   "q": "Two customers request order 42 in the same minute. Support has the X-Request-Id from one response. Which search isolates that attempt without depending on message wording?",
+   "options": [
+    "Match `orderId` exactly and take the newest record in the service.",
+    "Match `event` and `outcome` exactly and take the earliest matching event.",
+    "Match `requestId` exactly and restrict the search to the order service.",
+    "Match `orderId` and `elapsedMs` exactly and restrict the search to that minute."
+   ],
+   "answer": 2,
+   "explanation": "The response header carries the value stored in `requestId`, which identifies the attempt. The other fields can have the same values on different attempts."
+  },
+  {
+   "q": "The controller logs `outcome=found`, but the client receives a `500` with the same request ID. Spring MVC failed while serializing the response body. Which interpretation is warranted?",
+   "options": [
+    "The lookup outcome is valid, but it says nothing about successful body serialization.",
+    "The lookup outcome is valid, and `elapsedMs` includes the failed serialization.",
+    "The lookup outcome proves the client received the order before the server error.",
+    "The lookup outcome should be `failed` because the client received a server error."
+   ],
+   "answer": 0,
+   "explanation": "The event reports that the lookup found an order. The controller logs it before serialization, and `elapsedMs` measures only the lookup."
+  },
+  {
+   "q": "A thread enters `RequestIdFilter` with `requestId=outer` and `tenant=blue` already in the MDC. The filter installs a new ID, and the chain throws without modifying the MDC. What remains after the filter exits?",
+   "options": [
+    "`requestId` contains `outer`, and `tenant` is now absent.",
+    "`requestId` contains the generated ID, and `tenant` still contains `blue`.",
+    "`requestId` is absent, and `tenant` still contains `blue`.",
+    "`requestId` contains `outer`, and `tenant` still contains `blue`."
+   ],
+   "answer": 3,
+   "explanation": "The `finally` block restores the previous `requestId` even when the chain throws. It does not change unrelated MDC keys."
+  },
+  {
+   "q": "A public client retries a request, sending `X-Request-Id: fixed` on both attempts. Both requests reach the sample filter. What should the response headers and scoped log records show?",
+   "options": [
+    "Both responses echo `fixed`, while each attempt's records contain a fresh ID.",
+    "Each response carries a different generated ID that matches its attempt's records.",
+    "Both responses carry a fresh ID, while both attempts' records contain `fixed`.",
+    "Both responses carry the same generated ID, which matches both attempts' records."
+   ],
+   "answer": 1,
+   "explanation": "The filter ignores the incoming header and generates a UUID for each attempt. It uses that same generated value in the response header and in the MDC."
+  },
+  {
+   "q": "The controller adds `orderId` with `addKeyValue(...)`. A later filter logs a generic completion message on the same thread before `RequestIdFilter` cleans up. What does that later record inherit from the lookup?",
+   "options": [
+    "It contains `requestId`, but not the lookup event's `orderId`.",
+    "It contains both fields because the same thread emits both records.",
+    "It contains `orderId`, but not the lookup event's `requestId`.",
+    "It contains neither field because the controller has already returned."
+   ],
+   "answer": 0,
+   "explanation": "`requestId` remains in the MDC until the outer filter exits. `orderId` belongs only to the lookup event and does not carry over to the next logging call."
+  },
+  {
+   "q": "The controller's `INFO` level is disabled. A developer writes `LOGGER.atInfo().addKeyValue(\"details\", computeDetails()).log(\"Order lookup completed\")`. What happens?",
+   "options": [
+    "`computeDetails()` runs, but the lookup event is dropped by the JSON encoder.",
+    "`computeDetails()` is skipped, and the no-operation builder emits no lookup event.",
+    "`computeDetails()` runs, but the no-operation builder emits no lookup event.",
+    "`computeDetails()` is skipped, but the logger emits the message without that field."
+   ],
+   "answer": 2,
+   "explanation": "Java evaluates method arguments before invoking the method. The disabled level supplies a no-operation builder, so computing the value does not cause a record to be emitted."
+  },
+  {
+   "q": "A task is submitted through `RequestIdTasks` with no `requestId` on the submitting thread. The worker already has `requestId=worker`, and the task throws. Which sequence does the wrapper produce?",
+   "options": [
+    "The task sees `worker`; after it throws, the worker keeps `worker`.",
+    "The task sees no ID; after it throws, the worker has `worker` again.",
+    "The task sees no ID; after it throws, the worker still has no ID.",
+    "The task sees `worker`; after it throws, the worker has no ID."
+   ],
+   "answer": 1,
+   "explanation": "The wrapper removes the key for the duration of a task submitted without an ID. Its `finally` block restores the worker's previous value even when the task throws."
+  },
+  {
+   "q": "A developer moves the wrapper's `MDC.get(\"requestId\")` call from before `executor.execute(...)` into the runnable. The caller has `requestId=alpha`, but an idle worker has no MDC entry. Why does the task lose the ID?",
+   "options": [
+    "The read happens after cleanup, so delaying the response would preserve the ID.",
+    "The encoder reads the worker's context, so switching output formats would restore the ID.",
+    "The executor clears the caller's context, so setting the response header earlier would preserve the ID.",
+    "The read now happens on the worker, so it cannot capture the caller's thread-local value."
+   ],
+   "answer": 3,
+   "explanation": "The capture must run on the submitting thread. Even if the request is still active when the worker begins, the worker reads its own MDC, not the caller's."
+  },
+  {
+   "q": "After the initial filter chain unwinds, a separate servlet error dispatch emits logs. You need those logs to carry the original response ID. Which change preserves correlation without leaking context?",
+   "options": [
+    "Leave the ID in the initial thread's MDC and clear it after the error dispatch.",
+    "Retain the ID on the request and install and restore it around the error dispatch.",
+    "Read the ID from the incoming header and install it around the error dispatch.",
+    "Generate a new ID for the error dispatch and install it around that dispatch."
+   ],
+   "answer": 1,
+   "explanation": "The initial dispatch cleans up its thread-local value, and the sample skips separate error dispatches by default. Storing the generated ID on the request lets the error dispatch reuse it with its own cleanup."
+  },
+  {
+   "q": "A team keeps `logging.structured.format.console=logstash` but replaces Boot's default Logback configuration with a console appender that uses a plain-text encoder. The logs are no longer JSON. What should the team change?",
+   "options": [
+    "Turn off the Boot banner so the plain-text encoder receives only JSON events.",
+    "Move the event fields into the MDC so the plain-text encoder writes JSON.",
+    "Configure the custom console appender to use Boot's structured encoder.",
+    "Change the console target from standard output to a file and keep the encoder."
+   ],
+   "answer": 2,
+   "explanation": "The encoder formats the records. A custom appender using a plain-text encoder does not become a JSON appender just because the Boot property is set."
+  }
+ ]
+}

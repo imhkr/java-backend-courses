@@ -1,0 +1,115 @@
+{
+ "title": "CPU, Memory and Disk Troubleshooting Quiz",
+ "questions": [
+  {
+   "q": "An instance misses price deadlines while its host has idle CPUs. During the same window, the service cgroup reports rising nr_throttled and throttled_usec. What conclusion is justified before changing anything?",
+   "options": [
+    "The workers saturated every CPU they could use, so quota throttling was incidental.",
+    "The workers spent most of their delay waiting in the executor rather than in the scheduler.",
+    "The group lost CPU eligibility to throttling, but the counters cannot attribute delay to a specific request.",
+    "The idle host CPUs rule out scheduling delay, so the price handler must have stalled in native code."
+   ],
+   "answer": 2,
+   "explanation": "A cgroup can spend its runtime allowance while the host still has idle CPUs. Its counters show that throttling occurred, not which request waited or for how long."
+  },
+  {
+   "q": "The lab cgroup has cpu.max set to 50000 100000. Two workers start at the beginning of a fresh period and run continuously on separate logical CPUs, with no other group activity. Roughly when can they exhaust the allowance?",
+   "options": [
+    "After 25 ms, because the workers together consume 50 ms of CPU runtime.",
+    "After 50 ms, because the period accounts for elapsed time rather than parallel runtime.",
+    "After 100 ms, because the scheduler applies the quota only at the refill boundary.",
+    "After 12.5 ms, because the fixed pool divides the quota among all four worker slots."
+   ],
+   "answer": 0,
+   "explanation": "The quota applies to aggregate CPU runtime. Two workers each running for 25 ms consume 50 ms of runtime in 25 ms of elapsed time."
+  },
+  {
+   "q": "All four checkout workers are inside slow FileChannel.force calls when a /price task is submitted to the executor. What happens to the price task?",
+   "options": [
+    "The executor rejects the task because four active workers are also its queue limit.",
+    "The HTTP dispatch thread runs the task because the pool has no available worker.",
+    "A worker starts the task as soon as it blocks in the kernel during a sync call.",
+    "The executor queues the task until a worker finishes its current task and takes it."
+   ],
+   "answer": 3,
+   "explanation": "Both handlers share a fixed pool and its work queue. A worker blocked in file sync still owns its receipt task, so it cannot take a queued price task until it finishes."
+  },
+  {
+   "q": "In the lab's receipt handler, channel.force(true) throws an IOException and deleting the temporary file succeeds. What does the code do?",
+   "options": [
+    "It skips the sync event, deletes the temporary file, and sends no success reply.",
+    "It ends and commits the sync event, deletes the temporary file, and sends no success reply.",
+    "It ends and commits the sync event, leaves the temporary file, and sends no success reply.",
+    "It ends and commits the sync event, deletes the temporary file, and sends the success reply."
+   ],
+   "answer": 1,
+   "explanation": "The inner finally block ends and commits the JFR event even when force throws. The outer finally block deletes the file, and the exception prevents execution from reaching the success reply."
+  },
+  {
+   "q": "A 600 ms receipt request overlaps a 450 ms ReceiptSync event. Device await stays low in the surrounding interval. What can you infer from the event itself?",
+   "options": [
+    "The force call took 450 ms of elapsed time, but the event cannot split that time by cause.",
+    "The device took 450 ms to complete the flush, even though the interval average stayed low.",
+    "The remaining 150 ms was executor queue time, because the event covers all handler work.",
+    "The worker spent 450 ms off CPU, because force performs all of its work in the kernel."
+   ],
+   "answer": 0,
+   "explanation": "ReceiptSync measures elapsed time around force, not time at the device or time off CPU. The interval can include filesystem work, storage completion, and a wait for the worker to run again."
+  },
+  {
+   "q": "During a five-second incident window, cpu.stat usage_usec rises by 2,000,000 and cpu.pressure's some total rises by 750,000. What is the correct interpretation?",
+   "options": [
+    "The group averaged 40% of host CPU capacity, and its busiest worker stalled for 0.75 seconds.",
+    "The group averaged two logical CPUs, and its workers together lost 0.75 CPU-seconds to throttling.",
+    "The group averaged 0.4 logical CPUs, and at least one task was CPU-stalled for 0.75 seconds in total.",
+    "The group used 40% of its quota, and all of its runnable tasks stalled together for 0.75 seconds."
+   ],
+   "answer": 2,
+   "explanation": "Two CPU-seconds divided by five elapsed seconds gives 0.4 CPU equivalents. The PSI some total measures elapsed time with at least one stalled task; it is neither a per-thread total nor a quota-specific counter."
+  },
+  {
+   "q": "The service's leaf cgroup shows cpu.max as max 100000, but its Java workers appear runnable and get less CPU than expected. What should you check before ruling out cgroup CPU constraints?",
+   "options": [
+    "Compare host load with the pool size and infer how much CPU time each worker should receive.",
+    "Inspect ancestor cpu.max settings and the effective CPU set for limits the leaf setting does not show.",
+    "Compare execution sample counts across workers and infer the scheduling allowance from their proportions.",
+    "Compare leaf usage with one CPU and treat any steady value below one as an inherited quota."
+   ],
+   "answer": 1,
+   "explanation": "The leaf setting shows no local bandwidth ceiling, but ancestor ceilings can still constrain it. The effective CPU set can also limit where its workers are allowed to run."
+  },
+  {
+   "q": "Your first cpu.stat snapshot records nr_throttled at 8,400. The service restarts during the trial, reuses the same cgroup path, and the second snapshot shows 90. How should you handle the comparison?",
+   "options": [
+    "Keep both snapshots and divide each counter by its process uptime before subtracting the resulting rates.",
+    "Use 90 as the full-window delta because the reused cgroup path preserves the measurement scope.",
+    "Use the absolute difference because a counter reset changes the sign but not the measured activity.",
+    "Discard the cross-restart delta and take a fresh pair against the same process and cgroup instance."
+   ],
+   "answer": 3,
+   "explanation": "Subtracting cumulative counters requires readings from the same accounting instance. A reused path does not establish continuity, and the second reading cannot recover events lost across the restart."
+  },
+  {
+   "q": "Price latency spikes while memory.current stays below memory.max. The high counter in memory.events and memory PSI both rise, but JFR shows no matching GC pause. Which diagnosis best fits?",
+   "options": [
+    "The heap exhausted its free space, which memory.events records as a high-boundary event.",
+    "Allocations encountered reclaim at memory.high without requiring a GC pause or a kernel kill.",
+    "The kernel killed a group process at the hard limit, even though the JVM kept serving requests.",
+    "The filesystem exhausted its free inodes, which raised memory pressure without changing heap use."
+   ],
+   "answer": 1,
+   "explanation": "Crossing memory.high can slow allocating tasks through reclaim without hitting memory.max. The rising high count and memory pressure support that diagnosis independently of JVM garbage collection."
+  },
+  {
+   "q": "After comparable collections, Java heap usage stays flat, but process RSS grows. NMT also shows growth in committed thread memory. What is the best next step?",
+   "options": [
+    "Subtract NMT committed memory from RSS to calculate how much memory untracked code is leaking.",
+    "Raise the heap maximum to absorb the growth, without changing the service's existing memory limit.",
+    "Check platform thread counts and lifetimes, without equating NMT committed memory with resident bytes.",
+    "Take a heap dump first, since rising RSS means more Java objects survived the recent collections."
+   ],
+   "answer": 2,
+   "explanation": "Growth in the NMT thread category makes thread counts and lifetimes worth checking. Committed memory is not a measure of physical residency, and NMT does not account for all native allocations."
+  }
+ ]
+}

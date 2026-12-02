@@ -1,0 +1,115 @@
+{
+ "title": "Retries and Dead Letter Topics Quiz",
+ "questions": [
+  {
+   "q": "The billing group commits position 43 after processing offset 42. The application restarts with auto-offset-reset set to earliest. Position 43 is still usable, and offset 42 is still retained. What happens?",
+   "options": [
+    "The group resumes at 42 because the commit identifies the most recent record it handled.",
+    "The group resumes at the earliest retained offset because restarting activates the reset policy.",
+    "The group resumes at 43 because its usable commit takes precedence over the reset policy.",
+    "The group resumes at the end of the partition because its previous consumer is gone."
+   ],
+   "answer": 2,
+   "explanation": "A committed offset names the next position to read. The reset policy applies only when the group has no usable committed position."
+  },
+  {
+   "q": "A ledger insert throws DataAccessException. A wrapper catches it, logs it, and returns normally. What changes if the container calls the wrapper instead of the original listener?",
+   "options": [
+    "The container treats the record as successful because the wrapper returns without throwing an exception.",
+    "The container sends the record to the DLT because a database exception bypasses retry classification.",
+    "The container leaves the record pending because no database transaction completed during the call.",
+    "The container retries the record because the exception originated inside the listener call chain."
+   ],
+   "answer": 0,
+   "explanation": "The container observes the listener's normal return, not the exception it caught. With record acknowledgment, the failed business operation can become eligible for an offset commit."
+  },
+  {
+   "q": "The same retryable exception occurs on every attempt in one uninterrupted retry sequence, and the DLT send succeeds. What does FixedBackOff(500L, 2L) schedule?",
+   "options": [
+    "Two listener invocations and two 500-millisecond waits, with the second wait preceding DLT recovery.",
+    "Two listener invocations and one 500-millisecond wait, with DLT recovery after the second failure.",
+    "Three listener invocations and one 500-millisecond wait, with the remaining delay applied to recovery.",
+    "Three listener invocations and two 500-millisecond waits, with DLT recovery after the third failure."
+   ],
+   "answer": 3,
+   "explanation": "The backoff permits two retries after the initial attempt. Each retry adds a scheduled wait, while database calls and DLT publication add their own time."
+  },
+  {
+   "q": "The consumer receives a value that the string deserializer reads successfully but Jackson cannot parse. With the lesson's configuration unchanged, what happens?",
+   "options": [
+    "The string deserializer rejects the malformed JSON before the listener receives the record.",
+    "The listener throws a non-retryable exception and recovery can publish the original string.",
+    "The listener throws a retryable decoding exception and the handler runs two scheduled retries.",
+    "The listener returns after the decoding failure and the container commits without recovering the record."
+   ],
+   "answer": 1,
+   "explanation": "JSON decoding takes place inside the listener, which wraps the Jackson failure in InvalidInvoiceEvent. That exception is non-retryable, and the source record still contains the original string."
+  },
+  {
+   "q": "The recoverer's DLT send times out while the broker may already have accepted it. What is the correct interpretation of that outcome?",
+   "options": [
+    "The timeout leaves recovery unconfirmed, so the source stays unresolved and another dead letter is possible.",
+    "The timeout proves Kafka rejected the write, so redelivery cannot produce a second dead letter.",
+    "The timeout confirms Kafka accepted the write because the producer only times out awaiting acknowledgment.",
+    "The timeout leaves only the source commit unresolved, so the handler can report recovery as successful."
+   ],
+   "answer": 0,
+   "explanation": "A send timeout does not establish whether the DLT record was stored. The handler cannot count the send as confirmed, so redelivery can result in another publication."
+  },
+  {
+   "q": "A poll returns offsets 80, 81, and 82 from one partition. Offset 80 succeeds, and 81 fails with a retryable exception. What does the default seek behavior accomplish?",
+   "options": [
+    "It repositions the consumer to 80 so the whole poll is repeated whenever any record fails.",
+    "It commits position 81 as part of the seek and runs the retry from the same poll result.",
+    "It repositions the consumer to 81 without committing 82, so 81 and 82 remain available.",
+    "It repositions the consumer to 82 and sends 81 through a separate retry-topic consumer."
+   ],
+   "answer": 2,
+   "explanation": "The seek restores the local read position to the failed record and accounts for unprocessed records. Seeking does not change the group's committed position."
+  },
+  {
+   "q": "The original consumer has made two failed attempts at an offset when the partition moves to another instance. The committed position still points to that offset. How much retry budget can the new instance use?",
+   "options": [
+    "It has one retry left because the broker tracks attempts alongside the group's committed offset.",
+    "It can start a fresh sequence because the previous instance's retry state is not stored in Kafka.",
+    "It inherits the previous instance's budget if the same exception type occurs on its first attempt.",
+    "It has no retries left because the aborted processing sequence already contained two failed attempts."
+   ],
+   "answer": 1,
+   "explanation": "Retry progress is local to the handler's consumer thread and topic-partition state. The configured count limits a retry sequence, not total deliveries across reassignments."
+  },
+  {
+   "q": "Operations sees duplicate dead letters after restarts and also wants to prevent duplicate ledger inserts when the same event is republished. Which identifiers fit these two jobs?",
+   "options": [
+    "Use the dead letter's own offset for DLT deduplication and the invoice ID for ledger deduplication.",
+    "Use the event ID for DLT deduplication and the source location for ledger deduplication.",
+    "Use the original message key for DLT deduplication and the target partition for ledger deduplication.",
+    "Use original topic, partition, and offset for DLT deduplication and the event ID for ledger deduplication."
+   ],
+   "answer": 3,
+   "explanation": "The original source location identifies one source record across repeated dead-letter sends. The stable event ID identifies the business event even when it is published at a new offset."
+  },
+  {
+   "q": "Events for the same invoice must be applied in order. Applying the next change while the previous change is missing can corrupt the ledger. What should the consumer do when a blocking retry budget runs out?",
+   "options": [
+    "Send the failed event to the DLT and continue because the source key preserves application order.",
+    "Stop progress on the affected path and repair the gap before allowing dependent changes to run.",
+    "Move the failed event to a retry topic and continue because its original key keeps changes ordered.",
+    "Send the failed event to the DLT and replay it later because replay restores its source position."
+   ],
+   "answer": 1,
+   "explanation": "A blocking retry preserves order while the failed record is pending. Once the record is recovered to a DLT, later processing can proceed, so an ordering-sensitive workflow must stop rather than accept that gap."
+  },
+  {
+   "q": "Invoices are independent, and one class of temporary failure needs a ten-minute delay. Which design lets the source partition keep moving without attempting the failed work immediately?",
+   "options": [
+    "Block the source listener for ten minutes and increase the poll interval to allow the longer wait.",
+    "Write the record to the DLT with a future timestamp and let Kafka defer delivery until then.",
+    "Confirm publication to a retry topic before advancing and have its consumer enforce the due time.",
+    "Send the record to a retry topic and commit the source position before confirming the publication."
+   ],
+   "answer": 2,
+   "explanation": "A retry topic separates delayed work from the source processing path. Kafka does not enforce the delay, and advancing before confirming the transfer risks losing the only pending attempt."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Deployments and ReplicaSets Quiz",
+ "questions": [
+  {
+   "q": "A healthy three-replica Deployment has one ReplicaSet. You delete a Pod, wait for recovery, then change spec.replicas to four without editing the template. What should you observe?",
+   "options": [
+    "The Deployment creates a new ReplicaSet for the deletion, then scales that set to four.",
+    "The existing ReplicaSet replaces the Pod, then the Deployment creates another set for the fourth replica.",
+    "The existing ReplicaSet replaces the Pod, then receives a target of four and adds another Pod.",
+    "The Deployment recreates the original Pod, then the existing ReplicaSet receives a target of four."
+   ],
+   "answer": 2,
+   "explanation": "Deleting a Pod creates a shortfall under the existing ReplicaSet. Changing the Deployment's replica count changes that set's target without changing the template. The replacement Pod has a new identity."
+  },
+  {
+   "q": "The Deployment selector must stay app: orders-api. You want new Pods to carry track: stable, and you want the change to trigger a rollout. What should you edit?",
+   "options": [
+    "Add track: stable to spec.template.metadata.labels and keep the existing app label there.",
+    "Add track: stable to metadata.labels and leave the existing Pod template unchanged.",
+    "Replace app: orders-api with track: stable in spec.template.metadata.labels and keep the selector unchanged.",
+    "Add track: stable to spec.selector.matchLabels and leave the existing Pod template unchanged."
+   ],
+   "answer": 0,
+   "explanation": "Adding a label to the Pod template changes the template without breaking its match with the immutable selector. Labels on the Deployment itself do not propagate to Pods."
+  },
+  {
+   "q": "An operator creates a Pod with the same app and pod-template-hash labels as the current ReplicaSet's Pods. The Pod already has a controlling owner reference to another ReplicaSet. How should the current ReplicaSet treat it?",
+   "options": [
+    "It takes ownership of the Pod because the matching template hash is more specific than an owner reference.",
+    "It counts the Pod toward its target but leaves deletion decisions to the ReplicaSet recorded as its owner.",
+    "It takes ownership of the Pod only if its own active count is below the assigned replica target.",
+    "It leaves the Pod under its existing owner and does not count it toward its own target."
+   ],
+   "answer": 3,
+   "explanation": "Matching labels make a Pod a candidate, but they do not override an existing controlling owner. A matching Pod without a controlling owner may be adopted."
+  },
+  {
+   "q": "kubectl apply reports that it created the Deployment, but an immediate read shows no ReplicaSets or Pods. Which interpretation is justified by those observations alone?",
+   "options": [
+    "The Deployment controller accepted the template, but the scheduler has not approved ReplicaSet creation.",
+    "The API server stored the Deployment, but the controllers may not have reconciled it yet.",
+    "The Deployment controller created the ReplicaSet, but the kubelet has not published it to the API server.",
+    "The ReplicaSet controller created the Pods, but they stay hidden until the scheduler assigns nodes."
+   ],
+   "answer": 1,
+   "explanation": "The apply response acknowledges the Deployment write. ReplicaSet and Pod creation happen in separate reconciliation steps, and Pod objects are visible before they are scheduled."
+  },
+  {
+   "q": "A ReplicaSet has a target of three. Its worker successfully requests a replacement for a deleted Pod, but the next reconciliation still sees only two active Pods in its cache. What keeps it from immediately requesting another replacement for the same shortfall?",
+   "options": [
+    "The controller tracks the expected creation and waits to observe it, subject to expiry.",
+    "The work queue blocks further reconciliation until the replacement passes its first readiness probe.",
+    "The scheduler reserves a slot for the pending replacement and reports that slot as an active Pod.",
+    "The API server rejects an extra creation whenever a ReplicaSet already has a successful create request."
+   ],
+   "answer": 0,
+   "explanation": "The ReplicaSet controller tracks expectations for creations and deletions because its informer cache can lag its own writes. An outstanding expectation prevents it from reacting immediately to the same apparent shortfall."
+  },
+  {
+   "q": "During an image rollout, both the old and new Pod templates carry app: orders-api. What lets their ReplicaSets distinguish the two revisions while retaining that shared label?",
+   "options": [
+    "The ReplicaSet controller adds a template-specific hash to each running Pod after its readiness probe succeeds.",
+    "The Deployment controller adds a template-specific hash to each ReplicaSet name and leaves both selectors identical.",
+    "The Deployment controller adds a template-specific hash label to each ReplicaSet's selector and Pod template.",
+    "The scheduler adds a template-specific hash to each Pod and uses it to assign the Pod to a ReplicaSet."
+   ],
+   "answer": 2,
+   "explanation": "The Deployment controller adds pod-template-hash to the ReplicaSet's selector and template labels. The shared app label identifies the workload, while the hash distinguishes its template revisions."
+  },
+  {
+   "q": "Immediately after applying an image change, you see generation 12, observedGeneration 11, and updatedReplicas 3. What can you conclude about the new image?",
+   "options": [
+    "Three Pods use the new template, but their availability has not been recorded for generation 12.",
+    "The reported updated count is not yet evidence that three Pods use the generation 12 template.",
+    "The controller has rejected the new template and frozen the updated count from generation 11.",
+    "The new template has not been stored because the observed generation is still one behind."
+   ],
+   "answer": 1,
+   "explanation": "The generation confirms that the new desired state was recorded. The lagging observedGeneration means the reported count cannot yet be used to judge that change."
+  },
+  {
+   "q": "A new ReplicaSet has a desired count of one, but it owns no Pod objects. The Deployment has observed the current generation. Where should you look first for evidence that a namespace quota blocked the rollout?",
+   "options": [
+    "In scheduler events, because the scheduler checks quota before making an unscheduled Pod visible.",
+    "In container logs, because quota can reject the process before the readiness endpoint starts.",
+    "In Service events, because quota can prevent the new Pod from joining the endpoint list.",
+    "In events on the new ReplicaSet, because it submits the Pod creation request that quota can reject."
+   ],
+   "answer": 3,
+   "explanation": "The ReplicaSet attempts to create the Pod. A quota rejection can leave a creation failure on the ReplicaSet without producing a Pod for the scheduler or kubelet to handle."
+  },
+  {
+   "q": "During a rollout with minReadySeconds set to 30, a new Pod using the current template has been Ready for five seconds. Which description fits that Pod once the controllers have observed its state?",
+   "options": [
+    "It counts as updated and available, but does not yet count as ready.",
+    "It counts as updated and ready, but does not yet count as available.",
+    "It counts as ready and available, but does not yet count as updated.",
+    "It counts as updated only, because the readiness duration delays both other counts."
+   ],
+   "answer": 1,
+   "explanation": "Updated tracks the template, and ready tracks reported readiness. Availability additionally requires the Pod to stay ready for the configured duration."
+  },
+  {
+   "q": "The manifest declares three replicas. For a test, you scale the Deployment to four. You now want four to remain the target after the pipeline reapplies its configuration. What should you do?",
+   "options": [
+    "Set the managed ReplicaSet to four and continue applying the unchanged Deployment manifest.",
+    "Scale the live Deployment again just before the pipeline applies its three-replica manifest.",
+    "Set spec.replicas to four in the Deployment manifest used by the pipeline and apply it.",
+    "Copy the live ReplicaSet into the pipeline and keep three replicas in the Deployment manifest."
+   ],
+   "answer": 2,
+   "explanation": "The Deployment owns the replica target. Updating its source manifest keeps future applies from restoring the old count, and the unchanged Pod template needs no new revision."
+  }
+ ]
+}

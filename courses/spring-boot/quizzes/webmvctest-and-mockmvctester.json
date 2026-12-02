@@ -1,0 +1,115 @@
+{
+ "title": "@WebMvcTest and MockMvcTester Quiz",
+ "questions": [
+  {
+   "q": "A direct call to OrderController.create passes, but the team suspects MVC no longer rejects a blank SKU. Which test reaches the suspected failure without starting a server?",
+   "options": [
+    "Call create with a blank SKU and verify that the injected service mock has no interactions.",
+    "Send malformed JSON as a writer with CSRF; check for status 400 and no service interactions.",
+    "Send readable JSON with a blank SKU as a writer with CSRF; check the problem and mock interactions.",
+    "Send readable JSON with a blank SKU as a writer without CSRF; check for status 403 and no interactions."
+   ],
+   "answer": 2,
+   "explanation": "An authorized request with a valid CSRF token reaches MVC, and readable JSON reaches Jakarta Validation. The problem document and lack of service interactions distinguish validation rejection from a filter denial or a parse failure."
+  },
+  {
+   "q": "The test class has @WithMockUser(authorities = \"ORDER_WRITE\"), and a test method overrides it with @WithMockUser(authorities = \"ORDER_READ\"). The method submits valid order JSON but omits csrf(). What does a 403 establish?",
+   "options": [
+    "The test exercised CSRF rejection, but it did not isolate the authority check.",
+    "The test reached body validation, where the read-only identity made the payload invalid.",
+    "The test exercised both security checks, which independently denied the same request.",
+    "The test reached authorization, where the method-level identity lacked the write authority."
+   ],
+   "answer": 0,
+   "explanation": "The CSRF filter can reject this POST before authorization runs. Add a valid test token to make the read-only caller test isolate the missing write authority."
+  },
+  {
+   "q": "A developer replaces authorities = \"ORDER_WRITE\" with roles = \"ORDER_WRITE\" on the successful test. The request still has a valid CSRF token and valid JSON. What changes?",
+   "options": [
+    "The caller has no authenticated identity and receives 401 from the HTTP Basic entry point.",
+    "The caller has ORDER_WRITE and receives 201 because roles are stored without a prefix.",
+    "The caller has ROLE_ORDER_WRITE and receives 201 because hasAuthority adds the same prefix.",
+    "The caller has ROLE_ORDER_WRITE and receives 403 before MVC handles the body."
+   ],
+   "answer": 3,
+   "explanation": "The roles attribute creates an authority with the ROLE_ prefix. The configured hasAuthority check looks for the exact string ORDER_WRITE, so the authenticated caller is denied before MVC."
+  },
+  {
+   "q": "OrderErrors has no explicit @Import, but OrderWebSecurity does. Why is that difference appropriate for the slice in this lesson?",
+   "options": [
+    "MVC discovers advice through the mapping registry, while security configuration must be registered as a handler.",
+    "Controller advice is eligible for slice scanning, while the ordinary security configuration is brought in explicitly.",
+    "The controller selection includes every bean in its package, while the import gives the security chain priority.",
+    "The test starter discovers all @Configuration classes, while the import prevents a second advice bean from loading."
+   ],
+   "answer": 1,
+   "explanation": "The controller selection does not reduce the slice to a single bean. MVC-relevant types such as controller advice can still be discovered, but the ordinary configuration that declares the security chain is explicitly imported."
+  },
+  {
+   "q": "The slice has no real OrderService bean. What allows Spring to construct OrderController using the mock declared by the test?",
+   "options": [
+    "Spring Test registers a mock bean for OrderService while preparing the context, before resolving the controller constructor.",
+    "Mockito replaces the controller's service field after Spring constructs the controller with a missing dependency.",
+    "MockMvcTester supplies the mock as a servlet request attribute before each request is dispatched to the controller.",
+    "The handler adapter creates a mock service when it resolves the controller method's request-body argument."
+   ],
+   "answer": 0,
+   "explanation": "Spring Test processes @MockitoBean as a bean override and can register a mock when the slice has no matching service bean. Constructor injection then resolves the mock as an ordinary dependency."
+  },
+  {
+   "q": "A writer sends a POST with a valid test CSRF token and a blank SKU. Which sequence explains how the test gets an invalidFields response without a service call?",
+   "options": [
+    "A converter reads the body, the controller returns a receipt, and return-value validation replaces it with a problem.",
+    "A handler mapping checks the body, rejects the selected method, and sends the invalid field names to the advice.",
+    "An argument resolver reads and validates the body, then the exception resolver invokes the advice before controller invocation.",
+    "The security chain reads the body, detects the blank SKU, and forwards the field error to the advice."
+   ],
+   "answer": 2,
+   "explanation": "The request-body argument resolver uses a message converter and then validates the resulting record. The validation exception prevents the controller method from running, and the exception resolver invokes OrderErrors to write the problem."
+  },
+  {
+   "q": "An authorized request with a valid CSRF token contains JSON with a missing closing brace. It returns 400 and never calls the service. Why is this not enough to test OrderErrors.invalidOrder?",
+   "options": [
+    "The missing brace prevents handler mapping from selecting the controller method, so MVC never reads the body.",
+    "The converter may fail before producing a record, so the validation exception handled by the advice is not raised.",
+    "The validator reports malformed JSON as a global constraint error, so the advice omits the field name.",
+    "The controller receives an incomplete record, so it returns a bad request without throwing a validation exception."
+   ],
+   "answer": 1,
+   "explanation": "Malformed JSON fails during body conversion. The advice handles MethodArgumentNotValidException from validation of a successfully read body; a 400 and no service call are possible on both paths."
+  },
+  {
+   "q": "A developer replaces the literal request JSON with JSON serialized from CreateOrder using the application's mapper. Which regression is that test less likely to catch?",
+   "options": [
+    "The controller stops setting Location even though the service still returns the expected receipt.",
+    "The endpoint accepts an authenticated caller who has ORDER_READ but lacks ORDER_WRITE.",
+    "The controller submits the same valid order twice, even though the test verifies that place is called once.",
+    "The configured JSON name for sku changes, and the test starts sending the new name that existing clients do not send."
+   ],
+   "answer": 3,
+   "explanation": "If the fixture and the server follow the same mapping change, they can remain compatible with each other while breaking existing clients. Literal JSON keeps the expected request contract independent of DTO serialization."
+  },
+  {
+   "q": "One helper makes an exchange and asserts 201; another makes the same exchange and asserts the receipt JSON. Both assertions pass, but verify(orderService).place(request) fails. What is the best fix?",
+   "options": [
+    "Expect two service calls because the status and the response body represent separate parts of the contract.",
+    "Perform one exchange, reuse its result for both assertions, and verify one service call.",
+    "Replace service verification with a header assertion so the test checks only observable HTTP behavior.",
+    "Reset the service mock between the two helpers so verification sees only the second request."
+   ],
+   "answer": 1,
+   "explanation": "Each exchange executes a new POST and can call the service again. A captured result supports multiple assertions without repeating the write request or weakening the interaction check."
+  },
+  {
+   "q": "A test keeps @Import(OrderWebSecurity.class) but adds @AutoConfigureMockMvc(addFilters = false). What can a successful writer request in this setup actually demonstrate?",
+   "options": [
+    "It can demonstrate CSRF enforcement, but it cannot demonstrate authority enforcement without a real HTTP Basic password.",
+    "It can demonstrate authority enforcement, but it cannot demonstrate CSRF enforcement because that filter alone is disabled.",
+    "It can demonstrate MVC request and response handling, but it cannot demonstrate filter-based enforcement of the write policy.",
+    "It can demonstrate that the imported security chain authorizes the caller, but not that production selects that chain."
+   ],
+   "answer": 2,
+   "explanation": "Importing the security configuration makes the chain available as a bean; it does not make MockMvc run the chain when filters are disabled. The request can still exercise routing, validation, and response writing."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Builder Quiz",
+ "questions": [
+  {
+   "q": "A team replaces the lesson’s positional record with a builder but keeps the same validation and column snapshot. What new benefit does the builder provide?",
+   "options": [
+    "It prevents callers from supplying dates in reverse order at compile time.",
+    "It lets callers change a request’s column selection after handing it off.",
+    "It lets callers name their choices and omit options whose defaults they accept.",
+    "It makes the product immutable by declaring its construction methods fluent."
+   ],
+   "answer": 2,
+   "explanation": "The positional record already validates and snapshots its inputs. The builder improves the call site by naming optional choices and letting callers rely on defaults."
+  },
+  {
+   "q": "A builder holds a valid date range. The caller tries dateRange(newFrom, null), catches the exception, and calls build() with no other changes. Which range does the request contain?",
+   "options": [
+    "The original start and end dates, both unchanged.",
+    "Neither endpoint, because a failed update clears the range.",
+    "No range, because build() rejects a builder after a failed update.",
+    "The new start date paired with the original end date."
+   ],
+   "answer": 0,
+   "explanation": "The setter checks both endpoints before assigning either field. A null end date therefore leaves the previous valid range intact."
+  },
+  {
+   "q": "A caller passes a mutable list containing only invoice_id to columns(), appends total to that list, and builds a request. The caller then sets the builder’s columns to only issued_on and builds again. What do the two requests contain?",
+   "options": [
+    "First: [invoice_id]. Second: [invoice_id].",
+    "First: [invoice_id, total]. Second: [issued_on].",
+    "First: [issued_on]. Second: [issued_on].",
+    "First: [invoice_id]. Second: [issued_on]."
+   ],
+   "answer": 3,
+   "explanation": "The first call to columns() captures the selection before the append. The second call replaces the builder’s list reference without altering the first request."
+  },
+  {
+   "q": "A caller passes non-null dates in reverse order, then passes an empty column list, then calls build(). With the implementation exactly as shown, what fails first?",
+   "options": [
+    "dateRange() rejects the reversed dates before assigning either endpoint.",
+    "build() rejects the reversed dates before checking the column list.",
+    "columns() rejects the empty list before replacing the default selection.",
+    "build() rejects the empty column list before checking the dates."
+   ],
+   "answer": 1,
+   "explanation": "The setters accept non-null endpoints and an empty list. The product constructor checks date order first, so the reversed range is the first error reported."
+  },
+  {
+   "q": "A refactor replaces List.copyOf(columns) in the builder with Collections.unmodifiableList(columns), leaving the product constructor unchanged. A caller builds from a valid mutable list and then clears that original list. What happens?",
+   "options": [
+    "The request shows no columns because its view still reads the original list.",
+    "The request still shows the original columns because validation freezes the view.",
+    "The request throws when read because the view rechecks the nonempty rule.",
+    "The original list refuses to clear because the request holds an unmodifiable view."
+   ],
+   "answer": 0,
+   "explanation": "An unmodifiable view prevents writes through that view, not through other references to the backing list. The constructor validates once and does not turn the view into a snapshot."
+  },
+  {
+   "q": "A team moves the snapshot from columns() into the product constructor, where it copies the list before validation. Until then, the builder stores the caller’s list directly. If the caller clears an initially valid selection before build(), what changes?",
+   "options": [
+    "The setter fails because storing the list makes it unmodifiable immediately.",
+    "The build succeeds because an empty selection restores the standard columns.",
+    "The build fails because the constructor snapshots the now-empty selection.",
+    "The build succeeds because the original selection was captured by the setter."
+   ],
+   "answer": 2,
+   "explanation": "Copying at construction can protect the finished product from later edits, but it does not protect against edits made between the setter call and build(). Here the copied list is empty, so validation rejects it."
+  },
+  {
+   "q": "A singleton service keeps one builder in a field. It locks around each entire configuration-and-build sequence but never resets the builder. An operator export runs before the nightly export. What problem remains?",
+   "options": [
+    "The nightly export sees defaults because releasing the lock resets the builder’s fields.",
+    "The nightly export can inherit operator choices even though the sequences cannot interleave.",
+    "The operator export changes retroactively when the nightly export invokes build() again.",
+    "The nightly export can interleave its field writes with the locked operator sequence."
+   ],
+   "answer": 1,
+   "explanation": "Serializing the sequences prevents interleaving but does not reset mutable state. A fresh builder for each request avoids inheriting previous choices."
+  },
+  {
+   "q": "A worker must be able to use an export’s options immediately, without applying defaults or repairing invalid combinations. What should the producer put on the BlockingQueue?",
+   "options": [
+    "The configured builder, so the worker can validate it before writing the export.",
+    "A supplier that builds the request only when the worker retrieves it.",
+    "The account ID and raw options, so the worker can apply defaults during export.",
+    "The completed ExportRequest after build() returns successfully on the producer thread."
+   ],
+   "answer": 3,
+   "explanation": "The producer finishes construction and validation before the handoff. A thread-safe queue transfers the completed request; it does not complete or validate a draft."
+  },
+  {
+   "q": "A staged version of the builder requires callers to invoke dateRange(from, to) before build(). Both parameters still have type LocalDate. What can that design enforce?",
+   "options": [
+    "It can require chronological order, but it cannot require the range-setting step.",
+    "It can require the range-setting step, but chronological order still needs validation.",
+    "It can reject null endpoints at compile time, but it cannot require chronological order.",
+    "It can prove the range is valid, provided every caller uses the staged interfaces."
+   ],
+   "answer": 1,
+   "explanation": "Stage interfaces can control which methods are available after each step. Two LocalDate arguments can still be reversed, so their relationship must be checked at runtime."
+  },
+  {
+   "q": "A reviewer proposes fetching account permissions inside build() to guarantee a request is authorized. Where should that check go instead, and why?",
+   "options": [
+    "In the builder’s entry point, so a nonblank account ID also guarantees export permission.",
+    "In the worker after queuing, so the producer can treat successful construction as authorization.",
+    "In the application service before queuing, so authorization stays separate from local construction checks.",
+    "In the date range setter, so unauthorized callers cannot configure a reporting window."
+   ],
+   "answer": 2,
+   "explanation": "The application service owns the export operation and can distinguish permission failures and dependency failures from invalid request data. The builder checks local invariants without external I/O."
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "title": "Rate Limiting at the Edge Quiz",
+ "questions": [
+  {
+   "q": "Northwind reads orders 42 and 43 through both gateway replicas. Which bucket identity keeps those reads on one budget without charging Contoso or an unrelated route?",
+   "options": [
+    "The gateway port and the verified client name.",
+    "The route ID and the requested order ID.",
+    "The route ID and the verified client name.",
+    "The verified client name and the requested order ID."
+   ],
+   "answer": 2,
+   "explanation": "The route ID identifies the policy, and the verified client name identifies who spends from it. Neither the order ID nor the gateway port should change the bucket."
+  },
+  {
+   "q": "A Northwind bucket has two tokens at its last accounting timestamp. Exactly one Redis clock second later, six reads are evaluated in the same clock second. With the demo settings, what happens?",
+   "options": [
+    "All six are admitted, leaving one token.",
+    "All six are admitted, leaving four tokens.",
+    "Five are admitted, leaving zero tokens.",
+    "Two are admitted, leaving zero tokens."
+   ],
+   "answer": 0,
+   "explanation": "One elapsed second adds five tokens to the existing two. The six reads each spend one token, and no further refill occurs within that clock second."
+  },
+  {
+   "q": "An empty demo bucket is checked once per Redis clock second and receives no other traffic. What happens to its state after four seconds of these checks?",
+   "options": [
+    "It expires four seconds after first reaching zero, regardless of subsequent checks.",
+    "It expires when a check first sees the balance refill to capacity.",
+    "Its expiry is renewed on admission, but a denial leaves the original expiry in place.",
+    "Its expiry is renewed on every check, even if a check denies the request."
+   ],
+   "answer": 3,
+   "explanation": "The script writes the balance and timestamp with a fresh expiration on both admission and denial. The four-second expiration lets idle state disappear; it is not a quota window."
+  },
+  {
+   "q": "A route uses a replenish rate of one, a capacity of ten, and a request cost of sixty. Which single change allows one request from a full bucket and restores that allowance in sixty Redis clock seconds?",
+   "options": [
+    "Raise the replenish rate from one to six.",
+    "Raise the burst capacity from ten to sixty.",
+    "Lower the request cost from sixty to ten.",
+    "Raise the burst capacity from ten to one hundred twenty."
+   ],
+   "answer": 1,
+   "explanation": "With a capacity and cost of sixty, a full bucket pays for exactly one request. At one token per second, the empty bucket takes sixty seconds to recover that allowance."
+  },
+  {
+   "q": "One request has no credentials. A second authenticates successfully, but a replacement resolver emits no key. With default empty-key handling, what happens on these two requests?",
+   "options": [
+    "The first gets 401 and the second gets 403; neither reaches the Redis script.",
+    "The first gets 403 and the second gets 401; neither reaches the Redis script.",
+    "The first gets 401 and the second gets 429; only the second reaches the Redis script.",
+    "The first gets 401 and the second uses an anonymous bucket; only the second reaches the Redis script."
+   ],
+   "answer": 0,
+   "explanation": "Spring Security stops the request without credentials before routing. The authenticated request reaches the gateway filter, but an empty key produces a default 403 before the limiter is called."
+  },
+  {
+   "q": "An authenticated Northwind caller sends a different invented X-Client-Id on every read, then sends X-Client-Id: contoso. What does the working resolver do?",
+   "options": [
+    "It creates buckets for the invented values but rejects the value contoso.",
+    "It charges Northwind for invented values but switches to Contoso for the known value.",
+    "It charges Northwind for every read because it ignores the header entirely.",
+    "It rejects each request whose header differs from the authenticated principal name."
+   ],
+   "answer": 2,
+   "explanation": "The resolver reads the principal name established by Spring Security. The header can neither create a fresh bucket nor direct charges to another caller."
+  },
+  {
+   "q": "Both gateway replicas check the same bucket in one Redis clock second. Exactly one token remains, and each request costs one. Why can only one request pass with healthy Redis?",
+   "options": [
+    "The second gateway waits for the first gateway to finish its downstream call.",
+    "Redis runs each script without interleaving, so the second check sees the spent token.",
+    "Redis Cluster hash tags make separate reads and writes atomic for each bucket.",
+    "The gateway instances share an in-memory lock keyed by the route and caller."
+   ],
+   "answer": 1,
+   "explanation": "The Lua script combines the read, decision, and update in one atomic execution on the Redis server handling the keys. Sharing a hash slot permits the script to access both keys; it does not make separate client operations atomic."
+  },
+  {
+   "q": "A teammate rewrites the key resolver to return Mono.fromSupplier with a blocking database lookup inside the supplier. No scheduler is configured. What is the problem?",
+   "options": [
+    "The database call runs at route construction and caches the first caller's name.",
+    "The supplier moves to the Redis I/O thread and serializes all Redis decisions.",
+    "The publisher completes without a key because blocking suppliers cannot emit values.",
+    "The supplier defers the lookup but can still block the thread running it."
+   ],
+   "answer": 3,
+   "explanation": "A Mono can defer a computation without moving it to a different thread. Wrapping a blocking lookup this way does not make it nonblocking and can stall an event-loop thread."
+  },
+  {
+   "q": "Redis admits a request and reports six tokens remaining. Orders then returns 500. What does the remaining-balance header mean in the response?",
+   "options": [
+    "It becomes seven because the filter refunds the token before returning the error.",
+    "It remains six, the balance at admission, because the downstream error earns no refund.",
+    "It is replaced with the balance Redis reports after the downstream call completes.",
+    "It is omitted because quota headers apply only to successful downstream responses."
+   ],
+   "answer": 1,
+   "explanation": "The filter adds the limiter's headers before forwarding the request. Admission spends the token regardless of the downstream outcome, and the reported balance is a snapshot from decision time."
+  },
+  {
+   "q": "During the outage exercise, a read returns 200 with X-RateLimit-Remaining: -1, and the Orders log shows that it arrived. What happened?",
+   "options": [
+    "Redis approved a one-token overdraft and recorded a negative bucket balance.",
+    "The resolver returned no key and the filter admitted the read under the default empty-key policy.",
+    "The limiter handled a Redis execution error and allowed the read without a confirmed balance.",
+    "The gateway reused a known-good decision and reported an expired local balance."
+   ],
+   "answer": 2,
+   "explanation": "The built-in limiter fails open on handled Redis execution errors. A remaining value of -1 on that path means no balance was obtained, not that the caller borrowed a token."
+  }
+ ]
+}

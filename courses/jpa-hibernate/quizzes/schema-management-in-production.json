@@ -1,0 +1,115 @@
+{
+ "title": "Schema Management in Production Quiz",
+ "questions": [
+  {
+   "q": "The payments team wants database changes to be a release prerequisite, without giving application replicas permission to alter tables. Which setup meets both requirements?",
+   "options": [
+    "Run Flyway at replica startup with a separate DDL role and let readiness checks gate traffic.",
+    "Run Flyway as a gated release job with a DDL role and leave Hibernate on update with a DML role.",
+    "Run Flyway as a gated release job with a DDL role and start replicas with validation and a DML role.",
+    "Run Flyway alongside the rollout with a DDL role and let replicas retry validation until it succeeds."
+   ],
+   "answer": 2,
+   "explanation": "A separate release job owns schema changes, and the deployment waits for it to succeed. Replicas validate the resulting mapping without needing schema-change privileges."
+  },
+  {
+   "q": "Version 12 has already run in staging but not in production. The team discovers that the column added by version 12 needs a schema correction. How should it deliver the fix?",
+   "options": [
+    "Keep version 12 unchanged and add a new migration that corrects its resulting schema.",
+    "Replace version 12 with a corrected version 13 and baseline staging at version 13.",
+    "Keep version 12 in staging and ship a corrected version 12 only to production.",
+    "Edit version 12 and reset the staging checksum after confirming the corrected SQL works."
+   ],
+   "answer": 0,
+   "explanation": "Once a migration has run in a shared environment, keep it immutable. A new migration records the actual correction and lets both environments reach the same schema through the same history."
+  },
+  {
+   "q": "Every active writer supplies a currency, but a reporting job still treats all amounts as USD. The rollback plan also relies on a binary whose readers assume USD. When can the team safely enable EUR payments?",
+   "options": [
+    "After the compatible application removes its USD fallback and passes Hibernate validation.",
+    "After the historical backfill completes and the primary reports no missing currency values.",
+    "After PostgreSQL enforces required currency and every current writer passes its insert tests.",
+    "After the USD-only readers are retired and the rollback plan no longer depends on them."
+   ],
+   "answer": 3,
+   "explanation": "A non-null EUR value is valid in the expanded schema, but a USD-only reader can still misinterpret it. The team must address both active readers and any readers it would bring back during rollback."
+  },
+  {
+   "q": "After contraction, an old replica restarts successfully with Hibernate validation enabled. Its first insert into payments omits currency_code. Why can startup pass while the insert fails?",
+   "options": [
+    "Hibernate validates tables at startup but defers all mapped column checks until the first insert.",
+    "Hibernate checks the old mapping, while PostgreSQL enforces the required column on the actual insert.",
+    "Flyway validates mapping metadata at startup, while Hibernate checks constraints only during writes.",
+    "Hibernate validates against startup metadata, while the restarted replica still uses cached pre-migration metadata."
+   ],
+   "answer": 1,
+   "explanation": "The old mapping does not require currency_code, so validation can pass without proving that the old insert still works. PostgreSQL rejects the insert because the omitted column is now required."
+  },
+  {
+   "q": "Which observation is consistent with the migration and application startup paths both working as intended?",
+   "options": [
+    "Flyway records the SQL as applied, and Hibernate builds the factory after checking column metadata despite historical NULL values.",
+    "Flyway records the SQL as applied, and Hibernate requires the application to read a Payment before a missing column can fail startup.",
+    "Flyway records the SQL as applied, and Hibernate accepts a missing mapped column because the matching migration is in the history.",
+    "Flyway checks the Payment mapping before sending SQL, and Hibernate checks the migration checksum before creating the factory."
+   ],
+   "answer": 0,
+   "explanation": "Flyway applies and records SQL migrations. Hibernate checks mapping compatibility through schema metadata as it builds the factory; it does not inspect individual payment rows for missing currency."
+  },
+  {
+   "q": "The nullable-column migration does not rewrite the table, yet checkout queries start waiting while the ALTER TABLE is still queued. What best explains this?",
+   "options": [
+    "PostgreSQL scans existing payments to confirm that the new column can store NULL before granting the lock.",
+    "Flyway's migration-history coordination makes application sessions wait until it has recorded the new version.",
+    "The queued exclusive table lock can make later queries wait behind it while an earlier transaction holds a conflicting lock.",
+    "PostgreSQL waits for replicas to replay the column change before allowing later queries on the primary to proceed."
+   ],
+   "answer": 2,
+   "explanation": "Skipping a rewrite reduces the work after lock acquisition, not the need for the lock. A queued exclusive request can delay later traffic before the DDL changes anything."
+  },
+  {
+   "q": "A backfill batch commits, but the process crashes before it saves the new cursor. Under the lesson's single-runner assumptions, what should it do on restart?",
+   "options": [
+    "Resume from the greatest populated payment ID to avoid scanning rows the batch already changed.",
+    "Resume from the saved cursor with the same upper bound and let the NULL filter skip committed updates.",
+    "Advance the saved cursor by the batch size to account for the committed updates.",
+    "Advance to the captured upper bound and use the final verification query to identify any lost batches."
+   ],
+   "answer": 1,
+   "explanation": "The persisted cursor is a safe restart point even if it trails committed work. The update ignores rows whose currency is already populated, so repeating the range does not overwrite those values."
+  },
+  {
+   "q": "A batch updates the intended rows but returns their IDs in a different order from the CTE's ORDER BY. Which checkpoint logic matches the backfill in the lesson?",
+   "options": [
+    "Save the old cursor plus the row count after COMMIT succeeds.",
+    "Save the last returned ID after COMMIT succeeds.",
+    "Save the greatest returned ID before issuing COMMIT.",
+    "Save the greatest returned ID after COMMIT succeeds."
+   ],
+   "answer": 3,
+   "explanation": "ORDER BY controls which candidates the CTE selects, not the order of RETURNING. The greatest returned ID is the next lower bound, and it becomes a valid checkpoint only after commit."
+  },
+  {
+   "q": "A backfill batch with LIMIT 500 times out even though few payments in the remaining ID range have missing currency. What can explain this without a lock conflict?",
+   "options": [
+    "The limit applies after the update, so PostgreSQL may modify more than 500 matching rows.",
+    "The limit bounds matching candidates, so PostgreSQL may examine many index entries to find them.",
+    "The prepared statement ignores the upper ID bound when fewer than 500 matching rows remain.",
+    "The RETURNING clause sorts all IDs in the range before it emits the matching rows."
+   ],
+   "answer": 1,
+   "explanation": "The batch size bounds the number of rows updated, not the amount of work needed to find qualifying rows. Sparse NULL values can make candidate selection slow."
+  },
+  {
+   "q": "A team parallelizes the backfill by skipping locked rows and advancing one shared cursor to the greatest ID processed. What is the main correctness problem?",
+   "options": [
+    "Later workers can overwrite currencies because the second NULL check does not run for parallel updates.",
+    "Workers cannot checkpoint because committed batches no longer return a reliable maximum ID.",
+    "A skipped row can remain NULL below the shared cursor, outside the range of future batches.",
+    "The fixed upper bound becomes invalid whenever two transactions commit in a different order."
+   ],
+   "answer": 2,
+   "explanation": "A shared cursor is safe only if advancing it does not leave unprocessed rows behind. Parallel workers need explicit work partitioning or a way to revisit skipped rows."
+  }
+ ]
+}

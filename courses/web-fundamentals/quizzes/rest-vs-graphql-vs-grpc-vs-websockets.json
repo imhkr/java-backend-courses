@@ -1,0 +1,115 @@
+{
+ "title": "REST vs GraphQL vs gRPC vs WebSockets Quiz",
+ "questions": [
+  {
+   "q": "A client reads an existing SKU with zero units and then an unknown SKU through both REST and GraphQL. The GraphQL query selects only available. What should the client observe?",
+   "options": [
+    "REST returns 200 with available: 0, then 404; GraphQL returns {available: 0}, then stock: null with an execution error.",
+    "REST returns 200 with available: 0, then 404; GraphQL returns stock: null without an execution error for both reads.",
+    "REST returns 200 with available: 0, then 404; GraphQL returns {available: 0}, then stock: null without an execution error.",
+    "REST returns 200 with available: 0, then 200 with an empty body; GraphQL returns {available: 0}, then stock: null."
+   ],
+   "answer": 2,
+   "explanation": "Zero is a valid count on an existing stock record. REST maps an empty lookup to 404, while the nullable GraphQL stock field can return null without an execution error."
+  },
+  {
+   "q": "Both demo processes are running. A successful REST PUT changes SKU-42 from 8 to 12, and no other writes occur. What do a fresh GraphQL read, the next dashboard snapshot, and a successful gRPC call report, respectively?",
+   "options": [
+    "12, 12, and 8: GraphQL and the dashboard read the HTTP catalog, but gRPC has a separate instance.",
+    "8, 12, and 12: the dashboard and gRPC read the updated catalog, but GraphQL keeps its initial snapshot.",
+    "12, 12, and 12: all three adapters share stock state because they use the same Java catalog class.",
+    "12, 8, and 12: GraphQL and gRPC share the HTTP catalog, but the dashboard keeps its initial snapshot."
+   ],
+   "answer": 0,
+   "explanation": "The REST write changes the catalog instance shared by the Boot adapters. The standalone gRPC launcher constructs its own catalog, so sharing the class does not share its state."
+  },
+  {
+   "q": "One client sends PUT with available: 12 twice. Between those requests, another client successfully sets the same SKU's count to 9. What happens when the repeated PUT succeeds?",
+   "options": [
+    "The count becomes 21; the controller applies the repeated value as an increment to the current count.",
+    "The count stays at 9; idempotency makes the controller recognize the repeated request and skip the update.",
+    "The count stays at 9; the catalog's atomic map operation rejects writes based on an older snapshot.",
+    "The count returns to 12; the repeated request sets an absolute value and does not detect the intervening write."
+   ],
+   "answer": 3,
+   "explanation": "setAvailable atomically replaces the record with one containing the requested count. It neither deduplicates requests nor compares a version, so atomic replacement does not prevent an intervening write from being overwritten."
+  },
+  {
+   "q": "A reviewer claims that requesting only stock { available } makes the demo fetch only the count and dispatch the child field on a separate worker. What actually happens?",
+   "options": [
+    "Spring passes the selection to StockQueries, which projects the map lookup to a count before returning from the resolver.",
+    "StockQueries reads the complete record, and GraphQL resolves only the selected child field without needing a separate worker.",
+    "GraphQL resolves every Stock field from the record, then the HTTP serializer removes fields absent from the selection.",
+    "GraphQL schedules a worker for each selected field, and the available worker performs an independent catalog lookup."
+   ],
+   "answer": 1,
+   "explanation": "The root resolver synchronously looks up a complete Stock record. GraphQL uses its field fetcher to read the selected accessor; field selection does not automatically project the underlying read or create a worker."
+  },
+  {
+   "q": "The stocks list contains three rows with warehouse IDs W-1, W-1, and W-2. A nested warehouse resolver runs one SQL query per row. Which change gives one warehouse query for the list without sharing cached results across requests?",
+   "options": [
+    "Collect warehouse IDs in a request-scoped loader, fetch the distinct IDs together, and resolve each row by ID.",
+    "Run the existing warehouse lookups concurrently for all three rows, then join the results before serializing the response.",
+    "Keep a request-scoped cache keyed by SKU, and load each warehouse on the first lookup for that SKU.",
+    "Keep an application-wide cache keyed by warehouse ID, and reuse populated entries across callers and requests."
+   ],
+   "answer": 0,
+   "explanation": "A request-scoped batch can fetch W-1 and W-2 in one query and reuse the W-1 result for both rows. Parallel per-row queries still do the same database work, and a cross-request cache violates the stated isolation requirement."
+  },
+  {
+   "q": "The blocking gRPC stub requests an unknown SKU. A trace shows HTTP status 200 for the call. What should the client expect?",
+   "options": [
+    "The stub returns a default reply with zero availability because the endpoint did not emit a stock message.",
+    "The stub returns a reply with an empty SKU because HTTP 200 takes precedence over an absent payload.",
+    "The stub throws StatusRuntimeException with NOT_FOUND because the gRPC status determines the call's outcome.",
+    "The stub waits until the deadline because the endpoint did not send a reply followed by onCompleted."
+   ],
+   "answer": 2,
+   "explanation": "The endpoint calls onError with NOT_FOUND. The blocking stub uses the gRPC status to distinguish success from failure, so an HTTP 200 alone does not imply a successful reply."
+  },
+  {
+   "q": "The team adds a stock-deduction RPC. The client sets a deadline, but the call times out before a reply arrives. Which retry rule avoids both double deduction and exceeding the original time budget?",
+   "options": [
+    "Retry the same SKU once within the original budget, relying on server-side cancellation to undo the first deduction.",
+    "Retry with the same operation identity only if the server deduplicates it and the original budget still has time.",
+    "Retry with a new operation identity within the original budget, letting the inventory check prevent a duplicate deduction.",
+    "Retry with the same operation identity and a fresh deadline, treating each attempt as having an independent time budget."
+   ],
+   "answer": 1,
+   "explanation": "A client timeout does not establish that the server stopped before writing. The server must recognize the same logical deduction, and any retry must fit within the time the upstream caller still has."
+  },
+  {
+   "q": "A browser opens /ws/stock, watches SKU-42, and then sends an unknown SKU on the same connection. What does the handler do?",
+   "options": [
+    "It sends a JSON error message and retains the SKU-42 watch on the open connection.",
+    "It stores the unknown SKU and lets the next publisher pass detect the missing record.",
+    "It removes the SKU-42 watch and keeps the connection open for another watch instruction.",
+    "It closes the connection with a policy violation, and the close callback removes the previous watch."
+   ],
+   "answer": 3,
+   "explanation": "handleTextMessage checks the catalog before replacing the watch. An unknown SKU triggers a policy-violation close, and afterConnectionClosed removes the entry for that session."
+  },
+  {
+   "q": "One publishSnapshots pass takes three seconds because a client's send is slow. Ignoring scheduler overhead, when does the next pass begin, and what can happen to other watchers?",
+   "options": [
+    "One second after the slow pass starts; another pass can deliver snapshots to watchers it has not reached.",
+    "One second after the slow pass finishes; watchers not yet reached can also be delayed by the slow send.",
+    "As soon as the slow pass finishes; fixed-delay scheduling runs an overdue pass immediately to catch up.",
+    "One second after the slow pass finishes; independent session writers keep other watchers from being delayed."
+   ],
+   "answer": 1,
+   "explanation": "The fixed delay is measured from the end of the previous pass. Because the scheduled task performs sends itself, one slow send can delay the other sessions it has yet to visit."
+  },
+  {
+   "q": "A session writer polls a LatestStockOutbox containing 8 and begins a slow send. While the send is in flight, the producer publishes 10 and then 12. What can the next poll return once the send finishes, assuming no other activity?",
+   "options": [
+    "10, because the slot keeps the first pending update until the writer becomes ready to take it.",
+    "8, because polling reads the current snapshot without clearing it while a send is in progress.",
+    "12, because the later publication replaces 10 without changing the snapshot already taken by the writer.",
+    "Nothing, because values published during an active send are dropped rather than retained for later delivery."
+   ],
+   "answer": 2,
+   "explanation": "poll takes and clears the pending value, so the writer already holds 8. Each subsequent publish replaces the pending value, leaving 12 for the next poll."
+  }
+ ]
+}

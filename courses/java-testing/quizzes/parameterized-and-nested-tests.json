@@ -1,0 +1,115 @@
+{
+ "title": "Parameterized and Nested Tests Quiz",
+ "questions": [
+  {
+   "q": "Consider two independent mistakes in standard pricing: changing `>= 5_000` to `> 5_000`, or changing it to `>= 4_999`. Which pair of existing cases catches both mistakes when each edit is tested separately?",
+   "options": [
+    "Standard at 5,000 and standard at 5,001.",
+    "Standard at 4,999 and standard at 5,001.",
+    "Standard at 4,999 and standard at 5,000.",
+    "Standard at 5,000 and express at 5,000."
+   ],
+   "answer": 2,
+   "explanation": "The 5,000-cent case catches the loss of free shipping at equality. The 4,999-cent case catches free shipping starting one cent too early."
+  },
+  {
+   "q": "Which pair of actual fees suggests that express shipping borrowed the standard free-shipping rule but kept its own fee below the threshold?",
+   "options": [
+    "4,999 cents: fee 999; 5,000 cents: fee 0.",
+    "4,999 cents: fee 499; 5,000 cents: fee 999.",
+    "4,999 cents: fee 999; 5,000 cents: fee 999.",
+    "4,999 cents: fee 499; 5,000 cents: fee 0."
+   ],
+   "answer": 0,
+   "explanation": "The 999-cent fee below the threshold rules out a full switch to standard pricing, which would charge 499 cents there. The zero fee at equality shows that express is incorrectly honoring the standard threshold."
+  },
+  {
+   "q": "Run the original `ShippingQuoteTest` with default settings. Excluding results for containers such as nested classes, how many test results and calls to `createQuote` should you expect?",
+   "options": [
+    "Four test results and four setup calls.",
+    "Eight test results and four setup calls.",
+    "Four test results and eight setup calls.",
+    "Eight test results and eight setup calls."
+   ],
+   "answer": 3,
+   "explanation": "`Standard` runs three price cases and two rejection cases. `Express` runs two price cases and one plain test. Each of those eight executions runs the enclosing setup."
+  },
+  {
+   "q": "Suppose `Standard` gains the instance field `private final int sampleFee = quote.feeInCents(5_000, STANDARD);`. With the rest of the suite unchanged, what happens when Jupiter tries to run a test in `Standard`?",
+   "options": [
+    "It stores `0` during nested construction because enclosing setup has already run.",
+    "It throws during nested construction because the enclosing `quote` is still null.",
+    "It stores `0` when the test first reads `sampleFee`, after enclosing setup runs.",
+    "It throws during parameter resolution because `sampleFee` has no source value."
+   ],
+   "answer": 1,
+   "explanation": "Java evaluates the field initializer while constructing `Standard`. Jupiter constructs the nested instance before calling `createQuote`, so dereferencing `quote` at that point throws a `NullPointerException`."
+  },
+  {
+   "q": "A learner reorders the declaration to `chargesBySubtotal(int expectedFeeInCents, int subtotalInCents)` but leaves the CSV and method body unchanged. What happens for the row `5000, 0`?",
+   "options": [
+    "It quotes a subtotal of 0 and compares actual fee 499 with expected fee 5,000.",
+    "It quotes a subtotal of 0 and compares actual fee 499 with expected fee 0.",
+    "It quotes a subtotal of 5,000 and compares actual fee 0 with expected fee 5,000.",
+    "It quotes a subtotal of 5,000 and compares actual fee 0 with expected fee 0."
+   ],
+   "answer": 0,
+   "explanation": "CSV values bind by position, not by parameter name. The first field becomes the expected fee of 5,000, and the second becomes the subtotal of zero. Standard shipping charges 499 cents for that subtotal."
+  },
+  {
+   "q": "The equality row in `chargesBySubtotal` becomes `\"5000, free\"`. With the signature and body unchanged, where does that invocation fail?",
+   "options": [
+    "During CSV parsing, because `free` is not a numeric field.",
+    "During subtotal validation, because `free` is not a valid subtotal.",
+    "During argument resolution, because `free` cannot become an `int`.",
+    "During fee comparison, because the returned fee differs from `free`."
+   ],
+   "answer": 2,
+   "explanation": "The CSV provider can parse `free` as a field. Jupiter fails when it tries to convert that field to the declared `int` parameter, so the test method and its assertion never run."
+  },
+  {
+   "q": "Which description correctly separates discovery from execution for `chargesBySubtotal`?",
+   "options": [
+    "Discovery registers a test per CSV row; execution binds each row's saved arguments.",
+    "Discovery registers a method template; execution obtains an invocation context per CSV row.",
+    "Discovery creates a test instance per CSV row; execution calls each saved instance.",
+    "Discovery registers a method template; execution passes every CSV row to one method call."
+   ],
+   "answer": 1,
+   "explanation": "Jupiter discovers the parameterized method as a template. When execution reaches it, the parameterized extension supplies an invocation context for each row, allowing Jupiter to run and report the cases separately."
+  },
+  {
+   "q": "Run the looped and parameterized versions of the standard price check separately. In both, the 4,999-cent assertion passes and the 5,000-cent assertion fails. Under normal execution, what happens to the 5,001-cent case?",
+   "options": [
+    "Neither version runs it, because one failed assertion stops the remaining cases.",
+    "Only the looped version runs it as part of the same test result.",
+    "Both versions run it, but only the parameterized version reports it separately.",
+    "Only the parameterized version runs it and reports a separate result."
+   ],
+   "answer": 3,
+   "explanation": "The failed assertion exits the looped test method before it reaches the last case. In the parameterized version, the last case is a separate invocation, so the preceding failure does not stop it."
+  },
+  {
+   "q": "A test computes the expected fee with `subtotal >= 5_000 ? 0 : 499`. Later, both that comparison and the production comparison change from `>=` to `>`. What happens in the 5,000-cent case?",
+   "options": [
+    "It passes with expected `0` and actual `0`.",
+    "It passes with expected `499` and actual `499`.",
+    "It fails with expected `0` and actual `499`.",
+    "It fails with expected `499` and actual `0`."
+   ],
+   "answer": 1,
+   "explanation": "Both comparisons now treat exactly 5,000 cents as ineligible for free shipping. The assertion passes despite the regression because its expectation repeats the production mistake instead of stating the customer promise."
+  },
+  {
+   "q": "A class using the default lifecycle declares a local, non-static `@MethodSource` factory that needs rows populated by `@BeforeEach`. Which change fixes both problems without changing the lifecycle?",
+   "options": [
+    "Keep the factory non-static and continue reading rows created by per-test setup.",
+    "Make the factory static and continue reading rows created by per-test setup.",
+    "Make the factory static and construct the rows independently of per-test setup.",
+    "Keep the factory non-static and construct the rows independently of per-test setup."
+   ],
+   "answer": 2,
+   "explanation": "A local method source must be static under the default lifecycle. Jupiter also needs the source to produce the arguments before it can run setup for any invocation."
+  }
+ ]
+}

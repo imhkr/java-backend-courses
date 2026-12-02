@@ -1,0 +1,115 @@
+{
+ "title": "SLOs and Alerting Quiz",
+ "questions": [
+  {
+   "q": "The application records a 503 for GET /quote, a 200 for the caller's retry, and a 404 for GET /quotes. How do these requests contribute to the lesson's SLI?",
+   "options": [
+    "One good and two bad attempts; every observed GET is eligible.",
+    "One good and no bad attempts; the retry replaces the failure.",
+    "One good and one bad attempt; the unmatched path is excluded.",
+    "One good and one bad attempt; the retry replaces the 503, and the 404 counts."
+   ],
+   "answer": 2,
+   "explanation": "The SLI counts each attempt matched to GET /quote independently. The 503 and its successful retry both count, while GET /quotes is outside the denominator."
+  },
+  {
+   "q": "A gateway returns 504 after its deadline, but the forwarded Java request later records 200. What should the team do if its SLO promises success at the public endpoint?",
+   "options": [
+    "Count the gateway 504 for the SLO and retain the Java 200 for diagnosis.",
+    "Count the gateway 504 and the Java 200 as separate attempts in the SLO.",
+    "Count the Java 200 unless the gateway can prove the request never reached Java.",
+    "Count the Java 200 for the SLO and use gateway timeouts only for diagnosis."
+   ],
+   "answer": 0,
+   "explanation": "The gateway observed the outcome at the promised boundary. The Java result helps explain the timeout, but counting both records would double-count one public attempt."
+  },
+  {
+   "q": "A 99.9% SLO window contains 800,000 eligible attempts and 600 failures. Which interpretation is correct?",
+   "options": [
+    "The service has used 75% of its downtime budget and has 200 minutes of headroom.",
+    "The service has used 25% of its request budget and has 600 failures of headroom at that volume.",
+    "The service has used 75% of its request budget, so its measured success fraction is 99.9%.",
+    "The service has used 75% of its request budget and has 200 failures of headroom at that volume."
+   ],
+   "answer": 3,
+   "explanation": "At 800,000 attempts, the allowed 0.1% failure fraction gives a budget of 800 failures. The 600 recorded failures use 75% of that budget, leaving 200 at the stated volume."
+  },
+  {
+   "q": "A breakpoint pauses the first GET /quote inside its controller, before the controller returns a ResponseEntity. An independent scrape runs while the request is paused. Why can the quote timer count still be absent?",
+   "options": [
+    "The timer increments at the next alert evaluation after Spring MVC selects a route.",
+    "A timing sample has started, but the timer count changes only when the observation stops.",
+    "The timer starts only after the response status is set, so no timing sample exists yet.",
+    "The timer retains completed requests locally until Prometheus has scraped the route twice."
+   ],
+   "answer": 1,
+   "explanation": "The observation starts before controller execution. Micrometer records the duration and increments the timer count when the observation stops, using the route and response status then available."
+  },
+  {
+   "q": "An instance records several completed 503 responses and then exits before Prometheus scrapes it again. What can the request-counter query recover about those failures?",
+   "options": [
+    "It can miss the increments entirely because no scrape captured them before exit.",
+    "It can recover the increments from the next instance's reset to a lower count.",
+    "It can recover the increments by summing the instance counters before applying rate.",
+    "It can recover the increments by using increase instead of rate over the same samples."
+   ],
+   "answer": 0,
+   "explanation": "Both rate and increase work from stored samples. Reset handling cannot reconstruct increments if no scrape observed them before the process exited."
+  },
+  {
+   "q": "Over one window, a busy instance serves 18,000 attempts with 18 failures, and a quieter instance serves 2,000 attempts with 22 failures. For a 99.9% SLO, what is the fleet burn rate?",
+   "options": [
+    "0.2, from dividing the combined failure fraction by the success target.",
+    "1, from treating the busier instance's failure fraction as representative.",
+    "2, from dividing 40 failures by 20,000 attempts and then by 0.001.",
+    "6, from averaging the two instance failure fractions before normalizing."
+   ],
+   "answer": 2,
+   "explanation": "The fleet failure fraction is 40 / 20,000, or 0.2%. Dividing it by the allowed 0.1% gives a burn rate of 2. Each attempt, not each instance, gets equal weight."
+  },
+  {
+   "q": "An engineer sums replica counters first, then calculates the rate of the aggregate. During a restart, the aggregate keeps rising. Why is the result unreliable?",
+   "options": [
+    "The aggregate gives a restarted replica's traffic more weight than a busy replica's traffic.",
+    "Increases on other replicas can hide the reset, so the rate calculation misses it.",
+    "The aggregate excludes the bad-status counters from any replica whose total has reset.",
+    "Each replica reset forces the rate calculation to treat every replica as newly started."
+   ],
+   "answer": 1,
+   "explanation": "A busy replica can add enough increments to offset another replica's counter drop. Calculating rate per series lets Prometheus account for observed resets before combining the rates."
+  },
+  {
+   "q": "A healthy deployment has a positive total request rate but no bad-status series. Later it has no usable total rate series either. What does the lesson's job-matched zero fallback produce in those two cases?",
+   "options": [
+    "No burn series first, then a job-labeled zero burn.",
+    "An unlabeled zero burn first, then no burn series.",
+    "Zero burn labeled with the job in both cases.",
+    "Zero burn labeled with the job first, then no burn series."
+   ],
+   "answer": 3,
+   "explanation": "Multiplying the total rate by zero preserves its job label and supplies a zero numerator when the bad series is absent. When the total rate series is absent, there is no fallback series and no denominator."
+  },
+  {
+   "q": "One evaluation reports burn rates of 14.4 over 1h, 20 over 5m, 6.1 over 6h, and 6.2 over 30m. Which branch of the lesson's alert expression matches?",
+   "options": [
+    "Only the fast branch matches; the 5m rate exceeds 14.4.",
+    "Only the sustained branch matches; both of its rates exceed 6.",
+    "Neither branch matches; the fast and sustained pairs must both pass.",
+    "Both branches match; a 1h rate of 14.4 meets the fast threshold."
+   ],
+   "answer": 1,
+   "explanation": "The comparisons use strict greater-than. The 1h value equals 14.4, so the fast branch fails even though its short window passes. Both sustained windows pass, and either branch is sufficient."
+  },
+  {
+   "q": "An engineer changes all four burn-rate comparisons in the alert rule from > to > bool. All four recorded rates are present and below their thresholds. What can happen?",
+   "options": [
+    "The alert stays inactive because both and and or discard zero-valued results.",
+    "The alert stays inactive because Prometheus requires a positive alert expression value.",
+    "The alert can fire because the comparisons leave matching zero-valued series present.",
+    "The alert can fire only if one of the recorded rates is missing from the result."
+   ],
+   "answer": 2,
+   "explanation": "The bool modifier returns zero-valued samples for false comparisons instead of filtering them out. The set operators match series by labels, and an alert activates when its expression returns a series, even with value zero."
+  }
+ ]
+}

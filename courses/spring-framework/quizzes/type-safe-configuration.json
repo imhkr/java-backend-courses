@@ -1,0 +1,115 @@
+{
+ "title": "Type-Safe Configuration Quiz",
+ "questions": [
+  {
+   "q": "A team keeps the existing carrier keys and adds a carrier failover endpoint that must differ from the primary endpoint. The same deployment file also contains a billing schedule. Where should the team put the new setting and rule?",
+   "options": [
+    "Put both endpoints and the billing schedule in one record because they are deployed together.",
+    "Put each endpoint in its own record and check that they differ whenever the client sends a request.",
+    "Put both endpoints in the carrier record and validate them together, leaving billing configuration separate.",
+    "Put the failover endpoint in the client and compare it with the primary endpoint on first use."
+   ],
+   "answer": 2,
+   "explanation": "The two endpoints belong to one integration and share a rule, so validate them together at the configuration boundary. The billing schedule has a different owner even though it shares a file."
+  },
+  {
+   "q": "Three deployments supply a valid endpoint. The first omits the timeout, the second supplies `soon`, and the third supplies `0ms`. What happens to each timeout?",
+   "options": [
+    "The first gets `750ms`; the second fails conversion; the third fails validation.",
+    "The first fails validation; the second gets `750ms`; the third fails conversion.",
+    "The first gets `750ms`; the second fails validation; the third fails conversion.",
+    "The first fails conversion; the second fails validation; the third gets `750ms`."
+   ],
+   "answer": 0,
+   "explanation": "The binder uses the default only for an absent property. `soon` cannot become a `Duration`, whereas `0ms` converts successfully and then violates the positive-timeout rule."
+  },
+  {
+   "q": "A developer removes `@EnableConfigurationProperties`, annotates `CarrierProperties` with `@Component`, and leaves the record and YAML unchanged. Why does this not preserve the lesson's binding behavior?",
+   "options": [
+    "Component registration binds YAML to constructor arguments but does not apply record defaults.",
+    "Component registration binds the constructor first but does not support strict unknown-key checks.",
+    "Component registration applies the defaults before binding, so YAML can no longer override them.",
+    "Component registration treats the constructor arguments as bean dependencies rather than property values."
+   ],
+   "answer": 3,
+   "explanation": "Ordinary component creation resolves constructor dependencies from the bean factory. Registering the record through configuration properties support gives Boot the constructor-binding path instead."
+  },
+  {
+   "q": "A refactor removes `endpoint == null ||` from `isEndpointAllowed()` but keeps `@NotNull`. What new problem can occur when the endpoint is missing?",
+   "options": [
+    "The binder can treat the missing endpoint as an empty URI before either constraint runs.",
+    "The getter can dereference `null` instead of leaving the missing-value error to `@NotNull`.",
+    "The getter can stop being recognized as a JavaBean property despite retaining its name and type.",
+    "The endpoint constraint can move from object validation to URI conversion and reject relative paths there."
+   ],
+   "answer": 1,
+   "explanation": "`@NotNull` declares a constraint; it does not make the other constraint null-safe. The guard lets the format check tolerate absence so `@NotNull` can report it."
+  },
+  {
+   "q": "The configured endpoint is `https://carrier.example.com/v2/`, and the client still uses `properties.endpoint().resolve(\"/quotes\")`. Which target does it request?",
+   "options": [
+    "It requests `https://carrier.example.com/quotes`, retaining the origin but replacing the path.",
+    "It requests `https://carrier.example.com/v2/quotes`, treating the endpoint as a path prefix.",
+    "It requests `https://carrier.example.com/v2/`, treating the supplied path as a no-op.",
+    "It rejects the endpoint at startup because the HTTPS rule allows only an origin."
+   ],
+   "answer": 0,
+   "explanation": "The leading slash selects a path at the root of the configured origin. The endpoint validation checks HTTPS and the presence of a host, not whether the URI has a path."
+  },
+  {
+   "q": "An operator wants to override `dispatch.carrier.request-timeout` through a process environment variable. Which name follows Boot's documented mapping?",
+   "options": [
+    "`DISPATCH_CARRIER_REQUEST_TIMEOUT`: replace both dots and hyphens with underscores.",
+    "`DISPATCH_CARRIER_REQUEST-TIMEOUT`: replace dots with underscores and retain the hyphen.",
+    "`DISPATCH_CARRIER_REQUESTTIMEOUT`: replace dots with underscores and remove the hyphen.",
+    "`DISPATCHCARRIER_REQUESTTIMEOUT`: remove the first dot and replace the second with an underscore."
+   ],
+   "answer": 2,
+   "explanation": "The environment-variable mapping replaces dots with underscores, removes hyphens, and uppercases the result. An extra underscore inside `REQUESTTIMEOUT` does not encode the hyphen."
+  },
+  {
+   "q": "An older replica uses strict binding for `dispatch.carrier`. A newer release adds a key under that prefix to a shared YAML file, and the older replica restarts. What is the relevant risk and mitigation?",
+   "options": [
+    "The old replica can reject the new key's value; give the new record component a default instead.",
+    "The old replica can reject the unconsumed key; version the file or stage when the key is delivered.",
+    "The old replica can pick up the new key mid-request; restart all versions together to align their snapshots.",
+    "The old replica can misread the new key's units; quote the YAML value to retain compatibility."
+   ],
+   "answer": 1,
+   "explanation": "Strict binding can reject a key under the prefix that the older record cannot consume, even if the value is valid for the new version. Deliver only compatible keys to each version during the rollout."
+  },
+  {
+   "q": "A debugger stops in `EnableConfigurationPropertiesRegistrar` while Spring processes the application class. Which description correctly separates that step from record creation?",
+   "options": [
+    "The registrar converts constructor inputs immediately, and the factory later validates the cached inputs.",
+    "The registrar constructs a record with defaults, and a post-processor later applies deployment overrides.",
+    "The registrar resolves the endpoint immediately, and creation later binds only the optional settings.",
+    "The registrar adds the bean definition, and creation later invokes the binder to construct and check the record."
+   ],
+   "answer": 3,
+   "explanation": "Registration describes how to create the bean; it does not resolve individual values. During bean creation, Boot's binding infrastructure looks up inputs, converts them, constructs the record, and checks it."
+  },
+  {
+   "q": "A developer expects `ConfigurationPropertiesBindingPostProcessor` to populate `CarrierProperties` after Spring constructs it. What actually happens in the lesson's record-based setup?",
+   "options": [
+    "Spring builds the record with its defaults, then the post-processor invokes the canonical constructor again.",
+    "Boot's bean-creation logic binds values as constructor arguments, with no existing record for setter binding.",
+    "Spring injects raw property names into the record, then the post-processor resolves them before client construction.",
+    "Spring allocates the record without values, then the post-processor writes the converted components before initialization."
+   ],
+   "answer": 1,
+   "explanation": "The registrar supplies creation logic that calls Boot's configuration properties binder. The post-processor path described in the lesson binds onto an already constructed JavaBean, not onto this record."
+  },
+  {
+   "q": "An eager Boot servlet deployment supplies `0ms` for the timeout. Embedded Tomcat has been created by `onRefresh()`. What happens before the failed startup ends?",
+   "options": [
+    "Tomcat opens its connectors, then the binding failure closes them before readiness is reported.",
+    "Tomcat opens its connectors, but the first carrier request fails when it triggers timeout validation.",
+    "Tomcat's connectors stay closed because eager bean creation fails before the server-start lifecycle step.",
+    "Tomcat stays closed until readiness makes a carrier request, which then discovers the invalid timeout."
+   ],
+   "answer": 2,
+   "explanation": "Creating Tomcat is not the same as opening its connectors. Eager singleton creation fails before `WebServerStartStopLifecycle` starts the server during `finishRefresh()`."
+  }
+ ]
+}

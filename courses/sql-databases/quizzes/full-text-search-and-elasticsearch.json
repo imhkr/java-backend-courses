@@ -1,0 +1,115 @@
+{
+ "title": "Full-Text Search and Elasticsearch Quiz",
+ "questions": [
+  {
+   "q": "A published English book has the title `Running on Trails` and the description `A field guide to shoes`. What happens when a reader searches for `running shoes` using each lesson implementation?",
+   "options": [
+    "Both match: each implementation can satisfy the two required terms across fields.",
+    "Neither matches: each implementation requires the terms to occur together in one field.",
+    "Only PostgreSQL matches: its combined vector can satisfy the required terms across fields.",
+    "Only Elasticsearch matches: its title boost lets one required term stand in for both."
+   ],
+   "answer": 2,
+   "explanation": "PostgreSQL matches both terms against a vector that combines title and description. Elasticsearch's `best_fields` query applies `operator: and` separately to each field, so at least one field must contain both analyzed terms."
+  },
+  {
+   "q": "The PostgreSQL query uses the GIN index, yet a common search is slow with `ORDER BY score DESC LIMIT 20`. Why can the limit fail to keep ranking work small?",
+   "options": [
+    "The index returns candidates without score order, so many eligible rows may still need scoring.",
+    "The index returns unweighted vectors, so PostgreSQL must reanalyze each candidate's title and description.",
+    "The index ranks all books before PostgreSQL can apply the language and publication filters.",
+    "The index returns a separate score per term, so PostgreSQL must reconcile the scores afterward."
+   ],
+   "answer": 0,
+   "explanation": "GIN helps find rows that match the terms. It does not supply rows in `ts_rank` order, so PostgreSQL may need to calculate scores for many eligible rows to choose the top 20."
+  },
+  {
+   "q": "Two published English books match `running shoes`: one matches both terms in its title, the other in its description. Why is it wrong to assert that `title^3` guarantees the title match ranks first?",
+   "options": [
+    "The coordinator discards field boosts when it merges scored hits from different shards.",
+    "The title boost applies only when the title and description both match the query.",
+    "The language and publication filters can add enough score to reverse the field preference.",
+    "The title boost scales a field's contribution, while BM25 still uses other scoring signals."
+   ],
+   "answer": 3,
+   "explanation": "A field boost is not a rule that sorts title matches ahead of description matches. BM25 signals such as term frequency, document frequency, and field length can still affect the ordering."
+  },
+  {
+   "q": "A reader submits `running OR shoes` to the Java service. The service sends it as the `query` value of `multi_match` with `operator: and`. How does the typed `OR` affect the request?",
+   "options": [
+    "It overrides `operator: and` because Boolean operators in the input take precedence.",
+    "It remains input to text analysis and does not change the configured Boolean operator.",
+    "It is removed by `RestClient` before serialization, leaving only the two search terms.",
+    "It makes the query treat the entire input as a single literal phrase."
+   ],
+   "answer": 1,
+   "explanation": "The application builds the query structure and inserts user text as a value. The analyzer may transform or discard tokens, but typing `OR` does not turn the request into a Boolean expression supplied by the reader."
+  },
+  {
+   "q": "Book `42` appears lower than expected in the production results. Which diagnostic reproduces the scoring conditions for that specific hit?",
+   "options": [
+    "Run `_explain` for `42` with the exact `query` object from the application request.",
+    "Run `_analyze` with the title mapping and inspect the terms produced from the input.",
+    "Run a profiled search with `size: 1` and compare the shard execution times.",
+    "Run `_explain` for `42` with a title-only `match` query using the same input."
+   ],
+   "answer": 0,
+   "explanation": "`_explain` describes how a particular document matches and scores. Using the application's actual `query` object preserves its field boosts, matching rules, and filters; a title-only query answers a narrower question."
+  },
+  {
+   "q": "The worker gets a successful response for revision `8` and records delivery. An immediate search against the same index still shows revision `7`'s title. What can explain this without a delivery failure?",
+   "options": [
+    "The old title stays searchable until a merge physically removes the prior document.",
+    "The coordinator scores both revisions and can rank the old title above the new one.",
+    "The shard acknowledges the write before a refresh makes the replacement visible to search.",
+    "The new revision stays hidden until the worker also commits the delivery timestamp to Elasticsearch."
+   ],
+   "answer": 2,
+   "explanation": "A successful write can precede search visibility. Refresh makes the replacement visible to a new searcher; a later segment merge is not required for that visibility change."
+  },
+  {
+   "q": "The application requests 20 hits from an index with several shards and asks for only `title` from `_source`. When are the book sources fetched?",
+   "options": [
+    "Before shard scoring starts, each shard fetches sources to evaluate text matches and filters.",
+    "After global winners are chosen, the shards fetch sources for the winning documents they hold.",
+    "After local ranking finishes, every shard fetches sources for all its local winners.",
+    "After global winners are chosen, the coordinator reads their sources directly from PostgreSQL."
+   ],
+   "answer": 1,
+   "explanation": "The query phase sends local candidate IDs and scores to the coordinator without loading their sources. The fetch phase asks shards for the globally selected hits and returns the requested source fields."
+  },
+  {
+   "q": "An after-commit callback sends a catalog edit to Elasticsearch. A crash between the database commit and the callback can lose the update. Which change closes that gap without making catalog commits depend on Elasticsearch?",
+   "options": [
+    "Queue the indexing request in memory from the callback and retry transient failures there.",
+    "Send the indexing request before committing the catalog edit and retry failed writes asynchronously.",
+    "Insert the outbox event from the callback in a separate transaction before contacting Elasticsearch.",
+    "Insert the outbox event in the catalog transaction and let a worker deliver it afterward."
+   ],
+   "answer": 3,
+   "explanation": "The catalog change and outbox event must commit together. An outbox insert from a callback is durable once committed, but a crash before that insert can still lose the work."
+  },
+  {
+   "q": "Elasticsearch accepts external version `8`, but the worker crashes before marking it delivered. After restart, retries of revisions `7` and `8` both return the expected version conflict for that book. What should the worker do?",
+   "options": [
+    "Mark revision `8` delivered and keep retrying revision `7` with its original version.",
+    "Mark both events delivered because the destination already accepted at least those revisions.",
+    "Keep both events pending until a refresh makes the accepted revision searchable.",
+    "Mark revision `7` delivered and resend revision `8` with a higher version."
+   ],
+   "answer": 1,
+   "explanation": "Strict external versioning rejects versions equal to or below the stored version. Under the lesson's writer contract, these specific conflicts mean neither event needs another write. Delivery completion does not require a refresh."
+  },
+  {
+   "q": "Elasticsearch holds revision `6`. A worker processing event `7` reads the current PostgreSQL row at revision `8` and submits that row's valid payload with external version `7`. What can happen?",
+   "options": [
+    "Elasticsearch rejects the write because the requested version is behind the current catalog revision.",
+    "Elasticsearch accepts the write but assigns version `8` based on the newer catalog payload.",
+    "Elasticsearch accepts revision `8`'s fields under version `7`, breaking the payload-to-revision contract.",
+    "Elasticsearch stores revision `7`'s event payload because external versioning identifies that outbox event."
+   ],
+   "answer": 2,
+   "explanation": "Elasticsearch compares the supplied version with its own stored version, not with PostgreSQL. Version `7` is newer than `6`, so the destination can accept the wrong payload for that revision."
+  }
+ ]
+}

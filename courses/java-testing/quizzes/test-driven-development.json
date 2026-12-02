@@ -1,0 +1,115 @@
+{
+ "title": "Test-Driven Development Quiz",
+ "questions": [
+  {
+   "q": "The replay test runs against `UntrackedReservations` with five units in stock and reserves two units on each call. What happens when JUnit reaches the assertions?",
+   "options": [
+    "The receipts are numbered 1 and 2; three units remain, but the stock assertion does not run.",
+    "The receipts are numbered 1 and 2; one unit remains, and the stock assertion also fails.",
+    "The receipts are numbered 1 and 2; one unit remains, but the stock assertion does not run.",
+    "Both receipts are numbered 1; one unit remains, and only the stock assertion fails."
+   ],
+   "answer": 2,
+   "explanation": "Both calls deduct stock and allocate a new receipt. The receipt comparison fails first, so JUnit never runs the assertion that would expose the second deduction."
+  },
+  {
+   "q": "A first fix uses the correct `(accountId, requestId)` key but returns the saved receipt on every hit without comparing request values. Which of the four finished tests fail?",
+   "options": [
+    "Only the changed-quantity and changed-SKU tests.",
+    "Only the changed-SKU and identical-replay tests.",
+    "Only the identical-replay and different-accounts tests.",
+    "Only the changed-quantity and different-accounts tests."
+   ],
+   "answer": 0,
+   "explanation": "The composite key still keeps accounts separate, and a true replay gets the right receipt without another deduction. Both changed-input tests fail because they expect a conflict and none is thrown."
+  },
+  {
+   "q": "Suppose `completed` is keyed only by `requestId`, but the service still compares the entire `ReservationRequest` on a hit. What happens on the second call in `differentAccountsCanUseTheSameRequestId`?",
+   "options": [
+    "It returns the original receipt, and three units remain.",
+    "It throws a request conflict, and one unit remains.",
+    "It returns a new receipt, and one unit remains.",
+    "It throws a request conflict, and three units remain."
+   ],
+   "answer": 3,
+   "explanation": "The narrower key finds the first account's request. The full record comparison detects the different account and rejects the call before it reaches the stock write."
+  },
+  {
+   "q": "A developer simplifies the identical-replay test by passing the very same `ReservationRequest` object to both calls. Which bug could now pass all four tests, even though the original suite would catch it?",
+   "options": [
+    "Deducting inventory again while returning the original receipt on replay.",
+    "Comparing the incoming and saved request objects by reference identity.",
+    "Using the request ID alone to look up a completed reservation.",
+    "Accepting a changed quantity on replay without changing the stock count."
+   ],
+   "answer": 1,
+   "explanation": "A reused object has the same identity both times. Two independently constructed requests with equal values expose an implementation that incorrectly requires the very same object."
+  },
+  {
+   "q": "A refactor moves the stock sufficiency check ahead of the replay lookup but leaves the stock write where it was. Which example distinguishes that refactor from the finished service?",
+   "options": [
+    "Reserve the last two units, then replay with the same fields.",
+    "Reserve the last two units, then submit an otherwise identical request under a new ID.",
+    "Reserve two of five units, then replay with the same fields.",
+    "Reserve two of five units, then replay under the same ID with a smaller quantity."
+   ],
+   "answer": 0,
+   "explanation": "The finished service returns the saved receipt even when no stock remains. Moving the stock check ahead of replay handling makes that same call fail with insufficient stock."
+  },
+  {
+   "q": "Which sequence correctly separates discovery from execution in the Maven replay-test run?",
+   "options": [
+    "Jupiter creates the fixture during discovery; the Platform builds the `TestPlan` after the assertions run.",
+    "The Platform creates the fixture during discovery; Jupiter adds the test descriptors after executing the method.",
+    "Jupiter returns descriptors during discovery; the test body creates its service and stock map during execution.",
+    "Jupiter invokes the method during discovery; the Platform reuses the resulting fixture during execution."
+   ],
+   "answer": 2,
+   "explanation": "Discovery identifies the test and its place in the test tree. The reservation service and opening stock are local to the test body, so they are created only when Jupiter runs it."
+  },
+  {
+   "q": "All four Java tests pass with Jupiter configured to run test methods in parallel. Why does that result still not exercise two callers racing on the same reservation?",
+   "options": [
+    "The methods share a service, but concurrent calls use separate request objects and therefore separate keys.",
+    "The methods create separate services, and the calls inside each method still run in sequence.",
+    "The methods share a service, but the test lifecycle restores opening stock between the two calls.",
+    "The methods share inventory, but Jupiter serializes calls that use the same account and request ID."
+   ],
+   "answer": 1,
+   "explanation": "Parallel method scheduling does not split a method's synchronous calls across threads. Each method also creates its own maps, so the methods cannot race on shared reservation state."
+  },
+  {
+   "q": "An adapter uses `UPDATE inventory SET available = $2 WHERE sku = $1 AND available >= $3`. Here `$2` is the remainder computed from an earlier read and `$3` is the requested quantity. Two distinct requests for two units both read five before either update. What happens if both statements complete and commit?",
+   "options": [
+    "Both updates affect a row, and the inventory ends at one unit.",
+    "Only one update affects a row, and the inventory ends at one unit.",
+    "Only one update affects a row, and the inventory ends at three units.",
+    "Both updates affect a row, and the inventory ends at three units."
+   ],
+   "answer": 3,
+   "explanation": "Both callers bind three as the replacement count. After the first write, three still meets the second statement's condition, so the second write overwrites three with three instead of subtracting two."
+  },
+  {
+   "q": "Under PostgreSQL `READ COMMITTED`, a claim starts while a competing insert is uncommitted. The competing transaction commits, and `ON CONFLICT DO NOTHING RETURNING` returns no row. How should the losing adapter read the saved result?",
+   "options": [
+    "Read it within the original statement, whose snapshot refreshes after the competing commit.",
+    "Issue a separate `SELECT` in the same transaction to get a fresh statement snapshot.",
+    "Open another transaction because the losing transaction's snapshot was fixed when it began.",
+    "Retry the claim statement because `DO NOTHING RETURNING` returns the existing receipt on conflict."
+   ],
+   "answer": 1,
+   "explanation": "The conflicting insert can prevent the claim without being visible in the claim statement's original snapshot. At `READ COMMITTED`, a subsequent statement gets a fresh snapshot and can see the winner's committed receipt."
+  },
+  {
+   "q": "An adapter reports insufficient stock but accidentally commits the unfinished request claim. Which follow-up best exposes the bug without inspecting the request table?",
+   "options": [
+    "Check stock immediately after the failure; expect the opening count to remain unchanged.",
+    "Restock and submit a different request ID; expect a receipt and one deduction.",
+    "Restock and retry the original request; expect a receipt and one deduction.",
+    "Before restocking, submit a different request ID; expect another insufficient-stock failure."
+   ],
+   "answer": 2,
+   "explanation": "The original key must remain available after a failed attempt. Retrying that key after restocking exposes a stale claim that prevents the adapter from completing a reservation normally."
+  }
+ ]
+}
