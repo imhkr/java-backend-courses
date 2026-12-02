@@ -196,7 +196,7 @@ const Features = (() => {
   fab.className = 'hl-ui fab'; fab.textContent = 'Ask AI'; fab.hidden = true;
   const panel = document.createElement('aside');
   panel.className = 'hl-ui chat'; panel.hidden = true;
-  panel.innerHTML = `<div class="chat-resize" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0" title="Drag to resize"></div><header><b>AI Tutor</b><span id="chatScope"></span><button id="chatExpand" title="Full screen" aria-label="Full screen chat" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button id="chatDelete" title="Delete this chat" aria-label="Delete this chat"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button id="chatClose" title="Close">&times;</button></header>
+  panel.innerHTML = `<div class="chat-resize" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0" title="Drag to resize"></div><header><b>AI Tutor</b><span id="chatScope"></span><button id="chatReset" title="Reset to default size" aria-label="Reset chat to default size"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button id="chatExpand" title="Full screen" aria-label="Full screen chat" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button id="chatDelete" title="Delete this chat" aria-label="Delete this chat"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button id="chatClose" title="Close">&times;</button></header>
     <div id="chatLog"></div>
     <div id="chatQuote" hidden></div>
     <form id="chatForm"><textarea id="chatIn" rows="2" placeholder="Ask about this lesson..."></textarea><button class="btn">Send</button></form>`;
@@ -231,6 +231,14 @@ const Features = (() => {
     const up = ev => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); panel.classList.remove('resizing'); setWidth(innerWidth - ev.clientX - 16, true); };
     grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up);
   });
+  // back to the default width, and out of full screen
+  const resetSize = () => {
+    document.documentElement.style.removeProperty('--chat-w');
+    try { localStorage.removeItem('chatW'); } catch { /* storage blocked */ }
+    expand(false);
+  };
+  panel.querySelector('#chatReset').onclick = resetSize;
+  grip.addEventListener('dblclick', resetSize);
   grip.addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
