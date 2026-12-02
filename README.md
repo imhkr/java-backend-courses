@@ -1,62 +1,96 @@
 # Java Backend Courses
 
-Original courses on Spring Framework, Spring Boot, JPA/Hibernate, and Spring Cloud (Eureka etc.),
-laid out like AlgoMaster's course pages (roadmap grid, chapters, lessons, 10-question quizzes).
+A private study site for Java backend, SDE and AI engineer interview preparation: 20 courses and 588 lessons, each
+with diagrams, an "Under the Hood" section, a quiz and 15 interview questions.
 
-Run: `cd server && npm install && npm start`, then open http://localhost:8000
+Live: https://java-backend-courses.javabackend-server.workers.dev (password protected)
 
-- `docs/FORMAT.md` lesson format spec
-- `docs/validate.py` format check
-- `docs/gen_roadmaps.py` regenerates `courses/*/course.json` (chapter and lesson list)
-- `courses/<course>/{lessons,quizzes,interview,thumbs}/<slug>.*` lesson content
+The lessons are AI-written. They went through format, Java compile and YAML checks, an AI fact-check review and an
+AI overview rating, but code was not run and most lessons have not been read by a person. Treat them as study notes.
 
-## Generating lessons
+## Learning path
+
+1. **Foundations:** Core Java, Git/Maven/Gradle, SQL, Web and networking
+2. **Spring core:** Spring Framework, Spring Boot, JPA/Hibernate, Spring Security, Testing
+3. **Design and data at scale:** Design patterns, Redis, Kafka
+4. **Distributed systems and AI:** Spring Cloud and microservices, Spring AI
+5. **Ship and run it:** Linux, Docker, Kubernetes, GitHub Actions, Observability, AWS
+
+## Features
+
+**Reading**
+- Dashboard with stages, progress and "continue where you left off"
+- Collapsible sidebar with completion ticks
+- Text size A− / A+, and focus mode (button or `F`, `Esc` leaves)
+- Search across the full text of all lessons (`/`), with quoted phrases
+
+**Highlights and revision**
+- 8 highlight colors: yellow, green, blue, pink, orange, purple, teal, red
+- Notes on any highlight
+- Revision sheet per course: all highlights and notes, print or save as PDF
+
+**AI tutor**
+- A separate chat for each lesson, kept until you delete it
+- Delete a single message or the whole chat
+- Draws diagrams in answers
+- Resize by dragging the left edge, reset size, full screen
+
+**Practice**
+- Quizzes that keep your answers and best score
+- Interview practice: a missed question returns in 10 minutes, a known one after 1, 3, 7, 16 and then 35 days
+
+## Accounts
+
+The live site has one admin and optional friend accounts. Everyone sees the lessons. Chats, highlights, notes and
+progress are private to each account.
+
+- **Admin:** any user name with `SITE_PASSWORD`
+- **Friend:** their own user name and password
+
+Manage friends from `server/`, then publish:
 
 ```bash
-tools/batch.sh          # 5 hour batch
+node --env-file=.env user.mjs add rahul      # new password is copied to the clipboard
+node --env-file=.env user.mjs remove rahul   # their saved data is kept
+node --env-file=.env user.mjs list
+./deploy.sh
 ```
 
-Needs JDK 25, Maven, a signed-in `mlai` CLI, and `HMS_*` / `TOKENHARBOR_*` keys in `server/.env`.
-Main Java stacks: `mlai` Sol writes the lesson body and `mlai` Opus fact-checks it with web lookup, while the account's
-100 daily task starts last. DeepSeek writes everything else, takes over when they run out, and reviews with a second
-call confirming each correction. Format, `javac` and YAML checks run locally.
-Findings go to `tools/audit-report.md`.
+Friends use the admin's AI keys for chat. Do not share one browser between accounts: completed-lesson ticks stored
+in the browser are copied into whoever signs in. The local server has no accounts; it is always the admin.
 
-`tools/coverage.json` lists points a lesson must cover (taken as topics from the owner's class notes, in our own
-words; the notes are not in the repo). Editing a list rebuilds that lesson.
+## Run locally
 
-It skips finished lessons, so rerun it after a quota stop. `tools/status.json` records the
-models used and anything still failing (`needs-fix`). Generated lessons are compile checked only:
-nothing is executed and no person has read most of them. Treat them as study notes, not as an authority.
-
-## AI tutor and highlights (needs the Node server)
+```bash
+cd server && npm install && npm start     # http://localhost:8000, this Mac only
 ```
-cd server && npm install && npm start     # http://localhost:8000
+
+Settings are in `server/.env` (git-ignored): AI keys (`COARENA_*`, `TOKENHARBOR_*`), `MONGODB_URI`, `SITE_PASSWORD`,
+`SITE_USERS`. Without `MONGODB_URI`, data is saved as JSON files in `server/data/`.
+
+## Deploy
+
+Cloudflare Workers free plan with MongoDB Atlas. Run `server/deploy.sh`. Details, rollback and checks are in
+[DEPLOY.md](DEPLOY.md).
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `courses/<course>/` | `lessons/`, `quizzes/`, `interview/`, `thumbs/`, `course.json`; order is in `courses/index.json` |
+| `site/`, `index.html` | the web app, no build step |
+| `server/` | local server, Cloudflare Worker, shared API (`api.js`), deploy and account scripts |
+| `tools/` | lesson generation, review and search index |
+
+## Lesson tools
+
+```bash
+tools/batch.sh [hours]                                                  # write and review pending lessons
+node --env-file=server/.env tools/generate.mjs --progress               # status
+node --env-file=server/.env tools/generate.mjs --only course/slug       # rebuild one lesson
+node --env-file=server/.env tools/generate.mjs --new-quiz course/slug   # rewrite only a quiz
+node --env-file=server/.env tools/generate.mjs --overview               # rate every lesson -> tools/overview-report.md
+node --env-file=server/.env tools/generate.mjs --improve                # revise lessons rated WEAK
 ```
-- `server/.env` holds the AI keys (Coarena, rotated, then TokenHarbor as fallback) and `MONGODB_URI`. It is git-ignored.
-- Without `MONGODB_URI`, highlights are saved to `server/data/highlights.json` and AI chats to `server/data/chats.json`. Put your Atlas connection string there to use MongoDB.
-- Each lesson has its own chat. Nothing removes it except the delete icon in the chat panel.
-- Completed ticks, quiz answers and interview practice ratings are saved too (`site/progress.js`, `/api/progress`).
-- `#/practice`: interview questions from completed lessons or a whole course; a missed one returns in 10 minutes,
-  a known one after 1, 3, 7, 16 and then 35 days.
-- There is one owner: every browser sees the same highlights and chats. The local server has no password, so it
-  listens on this Mac only. `server/api.js` holds the routes for both the local server and Cloudflare.
 
-## Private live site on Cloudflare (free plan)
-
-`server/worker.js` asks for a password (`SITE_PASSWORD`, 16+ characters) on every request and serves only
-`index.html`, `site/` and `courses/` (copied to `server/dist/public` by `build.mjs`). Chats stay in MongoDB.
-Do not click "Upgrade to Workers Paid": on the free plan a limit gives an error, not a bill.
-
-The plan, first deploy and later updates are in [DEPLOY.md](DEPLOY.md): `server/deploy.sh`.
-
-## Run the rewrite in batches
-
-    tools/batch.sh          # 5 hour batch; tools/batch.sh 2 for 2 hours
-    node --env-file=server/.env tools/generate.mjs --progress
-
-Finished lessons are saved as they complete, so the Mac can be shut down between batches. A shutdown during a batch loses only the lessons then in progress.
-
-## Courses
-
-`tools/add_courses.py` and `tools/fill_gaps.py` add the courses and topics beyond Spring and JPA.
+Generation needs JDK 25, Maven and the model CLIs and keys it uses. `--overview` and `--improve` spend paid credits.
