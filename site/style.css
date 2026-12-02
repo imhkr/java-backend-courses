@@ -269,3 +269,14 @@ mark.sr{background:rgba(250,204,21,.3);color:inherit;border-radius:2px;padding:0
 .chat.expanded .chat-resize{display:none}
 @media(max-width:700px){.chat-resize{display:none}}
 .msg.user{padding-right:36px}
+
+/* extra highlight colours */
+.hl-orange{background:rgba(251,146,60,.30)}.selbar .dot.hl-orange,.notepop .dot.hl-orange{background:#fb923c}
+.hlrow .q-orange,.rv-orange,.notepop[data-color=orange] .np-quote{border-color:#fb923c}
+.hl-purple{background:rgba(167,139,250,.30)}.selbar .dot.hl-purple,.notepop .dot.hl-purple{background:#a78bfa}
+.hlrow .q-purple,.rv-purple,.notepop[data-color=purple] .np-quote{border-color:#a78bfa}
+.hl-teal{background:rgba(45,212,191,.30)}.selbar .dot.hl-teal,.notepop .dot.hl-teal{background:#2dd4bf}
+.hlrow .q-teal,.rv-teal,.notepop[data-color=teal] .np-quote{border-color:#2dd4bf}
+.hl-red{background:rgba(248,113,113,.30)}.selbar .dot.hl-red,.notepop .dot.hl-red{background:#f87171}
+.hlrow .q-red,.rv-red,.notepop[data-color=red] .np-quote{border-color:#f87171}
+@media(max-width:480px){.selbar{flex-wrap:wrap;max-width:calc(100vw - 16px)}}

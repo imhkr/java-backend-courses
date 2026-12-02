@@ -6,20 +6,30 @@ import { mongoStore } from './mongo-store.js';
 
 const MIN_PASSWORD = 16;
 
-async function authorized(request, password) {
+// Returns the account behind the password: 'owner' for the site password (any user name), 'u-<name>' for a friend in
+// SITE_USERS ("name:password,name2:password"; that user name only), or null.
+async function account(request, env) {
   const [scheme, encoded] = (request.headers.get('authorization') ?? '').split(' ');
-  if (scheme !== 'Basic' || !encoded) return false;
+  if (scheme !== 'Basic' || !encoded) return null;
   let given;
-  try { given = atob(encoded); } catch { return false; }
-  given = given.slice(given.indexOf(':') + 1); // the user name is ignored
+  try { given = atob(encoded); } catch { return null; }
+  const colon = given.indexOf(':');
+  if (colon < 0) return null;
+  const name = given.slice(0, colon).trim().toLowerCase(), password = given.slice(colon + 1);
   const digest = (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return crypto.subtle.timingSafeEqual(await digest(given), await digest(password));
+  const same = async (a, b) => crypto.subtle.timingSafeEqual(await digest(a), await digest(b));
+  for (const entry of (env.SITE_USERS ?? '').split(',')) {
+    const [user, ...rest] = entry.split(':'), theirs = rest.join(':');
+    if (user === name && theirs.length >= MIN_PASSWORD && await same(password, theirs)) return `u-${user}`;
+  }
+  return (await same(password, env.SITE_PASSWORD)) ? 'owner' : null;
 }
 
 export class Api extends DurableObject {
   fetch(request) {
     return this.store().then(store => handleApi(request, {
       store,
+      user: request.headers.get('x-site-user'),
       lessonText: async (course, lesson) => {
         const r = await this.env.ASSETS.fetch(`https://assets.local/courses/${course}/lessons/${lesson}.md`);
         return r.ok ? r.text() : '';
@@ -45,10 +55,15 @@ export default {
     if (!env.SITE_PASSWORD || env.SITE_PASSWORD.length < MIN_PASSWORD) {
       return new Response(`Set the SITE_PASSWORD secret (at least ${MIN_PASSWORD} characters).`, { status: 503 });
     }
-    if (!(await authorized(request, env.SITE_PASSWORD))) {
+    const user = await account(request, env);
+    if (!user) {
       return new Response('Password required.', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="courses", charset="UTF-8"' } });
     }
-    if (new URL(request.url).pathname.startsWith('/api/')) return env.API.get(env.API.idFromName('api')).fetch(request);
+    if (new URL(request.url).pathname.startsWith('/api/')) {
+      const forwarded = new Request(request);
+      forwarded.headers.set('x-site-user', user); // replaces anything the browser sent
+      return env.API.get(env.API.idFromName('api')).fetch(forwarded);
+    }
     return env.ASSETS.fetch(request);
   },
 };

@@ -4,17 +4,18 @@ import { chatStream } from './ai.js';
 const SLUG = /^[a-z0-9-]{1,80}$/;
 // The site has one owner, so every browser and both servers see the same highlights and chats.
 export const OWNER = 'owner';
+const COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'teal', 'red'];
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const empty = (status) => new Response(null, { status });
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-let hits = []; // simple 20 chat questions a minute
-function limited() {
+const hits = new Map(); // user -> recent chat questions; 20 a minute each
+function limited(user) {
   const now = Date.now();
-  hits = hits.filter(t => now - t < 60_000);
-  hits.push(now);
-  return hits.length > 20;
+  const recent = (hits.get(user) ?? []).filter(t => now - t < 60_000);
+  recent.push(now); hits.set(user, recent);
+  return recent.length > 20;
 }
 
 async function readBody(request) {
@@ -48,7 +49,7 @@ async function route(request, deps) {
   const { pathname } = url, method = request.method;
   // Another website cannot send this header without our permission, so it cannot act with a saved password.
   if (!request.headers.get('x-user-id')) return json({ error: 'missing X-User-Id' }, 400);
-  const user = OWNER;
+  const user = deps.user || OWNER; // set by the server after the password check, never by the page
   const course = url.searchParams.get('course') ?? '', lesson = url.searchParams.get('lesson') ?? '';
 
   const one = pathname.match(/^\/api\/highlights\/([A-Za-z0-9-]{1,64})$/);
@@ -57,7 +58,7 @@ async function route(request, deps) {
     if (!b) return json({ error: 'bad body' }, 400);
     const set = {};
     if (typeof b.note === 'string') set.note = str(b.note, 2000);
-    if (['yellow', 'green', 'blue', 'pink'].includes(b.color)) set.color = b.color;
+    if (COLORS.includes(b.color)) set.color = b.color;
     if (!Object.keys(set).length) return json({ error: 'nothing to change' }, 400);
     return empty((await store.update(one[1], user, set)) ? 204 : 404);
   }
@@ -78,7 +79,7 @@ async function route(request, deps) {
       user, course: b.course, lesson: b.lesson, text,
       prefix: str(b.prefix, 80), suffix: str(b.suffix, 80),
       lessonTitle: str(b.lessonTitle, 200), note: str(b.note, 2000),
-      color: ['yellow', 'green', 'blue', 'pink'].includes(b.color) ? b.color : 'yellow',
+      color: COLORS.includes(b.color) ? b.color : 'yellow',
       createdAt: new Date().toISOString(),
     }), 201);
   }
@@ -110,7 +111,7 @@ async function route(request, deps) {
 }
 
 async function chat(request, { store, lessonText, waitUntil }, user) {
-  if (limited()) return json({ error: 'Too many questions, wait a minute.' }, 429);
+  if (limited(user)) return json({ error: 'Too many questions, wait a minute.' }, 429);
   const body = await readBody(request);
   const { course, lesson, selection, messages } = body ?? {};
   if (!SLUG.test(course ?? '') || !SLUG.test(lesson ?? '')) return json({ error: 'bad course/lesson' }, 400);

@@ -56,3 +56,12 @@ The lessons exist only on this Mac until they are committed and pushed to a **pr
 ## Not verified
 
 A real deployment, startup time and CPU use on Cloudflare, and the Atlas connection from Cloudflare's network.
+
+## Friend accounts
+
+You: any user name with `SITE_PASSWORD`. A friend: their own name and password, and only their own chats,
+highlights and progress. They use your AI keys for chat. In `server/`:
+
+    node --env-file=.env user.mjs add rahul      # password goes to the clipboard
+    node --env-file=.env user.mjs remove rahul   # or: list
+    ./deploy.sh

@@ -68,10 +68,12 @@ const Features = (() => {
     }
   }
 
+  const COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'teal', 'red'];
+
   // ---------- selection toolbar ----------
   const bar = document.createElement('div');
   bar.className = 'hl-ui selbar'; bar.hidden = true;
-  bar.innerHTML = `${['yellow', 'green', 'blue', 'pink'].map(c => `<button class="dot hl-${c}" data-c="${c}" title="Highlight"></button>`).join('')}
+  bar.innerHTML = `${COLORS.map(c => `<button class="dot hl-${c}" data-c="${c}" title="Highlight"></button>`).join('')}
     <button data-act="note">Note</button><button data-act="ask">Ask AI</button><button data-act="copy">Copy</button>`;
   document.body.append(bar);
   let pending = null; // { start, end, text }
@@ -92,8 +94,9 @@ const Features = (() => {
     pending = { start: s + lead, end: e - trail, text: full.slice(s + lead, e - trail) };
     const rect = r.getBoundingClientRect();
     bar.style.top = `${rect.top + scrollY - 44}px`;
-    bar.style.left = `${Math.max(8, rect.left + scrollX + rect.width / 2 - 110)}px`;
-    bar.hidden = false;
+    bar.hidden = false; // measured only once visible
+    const w = bar.offsetWidth;
+    bar.style.left = `${Math.max(8, Math.min(rect.left + rect.width / 2 - w / 2, innerWidth - w - 8)) + scrollX}px`;
   }
   document.addEventListener('mouseup', () => setTimeout(onSelect, 0));
   document.addEventListener('keyup', e => { if (e.shiftKey) onSelect(); });
@@ -121,7 +124,6 @@ const Features = (() => {
   });
 
   // ---------- note editor: opens on a highlight ----------
-  const COLORS = ['yellow', 'green', 'blue', 'pink'];
   const pop = document.createElement('div');
   pop.className = 'hl-ui notepop'; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Highlight note');
