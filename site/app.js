@@ -277,7 +277,7 @@ document.querySelector('.fontctl').addEventListener('click', e => {
 });
 applySize();
 
-// Focus mode: only the lesson, full screen where the browser allows it. F toggles, Esc leaves.
+// Focus mode: only the lesson and the Ask AI button, full screen where the browser allows it. F toggles, Esc leaves.
 const focusBtn = document.getElementById('focusBtn');
 const focusOn = () => document.body.classList.contains('focus');
 function setFocus(on) {
