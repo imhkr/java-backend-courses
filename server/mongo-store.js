@@ -21,6 +21,13 @@ export async function mongoStore(uri, dbName = 'javabackend', options = {}) {
     getChat: async (key) => (await chats.findOne(key))?.messages ?? [],
     appendChat: async (key, messages) => { await chats.updateOne(key, { $push: { messages: { $each: messages } }, $set: { updatedAt: new Date().toISOString() } }, { upsert: true }); },
     clearChat: async (key) => { await chats.deleteOne(key); },
+    removeMessage: async (key, index, same) => {
+      const doc = await chats.findOne(key);
+      if (!doc?.messages?.[index] || !same(doc.messages[index])) return false;
+      doc.messages.splice(index, 1);
+      await chats.updateOne({ _id: doc._id }, { $set: { messages: doc.messages, updatedAt: new Date().toISOString() } });
+      return true;
+    },
     listProgress: async (user) => progress.find({ user }, { projection: { _id: 0, user: 0, updatedAt: 0 } }).toArray(),
     putProgress: async (key, data) => { await progress.updateOne(key, { $set: { data, updatedAt: new Date().toISOString() } }, { upsert: true }); },
     close: () => client.close(),

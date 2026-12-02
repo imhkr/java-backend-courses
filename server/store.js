@@ -38,6 +38,14 @@ export async function createStore() {
       await chat.save();
     },
     clearChat: async (key) => { chat.rows = chat.rows.filter(r => !match(r, key)); await chat.save(); },
+    removeMessage: async (key, index, same) => {
+      const row = chat.rows.find(r => match(r, key));
+      if (!row?.messages[index] || !same(row.messages[index])) return false;
+      row.messages.splice(index, 1);
+      row.updatedAt = new Date().toISOString();
+      await chat.save();
+      return true;
+    },
     listProgress: async (user) => prog.rows.filter(r => r.user === user).map(({ user: _u, updatedAt: _t, ...r }) => r),
     putProgress: async (key, data) => {
       let row = prog.rows.find(r => match(r, key));

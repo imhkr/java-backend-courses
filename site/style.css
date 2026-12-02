@@ -39,7 +39,7 @@ body.side-closed .sidetoggle{float:none;margin:0 auto}
 body.side-closed .sidetoggle svg{transform:rotate(180deg)}
 @media(min-width:861px){body.side-closed .layout{grid-template-columns:48px minmax(0,1fr)}}
 /* room for the chat panel, only on screens wide enough to share */
-@media(min-width:1100px){body.chat-open .main{padding-right:452px}}
+@media(min-width:1100px){body.chat-open .main{padding-right:calc(var(--chat-w,420px) + 32px)}}
 .main{padding:28px}
 .start{display:flex;gap:16px;margin-bottom:18px}
 .box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
@@ -113,7 +113,7 @@ mark.hl.noted{text-decoration:underline dotted;text-decoration-thickness:2px;tex
 /* chat */
 .fab{position:fixed;right:24px;bottom:24px;z-index:20;background:var(--green);color:#000;border:0;border-radius:99px;padding:12px 18px;font-weight:700;cursor:pointer;box-shadow:0 6px 24px #000a}
 .fab[hidden],.chat[hidden]{display:none}
-.chat{position:fixed;right:16px;bottom:16px;top:72px;width:min(420px,calc(100vw - 32px));z-index:25;background:#101010;border:1px solid #2c2c2c;border-radius:14px;display:flex;flex-direction:column;box-shadow:0 10px 40px #000c}
+.chat{position:fixed;right:16px;bottom:16px;top:72px;width:min(var(--chat-w,420px),calc(100vw - 32px));z-index:25;background:#101010;border:1px solid #2c2c2c;border-radius:14px;display:flex;flex-direction:column;box-shadow:0 10px 40px #000c}
 .chat header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .chat header button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer}
 .chat header #chatExpand{display:flex;padding:4px}
@@ -174,7 +174,7 @@ body.focus .topbar{position:fixed;top:10px;right:14px;left:auto;width:auto;heigh
 body.focus .topbar:hover,body.focus .topbar:focus-within{opacity:1}
 body.focus .layout{display:block;min-height:100vh}
 body.focus .main{max-width:none;margin:0;padding:64px max(24px,4vw) 80px}
-@media(min-width:1100px){body.focus.chat-open .main{padding-right:452px}} /* the open chat sits beside the text */
+@media(min-width:1100px){body.focus.chat-open .main{padding-right:calc(var(--chat-w,420px) + 32px)}} /* the open chat sits beside the text */
 
 /* wide sequence diagrams scroll sideways at readable size instead of shrinking */
 .mermaid{overflow-x:auto}.mermaid svg[aria-roledescription="sequence"]{max-width:none}
@@ -254,3 +254,17 @@ mark.sr{background:rgba(250,204,21,.3);color:inherit;border-radius:2px;padding:0
   .rv-chapter h2{border-color:#bbb}
 }
 #lessonBody h1,#lessonBody h2,#lessonBody h3,#lessonBody h4{scroll-margin-top:72px}
+
+/* chat: delete one message, resize by the left edge */
+.msg{position:relative}
+.msgdel{position:absolute;top:4px;right:4px;display:flex;align-items:center;gap:4px;background:#1a1a1a;border:1px solid #2c2c2c;color:var(--muted);border-radius:6px;padding:4px;cursor:pointer;opacity:0;transition:opacity .15s;font-size:12px}
+.msg:hover .msgdel,.msgdel:focus-visible,.msgdel.confirm{opacity:1}
+.msgdel:hover{color:var(--text)}.msgdel.confirm{color:#fca5a5;border-color:#7f1d1d;background:#1f1010;padding:3px 8px}
+.msg.assistant{padding-right:30px}
+@media(hover:none){.msgdel{opacity:.7}}
+.chat-resize{position:absolute;left:-5px;top:14px;bottom:14px;width:10px;cursor:ew-resize;z-index:2;border-radius:6px}
+.chat-resize:hover,.chat-resize:focus-visible,.chat.resizing .chat-resize{background:linear-gradient(90deg,transparent 4px,#22c55e 4px,#22c55e 6px,transparent 6px);outline:none}
+.chat.resizing{user-select:none;transition:none}
+.chat.expanded .chat-resize{display:none}
+@media(max-width:700px){.chat-resize{display:none}}
+.msg.user{padding-right:36px}

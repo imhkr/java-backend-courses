@@ -196,7 +196,7 @@ const Features = (() => {
   fab.className = 'hl-ui fab'; fab.textContent = 'Ask AI'; fab.hidden = true;
   const panel = document.createElement('aside');
   panel.className = 'hl-ui chat'; panel.hidden = true;
-  panel.innerHTML = `<header><b>AI Tutor</b><span id="chatScope"></span><button id="chatExpand" title="Full screen" aria-label="Full screen chat" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button id="chatDelete" title="Delete this chat" aria-label="Delete this chat"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button id="chatClose" title="Close">&times;</button></header>
+  panel.innerHTML = `<div class="chat-resize" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0" title="Drag to resize"></div><header><b>AI Tutor</b><span id="chatScope"></span><button id="chatExpand" title="Full screen" aria-label="Full screen chat" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button id="chatDelete" title="Delete this chat" aria-label="Delete this chat"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button id="chatClose" title="Close">&times;</button></header>
     <div id="chatLog"></div>
     <div id="chatQuote" hidden></div>
     <form id="chatForm"><textarea id="chatIn" rows="2" placeholder="Ask about this lesson..."></textarea><button class="btn">Send</button></form>`;
@@ -218,6 +218,24 @@ const Features = (() => {
   function showPanel(open) { panel.hidden = !open; document.body.classList.toggle('chat-open', open); if (!open) expand(false); }
   // full-screen chat: the panel covers the page; the button or Esc brings it back to the side
   const expandBtn = panel.querySelector('#chatExpand');
+  const grip = panel.querySelector('.chat-resize');
+  const setWidth = (w, save) => {
+    w = Math.round(Math.min(Math.max(w, 320), innerWidth * 0.85));
+    document.documentElement.style.setProperty('--chat-w', `${w}px`);
+    if (save) try { localStorage.setItem('chatW', w); } catch { /* storage blocked */ }
+  };
+  try { const w = Number(localStorage.getItem('chatW')); if (w) setWidth(w); } catch { /* storage blocked */ }
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); panel.classList.add('resizing');
+    const move = ev => setWidth(innerWidth - ev.clientX - 16);
+    const up = ev => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); panel.classList.remove('resizing'); setWidth(innerWidth - ev.clientX - 16, true); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up);
+  });
+  grip.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    setWidth(panel.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 40 : -40), true);
+  });
   const COLLAPSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
   function expand(on) {
     panel.classList.toggle('expanded', on);
@@ -254,10 +272,26 @@ const Features = (() => {
       return null;
     }
   }
+  // Deleting one message: the first click asks, a second click within 3 seconds deletes.
+  log.addEventListener('click', async e => {
+    const b = e.target.closest('.msgdel'); if (!b || !ctx) return;
+    const c = ctx, h = chatOf(c), i = Number(b.dataset.del), m = h[i];
+    if (!m || busy.has(keyOf(c))) return;
+    if (!b.classList.contains('confirm')) {
+      b.classList.add('confirm'); b.textContent = 'Delete?';
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('confirm'); b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>'; } }, 3000);
+      return;
+    }
+    const r = await api(`${chatUrl(c)}&index=${i}&role=${m.role}&len=${m.content.length}`, { method: 'DELETE' }).catch(() => null);
+    if (r?.status === 409) { delete chats[keyOf(c)]; delete loads[keyOf(c)]; await loadChat(c); renderLog(); return toast('The chat changed. Reloaded it, try again.'); }
+    if (!r?.ok) return toast('Could not delete. Is the server running?');
+    h.splice(i, 1);
+    renderLog();
+  });
   function renderLog() {
     if (!ctx) return; // the reader left the lesson while an answer was arriving
     const h = chatOf(ctx);
-    log.innerHTML = h.length ? h.map(m => `<div class="msg ${m.role}${m.streaming ? ' streaming' : ''}">${m.role === 'assistant' ? marked.parse(m.content || '…') : escH(m.content)}</div>`).join('')
+    log.innerHTML = h.length ? h.map((m, i) => `<div class="msg ${m.role}${m.streaming ? ' streaming' : ''}">${m.streaming ? '' : `<button type="button" class="msgdel" data-del="${i}" title="Delete this message" aria-label="Delete this message"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>`}${m.role === 'assistant' ? marked.parse(m.content || '…') : escH(m.content)}</div>`).join('')
       : `<p class="exp">Ask anything about <b>${escH(ctx.title)}</b>. Tip: select text in the lesson and choose "Ask AI", or ask for a diagram.</p>`;
     // diagrams are drawn once the answer is complete; a half-written one would not parse
     log.querySelectorAll('.msg.assistant:not(.streaming) code.language-mermaid').forEach(code => {

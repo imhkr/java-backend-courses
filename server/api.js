@@ -87,6 +87,11 @@ async function route(request, deps) {
     if (!SLUG.test(course) || !SLUG.test(lesson)) return json({ error: 'bad course/lesson' }, 400);
     const key = { user, course, lesson };
     if (method === 'GET') return json(await store.getChat(key));
+    if (url.searchParams.has('index')) { // one message; role and length must still match what the page showed
+      const index = Number(url.searchParams.get('index')), role = url.searchParams.get('role'), len = Number(url.searchParams.get('len'));
+      if (!Number.isInteger(index) || index < 0) return json({ error: 'bad index' }, 400);
+      return empty((await store.removeMessage(key, index, m => m.role === role && m.content.length === len)) ? 204 : 409);
+    }
     await store.clearChat(key);
     return empty(204);
   }
@@ -116,7 +121,9 @@ async function chat(request, { store, lessonText, waitUntil }, user) {
     .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
   const lessonMd = (await lessonText(course, lesson)).slice(0, 24_000);
   const system = [
-    'You are a patient senior Java and Spring engineer tutoring a student on a course site.',
+    'You are a staff-level software engineer with rare, deep expertise across the whole Java backend stack: the JVM, Core Java, Spring, Spring Boot, JPA and Hibernate, Spring Security, Spring Cloud, Spring AI, Kafka, Redis, SQL, Docker, Kubernetes and AWS. You have interviewed hundreds of candidates for senior roles at top tech companies.',
+    'You are tutoring a student on a course site who is preparing for Java backend SDE and AI engineer interviews. Be precise and current; explain what really happens under the hood when it matters; when useful, name the follow-up an interviewer would ask next and the common wrong answer. Stay patient and clear.',
+    'Do not claim to work for any named company.',
     'Target versions: Java 25, Spring Boot 4.2, Spring Framework 7.1, Hibernate 7.4, Jakarta EE 11, Spring Cloud 2026.0.',
     'Answer the question directly and briefly. Use short code examples in fenced ```java blocks when they help.',
     'Ground answers in the lesson below when relevant. If the question is unrelated to software, politely steer back.',
