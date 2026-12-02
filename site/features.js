@@ -196,7 +196,7 @@ const Features = (() => {
   fab.className = 'hl-ui fab'; fab.textContent = 'Ask AI'; fab.hidden = true;
   const panel = document.createElement('aside');
   panel.className = 'hl-ui chat'; panel.hidden = true;
-  panel.innerHTML = `<header><b>AI Tutor</b><span id="chatScope"></span><button id="chatDelete" title="Delete this chat" aria-label="Delete this chat"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button id="chatClose" title="Close">&times;</button></header>
+  panel.innerHTML = `<header><b>AI Tutor</b><span id="chatScope"></span><button id="chatExpand" title="Full screen" aria-label="Full screen chat" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button id="chatDelete" title="Delete this chat" aria-label="Delete this chat"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button id="chatClose" title="Close">&times;</button></header>
     <div id="chatLog"></div>
     <div id="chatQuote" hidden></div>
     <form id="chatForm"><textarea id="chatIn" rows="2" placeholder="Ask about this lesson..."></textarea><button class="btn">Send</button></form>`;
@@ -215,7 +215,18 @@ const Features = (() => {
     renderLog();
   };
   // the page makes room for the chat only while it is open
-  function showPanel(open) { panel.hidden = !open; document.body.classList.toggle('chat-open', open); }
+  function showPanel(open) { panel.hidden = !open; document.body.classList.toggle('chat-open', open); if (!open) expand(false); }
+  // full-screen chat: the panel covers the page; the button or Esc brings it back to the side
+  const expandBtn = panel.querySelector('#chatExpand');
+  const COLLAPSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
+  function expand(on) {
+    panel.classList.toggle('expanded', on);
+    expandBtn.setAttribute('aria-pressed', on);
+    expandBtn.title = on ? 'Exit full screen' : 'Full screen';
+    expandBtn.innerHTML = on ? COLLAPSE : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  }
+  expandBtn.onclick = () => { expand(!panel.classList.contains('expanded')); input.focus(); };
+  panel.addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('expanded')) { e.stopPropagation(); expand(false); } });
   panel.querySelector('#chatClose').onclick = () => { showPanel(false); fab.hidden = !ctx; };
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); panel.querySelector('#chatForm').requestSubmit(); } });
 
@@ -230,11 +241,35 @@ const Features = (() => {
     renderLog(); input.focus();
     loadChat(ctx).then(renderLog);
   }
+  const diagrams = new Map(); // mermaid source -> svg, or null when it does not parse
+  let diagramNo = 0;
+  async function drawDiagram(src) {
+    try {
+      const { svg } = await mermaid.render(`chatdiagram${diagramNo++}`, src);
+      diagrams.set(src, svg);
+      return svg;
+    } catch {
+      document.querySelectorAll('body > [id^="dchatdiagram"], body > [id^="chatdiagram"]').forEach(x => x.remove()); // mermaid's error box
+      diagrams.set(src, null);
+      return null;
+    }
+  }
   function renderLog() {
     if (!ctx) return; // the reader left the lesson while an answer was arriving
     const h = chatOf(ctx);
-    log.innerHTML = h.length ? h.map(m => `<div class="msg ${m.role}">${m.role === 'assistant' ? marked.parse(m.content || '…') : escH(m.content)}</div>`).join('')
-      : `<p class="exp">Ask anything about <b>${escH(ctx.title)}</b>. Tip: select text in the lesson and choose "Ask AI".</p>`;
+    log.innerHTML = h.length ? h.map(m => `<div class="msg ${m.role}${m.streaming ? ' streaming' : ''}">${m.role === 'assistant' ? marked.parse(m.content || '…') : escH(m.content)}</div>`).join('')
+      : `<p class="exp">Ask anything about <b>${escH(ctx.title)}</b>. Tip: select text in the lesson and choose "Ask AI", or ask for a diagram.</p>`;
+    // diagrams are drawn once the answer is complete; a half-written one would not parse
+    log.querySelectorAll('.msg.assistant:not(.streaming) code.language-mermaid').forEach(code => {
+      const src = code.textContent, pre = code.parentElement;
+      if (diagrams.get(src) === null) return; // could not be drawn: the source stays visible
+      const box = document.createElement('div');
+      box.className = 'mermaid chat-diagram';
+      pre.replaceWith(box);
+      if (diagrams.has(src)) { box.innerHTML = diagrams.get(src); return; }
+      box.textContent = 'Drawing diagram...';
+      drawDiagram(src).then(svg => { if (svg) box.innerHTML = svg; else box.replaceWith(pre); });
+    });
     log.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
     log.scrollTop = log.scrollHeight;
   }
@@ -248,7 +283,7 @@ const Features = (() => {
     await loadChat(c); // the saved messages must be in place before this one is added
     const h = chatOf(c);
     h.push({ role: 'user', content: sel ? `About: "${sel.slice(0, 300)}"\n\n${q}` : q });
-    const answer = { role: 'assistant', content: '' }; h.push(answer);
+    const answer = { role: 'assistant', content: '', streaming: true }; h.push(answer);
     const show = () => { if (ctx && keyOf(ctx) === keyOf(c)) renderLog(); }; // never redraw another lesson's chat
     show();
     try {
@@ -271,8 +306,11 @@ const Features = (() => {
       }
     } catch (err) {
       answer.content = (answer.content ? answer.content + '\n\n' : '') + `_${err.message.includes('Failed to fetch') ? 'Cannot reach the server. Start it with npm start in server/.' : err.message}_`;
-      show();
-    } finally { busy.delete(keyOf(c)); }
+    } finally {
+      delete answer.streaming;
+      busy.delete(keyOf(c));
+      show(); // draws any diagram in the finished answer
+    }
   });
 
   // ---------- hooks used by app.js ----------

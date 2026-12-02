@@ -116,7 +116,8 @@ mark.hl.noted{text-decoration:underline dotted;text-decoration-thickness:2px;tex
 .chat{position:fixed;right:16px;bottom:16px;top:72px;width:min(420px,calc(100vw - 32px));z-index:25;background:#101010;border:1px solid #2c2c2c;border-radius:14px;display:flex;flex-direction:column;box-shadow:0 10px 40px #000c}
 .chat header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .chat header button{margin-left:auto;background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer}
-.chat header #chatDelete{display:flex;padding:4px}
+.chat header #chatExpand{display:flex;padding:4px}
+.chat header #chatDelete{display:flex;padding:4px;margin-left:0}
 .chat header #chatClose{margin-left:0}
 #chatLog{flex:1;overflow:auto;padding:12px 14px;font-size:14px}
 #chatLog pre{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:12.5px}
@@ -203,3 +204,11 @@ body.focus .main{max-width:none;margin:0;padding:64px max(24px,4vw) 80px}
 .tools select:hover,.practice select:hover{border-color:#3a3a3a}
 .tools select:focus-visible,.practice select:focus-visible{outline:2px solid #22c55e;outline-offset:1px}
 select option{background:#111;color:var(--text)}
+
+/* full-screen chat and diagrams in answers */
+.chat.expanded{top:12px;left:12px;right:12px;bottom:12px;width:auto;z-index:45}
+.chat.expanded #chatLog{padding:20px max(20px,calc((100% - 880px) / 2));font-size:15px}
+.chat.expanded #chatForm{padding:12px max(14px,calc((100% - 880px) / 2))}
+.chat.expanded #chatQuote{margin:0 max(14px,calc((100% - 880px) / 2))}
+.chat-diagram{margin:10px 0;padding:12px;font-size:12.5px;color:var(--muted)}
+.chat-diagram svg{max-width:100%;height:auto}

@@ -121,6 +121,9 @@ async function chat(request, { store, lessonText, waitUntil }, user) {
     'Answer the question directly and briefly. Use short code examples in fenced ```java blocks when they help.',
     'Ground answers in the lesson below when relevant. If the question is unrelated to software, politely steer back.',
     'Never invent APIs; if unsure, say so.',
+    'When a picture helps (a flow, a call sequence, an architecture, a lifecycle, a comparison), or the student asks for a diagram, add one diagram as a fenced ```mermaid block: flowchart, sequenceDiagram, classDiagram or stateDiagram-v2. The page renders mermaid as a real picture.',
+    'Never draw diagrams with text characters, box-drawing characters, arrows in a ```text block or ASCII art: always use a ```mermaid block.',
+    'Diagram rules: at most 12 nodes, short labels in double quotes in flowcharts, no ";" inside sequence diagram messages or notes, no participant named after a keyword (loop, alt, opt, end, par, note). Under the diagram, explain it in a few numbered lines.',
     `\n--- CURRENT LESSON (${course}/${lesson}) ---\n${lessonMd || '(lesson not written yet)'}`,
     selection ? `\n--- TEXT THE STUDENT SELECTED ---\n${String(selection).slice(0, 3000)}` : '',
   ].join('\n');
@@ -133,11 +136,12 @@ async function chat(request, { store, lessonText, waitUntil }, user) {
   const answering = (async () => {
     let answer = '';
     try {
-      for await (const delta of chatStream([{ role: 'system', content: system }, ...history], ctrl.signal)) {
+      const info = {};
+      for await (const delta of chatStream([{ role: 'system', content: system }, ...history], ctrl.signal, info)) {
         answer += delta;
         send({ delta });
       }
-      send({ done: true });
+      send({ done: true, model: info.route });
     } catch (e) {
       if (!ctrl.signal.aborted) {
         console.error('[chat]', e.message);

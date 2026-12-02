@@ -16,7 +16,8 @@ const routes = () => {
 };
 routes.n = 0;
 
-export async function* chatStream(messages, signal) {
+// info.route is set to the model that answered
+export async function* chatStream(messages, signal, info = {}) {
   const tried = [];
   for (const r of routes()) {
     let res;
@@ -24,7 +25,7 @@ export async function* chatStream(messages, signal) {
       res = await fetch(`${r.base}/chat/completions`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${r.key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: r.model, messages, stream: true, temperature: 0.3, max_tokens: 1200 }),
+        body: JSON.stringify({ model: r.model, messages, stream: true, temperature: 0.3, max_tokens: 1800 }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
       });
     } catch (e) {
@@ -42,14 +43,14 @@ export async function* chatStream(messages, signal) {
         const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
         if (!line.startsWith('data:')) continue;
         const data = line.slice(5).trim();
-        if (data === '[DONE]') return;
+        if (data === '[DONE]') { info.route = r.model; console.log(`[ai] answered by ${r.name} (${r.model})${tried.length ? ` after ${tried.join(', ')}` : ''}`); return; }
         try {
           const delta = JSON.parse(data).choices?.[0]?.delta?.content;
           if (delta) { sent = true; yield delta; }
         } catch { /* ignore keep-alives / partial frames */ }
       }
     }
-    if (sent) return;
+    if (sent) { info.route = r.model; console.log(`[ai] answered by ${r.name} (${r.model})${tried.length ? ` after ${tried.join(', ')}` : ''}`); return; }
     tried.push(`${r.name}:empty`);
   }
   throw new Error(`all AI routes failed (${tried.join(', ') || 'none configured'})`);
