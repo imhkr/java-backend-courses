@@ -70,7 +70,7 @@ in the browser are copied into whoever signs in. The local server has no account
 cd server && npm install && npm start     # http://localhost:8000, this Mac only
 ```
 
-Settings are in `server/.env` (git-ignored): AI keys (`COARENA_*`, `TOKENHARBOR_*`), `MONGODB_URI`, `SITE_PASSWORD`,
+Settings are in `server/.env` (git-ignored): AI keys (`COARENA_*`, `TOKENHARBOR_*`, and `COURSE_EXPERIENTIAL_KEY` as the last-resort backup), `MONGODB_URI`, `SITE_PASSWORD`,
 `SITE_USERS`. Without `MONGODB_URI`, data is saved as JSON files in `server/data/`.
 
 ## Deploy

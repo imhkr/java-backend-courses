@@ -12,6 +12,9 @@ const routes = () => {
     out.push({ name: 'tokenharbor', base: tBase, key: tKey, model: process.env.TOKENHARBOR_CHAT_MODEL || 'qwen3.7-flash' });
     out.push({ name: 'tokenharbor-fallback', base: tBase, key: tKey, model: 'deepseek-v4.1-flash-1017' });
   }
+  // last resort, free tier: the same model as the main route, on Experiential Labs
+  const x = process.env.COURSE_EXPERIENTIAL_KEY;
+  if (x) out.push({ name: 'experiential', base: 'https://api.experientiallabs.ai/v1', key: x, model: 'gpt-6-luna:free' });
   return out.filter(r => r.base);
 };
 routes.n = 0;
