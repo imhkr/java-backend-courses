@@ -164,7 +164,8 @@ async function tryCli(r, role, prompt, parse) {
 // AgentRouter, a third-party relay, accepts only its listed clients, so it is called through Codex CLI. Every tool is
 // switched off and the sandbox is read-only: its answers can never run anything here. Writes lessons, does a first-pass
 // review of every lesson (the owner's choice), and the final review when no Opus does it.
-const ROUTER = { model: 'gpt-6.2-sol', slots: 4 };
+// gpt-6.2-sol does the work; the backup model is asked only when Sol has failed a task (owner's choice).
+const ROUTER = { model: 'gpt-6.2-sol', backup: 'deepseek-v4.1-flash', slots: 4 };
 const ROUTER_CONFIG = `model = "${ROUTER.model}"
 model_provider = "AgentRouter"
 model_reasoning_effort = "xhigh"
@@ -184,7 +185,7 @@ const routerKeys = (env) => Object.keys(env).filter(k => /^AGENTROUTER_API_KEY(_
 const EXHAUSTED = fileURLToPath(new URL('./router-keys.json', import.meta.url));
 const exhausted = existsSync(EXHAUSTED) ? JSON.parse(readFileSync(EXHAUSTED, 'utf8')) : {};
 const fingerprint = (key) => createHash('sha256').update(key).digest('hex').slice(0, 8);
-const ROUTERS = routerKeys(E).map(name => ({ name, key: E[name], busy: 0, fails: 0, off: exhausted[name]?.id === fingerprint(E[name]) }));
+const ROUTERS = routerKeys(E).map(name => ({ name, key: E[name], busy: 0, fails: 0, off: exhausted[name]?.id === fingerprint(E[name]), dead: exhausted[name]?.id === fingerprint(E[name]) })); // off: no more Sol this run; dead: the key itself is unusable
 // Why a Codex run failed, read from its own error line only: the log also echoes the prompt, which may mention 401 or quota.
 function routerError(log) {
   const line = log.split('\n').filter(l => l.startsWith('ERROR:') && /request id|agentrouter\.org/.test(l)).at(-1) ?? '';
@@ -193,12 +194,13 @@ function routerError(log) {
   return { line: line.replace(/sk-\w+/g, 'sk-***'), kind };
 }
 const freeRouter = () => ROUTERS.filter(k => !k.off && k.busy < ROUTER.slots).sort((a, b) => a.busy - b.busy)[0];
-async function askRouter(k, role, prompt, parse) {
+const routerConfig = (model, role) => ROUTER_CONFIG.replace(ROUTER.model, model).replace('"xhigh"', role === 'overview' ? '"medium"' : '"xhigh"');
+async function askRouter(k, role, prompt, parse, model = ROUTER.model) {
   k.busy++;
   const dir = mkdtempSync(path.join(tmpdir(), 'router-'));
   try {
     mkdirSync(path.join(dir, 'work'));
-    writeFileSync(path.join(dir, 'config.toml'), ROUTER_CONFIG.replace('"xhigh"', role === 'overview' ? '"medium"' : '"xhigh"'));
+    writeFileSync(path.join(dir, 'config.toml'), routerConfig(model, role));
     const out = path.join(dir, 'answer.md');
     const t0 = Date.now();
     const r = await new Promise((done) => {
@@ -214,8 +216,10 @@ async function askRouter(k, role, prompt, parse) {
       // an empty or refused key is off at once; a rate limit just waits; other failures get three chances
       const { line, kind } = routerError(r.log);
       if (kind === 'busy') await sleep(30_000);
-      else if ((kind === 'exhausted' || kind === 'refused' || ++k.fails >= 3) && !k.off) {
+      // a backup model failing says nothing about the key, unless the key itself is empty
+      else if ((kind === 'exhausted' || (model === ROUTER.model && (kind === 'refused' || ++k.fails >= 3))) && !k.off) {
         k.off = true;
+        k.dead ||= kind === 'exhausted' || kind === 'refused';
         console.log(`  ${k.name} ${kind === 'exhausted' ? 'EXHAUSTED' : 'off for this run'}: ${line.slice(0, 160)}`);
         if (kind === 'exhausted') {
           exhausted[k.name] = { id: fingerprint(k.key), at: new Date().toISOString(), why: line.slice(0, 200) };
@@ -225,7 +229,7 @@ async function askRouter(k, role, prompt, parse) {
       throw Object.assign(new Error(line.slice(0, 160) || 'no answer'), { keyOff: k.off });
     }
     k.fails = 0;
-    const u = (usage[`router ${ROUTER.model}`] ??= { calls: 0, chars: 0 }); u.calls++; u.chars += text.length;
+    const u = (usage[`router ${model}`] ??= { calls: 0, chars: 0 }); u.calls++; u.chars += text.length;
     return parse(ended(text));
   } finally { k.busy--; rmSync(dir, { recursive: true, force: true }); }
 }
@@ -237,7 +241,8 @@ function ended(text) {
 }
 
 // null when AgentRouter cannot answer. `wait`: queue for a free key and try twice.
-async function viaRouter(role, prompt, parse, wait) {
+// `used.model` tells the caller which model answered.
+async function viaRouter(role, prompt, parse, wait, used = {}) {
   for (let tries = 0; tries < (wait ? 2 : 1);) {
     const router = freeRouter();
     if (!router) {
@@ -246,12 +251,20 @@ async function viaRouter(role, prompt, parse, wait) {
       continue;
     }
     tries++;
-    try { return await askRouter(router, role, prompt, parse); } catch (e) {
+    try { const answer = await askRouter(router, role, prompt, parse); used.model = ROUTER.model; return answer; } catch (e) {
       console.log(`  AgentRouter failed: ${e.message.slice(0, 160)}`);
       if (e.keyOff) tries--; // a dead key does not use up a try: the next key continues the same task
     }
   }
-  return null;
+  // Sol being down switches keys off for Sol only: the backup can still use a key that works
+  const spare = ROUTERS.filter(k => !k.dead && k.busy < ROUTER.slots).sort((a, b) => a.busy - b.busy)[0];
+  if (!spare) return null;
+  try {
+    const answer = await askRouter(spare, role, prompt, parse, ROUTER.backup);
+    used.model = ROUTER.backup;
+    console.log(`  ${role}: answered by the backup model ${ROUTER.backup}`);
+    return answer;
+  } catch (e) { console.log(`  AgentRouter backup failed: ${e.message.slice(0, 160)}`); return null; }
 }
 
 // `parse` throws on an unusable answer. `core`: Kiro may take over after DeepSeek fails twice.
@@ -729,8 +742,9 @@ Output a line ===ACCEPT=== then the numbers of the corrections to apply, space s
   // No Opus (or not a main-stack lesson): the large model reviews before a smaller one would.
   // A later run still upgrades main-stack lessons with Opus.
   if (!report) {
-    report = await viaRouter('reviewer', brief, parseReview, true);
-    if (report) by = ROUTER.model;
+    const used = {};
+    report = await viaRouter('reviewer', brief, parseReview, true, used);
+    if (report) by = used.model;
   }
   if (!report) report = await ask('reviewer', brief, parseReview);
 
@@ -1066,6 +1080,7 @@ async function selfTest() {
   assert.equal(unlabel('{"q":"Not verified: Why?"}'), '{"q":"Why?"}');
   assert(formatProblems('# T\n## Under the Hood\ntext\n## Next\n', 'T').some(p => p.includes('needs a diagram')));
   assert(!formatProblems('# T\n## Under the Hood\n```mermaid\nflowchart LR\n```\n', 'T').some(p => p.includes('Under the Hood')));
+  assert(routerConfig(ROUTER.backup, 'writer').includes(`model = "${ROUTER.backup}"`) && routerConfig(ROUTER.model, 'overview').includes('"medium"'));
   const ov = parseOverview('VERDICT: OK\nUNDERSTANDING: 4\nINTERVIEW: 3/5\nRELEVANCE: high\nGAPS:\n- idempotency\n- none\nRISKS:\nnone\nSUMMARY: Fine.\n===END===\n');
   assert.deepEqual([ov.verdict, ov.understanding, ov.interview, ov.relevance, ov.gaps, ov.risks, ov.summary], ['OK', 4, 3, 'HIGH', ['idempotency'], [], 'Fine.']);
   assert.throws(() => parseOverview('VERDICT: OK\n===END===\n'));
