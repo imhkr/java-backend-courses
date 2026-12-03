@@ -84,6 +84,7 @@ const Board = (() => {
         if (!markup) { el('text', { x: b.x + 12, y: b.y + 24, fill: '#f87171', 'font-size': 14 }, g).textContent = 'This diagram could not be drawn.'; return; }
         const holder = el('g', { class: 'bd-diagram' }, g); holder.innerHTML = markup;
         const inner = holder.querySelector('svg');
+        if (!inner) return;
         for (const [k, v] of Object.entries({ x: b.x + 8, y: b.y + 8, width: b.w - 16, height: b.h - 16 })) inner.setAttribute(k, v);
         inner.style.maxWidth = 'none';
       });
@@ -108,6 +109,11 @@ const Board = (() => {
       const r = svg.querySelector(`[data-i="${selected}"]`).getBBox();
       el('rect', { x: r.x - 4, y: r.y - 4, width: r.width + 8, height: r.height + 8, class: 'bd-sel' }, svg);
       if (BOXY.includes(it.type)) el('rect', { x: r.x + r.width - 4, y: r.y + r.height - 4, width: 14, height: 14, class: 'bd-handle' }, svg);
+      const x = r.x + r.width + 4, y = Math.max(11, r.y - 4);
+      const del = el('g', { class: 'bd-del', role: 'button', 'aria-label': 'Delete selected' }, svg);
+      el('title', {}, del).textContent = 'Delete only this';
+      el('circle', { cx: x, cy: y, r: 11 }, del);
+      el('path', { d: `M${x - 4} ${y - 4}l8 8M${x + 4} ${y - 4}l-8 8` }, del);
     }
     panel.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool));
     panel.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === color));
@@ -181,6 +187,7 @@ const Board = (() => {
     e.preventDefault(); svg.focus({ preventScroll: true });
     const [x, y] = point(e);
     if (tool === 'move') {
+      if (e.target.closest('.bd-del')) return removeSelected();
       if (e.target.classList.contains('bd-handle')) { remember(); drag = { mode: 'size', x, y, from: { ...S.items[selected] } }; }
       else {
         selected = hit(e);
@@ -247,6 +254,10 @@ const Board = (() => {
   svg.addEventListener('pointercancel', endDrag);
 
   // ---------- commands ----------
+  function removeSelected() { // one item only; Undo brings it back
+    if (!S?.items[selected]) return;
+    remember(); S.items.splice(selected, 1); selected = null; changed();
+  }
   function step(from, to) {
     if (!S?.loaded || !from.length) return;
     to.push(JSON.stringify(S.items)); S.items = JSON.parse(from.pop()); selected = null; changed();
@@ -254,7 +265,7 @@ const Board = (() => {
   panel.addEventListener('keydown', e => {
     if (e.target.closest('input,textarea') || !S?.loaded) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(S.redo, S.undo) : step(S.undo, S.redo); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && selected !== null) { e.preventDefault(); remember(); S.items.splice(selected, 1); selected = null; changed(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && selected !== null) { e.preventDefault(); removeSelected(); }
     e.stopPropagation(); // site shortcuts (F, /) stay off while drawing
   });
   panel.addEventListener('click', async e => {
@@ -301,8 +312,9 @@ const Board = (() => {
     const y = s.items.length && s === S ? bottom() + 30 : 30;
     s.items.push({ type: 'diagram', color: '#e7e7e7', x: 30, y, w, h, src: d.mermaid });
     aiInput.value = '';
+    if (s === S) { tool = 'move'; svg.dataset.tool = tool; selected = s.items.length - 1; } // ready to move or delete
     if (s === S) { changed(); scroll.scrollTop = Math.max(0, y - 20); } else { s.dirty = true; save(s); }
-    const note = d.problems?.length ? `Reviewers still see: ${d.problems.join(' | ')}` : d.checkers ? `Checked by ${d.checkers} AI reviewer${d.checkers > 1 ? 's' : ''}` : 'Not reviewed: checkers unavailable';
+    const note = d.problems?.length ? `Reviewers still see: ${d.problems.join(' | ')}` : d.checkers ? `Checked by ${d.checkers} AI reviewer${d.checkers > 1 ? 's' : ''}` : 'Drawn without review';
     if (s === S) { clearTimeout(noteTimer); noteTimer = setTimeout(() => { say(note); status.title = note; }, 1500); } // after "Saved"
   });
 

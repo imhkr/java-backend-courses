@@ -310,3 +310,4 @@ body.focus .boardfab{display:block}body.focus .boardfab[hidden]{display:none}
 .mermaid .edgeLabel,.mermaid .edgeLabel p,.mermaid .edgeLabel span,.bd-diagram .edgeLabel,.bd-diagram .edgeLabel p,.bd-diagram .edgeLabel span{color:#e7e7e7!important;fill:#e7e7e7!important;background-color:#0b0b0b!important}
 .bd-diagram .node .nodeLabel,.bd-diagram .node .nodeLabel p,.bd-diagram .node text,.bd-diagram .node tspan,.bd-diagram text.actor>tspan{color:#04121c!important;fill:#04121c!important;font-weight:600}
 .bd-diagram p{margin:0}
+.bd-del{cursor:pointer}.bd-del circle{fill:#7f1d1d;stroke:#fca5a5}.bd-del path{stroke:#fff;stroke-width:2;stroke-linecap:round}
