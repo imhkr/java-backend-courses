@@ -66,8 +66,19 @@ async function diagram(request, { lessonText }, user) {
   const prompt = str(b?.prompt, 1000).trim();
   if (!prompt || !SLUG.test(b.course ?? '') || !SLUG.test(b.lesson ?? '')) return json({ error: 'say what to draw' }, 400);
   const lessonMd = (await lessonText(b.course, b.lesson)).slice(0, 16_000);
-  const system = 'You draw study diagrams for a Java backend student. Reply with exactly one ```mermaid code block and nothing else: flowchart, sequenceDiagram, classDiagram or stateDiagram-v2, at most 12 nodes, short labels in double quotes in flowcharts, no ";" inside sequence diagram text, no participant named after a keyword. Be technically accurate.'
-    + `\n\n--- LESSON ---\n${lessonMd}`;
+  const system = [
+    'You are an excellent teacher drawing one study diagram on a whiteboard for a Java backend student. A beginner must understand it in ten seconds without reading the source text.',
+    'Before drawing, silently decide the ONE question the diagram answers (the most useful one in the request). Draw only what answers it.',
+    'Leave out definitions, side remarks, reassurances and background facts: they are not boxes.',
+    'At most 7 nodes. One reading direction, top to bottom (flowchart TD) unless it is a call sequence (sequenceDiagram).',
+    'The first node states the question or starting point in plain words. For a choice, branch once from it and label every arrow with the condition for picking that branch.',
+    'Every flowchart arrow has a short label that makes "box, label, box" read as a sentence. No dotted arrows. No arrows that only mean "related to".',
+    'An arrow label says WHEN or WHY you take it and never repeats the words of the box it points to. Each end box says what you get, so choices can be compared.',
+    'Node labels in double quotes, at most 6 words each, everyday words; keep real tool names such as jlink.',
+    'No ";" inside sequence diagram text, no participant named after a keyword. Be technically accurate and invent nothing.',
+    'Reply with exactly one ```mermaid code block and nothing else.',
+    `\n--- LESSON (for accuracy only) ---\n${lessonMd}`,
+  ].join('\n');
   let text = '';
   try { for await (const d of chatStream([{ role: 'system', content: system }, { role: 'user', content: `Draw: ${prompt}` }], request.signal)) text += d; }
   catch (e) { console.error('[diagram]', e.message); return json({ error: 'The AI is unavailable right now. Try again shortly.' }, 502); }
