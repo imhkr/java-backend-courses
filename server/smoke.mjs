@@ -30,6 +30,7 @@ await check('a lesson', '/courses/spring-framework/lessons/what-is-spring.md', (
 await check('server files hidden', '/server/.env', s => s === 404);
 await check('search index', '/courses/search-index.json', (s, b) => s === 200 && b.startsWith('[{'));
 await check('database reads', chat, (s, b) => s === 200 && b.startsWith('['));
+await check('board reads', '/api/board?course=spring-framework&lesson=deploy-smoke-test', (s, b) => s === 200 && b.includes('"items"'));
 await check('progress reads', '/api/progress', (s, b) => s === 200 && b.startsWith('['));
 await check('AI answers', '/api/chat', (s, b) => s === 200 && b.includes('"delta"') && !b.includes('"error"'), {
   method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },

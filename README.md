@@ -35,6 +35,11 @@ AI overview rating, but code was not run and most lessons have not been read by 
 - Draws diagrams in answers
 - Resize by dragging the left edge, reset size, full screen
 
+**Drawing board** (one per lesson, kept until you delete it)
+- Pen, line, arrow, box, ellipse, text and sticky notes; move, resize, erase, undo
+- Select text in a lesson and choose "Board" to pin it as a note
+- Ask the AI to draw a flowchart or diagram onto the board
+
 **Practice**
 - Quizzes that keep your answers and best score
 - Interview practice: a missed question returns in 10 minutes, a known one after 1, 3, 7, 16 and then 35 days

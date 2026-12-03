@@ -74,7 +74,7 @@ const Features = (() => {
   const bar = document.createElement('div');
   bar.className = 'hl-ui selbar'; bar.hidden = true;
   bar.innerHTML = `${COLORS.map(c => `<button class="dot hl-${c}" data-c="${c}" title="Highlight"></button>`).join('')}
-    <button data-act="note">Note</button><button data-act="ask">Ask AI</button><button data-act="copy">Copy</button>`;
+    <button data-act="note">Note</button><button data-act="board">Board</button><button data-act="ask">Ask AI</button><button data-act="copy">Copy</button>`;
   document.body.append(bar);
   let pending = null; // { start, end, text }
 
@@ -107,6 +107,7 @@ const Features = (() => {
     const p = pending;
     if (b.dataset.act === 'copy') { await navigator.clipboard.writeText(p.text); }
     else if (b.dataset.act === 'ask') { openChat(p.text); }
+    else if (b.dataset.act === 'board') { Board.addNote(p.text); }
     else if (b.dataset.c || b.dataset.act === 'note') {
       const body = document.getElementById('lessonBody');
       const full = fullText(textNodes(body));
@@ -358,15 +359,17 @@ const Features = (() => {
   });
 
   // ---------- hooks used by app.js ----------
+  const boardLesson = (c, l) => window.Board?.lesson(c, l);
   async function onLesson(course, lesson, title) {
     ctx = { course, lesson, title };
+    boardLesson(course, lesson);
     fab.hidden = !panel.hidden;
     const body = document.getElementById('lessonBody');
     if (!body) return;
     const r = await api(`/api/highlights?course=${course}&lesson=${lesson}`).catch(() => null);
     if (r?.ok) applyAll(body, (await r.json()).reverse());
   }
-  function leave() { closeNote(); ctx = null; fab.hidden = true; showPanel(false); bar.hidden = true; input.value = ''; selection = ''; quote.hidden = true; log.innerHTML = ''; }
+  function leave() { boardLesson(); closeNote(); ctx = null; fab.hidden = true; showPanel(false); bar.hidden = true; input.value = ''; selection = ''; quote.hidden = true; log.innerHTML = ''; }
 
   async function highlightsPage(appEl, courses) {
     const r = await api('/api/highlights').catch(() => null);

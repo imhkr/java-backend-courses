@@ -18,10 +18,10 @@ function limited(user) {
   return recent.length > 20;
 }
 
-async function readBody(request) {
-  if (Number(request.headers.get('content-length')) > 65_536) return null;
+async function readBody(request, max = 65_536) {
+  if (Number(request.headers.get('content-length')) > max) return null;
   const text = await request.text();
-  if (text.length > 65_536) return null;
+  if (text.length > max) return null;
   try { return JSON.parse(text || '{}'); } catch { return null; }
 }
 
@@ -32,6 +32,48 @@ const PROGRESS = {
   quiz: (d) => ({ sig: str(d.sig, 16), answers: (Array.isArray(d.answers) ? d.answers.slice(0, 40) : []).map(a => (Number.isInteger(a) && a >= 0 && a < 4 ? a : null)), best: int(d.best, 40), total: int(d.total, 40) }),
   card: (d) => ({ box: int(d.box, 5), due: str(d.due, 40), seen: int(d.seen, 1e6), missed: int(d.missed, 1e6) }),
 };
+
+// Drawing board items. Unknown types and fields are dropped.
+const SHAPES = ['pen', 'line', 'arrow', 'rect', 'ellipse', 'text', 'note', 'diagram'];
+const num = (v) => (Number.isFinite(v) ? Math.round(Math.max(-20_000, Math.min(20_000, v))) : 0);
+export function cleanBoard(items) {
+  if (!Array.isArray(items) || items.length > 600) return null;
+  return items.filter(i => i && SHAPES.includes(i.type)).map(i => ({
+    type: i.type, color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#e7e7e7',
+    x: num(i.x), y: num(i.y), w: num(i.w), h: num(i.h),
+    ...(i.type === 'pen' && { pts: (Array.isArray(i.pts) ? i.pts.slice(0, 4000) : []).map(num) }),
+    ...(str(i.text, 2000) && { text: str(i.text, 2000) }),
+    ...(i.type === 'diagram' && { src: str(i.src, 6000) }),
+  }));
+}
+
+async function board(request, { store }, user, key) {
+  if (request.method === 'GET') return json(await store.getBoard(key));
+  if (request.method === 'DELETE') { await store.clearBoard(key); return empty(204); }
+  if (request.method === 'PUT') {
+    const b = await readBody(request, 1_000_000);
+    const items = b && cleanBoard(b.items);
+    if (!items || !Number.isInteger(b.v) || b.v < 0) return json({ error: 'bad board (or too large)' }, 400);
+    // v must match what the page loaded, so another device's drawing is never overwritten unseen
+    return (await store.saveBoard(key, items, b.v)) ? json({ v: b.v + 1 }) : json({ error: 'changed elsewhere' }, 409);
+  }
+  return json({ error: 'not found' }, 404);
+}
+
+async function diagram(request, { lessonText }, user) {
+  if (limited(user)) return json({ error: 'Too many requests, wait a minute.' }, 429);
+  const b = await readBody(request);
+  const prompt = str(b?.prompt, 1000).trim();
+  if (!prompt || !SLUG.test(b.course ?? '') || !SLUG.test(b.lesson ?? '')) return json({ error: 'say what to draw' }, 400);
+  const lessonMd = (await lessonText(b.course, b.lesson)).slice(0, 16_000);
+  const system = 'You draw study diagrams for a Java backend student. Reply with exactly one ```mermaid code block and nothing else: flowchart, sequenceDiagram, classDiagram or stateDiagram-v2, at most 12 nodes, short labels in double quotes in flowcharts, no ";" inside sequence diagram text, no participant named after a keyword. Be technically accurate.'
+    + `\n\n--- LESSON ---\n${lessonMd}`;
+  let text = '';
+  try { for await (const d of chatStream([{ role: 'system', content: system }, { role: 'user', content: `Draw: ${prompt}` }], request.signal)) text += d; }
+  catch (e) { console.error('[diagram]', e.message); return json({ error: 'The AI is unavailable right now. Try again shortly.' }, 502); }
+  const src = text.match(/```mermaid\s*([\s\S]*?)```/)?.[1].trim();
+  return src ? json({ mermaid: src }) : json({ error: 'The AI did not return a diagram. Try rewording.' }, 502);
+}
 
 /** deps: { store, lessonText(course, lesson), waitUntil(promise) } */
 export async function handleApi(request, deps) {
@@ -97,6 +139,12 @@ async function route(request, deps) {
     return empty(204);
   }
   if (pathname === '/api/chat' && method === 'POST') return chat(request, deps, user);
+
+  if (pathname === '/api/board') {
+    if (!SLUG.test(course) || !SLUG.test(lesson)) return json({ error: 'bad course/lesson' }, 400);
+    return board(request, deps, user, { user, course, lesson });
+  }
+  if (pathname === '/api/diagram' && method === 'POST') return diagram(request, deps, user);
 
   if (pathname === '/api/progress' && method === 'GET') return json(await store.listProgress(user));
   if (pathname === '/api/progress' && method === 'PUT') {

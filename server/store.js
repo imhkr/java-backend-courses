@@ -21,7 +21,7 @@ async function jsonFile(name) {
 export async function createStore() {
   if (process.env.MONGODB_URI) return mongoStore(process.env.MONGODB_URI, process.env.MONGODB_DB || 'javabackend');
 
-  const hl = await jsonFile('highlights.json'), chat = await jsonFile('chats.json'), prog = await jsonFile('progress.json');
+  const hl = await jsonFile('highlights.json'), chat = await jsonFile('chats.json'), prog = await jsonFile('progress.json'), draw = await jsonFile('boards.json');
   const match = (r, f) => Object.entries(f).every(([k, v]) => r[k] === v);
   return {
     kind: 'local file',
@@ -46,6 +46,16 @@ export async function createStore() {
       await chat.save();
       return true;
     },
+    getBoard: async (key) => { const r = draw.rows.find(x => match(x, key)); return { items: r?.items ?? [], v: r?.v ?? 0 }; },
+    saveBoard: async (key, items, v) => {
+      let row = draw.rows.find(r => match(r, key));
+      if ((row?.v ?? 0) !== v) return false;
+      if (!row) draw.rows.push(row = { ...key });
+      Object.assign(row, { items, v: v + 1, updatedAt: new Date().toISOString() });
+      await draw.save();
+      return true;
+    },
+    clearBoard: async (key) => { draw.rows = draw.rows.filter(r => !match(r, key)); await draw.save(); },
     listProgress: async (user) => prog.rows.filter(r => r.user === user).map(({ user: _u, updatedAt: _t, ...r }) => r),
     putProgress: async (key, data) => {
       let row = prog.rows.find(r => match(r, key));
