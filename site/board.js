@@ -10,7 +10,7 @@ const Board = (() => {
   const call = (u, opts = {}) => fetch(u, { ...opts, headers: { 'Content-Type': 'application/json', 'X-User-Id': 'web' } }).catch(() => null);
 
   let S = null;       // board of the current lesson: { course, lesson, items, v, undo, redo, loaded, dirty, saving }
-  let tool = 'pen', color = COLORS[0], selected = null;
+  let tool = 'pen', color = COLORS[0], selected = null, noteTimer;
 
   const fab = document.createElement('button');
   fab.type = 'button'; fab.className = 'hl-ui boardfab'; fab.textContent = 'Board'; fab.hidden = true;
@@ -82,7 +82,7 @@ const Board = (() => {
       mermaidSvg(it.src).then(markup => {
         if (!g.isConnected) return;
         if (!markup) { el('text', { x: b.x + 12, y: b.y + 24, fill: '#f87171', 'font-size': 14 }, g).textContent = 'This diagram could not be drawn.'; return; }
-        const holder = el('g', {}, g); holder.innerHTML = markup;
+        const holder = el('g', { class: 'bd-diagram' }, g); holder.innerHTML = markup;
         const inner = holder.querySelector('svg');
         for (const [k, v] of Object.entries({ x: b.x + 8, y: b.y + 8, width: b.w - 16, height: b.h - 16 })) inner.setAttribute(k, v);
         inner.style.maxWidth = 'none';
@@ -288,7 +288,7 @@ const Board = (() => {
     if (!s?.loaded) return;
     if (!prompt) return say('Type what to draw, or select a note.');
     const btn = aiForm.querySelector('button');
-    btn.disabled = true; say('AI is drawing...');
+    btn.disabled = true; say('AI is drawing, then two reviewers check it...');
     const r = await call('/api/diagram', { method: 'POST', body: JSON.stringify({ course: s.course, lesson: s.lesson, prompt }) });
     const d = await r?.json().catch(() => null);
     btn.disabled = false;
@@ -302,6 +302,8 @@ const Board = (() => {
     s.items.push({ type: 'diagram', color: '#e7e7e7', x: 30, y, w, h, src: d.mermaid });
     aiInput.value = '';
     if (s === S) { changed(); scroll.scrollTop = Math.max(0, y - 20); } else { s.dirty = true; save(s); }
+    const note = d.problems?.length ? `Reviewers still see: ${d.problems.join(' | ')}` : d.checkers ? `Checked by ${d.checkers} AI reviewer${d.checkers > 1 ? 's' : ''}` : 'Not reviewed: checkers unavailable';
+    if (s === S) { clearTimeout(noteTimer); noteTimer = setTimeout(() => { say(note); status.title = note; }, 1500); } // after "Saved"
   });
 
   // ---------- open, close, lesson changes ----------

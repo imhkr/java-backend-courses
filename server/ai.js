@@ -16,10 +16,11 @@ const routes = () => {
 };
 routes.n = 0;
 
-// info.route is set to the model that answered
-export async function* chatStream(messages, signal, info = {}) {
+// info.route is set to the model that answered. `only`: ask that model on the Coarena keys and nothing else.
+export async function* chatStream(messages, signal, info = {}, only = null) {
   const tried = [];
-  for (const r of routes()) {
+  const list = only ? routes().filter(r => r.name.startsWith('coarena')).map(r => ({ ...r, model: only })) : routes();
+  for (const r of list) {
     let res;
     try {
       res = await fetch(`${r.base}/chat/completions`, {

@@ -38,7 +38,7 @@ AI overview rating, but code was not run and most lessons have not been read by 
 **Drawing board** (one per lesson, kept until you delete it)
 - Pen, line, arrow, box, ellipse, text and sticky notes; move, resize, erase, undo
 - Select text in a lesson and choose "Board" to pin it as a note
-- Ask the AI to draw a flowchart or diagram onto the board
+- Ask the AI to draw a diagram onto the board: one model draws, two others check it (core idea present, easy to follow), the drawer fixes what they report
 
 **Practice**
 - Quizzes that keep your answers and best score
